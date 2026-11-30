@@ -1105,7 +1105,7 @@ Scenario: [PHOTOS-MOB-082] A member who lowers the phone's photo ceiling can fre
 
 ```gherkin
 @mobile
-@intent:confirmed
+@intent:confirmed @coverage:partial
 Scenario: [PHOTOS-MOB-090] A member sends the open photo to another app at its 1280-pixel size
   Given the member has "IMG_0042.jpg" open in the viewer
   And the phone holds the photo's 1280-pixel preview
@@ -1113,11 +1113,12 @@ Scenario: [PHOTOS-MOB-090] A member sends the open photo to another app at its 1
   Then the messaging app's draft holds the photo, 1280 pixels on its long edge
 ```
 
+- **Coverage:** unit (`test`): `photos-mobile/__tests__/send-source.test.ts`, which picks the file from the phone's stand-ins with no network; no test drives Android's share sheet.
 - **Notes:** the phone sends the preview as stored, as an AVIF image. Some apps cannot open AVIF, and STA-122 revisits the format. A sent photo carries no location, because the phone's previews hold none. The phone never sends a photo's original and never downloads anything to send.
 
 ```gherkin
 @mobile
-@intent:confirmed
+@intent:confirmed @coverage:partial
 Scenario Outline: [PHOTOS-MOB-091] A member sends a photo whose 1280-pixel preview the phone lacks
   Given the member has a photo open in the viewer
   And the phone holds only the photo's previews at <held>
@@ -1131,11 +1132,12 @@ Scenario Outline: [PHOTOS-MOB-091] A member sends a photo whose 1280-pixel previ
     | 640 and 2560 pixels       | 640 pixels    |
 ```
 
+- **Coverage:** unit (`test`): `photos-mobile/__tests__/send-source.test.ts`, which picks the file from the phone's stand-ins with no network; no test drives Android's share sheet.
 - **Notes:** the phone sends the largest preview below 1280 pixels, and else the smallest above. A photo with no preview on the phone has nothing to send yet, so the strip leaves it out.
 
 ```gherkin
 @mobile
-@intent:confirmed
+@intent:confirmed @coverage:partial
 Scenario: [PHOTOS-MOB-092] A member sends a photo with no network connection
   Given the phone has no network connection
   And the member has a photo open in the viewer
@@ -1143,9 +1145,10 @@ Scenario: [PHOTOS-MOB-092] A member sends a photo with no network connection
   Then the messaging app's draft holds the photo
 ```
 
+- **Coverage:** unit (`test`): `photos-mobile/__tests__/send-source.test.ts`, which picks the file from the phone's stand-ins with no network; no test drives Android's share sheet.
 ```gherkin
 @mobile
-@intent:confirmed
+@intent:confirmed @coverage:partial
 Scenario: [PHOTOS-MOB-093] A member ticks nearby photos in the share sheet and sends them together
   Given the member has "IMG_0042.jpg" open in the viewer
   When the member presses "Share"
@@ -1154,13 +1157,14 @@ Scenario: [PHOTOS-MOB-093] A member ticks nearby photos in the share sheet and s
   Then the messaging app's draft holds all three photos
 ```
 
+- **Coverage:** unit (`test`): `photos-mobile/__tests__/share-request.test.ts` builds the strip and the buttons; no test drives Android's share sheet.
 - **Notes:** the strip shows up to 50 photos on each side of the open one, in library order. Android 14 shows no strip, so the member sends the open photo alone there (PHOTOS-MOB-097).
 
 ### Videos
 
 ```gherkin
 @mobile
-@intent:confirmed
+@intent:confirmed @coverage:partial
 Scenario: [PHOTOS-MOB-094] A member sends a short video taken on the phone
   Given the member recorded a 40 MB video on the phone
   And the member has the video open in the viewer
@@ -1168,24 +1172,26 @@ Scenario: [PHOTOS-MOB-094] A member sends a short video taken on the phone
   Then the messaging app's draft holds the video as it was recorded
 ```
 
+- **Coverage:** unit (`test`): `photos-mobile/__tests__/send-source.test.ts`, which picks the file from the phone's stand-ins with no network; no test drives Android's share sheet.
 - **Notes:** the phone sends a video's original only when the original sits on the phone and weighs at most 100 MB. A sent video keeps the location its camera recorded.
 
 ```gherkin
 @mobile @cloud
-@intent:confirmed
+@intent:confirmed @coverage:partial
 Scenario: [PHOTOS-MOB-095] A member who shares a video too large to send gets a link instead
   Given the member has open in the viewer a video that weighs 300 MB, or one whose original is not on the phone
   When the member presses "Share"
   Then Photos opens the link screen for the video instead of the share sheet
 ```
 
+- **Coverage:** unit (`test`): `photos-mobile/__tests__/send-source.test.ts`, which picks the file from the phone's stand-ins with no network; no test drives Android's share sheet. The link screen's opening is in `photos-mobile/__tests__/share-request.test.ts`.
 - **Notes:** the strip of the share sheet leaves such videos out too. The link screen is PHOTOS-MOB-120.
 
 ### Photos' buttons in the share sheet
 
 ```gherkin
 @mobile
-@intent:confirmed
+@intent:confirmed @coverage:partial
 Scenario: [PHOTOS-MOB-096] A member finds "Create link" and "Add to album" in the share sheet
   Given the member's phone runs Android 15 or later
   And the member has a photo open in the viewer
@@ -1195,11 +1201,12 @@ Scenario: [PHOTOS-MOB-096] A member finds "Create link" and "Add to album" in th
   Then the share sheet closes, and Photos' album picker opens for the three ticked photos
 ```
 
+- **Coverage:** unit (`test`): `photos-mobile/__tests__/share-request.test.ts` builds the strip and the buttons; no test drives Android's share sheet.
 - **Notes:** a deployment where visitors cannot open links leaves "Create link" out (PHOTOS-MOB-133).
 
 ```gherkin
 @mobile
-@intent:confirmed
+@intent:confirmed @coverage:partial
 Scenario: [PHOTOS-MOB-097] A member on an older Android finds "Create link" and "Add to album" in the viewer's menu
   Given the member's phone runs Android 13
   And the member has a photo open in the viewer
@@ -1208,6 +1215,7 @@ Scenario: [PHOTOS-MOB-097] A member on an older Android finds "Create link" and 
   And "Share" opens Android's share sheet for the open photo alone
 ```
 
+- **Coverage:** component (`test:ui`): `photos-mobile/__ui_tests__/viewer-share.test.tsx` covers the viewer's menu; no test runs on Android 13.
 - **Notes:** Android 14 shows the row of buttons and no strip. Android 13 and earlier show neither, so the viewer's menu carries both actions on every Android version.
 
 ## Albums on the phone
@@ -1229,7 +1237,7 @@ Scenario: [PHOTOS-MOB-100] A member switches between the library and the albums 
 
 ```gherkin
 @mobile
-@intent:confirmed
+@intent:confirmed @coverage:partial
 Scenario: [PHOTOS-MOB-101] A member sees each album's cover, title, size and "Shared" mark on the Albums tab
   Given the member has the albums "Beach" with 12 photos and a public link, and "Garden" with 1 photo and no link
   And the member changed "Garden" after "Beach"
@@ -1238,6 +1246,7 @@ Scenario: [PHOTOS-MOB-101] A member sees each album's cover, title, size and "Sh
   And "Beach" reads "12 items · Shared", and "Garden" reads "1 item"
 ```
 
+- **Coverage:** component (`test:ui`): `photos-mobile/__ui_tests__/album-picker.test.tsx` covers the Albums tab; `photos-mobile/__tests__/albums.test.ts` covers sizes, covers and last-modified order.
 - **Notes:** an album's cover is the photo the member chose, or else the album's newest photo. "Shared" appears only while the album's link still opens, and only while Photos can reach the cloud, as in web Photos (PHOTOS-SHARE-035).
 
 ```gherkin
@@ -1255,7 +1264,7 @@ Scenario: [PHOTOS-MOB-102] A member makes an empty album on the Albums tab and l
 
 ```gherkin
 @mobile
-@intent:confirmed
+@intent:confirmed @coverage:partial
 Scenario: [PHOTOS-MOB-103] A member adds the ticked photos to an album from the album picker
   Given the member has the albums "Trip" and "Garden"
   And the member ticked three photos in the share sheet
@@ -1264,11 +1273,12 @@ Scenario: [PHOTOS-MOB-103] A member adds the ticked photos to an album from the 
   And "Trip" shows the three photos
 ```
 
+- **Coverage:** unit (`test`): `photos-mobile/__tests__/albums.test.ts` against a real node and SQLite; the screens in `photos-mobile/__ui_tests__/album-picker.test.tsx`; no end-to-end test on a phone.
 - **Notes:** the picker is a sheet over the viewer. It shows a "Search all albums" field, a sort control, a "New album" row, and then each album's cover, title and size. A photo already in the album stays once. The picker has no "Shared with me" and no "My albums" filters.
 
 ```gherkin
 @mobile
-@intent:confirmed
+@intent:confirmed @coverage:partial
 Scenario: [PHOTOS-MOB-104] A member makes a new album for the ticked photos from the album picker
   Given the member ticked two photos in the share sheet and pressed "Add to album"
   When the member presses "New album", types "Party", and presses "Create"
@@ -1276,9 +1286,10 @@ Scenario: [PHOTOS-MOB-104] A member makes a new album for the ticked photos from
   And the Albums tab lists "Party" first, reading "2 items"
 ```
 
+- **Coverage:** unit (`test`): `photos-mobile/__tests__/albums.test.ts` against a real node and SQLite; the screens in `photos-mobile/__ui_tests__/album-picker.test.tsx`; no end-to-end test on a phone.
 ```gherkin
 @mobile
-@intent:confirmed
+@intent:confirmed @coverage:partial
 Scenario: [PHOTOS-MOB-105] A member searches and sorts the album picker
   Given the member has the albums "Beach", "Garden" and "Beach 2025"
   And the member has the album picker open
@@ -1288,20 +1299,22 @@ Scenario: [PHOTOS-MOB-105] A member searches and sorts the album picker
   Then the picker lists "Beach", "Beach 2025" and "Garden", in that order
 ```
 
+- **Coverage:** component (`test:ui`): `photos-mobile/__ui_tests__/album-picker.test.tsx`.
 ```gherkin
 @mobile
-@intent:confirmed
+@intent:confirmed @coverage:partial
 Scenario: [PHOTOS-MOB-106] A member adds photos to an album with no network connection
   Given the phone has no network connection
   When the member adds two photos to the album "Trip"
   Then "Trip" shows both photos
 ```
 
+- **Coverage:** unit (`test`): `photos-mobile/__tests__/albums.test.ts` against a real node and SQLite; the screens in `photos-mobile/__ui_tests__/album-picker.test.tsx`; no end-to-end test on a phone.
 - **Notes:** albums live with the library on the phone and sync once the phone reaches the cloud again, as on a computer (PHOTOS-SHARE-022).
 
 ```gherkin
 @mobile
-@intent:unclear
+@intent:unclear @coverage:partial
 Scenario: [PHOTOS-MOB-107] A member whose photo is already in 32 albums learns why it cannot join another
   Given the member's photo "beach.jpg" belongs to 32 albums
   And the member's photo "dune.jpg" belongs to no album
@@ -1310,13 +1323,14 @@ Scenario: [PHOTOS-MOB-107] A member whose photo is already in 32 albums learns w
   And "Extra" shows "dune.jpg" but not "beach.jpg"
 ```
 
+- **Coverage:** unit (`test`): `photos-mobile/__tests__/albums.test.ts` against a real node and SQLite; the screens in `photos-mobile/__ui_tests__/album-picker.test.tsx`; no end-to-end test on a phone.
 - **Notes:** the same rule as web Photos (PHOTOS-SHARE-016), which caps one key's values on one record at 32 (SHARED-059 in starkeep-core's [shared-data.md](https://github.com/starkeep-org/starkeep-core/blob/main/scenarios/shared-data.md)).
 
 ### Changing an album
 
 ```gherkin
 @mobile
-@intent:confirmed
+@intent:confirmed @coverage:partial
 Scenario: [PHOTOS-MOB-108] A member renames an album on the phone
   Given the member has the album "Trip" open on the phone
   When the member presses "Rename" in the album's menu, types "Trip 2026", and presses "Save"
@@ -1324,9 +1338,10 @@ Scenario: [PHOTOS-MOB-108] A member renames an album on the phone
   And the Albums tab lists "Trip 2026" first
 ```
 
+- **Coverage:** unit (`test`): `photos-mobile/__tests__/albums.test.ts` against a real node and SQLite; the screens in `photos-mobile/__ui_tests__/album-picker.test.tsx`; no end-to-end test on a phone.
 ```gherkin
 @mobile
-@intent:confirmed
+@intent:confirmed @coverage:partial
 Scenario: [PHOTOS-MOB-109] A member removes a photo from an album, or makes it the cover, from the viewer
   Given the member opened "a.jpg" from the album "Trip"
   When the member presses "Set as cover" in the viewer's menu
@@ -1336,9 +1351,10 @@ Scenario: [PHOTOS-MOB-109] A member removes a photo from an album, or makes it t
   And the library still shows "a.jpg"
 ```
 
+- **Coverage:** unit (`test`): `photos-mobile/__tests__/albums.test.ts` against a real node and SQLite; the screens in `photos-mobile/__ui_tests__/album-picker.test.tsx`; no end-to-end test on a phone.
 ```gherkin
 @mobile
-@intent:confirmed
+@intent:confirmed @coverage:partial
 Scenario: [PHOTOS-MOB-110] A member deletes an album after confirming and keeps its photos
   Given the member's album "Beach" holds three photos and has no public link
   When the member presses "Delete album" in the album's menu and confirms "Delete the album "Beach"? The photos stay in your library."
@@ -1346,6 +1362,7 @@ Scenario: [PHOTOS-MOB-110] A member deletes an album after confirming and keeps 
   And the library still shows the three photos
 ```
 
+- **Coverage:** unit (`test`): `photos-mobile/__tests__/albums.test.ts` against a real node and SQLite; the screens in `photos-mobile/__ui_tests__/album-picker.test.tsx`; no end-to-end test on a phone.
 ```gherkin
 @mobile @cloud
 @intent:confirmed
@@ -1376,7 +1393,7 @@ Scenario: [PHOTOS-MOB-112] A member who deletes a shared album on a phone with n
 
 ```gherkin
 @mobile @cloud
-@intent:confirmed
+@intent:confirmed @coverage:partial
 Scenario: [PHOTOS-MOB-113] A member finds an album made on the phone in cloud Photos
   Given the member made the album "Trip" with two photos on the phone while it had no network connection
   And the phone has since reached the cloud and synced
@@ -1384,6 +1401,7 @@ Scenario: [PHOTOS-MOB-113] A member finds an album made on the phone in cloud Ph
   Then cloud Photos lists "Trip", which reads "2 photos"
 ```
 
+- **Coverage:** unit (`test`): `photos-mobile/__tests__/albums.test.ts` ships an album's row and labels to in-process peers; no test reaches cloud Photos.
 ```gherkin
 @mobile @cloud
 @intent:confirmed
@@ -1401,7 +1419,7 @@ A public link lets anyone with the link see a photo or an album in a browser, wi
 
 ```gherkin
 @mobile @cloud
-@intent:confirmed
+@intent:confirmed @coverage:partial
 Scenario: [PHOTOS-MOB-120] A member makes a link to the open photo from the share sheet
   Given the member has "IMG_0042.jpg" open in the viewer
   And the phone can reach the cloud
@@ -1410,11 +1428,12 @@ Scenario: [PHOTOS-MOB-120] A member makes a link to the open photo from the shar
   And the screen offers "Title visitors see" filled with "IMG_0042.jpg", and "Link expires after" set to "30 days"
 ```
 
+- **Coverage:** unit (`test`): `photos-mobile/__tests__/public-links.test.ts` against a fake of the platform's routes, and `photos-mobile/__ui_tests__/link-sheet.test.tsx` for the screen; no test reaches a real cloud.
 - **Notes:** a photo's link shows that photo alone, never an album it belongs to (PHOTOS-SHARE-028).
 
 ```gherkin
 @mobile @cloud
-@intent:confirmed
+@intent:confirmed @coverage:partial
 Scenario: [PHOTOS-MOB-121] A member who ticks several photos names a new album first, and the link screen opens for it
   Given the member ticked three photos in the share sheet
   When the member presses "Create link", types "Party" under "Share 3 photos", and presses "Create album"
@@ -1422,20 +1441,22 @@ Scenario: [PHOTOS-MOB-121] A member who ticks several photos names a new album f
   And the Albums tab lists "Party", reading "3 items"
 ```
 
+- **Coverage:** unit (`test`): `photos-mobile/__tests__/public-links.test.ts` against a fake of the platform's routes, and `photos-mobile/__ui_tests__/link-sheet.test.tsx` for the screen; no test reaches a real cloud.
 - **Notes:** a link always shows an album or one photo, never a loose selection (PHOTOS-SHARE-030).
 
 ```gherkin
 @mobile @cloud
-@intent:confirmed
+@intent:confirmed @coverage:partial
 Scenario: [PHOTOS-MOB-122] A member makes a link to an album from the album
   Given the member has the album "Beach" open on the phone
   When the member presses "Share link…" in the album's menu
   Then the link screen "Public link: Beach" says "Anyone with the link can see this album, including photos you add later."
 ```
 
+- **Coverage:** unit (`test`): `photos-mobile/__tests__/public-links.test.ts` against a fake of the platform's routes, and `photos-mobile/__ui_tests__/link-sheet.test.tsx` for the screen; no test reaches a real cloud.
 ```gherkin
 @mobile @cloud
-@intent:confirmed
+@intent:confirmed @coverage:partial
 Scenario: [PHOTOS-MOB-123] A member creates a link and sends its address to another app
   Given the member has the link screen of the album "Beach" open, with "Link expires after" at "30 days"
   When the member presses "Create link" and then "Send link"
@@ -1443,11 +1464,12 @@ Scenario: [PHOTOS-MOB-123] A member creates a link and sends its address to anot
   And the link screen shows "Expires" with the date 30 days from today
 ```
 
+- **Coverage:** unit (`test`): `photos-mobile/__tests__/public-links.test.ts` against a fake of the platform's routes, and `photos-mobile/__ui_tests__/link-sheet.test.tsx` for the screen; no test reaches a real cloud.
 - **Notes:** "Copy" puts the address on the clipboard instead. The address is cloud Photos' own address followed by "/p/" and the link's code, and it opens the album in any browser (PHOTOS-SHARE-047).
 
 ```gherkin
 @mobile @cloud
-@intent:confirmed
+@intent:confirmed @coverage:partial
 Scenario: [PHOTOS-MOB-124] A member makes a link to a photo taken a minute ago
   Given the member took "IMG_0099.jpg" on the phone a minute ago
   And the phone can reach the cloud but has not yet sent the photo there
@@ -1455,11 +1477,12 @@ Scenario: [PHOTOS-MOB-124] A member makes a link to a photo taken a minute ago
   Then the link screen shows the link's address
 ```
 
+- **Coverage:** unit (`test`): `photos-mobile/__tests__/public-links.test.ts` against a fake of the platform's routes, and `photos-mobile/__ui_tests__/link-sheet.test.tsx` for the screen; no test reaches a real cloud.
 - **Notes:** Photos sends the photo to the cloud first and then makes the link. A visitor who opens the link before the photo's display copies arrive sees that the photo is still uploading.
 
 ```gherkin
 @mobile @cloud
-@intent:confirmed
+@intent:confirmed @coverage:partial
 Scenario: [PHOTOS-MOB-125] A member whose photo cannot reach the cloud yet is told so, and can try again
   Given the member has a photo the phone has not yet sent to the cloud
   And the phone's connection to the cloud keeps failing
@@ -1467,11 +1490,12 @@ Scenario: [PHOTOS-MOB-125] A member whose photo cannot reach the cloud yet is to
   Then the link screen says "This photo hasn't reached the cloud yet." and offers "Try again"
 ```
 
+- **Coverage:** unit (`test`): `photos-mobile/__tests__/public-links.test.ts` against a fake of the platform's routes, and `photos-mobile/__ui_tests__/link-sheet.test.tsx` for the screen; no test reaches a real cloud.
 ### Managing a link
 
 ```gherkin
 @mobile @cloud
-@intent:confirmed
+@intent:confirmed @coverage:partial
 Scenario: [PHOTOS-MOB-126] A member changes a link's lifetime on the phone, counted from the change
   Given the member made a 7-day link to the album "Beach" five days ago
   When the member opens the link screen and picks "7 days" under "Lifetime from now"
@@ -1479,11 +1503,12 @@ Scenario: [PHOTOS-MOB-126] A member changes a link's lifetime on the phone, coun
   And the screen shows the same address as before
 ```
 
+- **Coverage:** unit (`test`): `photos-mobile/__tests__/public-links.test.ts` against a fake of the platform's routes, and `photos-mobile/__ui_tests__/link-sheet.test.tsx` for the screen; no test reaches a real cloud.
 - **Notes:** the choices read "1 day", "7 days", "30 days", "1 year" and "Never expires", as in web Photos (PHOTOS-SHARE-033).
 
 ```gherkin
 @mobile @cloud
-@intent:confirmed
+@intent:confirmed @coverage:partial
 Scenario: [PHOTOS-MOB-127] A member replaces a link after confirming, and the old address stops working
   Given the member's album "Beach" has a public link
   When the member opens the link screen, presses "Replace link", and confirms "Replace the link? The current link stops working, and the album is shared at a new one."
@@ -1491,9 +1516,10 @@ Scenario: [PHOTOS-MOB-127] A member replaces a link after confirming, and the ol
   And the old address, opened more than a minute later, shows "This link does not exist or was turned off."
 ```
 
+- **Coverage:** unit (`test`): `photos-mobile/__tests__/public-links.test.ts` against a fake of the platform's routes, and `photos-mobile/__ui_tests__/link-sheet.test.tsx` for the screen; no test reaches a real cloud.
 ```gherkin
 @mobile @cloud
-@intent:confirmed
+@intent:confirmed @coverage:partial
 Scenario: [PHOTOS-MOB-128] A member stops sharing after confirming, and the album loses its mark
   Given the member's album "Beach" has a public link
   When the member opens the link screen, presses "Stop sharing", and confirms "Stop sharing? Anyone holding the link loses access."
@@ -1501,6 +1527,7 @@ Scenario: [PHOTOS-MOB-128] A member stops sharing after confirming, and the albu
   And the Albums tab no longer shows "Shared" on "Beach"
 ```
 
+- **Coverage:** unit (`test`): `photos-mobile/__tests__/public-links.test.ts` against a fake of the platform's routes, and `photos-mobile/__ui_tests__/link-sheet.test.tsx` for the screen; no test reaches a real cloud.
 ```gherkin
 @mobile @cloud
 @intent:confirmed
@@ -1514,33 +1541,36 @@ Scenario: [PHOTOS-MOB-129] A member finds a link made in web Photos on the phone
 
 ```gherkin
 @mobile
-@intent:confirmed
+@intent:confirmed @coverage:partial
 Scenario: [PHOTOS-MOB-130] A member on a phone that never signed in is told links need the cloud
   Given the phone has never signed in to a deployment
   When the member opens the link screen for a photo
   Then the screen says "Links need the cloud. Sign in to make one."
 ```
 
+- **Coverage:** unit (`test`): `photos-mobile/__tests__/public-links.test.ts` against a fake of the platform's routes, and `photos-mobile/__ui_tests__/link-sheet.test.tsx` for the screen; no test reaches a real cloud.
 - **Notes:** albums keep working on a phone that never signs in. Only links need the cloud.
 
 ```gherkin
 @mobile
-@intent:confirmed
+@intent:confirmed @coverage:partial
 Scenario: [PHOTOS-MOB-131] A member with no network connection is told links need one, and can try again
   Given the member's phone signed in earlier and now has no network connection
   When the member opens the link screen for the album "Beach"
   Then the screen says "Links need a connection." and offers "Try again"
 ```
 
+- **Coverage:** unit (`test`): `photos-mobile/__tests__/public-links.test.ts` against a fake of the platform's routes, and `photos-mobile/__ui_tests__/link-sheet.test.tsx` for the screen; no test reaches a real cloud.
 ```gherkin
 @mobile @cloud
-@intent:confirmed
+@intent:confirmed @coverage:partial
 Scenario: [PHOTOS-MOB-132] A member whose Photos was never approved to publish is told whom to ask
   Given the cloud operator installed Photos without approving public links
   When the member opens the link screen for the album "Beach" on the phone
   Then the screen says "Photos wasn't approved to publish links. Ask whoever runs Starkeep."
 ```
 
+- **Coverage:** unit (`test`): `photos-mobile/__tests__/public-links.test.ts` against a fake of the platform's routes, and `photos-mobile/__ui_tests__/link-sheet.test.tsx` for the screen; no test reaches a real cloud.
 - **Notes:** an album or photo that already has a link still shows it, so the member can stop it (PHOTOS-SHARE-044).
 
 ```gherkin

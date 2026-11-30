@@ -1,0 +1,11 @@
+# On the Albums tab: "New album", named TITLE, which opens the empty album;
+# then back to the tab.
+appId: app.starkeep.photos
+---
+- tapOn: "New album"
+- inputText: ${TITLE}
+- tapOn: "Create"
+- extendedWaitUntil:
+    visible: "0 items"
+    timeout: 10000
+- tapOn: "Back"

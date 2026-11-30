@@ -1,0 +1,40 @@
+# PHOTOS-MOB-105: the album picker searches its albums, ignoring case.
+# PHOTOS-MOB-103: picking an album adds the open photo to it.
+appId: app.starkeep.photos
+---
+- runFlow: subflows/import.yaml
+- tapOn: "Albums"
+- runFlow:
+    file: subflows/new-album.yaml
+    env:
+      TITLE: "Beach"
+- runFlow:
+    file: subflows/new-album.yaml
+    env:
+      TITLE: "Garden"
+- runFlow:
+    file: subflows/new-album.yaml
+    env:
+      TITLE: "Beach 2025"
+- runFlow: subflows/photos-tab.yaml
+- runFlow: subflows/open-photo.yaml
+- tapOn: "More options"
+- tapOn: "Add to album"
+- extendedWaitUntil:
+    visible: "Search all albums"
+    timeout: 10000
+- assertVisible: "Garden"
+- tapOn: "Search all albums"
+- inputText: "bea"
+- assertVisible: "Beach"
+- assertVisible: "Beach 2025"
+- assertNotVisible: "Garden"
+- tapOn: "Beach 2025"
+- extendedWaitUntil:
+    notVisible: "Search all albums"
+    timeout: 10000
+- tapOn: "Back"
+- tapOn: "Albums"
+- extendedWaitUntil:
+    visible: "1 item"
+    timeout: 10000

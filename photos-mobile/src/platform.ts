@@ -482,6 +482,7 @@ export async function bringUpNode(): Promise<{
     ? { kind: "session", baseUrl: signedIn.cloud.baseUrl, email: signedIn.email }
     : null;
   const cloud = signedIn ? sessionChannel(signedIn.cloud) : null;
+  if (!cloud) linkChannel = null;
 
   const node = await createMobileNode({
     nodeId: identity.nodeId,
@@ -535,7 +536,20 @@ function sessionChannel(cloud: SessionCloud) {
     if (!token) throw new SignedOutError();
     return { userId: idTokenClaims(token).sub };
   });
+  // The same signed fetch on Photos' channel carries its public-link calls.
+  linkChannel = { baseUrl, fetch: channelFetch(`${baseUrl}/apps/${PHOTOS_APP_ID}`) };
   return { ...drive, photos: photosChannel(`${baseUrl}/apps/${PHOTOS_APP_ID}`, channelFetch) };
+}
+
+/**
+ * The cloud this phone signed in to, with the fetch that signs requests on
+ * Photos' channel, or null while signed out. Set each time the node comes up.
+ */
+let linkChannel: { readonly baseUrl: string; readonly fetch: typeof fetch } | null = null;
+
+/** Photos' channel for public-link calls. See `photos/public-links.ts`. */
+export function currentLinkChannel(): { readonly baseUrl: string; readonly fetch: typeof fetch } | null {
+  return linkChannel;
 }
 
 /**

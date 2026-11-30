@@ -47,7 +47,9 @@ export type SyncTrigger =
   // A caption just saved, shipped on Photos' own channel.
   | "caption"
   // An album just changed, its row shipped on Photos' own channel.
-  | "album";
+  | "album"
+  // A link to a photo the cloud did not have yet: send it, then ask again.
+  | "link";
 
 export interface SyncTraceRound {
   readonly syncId: string;

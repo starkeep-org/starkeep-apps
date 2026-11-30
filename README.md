@@ -28,29 +28,110 @@ To add photos, use a watched folder from the Admin app, or install the mobile ap
 | `packages/photos-info/`   | The rows of a photo's info panel and their formatting, shared by both Photos apps.                                                                                              |
 | `packages/photos-ladder/` | The sizes of Photos' renditions and the rule for picking one, shared by both Photos apps.                                                                                       |
 
-## Install the apps
+## Install Photos
 
-Clone this repository into the same parent folder as `starkeep-core`, and keep the folder name `starkeep-apps`. Then install its dependencies at the root:
+Install Starkeep first, as described in [Get Started](https://github.com/starkeep-org/starkeep-core#get-started) in `starkeep-core`'s README.
 
-```bash
-pnpm install
+### 1. Get the Photos code
+
+Clone this repository, and add the repository to the folders that Starkeep scans for apps:
+
+```sh
+git clone https://github.com/starkeep-org/starkeep-apps.git ~/starkeep-apps
+starkeep source add ~/starkeep-apps
 ```
 
-Starkeep's admin app starts locally installed apps straight from this checkout. The admin app scans a `starkeep-apps` folder beside `starkeep-core` for apps by default. For a checkout in any other place, click **Discover apps** in the admin app's header and add the checkout's folder.
+`starkeep source add` lists the apps that the folder holds. Photos appears as `photos`.
 
-Follow the [Get Started](https://github.com/starkeep-org/starkeep-core#get-started) guide in `starkeep-core`'s README. The guide installs Photos on your computer and then in the cloud.
+### 2. Install Photos on your computer
 
-To bring an existing checkout up to date, follow [Upgrade Starkeep](https://github.com/starkeep-org/starkeep-core#upgrade-starkeep) in `starkeep-core`'s README. To install Photos without Admin's web page, follow [From the terminal](https://github.com/starkeep-org/starkeep-core#from-the-terminal).
+```sh
+starkeep install photos --local --start
+```
 
-## Build Photos Mobile
+The install shows the access that Photos asks for: permission to read and write photo and video files in your Starkeep storage. Approve the access to finish the install. Open Photos from its card in Starkeep Admin (`starkeep admin`).
 
-Photos Mobile is the Android app. [Build the APK from source](https://github.com/starkeep-org/starkeep-core#build-the-apk-from-source-optional) in `starkeep-core`'s README lists the prerequisites and the build steps. [Install the Photos mobile app](https://github.com/starkeep-org/starkeep-core#install-the-photos-mobile-app) covers registering the app in the cloud and signing in on the phone.
+Photos shows the images from your watched folders. To add photos from your phone, install the mobile app.
+
+### 3. Install Photos in the cloud
+
+Deploy your Starkeep cloud first, as described in [Deploy Starkeep to your AWS account](https://github.com/starkeep-org/starkeep-core#deploy-starkeep-to-your-aws-account).
+
+```sh
+starkeep install photos --cloud
+```
+
+The command builds Photos, uploads it and creates its cloud resources, which takes a few minutes. After a failure, run the same command again. `--cloud` installs both the web app and the mobile app's registration. Use `--web` or `--mobile` to install only one of them.
+
+To open Photos on the web, click **Open Photos ↗** on the Photos card in the **Cloud** section of Starkeep Admin. Sign in with your Starkeep account. Photos shows the photos that synced from your computer.
+
+### 4. Install the Photos mobile app
+
+Photos Mobile is an Android app. An iOS version is in progress. Until the app is in the Play Store, the [Starkeep Discord](https://discord.gg/7fKjYaCxVy) has an APK download link. You can also [build the APK from source](#build-the-apk-from-source-optional).
+
+1. Download the APK to your phone and install it. You may need to turn on the phone's "Install unknown apps" setting.
+2. On your computer, run `starkeep status` and copy the address on the `CLOUD` line.
+3. Open **Starkeep Photos** on the phone and tap **Sign in to Starkeep Cloud**.
+4. Enter the cloud address and tap **Sign in**. The phone's browser opens your cloud's sign-in page.
+5. Sign in with your Starkeep account. The browser returns you to the app.
+
+The phone now syncs with your cloud. The app imports the most recent 14 days of photos and videos from your camera roll, and every new photo and video you take.
+
+### Build the APK from source (optional)
+
+#### 1. Prerequisites
+
+You need the following:
+
+- This repository's dependencies. Run `pnpm install` at the root of this repository.
+- JDK 17. Run `java -version` to check.
+- The Android SDK, with platform tools. Android Studio installs both. Set `ANDROID_HOME` to the SDK folder, such as `~/Library/Android/sdk` on macOS.
+- An Android phone with USB debugging turned on, connected over USB.
+- A Starkeep account with the **Data** role. The admin account you created during the cloud deploy has the role by default.
+
+#### 2. Generate the Android project
+
+Run the following command at the root of this repository:
+
+```sh
+pnpm --filter @starkeep/photos-mobile prebuild
+```
+
+Run the command again after any change to `app.json`, the app icons or the native dependencies. Add `--clean` to regenerate the project from scratch.
+
+#### 3. Build the app
+
+```sh
+cd photos-mobile/android
+./gradlew assembleRelease
+```
+
+The first build downloads Gradle and the Android dependencies. The build writes the app to `photos-mobile/android/app/build/outputs/apk/release/app-release.apk`.
+
+#### 4. Install the app on the phone
+
+1. Run `adb devices` and confirm that the phone appears as `device`. Accept the USB debugging prompt on the phone if one appears.
+2. From `photos-mobile/android`, install the app:
+
+   ```sh
+   adb install -r app/build/outputs/apk/release/app-release.apk
+   ```
+
+The `-r` flag updates an installed copy and keeps the app's data.
+
+#### About the signing key
+
+The build uses Expo's public debug key, and the Photos manifest declares the key's certificate by default. Anyone can build an app that the cloud accepts as Photos, so treat this build as a development build.
+
+### Update Photos
+
+`starkeep update photos` pulls this repository and applies the new code, in the cloud first and then on your computer. `starkeep update --all` updates Starkeep and every app together.
 
 ## Write your own app
 
-An app is any folder that holds a `starkeep.manifest.json`, sits inside a folder that admin-web scans, and depends on the published `@starkeep/*` packages. [`authoring-an-app.md`](https://github.com/starkeep-org/starkeep-core/blob/main/docs/authoring-an-app.md) in `starkeep-core` walks through the parts of an app. To start one, copy [`example-app`](https://github.com/starkeep-org/starkeep-core/tree/main/example-app) from `starkeep-core`, a small app that performs every app-facing data operation.
+An app is any folder that holds a `starkeep.manifest.json`, sits inside a folder that app discovery scans, and depends on the published `@starkeep/*` packages. [`authoring-an-app.md`](https://github.com/starkeep-org/starkeep-core/blob/main/docs/authoring-an-app.md) in `starkeep-core` walks through the parts of an app. To start one, copy [`example-app`](https://github.com/starkeep-org/starkeep-core/tree/main/example-app) from `starkeep-core`, a small app that performs every app-facing data operation.
 
-To make admin-web find your app, click **Discover apps** in admin-web's header and add the folder that contains your app's folder.
+To make Starkeep find your app, run `starkeep source add` with your app's folder, or with the folder that contains it. [Create your first Starkeep app](https://github.com/starkeep-org/starkeep-core#create-your-first-starkeep-app) in `starkeep-core`'s README has a prompt that asks an AI coding agent to write an app.
 
 ## Run the tests
 

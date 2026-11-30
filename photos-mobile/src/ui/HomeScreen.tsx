@@ -62,6 +62,9 @@ import { AlbumView } from "./AlbumView";
 import { AlbumPicker } from "./AlbumPicker";
 import { TitlePrompt } from "./TitlePrompt";
 import type { AlbumSummary } from "../photos/albums";
+import type { StarkeepId } from "@starkeep/protocol-primitives";
+import { useLinks } from "./use-links";
+import { LinkSheet, type LinkTarget } from "./LinkSheet";
 import { AppBar } from "./AppBar";
 import { SettingsScreen } from "./SettingsScreen";
 import { useIsLandscape, useSystemBarsHidden } from "./orientation";
@@ -126,18 +129,52 @@ export function HomeScreen({ onConnect }: Props) {
    * adding, or for an empty album from the Albums tab.
    */
   const [naming, setNaming] = useState<{ readonly recordIds: readonly string[] } | null>(null);
-  /** The albums whose link still opens. Filled once the phone can list links. */
-  const sharedAlbumIds = useMemo<ReadonlySet<string>>(() => new Set(), []);
+  const links = useLinks(node);
+  /** The albums whose link still opens. Empty while the cloud cannot answer. */
+  const sharedAlbumIds = links.sharedAlbumIds;
+  /** What the link screen links, while it is open. */
+  const [linkTarget, setLinkTarget] = useState<LinkTarget | null>(null);
+  /** The photos a link to several needs an album for, while its prompt is open. */
+  const [linkingSeveral, setLinkingSeveral] = useState<readonly string[] | null>(null);
 
   const addToAlbum = useCallback((recordIds: readonly string[]) => setPicking(recordIds), []);
-  const sharing = useShare(node, { onAddToAlbum: addToAlbum });
 
-  /** The viewer's "More options" menu, wherever the viewer opens. */
+  /**
+   * "Create link": one photo gets its own link; several get a new album
+   * first, and the album's link, as web Photos does (PHOTOS-MOB-121).
+   */
+  const ready = node.status === "ready" ? node : null;
+  const createLink = useCallback(
+    (recordIds: readonly string[]) => {
+      if (recordIds.length !== 1) {
+        setLinkingSeveral(recordIds);
+        return;
+      }
+      const recordId = recordIds[0]!;
+      void (async () => {
+        const record = library.items.find((item) => item.record.id === recordId)?.record ??
+          (await ready?.node.databaseAdapter.get(recordId as StarkeepId)) ?? null;
+        setLinkTarget({
+          kind: "photo",
+          photoId: recordId,
+          title: record?.originalFilename ?? "Photo",
+        });
+      })();
+    },
+    [library.items, ready],
+  );
+  const sharing = useShare(node, { onAddToAlbum: addToAlbum, onCreateLink: createLink });
+
+  /**
+   * The viewer's "More options" menu, wherever the viewer opens. It repeats
+   * the share sheet's buttons, because Android 13 and earlier show none.
+   */
   const menuFor = useCallback(
     (_item: unknown): readonly ViewerMenuAction[] => [
+      { label: "Create link", onPress: (target) => createLink([target.record.id]) },
       { label: "Add to album", onPress: (target) => addToAlbum([target.record.id]) },
     ],
-    [addToAlbum],
+    [addToAlbum, createLink],
   );
 
   const viewerHost: ViewerHost = useMemo(
@@ -194,13 +231,39 @@ export function HomeScreen({ onConnect }: Props) {
     },
     [albumStore, addAndTell, reloadAlbums],
   );
+  /**
+   * "Delete album", exactly as web Photos deletes one (decision D): a link the
+   * phone knows of stops first, and a failure to stop it keeps the album. A
+   * phone that cannot list its links deletes the album and leaves the link
+   * live, the gap PHOTOS-MOB-112 records for both.
+   */
   const deleteAlbum = useCallback(
     async (album: AlbumSummary) => {
       if (!albumStore) return;
+      const link = links.list?.links.find((l) => l.albumId === album.id);
+      if (link && links.client) {
+        const stopped = await links.client.stop(link.id);
+        if (!stopped.ok) throw new Error("The album's public link could not be stopped. Try again.");
+        await links.refresh();
+      }
       await albumStore.delete(album.id);
       await reloadAlbums();
     },
-    [albumStore, reloadAlbums],
+    [albumStore, reloadAlbums, links],
+  );
+  /** The new album for a link to several photos, then its link screen. */
+  const linkSeveral = useCallback(
+    async (title: string, recordIds: readonly string[]) => {
+      if (!albumStore || !ready) return;
+      const album = await albumStore.create(title);
+      await albumStore.add(album.id, recordIds);
+      await reloadAlbums();
+      // The members' labels ride Drive's channel; send them now, so visitors
+      // see the photos rather than an empty album.
+      void ready.node.sync({ trigger: "link" }).catch(() => undefined);
+      setLinkTarget({ kind: "album", albumId: album.id, title: album.title });
+    },
+    [albumStore, ready, reloadAlbums],
   );
   const closeAlbum = useCallback(() => setOpenAlbum(null), []);
   const albumsChanged = useCallback(() => void reloadAlbums(), [reloadAlbums]);
@@ -442,6 +505,8 @@ export function HomeScreen({ onConnect }: Props) {
           library={library}
           viewerHost={viewerHost}
           shared={sharedAlbumIds.has(openAlbum.id)}
+          hasLink={links.list?.links.some((l) => l.albumId === openAlbum.id) ?? false}
+          onShareLink={(album) => setLinkTarget({ kind: "album", albumId: album.id, title: album.title })}
           onDelete={deleteAlbum}
           onChanged={albumsChanged}
           onClose={closeAlbum}
@@ -455,6 +520,26 @@ export function HomeScreen({ onConnect }: Props) {
         onPick={pickAlbum}
         onNewAlbum={() => setNaming({ recordIds: picking ?? [] })}
         onClose={() => setPicking(null)}
+      />
+      <TitlePrompt
+        visible={linkingSeveral !== null}
+        heading={`Share ${linkingSeveral?.length ?? 0} photos`}
+        message="A public link shows an album. Name one for these photos, and the link screen opens next."
+        confirmLabel="Create album"
+        onCancel={() => setLinkingSeveral(null)}
+        onSubmit={(title) => {
+          const recordIds = linkingSeveral ?? [];
+          setLinkingSeveral(null);
+          void linkSeveral(title, recordIds);
+        }}
+      />
+      <LinkSheet
+        target={linkTarget}
+        links={links}
+        onClose={() => {
+          setLinkTarget(null);
+          void reloadAlbums();
+        }}
       />
       <TitlePrompt
         visible={naming !== null}

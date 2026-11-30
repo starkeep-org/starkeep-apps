@@ -55,6 +55,8 @@ export interface StarkeepShare {
   ): Promise<void>;
   /** Open the share sheet with `text` alone, such as a link's address. */
   shareText(text: string, title: string | null): Promise<void>;
+  /** Put `text` on the clipboard, under `label`. */
+  copyText(text: string, label: string): void;
   addListener(event: "onAction", listener: (event: ShareActionEvent) => void): ShareSubscription;
 }
 

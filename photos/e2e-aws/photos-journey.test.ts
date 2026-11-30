@@ -955,6 +955,10 @@ const photosApp: JourneyApp = {
   // the size-class key: setting it on the journey's record would make the app
   // read that original as its own rendition.
   labelKeys: { flag: "crop", valued: "faces" },
+  // The manifest asks to publish public links, so the route sweep makes and
+  // stops one through the cloud-served proxy: the routes Photos' link
+  // screens call, on the web and on the phone.
+  publicSharing: true,
   appTable: {
     name: "image_enriched",
     row: (recordId) => ({ record_id: recordId, caption: "tier-3 caption" }),

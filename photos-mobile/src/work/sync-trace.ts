@@ -45,7 +45,9 @@ export type SyncTrigger =
   | "button"
   | "background"
   // A caption just saved, shipped on Photos' own channel.
-  | "caption";
+  | "caption"
+  // An album just changed, its row shipped on Photos' own channel.
+  | "album";
 
 export interface SyncTraceRound {
   readonly syncId: string;

@@ -351,6 +351,63 @@ export const styles = StyleSheet.create({
   sheetCaptionActions: { flexDirection: "row", justifyContent: "flex-end", gap: 12 },
   sheetCaptionAction: { paddingVertical: 10, paddingHorizontal: 16, borderRadius: 8 },
 
+  /** A small centred dialog over a dimmed screen: a title prompt. */
+  dialogBackdrop: {
+    flex: 1,
+    backgroundColor: "rgba(0,0,0,0.6)",
+    justifyContent: "center",
+    paddingHorizontal: 24,
+  },
+  dialog: { backgroundColor: colors.surface, borderRadius: 16, padding: 20, gap: 14 },
+  dialogTitle: { color: colors.heading, fontSize: 18, fontWeight: "600" },
+  dialogActions: { flexDirection: "row", justifyContent: "flex-end", gap: 8 },
+  dialogAction: { paddingVertical: 10, paddingHorizontal: 14 },
+  dialogActionLabel: { color: colors.accent, fontSize: 15, fontWeight: "600" },
+
+  /** The bar under the grid: "Photos" and "Albums". */
+  bottomBar: {
+    flexDirection: "row",
+    backgroundColor: colors.background,
+    borderTopColor: colors.border,
+    borderTopWidth: 1,
+  },
+  bottomTab: { flex: 1, alignItems: "center", justifyContent: "center", paddingVertical: 8, gap: 2 },
+  bottomTabLabel: { color: colors.muted, fontSize: 12, fontWeight: "600" },
+  bottomTabLabelActive: { color: colors.heading },
+
+  /** The Albums tab's two-column grid of album cards. */
+  albumCard: { flex: 1, gap: 6 },
+  albumCover: {
+    aspectRatio: 1,
+    borderRadius: 12,
+    overflow: "hidden",
+    backgroundColor: colors.surface,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  albumTitle: { color: colors.text, fontSize: 15, fontWeight: "600" },
+  albumMeta: { color: colors.muted, fontSize: 13 },
+
+  /** One row of the album picker: a cover, a title and the album's size. */
+  pickerRow: { flexDirection: "row", alignItems: "center", gap: 14, paddingVertical: 8 },
+  pickerCover: {
+    width: 56,
+    height: 56,
+    borderRadius: 8,
+    overflow: "hidden",
+    backgroundColor: colors.background,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  pickerSearch: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    borderRadius: 24,
+    backgroundColor: colors.background,
+    paddingRight: 12,
+  },
+
   row: { flexDirection: "row", gap: 10, alignItems: "flex-start" },
   /** A row of mutually exclusive choices, such as the photo ceiling. */
   chips: { flexDirection: "row", flexWrap: "wrap", gap: 8 },

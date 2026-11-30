@@ -26,6 +26,7 @@ import {
   listLibrary,
   refreshLibraryItem,
   resolveForViewer,
+  resolveLibraryItems,
   type LibraryItem,
 } from "../library";
 import {
@@ -459,6 +460,12 @@ export interface LibraryState {
    * Rejects when the Starkeep delete fails.
    */
   deleteRecord: (record: DataRecord) => Promise<void>;
+  /**
+   * Records as the grid draws them, for a surface that lists records of its
+   * own, such as an album. Resolved for the grid's tiles. Empty before the
+   * node is ready.
+   */
+  resolveItems: (records: readonly DataRecord[]) => Promise<LibraryItem[]>;
   /**
    * Pull down a record whose bytes are not on this device.
    *
@@ -1055,6 +1062,14 @@ export function useLibrary(node: NodeState): LibraryState {
     [ready, reload],
   );
 
+  const resolveItems = useCallback(
+    async (records: readonly DataRecord[]): Promise<LibraryItem[]> => {
+      if (!ready || records.length === 0) return [];
+      return resolveLibraryItems(depsFor(ready), records, gridGeometry());
+    },
+    [ready, depsFor],
+  );
+
   const readInfo = useCallback(
     async (record: DataRecord): Promise<MetadataRow | null> => {
       if (!ready) return null;
@@ -1373,6 +1388,7 @@ export function useLibrary(node: NodeState): LibraryState {
     readInfo,
     captions: ready?.node.captions ?? null,
     deleteRecord,
+    resolveItems,
     fetchBlob,
     fetchRendition,
     deriveNow,

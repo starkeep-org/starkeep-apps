@@ -272,7 +272,7 @@ export interface LibraryQuery {
  * for every other app. Without it here, a record deleted on another node stayed
  * in the phone's grid, and only its poster went.
  */
-const ORIGINALS_ONLY = {
+export const ORIGINALS_ONLY = {
   filters: [
     { field: "standInRole", operator: "isNull" },
     { field: "deletedAt", operator: "isNull" },
@@ -280,7 +280,7 @@ const ORIGINALS_ONLY = {
   excludeLabel: { appId: "photos", key: "derived" },
 } satisfies Pick<Query, "filters" | "excludeLabel">;
 
-const LIBRARY_ORDER: SortField[] = [
+export const LIBRARY_ORDER: SortField[] = [
   { field: "capturedAt", direction: "desc" },
   { field: "createdAt", direction: "desc" },
 ];

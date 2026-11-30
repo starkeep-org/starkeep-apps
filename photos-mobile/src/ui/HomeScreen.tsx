@@ -40,19 +40,28 @@ import {
 // the screen can drop the decoded bitmaps when the app leaves the foreground.
 import { Image } from "expo-image";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { MaterialIcons } from "@expo/vector-icons";
 import {
   libraryRowKey,
   libraryRows,
   LibraryRow,
   useLibraryViewer,
   type LibraryGridRow,
+  type ViewerHost,
 } from "./LibraryGrid";
+import type { ViewerMenuAction } from "./LibraryViewer";
 import type { LibraryItem } from "../library";
 import { colors, GRID_GAP, libraryColumns, styles } from "./theme";
 import { onSessionRejected } from "../auth/session";
 import { useLibrary, useNode, useStorage } from "./use-library";
 import { useForegroundWork } from "./use-foreground-work";
 import { useShare } from "./use-share";
+import { useAlbums, type AlbumCard } from "./use-albums";
+import { AlbumsTab } from "./AlbumsTab";
+import { AlbumView } from "./AlbumView";
+import { AlbumPicker } from "./AlbumPicker";
+import { TitlePrompt } from "./TitlePrompt";
+import type { AlbumSummary } from "../photos/albums";
 import { AppBar } from "./AppBar";
 import { SettingsScreen } from "./SettingsScreen";
 import { useIsLandscape, useSystemBarsHidden } from "./orientation";
@@ -105,10 +114,34 @@ export function HomeScreen({ onConnect }: Props) {
    * tile being recycled while somebody is looking at the picture. See
    * `useLibraryViewer`.
    */
-  const sharing = useShare(node, {});
+  /** Which tab the bottom bar has chosen. */
+  const [tab, setTab] = useState<"photos" | "albums">("photos");
+  const albums = useAlbums(node, library);
+  /** The album open over the Albums tab, if any. */
+  const [openAlbum, setOpenAlbum] = useState<AlbumSummary | null>(null);
+  /** The records the album picker adds, while it is open. */
+  const [picking, setPicking] = useState<readonly string[] | null>(null);
+  /**
+   * The "New album" prompt, while it is open: for the records the picker was
+   * adding, or for an empty album from the Albums tab.
+   */
+  const [naming, setNaming] = useState<{ readonly recordIds: readonly string[] } | null>(null);
+  /** The albums whose link still opens. Filled once the phone can list links. */
+  const sharedAlbumIds = useMemo<ReadonlySet<string>>(() => new Set(), []);
 
-  const viewer = useLibraryViewer(
-    {
+  const addToAlbum = useCallback((recordIds: readonly string[]) => setPicking(recordIds), []);
+  const sharing = useShare(node, { onAddToAlbum: addToAlbum });
+
+  /** The viewer's "More options" menu, wherever the viewer opens. */
+  const menuFor = useCallback(
+    (_item: unknown): readonly ViewerMenuAction[] => [
+      { label: "Add to album", onPress: (target) => addToAlbum([target.record.id]) },
+    ],
+    [addToAlbum],
+  );
+
+  const viewerHost: ViewerHost = useMemo(
+    () => ({
       onFetch: library.fetchBlob,
       onFetchRendition: library.fetchRendition,
       onDeriveNow: library.deriveNow,
@@ -118,10 +151,59 @@ export function HomeScreen({ onConnect }: Props) {
       onDelete: library.deleteRecord,
       captions: library.captions,
       onLoadMore: loadMoreQuietly,
+      menuFor,
       ...(sharing.available ? { onShare: sharing.share } : {}),
-    },
-    library.items,
+    }),
+    [
+      library.fetchBlob,
+      library.fetchRendition,
+      library.deriveNow,
+      library.openForViewer,
+      library.openMotion,
+      library.readInfo,
+      library.deleteRecord,
+      library.captions,
+      loadMoreQuietly,
+      menuFor,
+      sharing.available,
+      sharing.share,
+    ],
   );
+  const viewer = useLibraryViewer(viewerHost, library.items);
+
+  const { store: albumStore, addAndTell, reload: reloadAlbums } = albums;
+  const pickAlbum = useCallback(
+    (card: AlbumCard) => {
+      const recordIds = picking ?? [];
+      setPicking(null);
+      void addAndTell(card.album.id, card.album.title, recordIds);
+    },
+    [picking, addAndTell],
+  );
+  const createAlbum = useCallback(
+    async (title: string, recordIds: readonly string[]) => {
+      if (!albumStore) return;
+      const album = await albumStore.create(title);
+      if (recordIds.length > 0) {
+        await addAndTell(album.id, album.title, recordIds);
+        return;
+      }
+      await reloadAlbums();
+      const created = await albumStore.get(album.id);
+      if (created) setOpenAlbum(created);
+    },
+    [albumStore, addAndTell, reloadAlbums],
+  );
+  const deleteAlbum = useCallback(
+    async (album: AlbumSummary) => {
+      if (!albumStore) return;
+      await albumStore.delete(album.id);
+      await reloadAlbums();
+    },
+    [albumStore, reloadAlbums],
+  );
+  const closeAlbum = useCallback(() => setOpenAlbum(null), []);
+  const albumsChanged = useCallback(() => void reloadAlbums(), [reloadAlbums]);
 
   // Laid out against the window's current width, so a rotation re-flows the rows
   // rather than leaving them measured for the old one. Landscape keeps the rows
@@ -269,14 +351,23 @@ export function HomeScreen({ onConnect }: Props) {
           Paging the library and virtualizing it are one change rather than
           two — a paginated grid that never releases a tile is worse than the
           ceiling it replaces. */}
-      {signInFirst ?? (
+      {signInFirst ?? (tab === "albums" ? (
+        <AlbumsTab
+          cards={albums.cards}
+          loaded={albums.loaded}
+          sharedAlbumIds={sharedAlbumIds}
+          bottomInset={0}
+          onOpen={(card) => setOpenAlbum(card.album)}
+          onNewAlbum={() => setNaming({ recordIds: [] })}
+        />
+      ) : (
         <FlatList
           data={rows}
           keyExtractor={libraryRowKey}
           renderItem={renderRow}
           contentContainerStyle={{
             paddingTop: landscape ? insets.top : 0,
-            paddingBottom: insets.bottom + GRID_GAP,
+            paddingBottom: (landscape ? insets.bottom : 0) + GRID_GAP,
             paddingLeft: landscape ? insets.left : 0,
             paddingRight: landscape ? insets.right : 0,
           }}
@@ -318,8 +409,65 @@ export function HomeScreen({ onConnect }: Props) {
             />
           }
         />
+      ))}
+      {landscape || signInFirst ? null : (
+        <View style={[styles.bottomBar, { paddingBottom: insets.bottom }]}>
+          {(
+            [
+              { id: "photos", label: "Photos", icon: "photo" },
+              { id: "albums", label: "Albums", icon: "photo-album" },
+            ] as const
+          ).map((entry) => (
+            <Pressable
+              key={entry.id}
+              accessibilityRole="tab"
+              accessibilityState={{ selected: tab === entry.id }}
+              accessibilityLabel={entry.label}
+              onPress={() => setTab(entry.id)}
+              style={styles.bottomTab}
+            >
+              <MaterialIcons name={entry.icon} size={24} color={tab === entry.id ? colors.heading : colors.muted} />
+              <Text style={[styles.bottomTabLabel, tab === entry.id ? styles.bottomTabLabelActive : null]}>
+                {entry.label}
+              </Text>
+            </Pressable>
+          ))}
+        </View>
       )}
+      {openAlbum && albumStore ? (
+        <AlbumView
+          key={openAlbum.id}
+          album={openAlbum}
+          store={albumStore}
+          library={library}
+          viewerHost={viewerHost}
+          shared={sharedAlbumIds.has(openAlbum.id)}
+          onDelete={deleteAlbum}
+          onChanged={albumsChanged}
+          onClose={closeAlbum}
+        />
+      ) : null}
       {viewer.element}
+      <AlbumPicker
+        visible={picking !== null && naming === null}
+        cards={albums.cards}
+        sharedAlbumIds={sharedAlbumIds}
+        onPick={pickAlbum}
+        onNewAlbum={() => setNaming({ recordIds: picking ?? [] })}
+        onClose={() => setPicking(null)}
+      />
+      <TitlePrompt
+        visible={naming !== null}
+        heading="New album"
+        confirmLabel="Create"
+        onCancel={() => setNaming(null)}
+        onSubmit={(title) => {
+          const recordIds = naming?.recordIds ?? [];
+          setNaming(null);
+          setPicking(null);
+          void createAlbum(title, recordIds);
+        }}
+      />
       {settingsOpen ? (
         <SettingsScreen
           node={node}

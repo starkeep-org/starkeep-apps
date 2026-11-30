@@ -1,0 +1,46 @@
+# PHOTOS-MOB-093, PHOTOS-MOB-096, PHOTOS-MOB-104, PHOTOS-MOB-100.
+# "Share" opens Android's share sheet with the strip of nearby photos and
+# Photos' two buttons. Ticking a neighbor and pressing "Add to album" opens
+# the album picker for both photos, and "New album" files them there.
+# Needs Android 15 or later for the strip.
+appId: app.starkeep.photos
+---
+- runFlow: subflows/import.yaml
+- runFlow: subflows/open-photo.yaml
+- tapOn: "Share"
+- extendedWaitUntil:
+    visible: "Sharing image"
+    timeout: 10000
+- assertVisible: "Create link"
+- assertVisible: "Add to album"
+# The strip: the open photo first and ticked, its neighbors after it.
+- assertVisible: "Item 1, Selectable image"
+- assertVisible: "Item 2, Selectable image"
+- tapOn: "Item 2, Selectable image"
+# The first tap on a card at the edge can scroll it into view instead.
+- runFlow:
+    when:
+      notVisible: "Sharing 2 images"
+    commands:
+      - tapOn: "Item 2, Selectable image"
+- assertVisible: "Sharing 2 images"
+- tapOn: "Add to album"
+- extendedWaitUntil:
+    visible: "Search all albums"
+    timeout: 10000
+- assertVisible: "New album"
+- tapOn: "New album"
+- inputText: "Party"
+- tapOn: "Create"
+- extendedWaitUntil:
+    notVisible: "Search all albums"
+    timeout: 10000
+- tapOn: "Back"
+- tapOn: "Albums"
+- extendedWaitUntil:
+    visible: "Party"
+    timeout: 10000
+- assertVisible: "2 items"
+# PHOTOS-MOB-100: the bottom bar returns to the library.
+- runFlow: subflows/photos-tab.yaml
+- assertNotVisible: "Party"

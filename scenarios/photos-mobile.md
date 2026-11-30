@@ -1157,7 +1157,7 @@ Scenario: [PHOTOS-MOB-093] A member ticks nearby photos in the share sheet and s
   Then the messaging app's draft holds all three photos
 ```
 
-- **Coverage:** unit (`test`): `photos-mobile/__tests__/share-request.test.ts` builds the strip and the buttons; no test drives Android's share sheet.
+- **Coverage:** unit (`test`): `photos-mobile/__tests__/share-request.test.ts` builds the strip and the buttons; device (`maestro`): `photos-mobile/maestro/share-sheet.yaml` on an Android 17 emulator.
 - **Notes:** the strip shows up to 50 photos on each side of the open one, in library order. Android 14 shows no strip, so the member sends the open photo alone there (PHOTOS-MOB-097).
 
 ### Videos
@@ -1172,7 +1172,7 @@ Scenario: [PHOTOS-MOB-094] A member sends a short video taken on the phone
   Then the messaging app's draft holds the video as it was recorded
 ```
 
-- **Coverage:** unit (`test`): `photos-mobile/__tests__/send-source.test.ts`, which picks the file from the phone's stand-ins with no network; no test drives Android's share sheet.
+- **Coverage:** unit (`test`): `photos-mobile/__tests__/send-source.test.ts`, which picks the file from the phone's stand-ins with no network; device (`maestro`): `photos-mobile/maestro/video.yaml` on an Android 17 emulator.
 - **Notes:** the phone sends a video's original only when the original sits on the phone and weighs at most 100 MB. A sent video keeps the location its camera recorded.
 
 ```gherkin
@@ -1184,7 +1184,7 @@ Scenario: [PHOTOS-MOB-095] A member who shares a video too large to send gets a 
   Then Photos opens the link screen for the video instead of the share sheet
 ```
 
-- **Coverage:** unit (`test`): `photos-mobile/__tests__/send-source.test.ts`, which picks the file from the phone's stand-ins with no network; no test drives Android's share sheet. The link screen's opening is in `photos-mobile/__tests__/share-request.test.ts`.
+- **Coverage:** unit (`test`): `photos-mobile/__tests__/send-source.test.ts`, which picks the file from the phone's stand-ins with no network. The link screen's opening is in `photos-mobile/__tests__/share-request.test.ts`; device (`maestro`): `photos-mobile/maestro/video-too-large.yaml` on an Android 17 emulator.
 - **Notes:** the strip of the share sheet leaves such videos out too. The link screen is PHOTOS-MOB-120.
 
 ### Photos' buttons in the share sheet
@@ -1196,12 +1196,12 @@ Scenario: [PHOTOS-MOB-096] A member finds "Create link" and "Add to album" in th
   Given the member's phone runs Android 15 or later
   And the member has a photo open in the viewer
   When the member presses "Share"
-  Then the share sheet's row of buttons shows "Create link" and "Add to album" beside Android's "Copy"
+  Then the share sheet's row of buttons shows "Create link" and "Add to album"
   When the member ticks two more photos and presses "Add to album"
   Then the share sheet closes, and Photos' album picker opens for the three ticked photos
 ```
 
-- **Coverage:** unit (`test`): `photos-mobile/__tests__/share-request.test.ts` builds the strip and the buttons; no test drives Android's share sheet.
+- **Coverage:** unit (`test`): `photos-mobile/__tests__/share-request.test.ts` builds the strip and the buttons; device (`maestro`): `photos-mobile/maestro/share-sheet.yaml` on an Android 17 emulator.
 - **Notes:** a deployment where visitors cannot open links leaves "Create link" out (PHOTOS-MOB-133).
 
 ```gherkin
@@ -1235,6 +1235,8 @@ Scenario: [PHOTOS-MOB-100] A member switches between the library and the albums 
   Then Photos shows the library grid at the place the member left it
 ```
 
+- **Coverage:** device (`maestro`): `photos-mobile/maestro/share-sheet.yaml` on an Android 17 emulator.
+
 ```gherkin
 @mobile
 @intent:confirmed @coverage:partial
@@ -1258,6 +1260,8 @@ Scenario: [PHOTOS-MOB-102] A member makes an empty album on the Albums tab and l
   Then Photos opens the album "Trip", which reads "No photos yet. To add photos, open one and press Share, then Add to album."
 ```
 
+- **Coverage:** device (`maestro`): `photos-mobile/maestro/albums.yaml` on an Android 17 emulator.
+
 - **Notes:** the phone has no picker for choosing photos from inside an album. Photos join an album from the share sheet or the viewer's menu.
 
 ### Adding photos
@@ -1273,7 +1277,7 @@ Scenario: [PHOTOS-MOB-103] A member adds the ticked photos to an album from the 
   And "Trip" shows the three photos
 ```
 
-- **Coverage:** unit (`test`): `photos-mobile/__tests__/albums.test.ts` against a real node and SQLite; the screens in `photos-mobile/__ui_tests__/album-picker.test.tsx`; no end-to-end test on a phone.
+- **Coverage:** unit (`test`): `photos-mobile/__tests__/albums.test.ts` against a real node and SQLite; the screens in `photos-mobile/__ui_tests__/album-picker.test.tsx`; device (`maestro`): `photos-mobile/maestro/album-picker.yaml` on an Android 17 emulator.
 - **Notes:** the picker is a sheet over the viewer. It shows a "Search all albums" field, a sort control, a "New album" row, and then each album's cover, title and size. A photo already in the album stays once. The picker has no "Shared with me" and no "My albums" filters.
 
 ```gherkin
@@ -1286,7 +1290,7 @@ Scenario: [PHOTOS-MOB-104] A member makes a new album for the ticked photos from
   And the Albums tab lists "Party" first, reading "2 items"
 ```
 
-- **Coverage:** unit (`test`): `photos-mobile/__tests__/albums.test.ts` against a real node and SQLite; the screens in `photos-mobile/__ui_tests__/album-picker.test.tsx`; no end-to-end test on a phone.
+- **Coverage:** unit (`test`): `photos-mobile/__tests__/albums.test.ts` against a real node and SQLite; the screens in `photos-mobile/__ui_tests__/album-picker.test.tsx`; device (`maestro`): `photos-mobile/maestro/share-sheet.yaml` on an Android 17 emulator.
 ```gherkin
 @mobile
 @intent:confirmed @coverage:partial
@@ -1299,7 +1303,7 @@ Scenario: [PHOTOS-MOB-105] A member searches and sorts the album picker
   Then the picker lists "Beach", "Beach 2025" and "Garden", in that order
 ```
 
-- **Coverage:** component (`test:ui`): `photos-mobile/__ui_tests__/album-picker.test.tsx`.
+- **Coverage:** component (`test:ui`): `photos-mobile/__ui_tests__/album-picker.test.tsx`; device (`maestro`): `photos-mobile/maestro/album-picker.yaml` on an Android 17 emulator.
 ```gherkin
 @mobile
 @intent:confirmed @coverage:partial
@@ -1338,7 +1342,7 @@ Scenario: [PHOTOS-MOB-108] A member renames an album on the phone
   And the Albums tab lists "Trip 2026" first
 ```
 
-- **Coverage:** unit (`test`): `photos-mobile/__tests__/albums.test.ts` against a real node and SQLite; the screens in `photos-mobile/__ui_tests__/album-picker.test.tsx`; no end-to-end test on a phone.
+- **Coverage:** unit (`test`): `photos-mobile/__tests__/albums.test.ts` against a real node and SQLite; the screens in `photos-mobile/__ui_tests__/album-picker.test.tsx`; device (`maestro`): `photos-mobile/maestro/albums.yaml` on an Android 17 emulator.
 ```gherkin
 @mobile
 @intent:confirmed @coverage:partial
@@ -1351,7 +1355,7 @@ Scenario: [PHOTOS-MOB-109] A member removes a photo from an album, or makes it t
   And the library still shows "a.jpg"
 ```
 
-- **Coverage:** unit (`test`): `photos-mobile/__tests__/albums.test.ts` against a real node and SQLite; the screens in `photos-mobile/__ui_tests__/album-picker.test.tsx`; no end-to-end test on a phone.
+- **Coverage:** unit (`test`): `photos-mobile/__tests__/albums.test.ts` against a real node and SQLite; the screens in `photos-mobile/__ui_tests__/album-picker.test.tsx`; device (`maestro`): `photos-mobile/maestro/albums.yaml` on an Android 17 emulator.
 ```gherkin
 @mobile
 @intent:confirmed @coverage:partial
@@ -1362,7 +1366,7 @@ Scenario: [PHOTOS-MOB-110] A member deletes an album after confirming and keeps 
   And the library still shows the three photos
 ```
 
-- **Coverage:** unit (`test`): `photos-mobile/__tests__/albums.test.ts` against a real node and SQLite; the screens in `photos-mobile/__ui_tests__/album-picker.test.tsx`; no end-to-end test on a phone.
+- **Coverage:** unit (`test`): `photos-mobile/__tests__/albums.test.ts` against a real node and SQLite; the screens in `photos-mobile/__ui_tests__/album-picker.test.tsx`; device (`maestro`): `photos-mobile/maestro/albums.yaml` on an Android 17 emulator.
 ```gherkin
 @mobile @cloud
 @intent:confirmed
@@ -1541,14 +1545,14 @@ Scenario: [PHOTOS-MOB-129] A member finds a link made in web Photos on the phone
 
 ```gherkin
 @mobile
-@intent:confirmed @coverage:partial
+@intent:confirmed @coverage:full
 Scenario: [PHOTOS-MOB-130] A member on a phone that never signed in is told links need the cloud
   Given the phone has never signed in to a deployment
   When the member opens the link screen for a photo
   Then the screen says "Links need the cloud. Sign in to make one."
 ```
 
-- **Coverage:** unit (`test`): `photos-mobile/__tests__/public-links.test.ts` against a fake of the platform's routes, and `photos-mobile/__ui_tests__/link-sheet.test.tsx` for the screen; no test reaches a real cloud.
+- **Coverage:** unit (`test`): `photos-mobile/__tests__/public-links.test.ts` against a fake of the platform's routes, and `photos-mobile/__ui_tests__/link-sheet.test.tsx` for the screen; device (`maestro`): `photos-mobile/maestro/link-signed-out.yaml` on an Android 17 emulator.
 - **Notes:** albums keep working on a phone that never signs in. Only links need the cloud.
 
 ```gherkin

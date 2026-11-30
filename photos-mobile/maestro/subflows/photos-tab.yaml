@@ -1,0 +1,7 @@
+# Presses "Photos" in the bottom bar. The app bar's title also reads
+# "Photos", and sits above the tab.
+appId: app.starkeep.photos
+---
+- tapOn:
+    text: "Photos"
+    index: 1

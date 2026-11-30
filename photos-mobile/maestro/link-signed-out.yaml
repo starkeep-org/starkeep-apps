@@ -1,0 +1,21 @@
+# PHOTOS-MOB-130: a phone that never signed in reaches the link screen from
+# the viewer's menu and from the share sheet, and is told links need the cloud.
+appId: app.starkeep.photos
+---
+- runFlow: subflows/import.yaml
+- runFlow: subflows/open-photo.yaml
+- tapOn: "More options"
+- tapOn: "Create link"
+- extendedWaitUntil:
+    visible: "Links need the cloud. Sign in to make one."
+    timeout: 10000
+- assertNotVisible: "Try again"
+- back
+- tapOn: "Share"
+- extendedWaitUntil:
+    visible: "Create link"
+    timeout: 10000
+- tapOn: "Create link"
+- extendedWaitUntil:
+    visible: "Links need the cloud. Sign in to make one."
+    timeout: 10000

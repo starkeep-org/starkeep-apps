@@ -83,6 +83,17 @@ describe("buildShareRequest", () => {
     });
   });
 
+  it("names no preview for a video that has no poster yet, rather than the video itself", () => {
+    // The viewer paints a poster-less video from its own file. Labelled a
+    // JPEG, that file left the strip's card blank on the emulator.
+    const v = record("video/mp4", "clip.mp4");
+    const own = "content://media/external/video/media/28?requireOriginal=1";
+    const sources = new Map<string, SendSource>([[v.id, { uri: own, mimeType: "video/mp4" }]]);
+    const request = buildShareRequest([{ record: v, paintedUri: own, ownUri: own }], 0, sources, []);
+    if (request.kind !== "sheet") throw new Error(request.kind);
+    expect(request.items[0]).toMatchObject({ previewUri: null, previewMimeType: null });
+  });
+
   it("sends a video with nothing to send to its link screen", () => {
     const v = record("video/mp4");
     expect(buildShareRequest([candidate(v)], 0, new Map(), [])).toEqual({ kind: "link", recordId: v.id });

@@ -4,10 +4,12 @@
          without a grant: the strip's items join the share after the sheet
          opens, so no intent carries a grant for them. Every path needs a
          session's random token, so an app that never received a URI from a
-         share cannot name one. See ShareProvider. -->
+         share cannot name one. The second authority serves the strip's
+         cursor, which the share sheet ignores when it shares an authority
+         with the items. See ShareProvider. -->
     <provider
       android:name="app.starkeep.share.ShareProvider"
-      android:authorities="${applicationId}.starkeepshare"
+      android:authorities="${applicationId}.starkeepshare;${applicationId}.starkeepshare.strip"
       android:exported="true" />
   </application>
 </manifest>

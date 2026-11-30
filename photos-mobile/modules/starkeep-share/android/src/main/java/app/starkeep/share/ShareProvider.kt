@@ -94,7 +94,8 @@ class ShareProvider : ContentProvider() {
   override fun getStreamTypes(uri: Uri, mimeTypeFilter: String): Array<String>? {
     val path = SharePath.parse(uri.pathSegments) as? SharePath.Item ?: return null
     val item = sessions.item(path.token, path.index) ?: return null
-    val types = listOfNotNull(item.mimeType, item.previewUri?.let { item.previewMimeType })
+    val still = item.previewUri?.let { item.previewMimeType } ?: if (hasMediaThumbnail(item)) THUMBNAIL_TYPE else null
+    val types = listOfNotNull(item.mimeType, still)
     return types.filter { ClipDescription.compareMimeTypes(it, mimeTypeFilter) }.toTypedArray().ifEmpty { null }
   }
 
@@ -106,32 +107,45 @@ class ShareProvider : ContentProvider() {
   }
 
   /**
-   * The item's file, or its preview still when the caller asks for an image
-   * and the item is a video. The share sheet asks for any image type to draw the
-   * strip's thumbnails.
+   * The item's file, or a still for it when the caller asks for an image and
+   * the item is a video. The share sheet asks for any image type to draw the
+   * strip's thumbnails. A video with no poster yet borrows the media store's
+   * thumbnail of its original, which the media store draws at the size in
+   * `opts`.
    */
   override fun openTypedAssetFile(uri: Uri, mimeTypeFilter: String, opts: Bundle?): AssetFileDescriptor {
     val path = SharePath.parse(uri.pathSegments) as? SharePath.Item ?: throw FileNotFoundException(uri.toString())
     val item = sessions.item(path.token, path.index) ?: throw FileNotFoundException(uri.toString())
-    val source =
-      when {
-        ClipDescription.compareMimeTypes(item.mimeType, mimeTypeFilter) -> item.sourceUri
-        item.previewUri != null &&
-          item.previewMimeType != null &&
-          ClipDescription.compareMimeTypes(item.previewMimeType, mimeTypeFilter) -> item.previewUri
-        else -> throw FileNotFoundException("No $mimeTypeFilter for $uri")
-      }
-    return AssetFileDescriptor(openSource(source), 0, AssetFileDescriptor.UNKNOWN_LENGTH)
+    if (ClipDescription.compareMimeTypes(item.mimeType, mimeTypeFilter)) {
+      return AssetFileDescriptor(openSource(item.sourceUri), 0, AssetFileDescriptor.UNKNOWN_LENGTH)
+    }
+    if (item.previewUri != null &&
+      item.previewMimeType != null &&
+      ClipDescription.compareMimeTypes(item.previewMimeType, mimeTypeFilter)
+    ) {
+      return AssetFileDescriptor(openSource(item.previewUri), 0, AssetFileDescriptor.UNKNOWN_LENGTH)
+    }
+    if (hasMediaThumbnail(item) && ClipDescription.compareMimeTypes(THUMBNAIL_TYPE, mimeTypeFilter)) {
+      // A thumbnail carries no location, so it needs no `requireOriginal`.
+      val thumbnailOf = Uri.parse(item.sourceUri).buildUpon().clearQuery().build()
+      return context!!.contentResolver.openTypedAssetFileDescriptor(thumbnailOf, mimeTypeFilter, opts)
+        ?: throw FileNotFoundException("No $mimeTypeFilter for $uri")
+    }
+    throw FileNotFoundException("No $mimeTypeFilter for $uri")
   }
 
   /**
-   * The share sheet reports a changed selection. The session is named by the
-   * token the module put on the share intent, which every updated intent
-   * carries; the ticked items are the intent's streams.
+   * The share sheet reports a changed selection. The share sheet passes its
+   * own chooser intent under `EXTRA_INTENT`, and the updated share intent
+   * nested inside that one under `EXTRA_INTENT` again
+   * (`SelectionChangeCallback` in AOSP's IntentResolver). The session is
+   * named by the token the module put on the share intent, which every
+   * updated share intent carries; the ticked items are its streams.
    */
   override fun call(method: String, arg: String?, extras: Bundle?): Bundle? {
     if (method != SELECTION_CHANGED || extras == null) return null
-    val updated = parcelableIntent(extras) ?: return null
+    val chooser = parcelableIntent(extras) ?: return null
+    val updated = chooser.extras?.let { parcelableIntent(it) } ?: chooser
     val token = updated.getStringExtra(StarkeepShareModule.EXTRA_SESSION) ?: return null
     if (!ShareSessions.isToken(token)) return null
     val indexes =
@@ -153,6 +167,10 @@ class ShareProvider : ContentProvider() {
     throw UnsupportedOperationException()
 
   private fun authority(): String = authorityFor(context!!.packageName)
+
+  /** A video in the media store, which draws a thumbnail of any video it holds. */
+  private fun hasMediaThumbnail(item: ShareSessions.Item): Boolean =
+    item.previewUri == null && item.mimeType.startsWith("video/") && Uri.parse(item.sourceUri).scheme == "content"
 
   private fun itemUri(token: String, index: Int): Uri = itemUri(context!!.packageName, token, index)
 
@@ -202,17 +220,29 @@ class ShareProvider : ContentProvider() {
     /** `AdditionalContentContract.MethodNames.ON_SELECTION_CHANGED`. */
     const val SELECTION_CHANGED = "onSelectionChanged"
 
+    /** What the media store's thumbnails are. */
+    private const val THUMBNAIL_TYPE = "image/jpeg"
+
     private val OPENABLE_COLUMNS = arrayOf(OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE)
 
+    /** The authority of every item URI: the files a share sends. */
     fun authorityFor(packageName: String) = "$packageName.starkeepshare"
 
-    fun itemsUri(packageName: String, token: String): Uri = build(packageName, SharePath.itemsSegments(token))
+    /**
+     * The authority of the strip's cursor. The share sheet shows no strip when
+     * this authority matches any shared item's, so the same provider answers
+     * under a second name (`PreviewDataProvider` in AOSP's IntentResolver).
+     */
+    fun stripAuthorityFor(packageName: String) = "$packageName.starkeepshare.strip"
+
+    fun itemsUri(packageName: String, token: String): Uri =
+      build(stripAuthorityFor(packageName), SharePath.itemsSegments(token))
 
     fun itemUri(packageName: String, token: String, index: Int): Uri =
-      build(packageName, SharePath.itemSegments(token, index))
+      build(authorityFor(packageName), SharePath.itemSegments(token, index))
 
-    private fun build(packageName: String, segments: List<String>): Uri {
-      val builder = Uri.Builder().scheme("content").authority(authorityFor(packageName))
+    private fun build(authority: String, segments: List<String>): Uri {
+      val builder = Uri.Builder().scheme("content").authority(authority)
       segments.forEach { builder.appendPath(it) }
       return builder.build()
     }

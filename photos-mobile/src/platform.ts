@@ -80,6 +80,7 @@ import {
 import type { ThumbHashEncoder } from "./media/thumb-hash";
 import StarkeepAvif from "../modules/starkeep-avif";
 import StarkeepMediaHash from "../modules/starkeep-media-hash";
+import StarkeepShare from "../modules/starkeep-share";
 import {
   deriveForRecord,
   deriveRenditions,
@@ -88,6 +89,7 @@ import {
   type ImageEncoder,
 } from "./photos/derive-ladder";
 import { createMobileNode, type MobileNode } from "./node";
+import { loadSendSources, type SendSource } from "./photos/send-source";
 import { backgroundDerivePlan, type BackgroundDerivePass } from "./photos/background-derive";
 import {
   openMotionPhoto,
@@ -1175,4 +1177,24 @@ export async function trashCameraRollFiles(uris: readonly string[]): Promise<boo
  */
 export function sweepMotionScratchFiles(): void {
   sweepMotionScratch({ fs: expoFileSystem, cachePath });
+}
+
+/**
+ * Android's share sheet, or null on a development client built before the
+ * share module existed. See `modules/starkeep-share`.
+ */
+export const shareSheet = StarkeepShare;
+
+/** Each record's file to send, from what this phone holds. See `photos/send-source.ts`. */
+export function loadSendSourcesFor(
+  node: MobileNode,
+  records: readonly DataRecord[],
+): Promise<Map<string, SendSource>> {
+  return loadSendSources(
+    {
+      database: node.databaseAdapter,
+      localFileUriFor: (key) => node.objectStorage.localFileUriFor?.(key) ?? null,
+    },
+    records,
+  );
 }

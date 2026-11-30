@@ -8,6 +8,7 @@
     "test": "vitest run && jest",
     "test:ui": "jest",
     "test:android": "cd android && ./gradlew :starkeep-media-trigger:testDebugUnitTest :starkeep-media-hash:testDebugUnitTest :starkeep-share:testDebugUnitTest",
+    "test:device": "maestro test maestro",
     "start": "expo start",
     "android": "expo run:android",
     "prebuild": "expo prebuild --platform android"

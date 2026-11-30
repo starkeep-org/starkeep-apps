@@ -1,0 +1,81 @@
+# PHOTOS-MOB-102, PHOTOS-MOB-103, PHOTOS-MOB-108, PHOTOS-MOB-109, PHOTOS-MOB-110.
+# Albums on a phone that never signed in: make one empty, fill it from the
+# viewer's menu, rename it, change its cover, remove a photo, and delete it.
+appId: app.starkeep.photos
+---
+- runFlow: subflows/import.yaml
+# PHOTOS-MOB-102: an empty album says how to fill it.
+- tapOn: "Albums"
+- tapOn: "New album"
+- inputText: "Trip"
+- tapOn: "Create"
+- extendedWaitUntil:
+    visible: "No photos yet. To add photos, open one and press Share, then Add to album."
+    timeout: 10000
+- assertVisible: "0 items"
+- tapOn: "Back"
+- runFlow: subflows/photos-tab.yaml
+# PHOTOS-MOB-103: two photos join "Trip" from the viewer's menu.
+- runFlow: subflows/open-photo.yaml
+- tapOn: "More options"
+- tapOn: "Add to album"
+- tapOn: "Trip"
+- extendedWaitUntil:
+    notVisible: "Search all albums"
+    timeout: 10000
+- swipe:
+    direction: LEFT
+- waitForAnimationToEnd:
+    timeout: 3000
+- tapOn: "More options"
+- tapOn: "Add to album"
+- tapOn: "Trip"
+- extendedWaitUntil:
+    notVisible: "Search all albums"
+    timeout: 10000
+- tapOn: "Back"
+- tapOn: "Albums"
+- extendedWaitUntil:
+    visible: "2 items"
+    timeout: 10000
+# PHOTOS-MOB-108: rename.
+- tapOn: "Trip"
+- tapOn: "Album options"
+- tapOn: "Rename"
+- eraseText: 20
+- inputText: "Trip 2026"
+- tapOn: "Save"
+- assertVisible: "Trip 2026"
+# PHOTOS-MOB-109: set a cover, then remove a photo from the album.
+- tapOn:
+    point: "25%,25%"
+- extendedWaitUntil:
+    visible: "More options"
+    timeout: 10000
+- tapOn: "More options"
+- tapOn: "Set as cover"
+- tapOn: "More options"
+- tapOn: "Remove from album"
+- waitForAnimationToEnd:
+    timeout: 3000
+# The viewer may stay open on the removed photo, or close with it.
+- runFlow:
+    when:
+      visible: "More options"
+    commands:
+      - tapOn: "Back"
+- extendedWaitUntil:
+    visible: "1 item"
+    timeout: 10000
+- assertVisible: "Album options"
+# PHOTOS-MOB-110: delete after confirming; the photos stay in the library.
+- tapOn: "Album options"
+- tapOn: "Delete album"
+- assertVisible: 'Delete the album "Trip 2026"? The photos stay in your library.'
+- tapOn: "Delete"
+- extendedWaitUntil:
+    visible: "New album"
+    timeout: 10000
+- assertNotVisible: "Trip 2026"
+- runFlow: subflows/photos-tab.yaml
+- runFlow: subflows/open-photo.yaml

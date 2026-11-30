@@ -1,0 +1,16 @@
+# PHOTOS-MOB-095: a video too large to send opens the link screen instead of
+# the share sheet. On a phone that never signed in, the link screen says links
+# need the cloud (PHOTOS-MOB-130). Needs VID_9001.mp4 from push-media.sh,
+# which sorts first in the grid.
+appId: app.starkeep.photos
+---
+- runFlow: subflows/import.yaml
+- runFlow:
+    file: subflows/open-photo.yaml
+    env:
+      TILE_X: "25%"
+- tapOn: "Share"
+- extendedWaitUntil:
+    visible: "Links need the cloud. Sign in to make one."
+    timeout: 10000
+- assertNotVisible: "Sharing video"

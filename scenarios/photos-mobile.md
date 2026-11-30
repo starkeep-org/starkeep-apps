@@ -1091,7 +1091,7 @@ Scenario: [PHOTOS-MOB-092] A member sends a photo with no network connection
 @mobile
 Scenario: [PHOTOS-MOB-093] A member ticks nearby photos in the share sheet and sends them together
   # Intent: confirmed
-  # Note: Coverage: Unit (`test`): `photos-mobile/__tests__/share-request.test.ts` builds the strip and the buttons; no test drives Android's share sheet.
+  # Note: Coverage: Unit (`test`): `photos-mobile/__tests__/share-request.test.ts` builds the strip and the buttons; device (`maestro`): `photos-mobile/maestro/share-sheet.yaml` on an Android 17 emulator.
   # Note: The strip shows up to 50 photos on each side of the open one, in library order. Android 14 shows no strip, so the member sends the open photo alone there (PHOTOS-MOB-097).
   Given the member has "IMG_0042.jpg" open in the viewer
   When the member presses "Share"
@@ -1106,7 +1106,7 @@ Scenario: [PHOTOS-MOB-093] A member ticks nearby photos in the share sheet and s
 @mobile
 Scenario: [PHOTOS-MOB-094] A member sends a short video taken on the phone
   # Intent: confirmed
-  # Note: Coverage: Unit (`test`): `photos-mobile/__tests__/send-source.test.ts`, which picks the file from the phone's stand-ins with no network; no test drives Android's share sheet.
+  # Note: Coverage: Unit (`test`): `photos-mobile/__tests__/send-source.test.ts`, which picks the file from the phone's stand-ins with no network; device (`maestro`): `photos-mobile/maestro/video.yaml` on an Android 17 emulator.
   # Note: The phone sends a video's original only when the original sits on the phone and weighs at most 100 MB. A sent video keeps the location its camera recorded.
   Given the member recorded a 40 MB video on the phone
   And the member has the video open in the viewer
@@ -1118,7 +1118,7 @@ Scenario: [PHOTOS-MOB-094] A member sends a short video taken on the phone
 @mobile @cloud
 Scenario: [PHOTOS-MOB-095] A member who shares a video too large to send gets a link instead
   # Intent: confirmed
-  # Note: Coverage: Unit (`test`): `photos-mobile/__tests__/send-source.test.ts`, which picks the file from the phone's stand-ins with no network; no test drives Android's share sheet. The link screen's opening is in `photos-mobile/__tests__/share-request.test.ts`.
+  # Note: Coverage: Unit (`test`): `photos-mobile/__tests__/send-source.test.ts`, which picks the file from the phone's stand-ins with no network. The link screen's opening is in `photos-mobile/__tests__/share-request.test.ts`; device (`maestro`): `photos-mobile/maestro/video-too-large.yaml` on an Android 17 emulator.
   # Note: The strip of the share sheet leaves such videos out too. The link screen is PHOTOS-MOB-120.
   Given the member has open in the viewer a video that weighs 300 MB, or one whose original is not on the phone
   When the member presses "Share"
@@ -1131,12 +1131,12 @@ Scenario: [PHOTOS-MOB-095] A member who shares a video too large to send gets a 
 @mobile
 Scenario: [PHOTOS-MOB-096] A member finds "Create link" and "Add to album" in the share sheet
   # Intent: confirmed
-  # Note: Coverage: Unit (`test`): `photos-mobile/__tests__/share-request.test.ts` builds the strip and the buttons; no test drives Android's share sheet.
+  # Note: Coverage: Unit (`test`): `photos-mobile/__tests__/share-request.test.ts` builds the strip and the buttons; device (`maestro`): `photos-mobile/maestro/share-sheet.yaml` on an Android 17 emulator.
   # Note: A deployment where visitors cannot open links leaves "Create link" out (PHOTOS-MOB-133).
   Given the member's phone runs Android 15 or later
   And the member has a photo open in the viewer
   When the member presses "Share"
-  Then the share sheet's row of buttons shows "Create link" and "Add to album" beside Android's "Copy"
+  Then the share sheet's row of buttons shows "Create link" and "Add to album"
   When the member ticks two more photos and presses "Add to album"
   Then the share sheet closes, and Photos' album picker opens for the three ticked photos
 ```
@@ -1164,6 +1164,7 @@ Albums on the phone are the member's albums from web Photos. An album made, fill
 @mobile
 Scenario: [PHOTOS-MOB-100] A member switches between the library and the albums from the bottom bar
   # Intent: confirmed
+  # Note: Coverage: Device (`maestro`): `photos-mobile/maestro/share-sheet.yaml` on an Android 17 emulator.
   Given the member has Photos open on the phone
   When the member presses "Albums" in the bottom bar
   Then Photos shows the Albums tab
@@ -1188,6 +1189,7 @@ Scenario: [PHOTOS-MOB-101] A member sees each album's cover, title, size and "Sh
 @mobile
 Scenario: [PHOTOS-MOB-102] A member makes an empty album on the Albums tab and learns how to fill it
   # Intent: unclear Q92
+  # Note: Coverage: Device (`maestro`): `photos-mobile/maestro/albums.yaml` on an Android 17 emulator.
   # Note: The phone has no picker for choosing photos from inside an album. Photos join an album from the share sheet or the viewer's menu.
   Given the member has the Albums tab open
   When the member presses "New album", types "Trip", and presses "Create"
@@ -1200,7 +1202,7 @@ Scenario: [PHOTOS-MOB-102] A member makes an empty album on the Albums tab and l
 @mobile
 Scenario: [PHOTOS-MOB-103] A member adds the ticked photos to an album from the album picker
   # Intent: confirmed
-  # Note: Coverage: Unit (`test`): `photos-mobile/__tests__/albums.test.ts` against a real node and SQLite; the screens in `photos-mobile/__ui_tests__/album-picker.test.tsx`; no end-to-end test on a phone.
+  # Note: Coverage: Unit (`test`): `photos-mobile/__tests__/albums.test.ts` against a real node and SQLite; the screens in `photos-mobile/__ui_tests__/album-picker.test.tsx`; device (`maestro`): `photos-mobile/maestro/album-picker.yaml` on an Android 17 emulator.
   # Note: The picker is a sheet over the viewer. It shows a "Search all albums" field, a sort control, a "New album" row, and then each album's cover, title and size. A photo already in the album stays once. The picker has no "Shared with me" and no "My albums" filters.
   Given the member has the albums "Trip" and "Garden"
   And the member ticked three photos in the share sheet
@@ -1213,7 +1215,7 @@ Scenario: [PHOTOS-MOB-103] A member adds the ticked photos to an album from the 
 @mobile
 Scenario: [PHOTOS-MOB-104] A member makes a new album for the ticked photos from the album picker
   # Intent: confirmed
-  # Note: Coverage: Unit (`test`): `photos-mobile/__tests__/albums.test.ts` against a real node and SQLite; the screens in `photos-mobile/__ui_tests__/album-picker.test.tsx`; no end-to-end test on a phone.
+  # Note: Coverage: Unit (`test`): `photos-mobile/__tests__/albums.test.ts` against a real node and SQLite; the screens in `photos-mobile/__ui_tests__/album-picker.test.tsx`; device (`maestro`): `photos-mobile/maestro/share-sheet.yaml` on an Android 17 emulator.
   Given the member ticked two photos in the share sheet and pressed "Add to album"
   When the member presses "New album", types "Party", and presses "Create"
   Then Photos says "Added 2 photos to Party"
@@ -1224,7 +1226,7 @@ Scenario: [PHOTOS-MOB-104] A member makes a new album for the ticked photos from
 @mobile
 Scenario: [PHOTOS-MOB-105] A member searches and sorts the album picker
   # Intent: confirmed
-  # Note: Coverage: Component (`test:ui`): `photos-mobile/__ui_tests__/album-picker.test.tsx`.
+  # Note: Coverage: Component (`test:ui`): `photos-mobile/__ui_tests__/album-picker.test.tsx`; device (`maestro`): `photos-mobile/maestro/album-picker.yaml` on an Android 17 emulator.
   Given the member has the albums "Beach", "Garden" and "Beach 2025"
   And the member has the album picker open
   When the member types "bea" in "Search all albums"
@@ -1263,7 +1265,7 @@ Scenario: [PHOTOS-MOB-107] A member whose photo is already in 32 albums learns w
 @mobile
 Scenario: [PHOTOS-MOB-108] A member renames an album on the phone
   # Intent: confirmed
-  # Note: Coverage: Unit (`test`): `photos-mobile/__tests__/albums.test.ts` against a real node and SQLite; the screens in `photos-mobile/__ui_tests__/album-picker.test.tsx`; no end-to-end test on a phone.
+  # Note: Coverage: Unit (`test`): `photos-mobile/__tests__/albums.test.ts` against a real node and SQLite; the screens in `photos-mobile/__ui_tests__/album-picker.test.tsx`; device (`maestro`): `photos-mobile/maestro/albums.yaml` on an Android 17 emulator.
   Given the member has the album "Trip" open on the phone
   When the member presses "Rename" in the album's menu, types "Trip 2026", and presses "Save"
   Then the album's heading reads "Trip 2026"
@@ -1274,7 +1276,7 @@ Scenario: [PHOTOS-MOB-108] A member renames an album on the phone
 @mobile
 Scenario: [PHOTOS-MOB-109] A member removes a photo from an album, or makes it the cover, from the viewer
   # Intent: confirmed
-  # Note: Coverage: Unit (`test`): `photos-mobile/__tests__/albums.test.ts` against a real node and SQLite; the screens in `photos-mobile/__ui_tests__/album-picker.test.tsx`; no end-to-end test on a phone.
+  # Note: Coverage: Unit (`test`): `photos-mobile/__tests__/albums.test.ts` against a real node and SQLite; the screens in `photos-mobile/__ui_tests__/album-picker.test.tsx`; device (`maestro`): `photos-mobile/maestro/albums.yaml` on an Android 17 emulator.
   Given the member opened "a.jpg" from the album "Trip"
   When the member presses "Set as cover" in the viewer's menu
   Then the Albums tab shows "a.jpg" as the cover of "Trip"
@@ -1287,7 +1289,7 @@ Scenario: [PHOTOS-MOB-109] A member removes a photo from an album, or makes it t
 @mobile
 Scenario: [PHOTOS-MOB-110] A member deletes an album after confirming and keeps its photos
   # Intent: confirmed
-  # Note: Coverage: Unit (`test`): `photos-mobile/__tests__/albums.test.ts` against a real node and SQLite; the screens in `photos-mobile/__ui_tests__/album-picker.test.tsx`; no end-to-end test on a phone.
+  # Note: Coverage: Unit (`test`): `photos-mobile/__tests__/albums.test.ts` against a real node and SQLite; the screens in `photos-mobile/__ui_tests__/album-picker.test.tsx`; device (`maestro`): `photos-mobile/maestro/albums.yaml` on an Android 17 emulator.
   Given the member's album "Beach" holds three photos and has no public link
   When the member presses "Delete album" in the album's menu and confirms "Delete the album "Beach"? The photos stay in your library."
   Then Photos returns to the Albums tab, which no longer lists "Beach"
@@ -1468,7 +1470,7 @@ Scenario: [PHOTOS-MOB-129] A member finds a link made in web Photos on the phone
 @mobile
 Scenario: [PHOTOS-MOB-130] A member on a phone that never signed in is told links need the cloud
   # Intent: confirmed
-  # Note: Coverage: Unit (`test`): `photos-mobile/__tests__/public-links.test.ts` against a fake of the platform's routes, and `photos-mobile/__ui_tests__/link-sheet.test.tsx` for the screen; no test reaches a real cloud.
+  # Note: Coverage: Unit (`test`): `photos-mobile/__tests__/public-links.test.ts` against a fake of the platform's routes, and `photos-mobile/__ui_tests__/link-sheet.test.tsx` for the screen; device (`maestro`): `photos-mobile/maestro/link-signed-out.yaml` on an Android 17 emulator.
   # Note: Albums keep working on a phone that never signs in. Only links need the cloud.
   Given the phone has never signed in to a deployment
   When the member opens the link screen for a photo

@@ -1,0 +1,19 @@
+# Opens a tile in the grid's first row, the second one unless TILE_X says
+# otherwise, and clears React Native's development warning banner, which
+# covers the viewer's footer in debug builds. With push-media.sh's library the
+# first tile is the large video and the second is the newest photo.
+appId: app.starkeep.photos
+---
+- tapOn:
+    point: ${(TILE_X || '75%') + ',22%'}
+- waitForAnimationToEnd:
+    timeout: 3000
+- runFlow:
+    when:
+      visible: "Open debugger to view warnings."
+    commands:
+      - tapOn:
+          point: "92%,92%"
+- extendedWaitUntil:
+    visible: "Share"
+    timeout: 10000

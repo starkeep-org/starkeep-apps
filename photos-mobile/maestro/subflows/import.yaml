@@ -1,0 +1,22 @@
+# Shared setup: a fresh install, with media access granted, imports the
+# camera roll without signing in. Albums and the share sheet need no cloud.
+appId: app.starkeep.photos
+---
+- launchApp:
+    clearState: true
+    permissions:
+      all: allow
+- extendedWaitUntil:
+    visible: "Import without signing in"
+    timeout: 60000
+- tapOn: "Import without signing in"
+- tapOn: "Import"
+- extendedWaitUntil:
+    visible: "Albums"
+    timeout: 60000
+# The grid fills as the import lands.
+- extendedWaitUntil:
+    notVisible: "Import without signing in"
+    timeout: 60000
+- waitForAnimationToEnd:
+    timeout: 5000

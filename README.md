@@ -67,7 +67,7 @@ To open Photos on the web, click **Open Photos ↗** on the Photos card in the *
 
 ### 4. Install the Photos mobile app
 
-Photos Mobile is an Android app. An iOS version is in progress. Until the app is in the Play Store, the [Starkeep Discord](https://discord.gg/7fKjYaCxVy) has an APK download link. You can also [build the APK from source](#build-the-apk-from-source-optional).
+Photos Mobile is an Android app. An iOS version is in progress. Until the app is in the Play Store, the [Starkeep Discord](https://discord.gg/7fKjYaCxVy) has an APK download link. You can also [build the APK from source](#optional-build-the-apk-from-source).
 
 1. Download the APK to your phone and install it. You may need to turn on the phone's "Install unknown apps" setting.
 2. On your computer, run `starkeep status` and copy the address on the `CLOUD` line.
@@ -77,7 +77,7 @@ Photos Mobile is an Android app. An iOS version is in progress. Until the app is
 
 The phone now syncs with your cloud. The app imports the most recent 14 days of photos and videos from your camera roll, and every new photo and video you take.
 
-### Build the APK from source (optional)
+### (Optional) Build the APK from source
 
 #### 1. Prerequisites
 
@@ -125,7 +125,7 @@ The build uses Expo's public debug key, and the Photos manifest declares the key
 
 ### Update Photos
 
-`starkeep update photos` pulls this repository and applies the new code, in the cloud first and then on your computer. `starkeep update --all` updates Starkeep and every app together.
+`starkeep update photos` pulls this repository and applies the new code, in the cloud first and then on your computer. `starkeep update --all` updates Starkeep and every app together. [The CLI README](https://github.com/starkeep-org/starkeep-core/blob/main/packages/cli/README.md#update) describes the other update options.
 
 ## Write your own app
 

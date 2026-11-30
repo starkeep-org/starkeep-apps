@@ -67,6 +67,8 @@ To open Photos on the web, click **Open Photos ↗** on the Photos card in the *
 
 ### 4. Install the Photos mobile app
 
+The cloud accepts the mobile app only after you register Photos there. [Installing Photos in the cloud](#3-install-photos-in-the-cloud) with `--cloud` registers the app. For the mobile app without the web app, run `starkeep install photos --mobile`.
+
 Photos Mobile is an Android app. An iOS version is in progress. Until the app is in the Play Store, the [Starkeep Discord](https://discord.gg/7fKjYaCxVy) has an APK download link. You can also [build the APK from source](#optional-build-the-apk-from-source).
 
 1. Download the APK to your phone and install it. You may need to turn on the phone's "Install unknown apps" setting.
@@ -129,19 +131,20 @@ The build uses Expo's public debug key, and the Photos manifest declares the key
 
 ## Write your own app
 
-An app is any folder that holds a `starkeep.manifest.json`, sits inside a folder that app discovery scans, and depends on the published `@starkeep/*` packages. [`authoring-an-app.md`](https://github.com/starkeep-org/starkeep-core/blob/main/docs/authoring-an-app.md) in `starkeep-core` walks through the parts of an app. To start one, copy [`example-app`](https://github.com/starkeep-org/starkeep-core/tree/main/example-app) from `starkeep-core`, a small app that performs every app-facing data operation.
+An app is any folder that holds a `starkeep.manifest.json` and depends on the published `@starkeep/*` packages. [`authoring-an-app.md`](https://github.com/starkeep-org/starkeep-core/blob/main/docs/authoring-an-app.md) in `starkeep-core` walks through the parts of an app. To start one, copy [`example-app`](https://github.com/starkeep-org/starkeep-core/tree/main/example-app) from `starkeep-core`, a small app that performs every app-facing data operation.
 
-To make Starkeep find your app, run `starkeep source add` with your app's folder, or with the folder that contains it. [Create your first Starkeep app](https://github.com/starkeep-org/starkeep-core#create-your-first-starkeep-app) in `starkeep-core`'s README has a prompt that asks an AI coding agent to write an app.
+To install your app, run `starkeep install <your app's folder> --local`. The command also adds the folder to app discovery, so later commands accept the app's id. To list a folder of apps without installing one, run `starkeep source add <folder>`. [Create your first Starkeep app](https://github.com/starkeep-org/starkeep-core#create-your-first-starkeep-app) in `starkeep-core`'s README has a prompt that asks an AI coding agent to write an app.
 
 ## Run the tests
 
-Run the tests from the root of this repository:
+Install the dependencies, then run the tests, from the root of this repository:
 
 ```bash
+pnpm install
 pnpm test
 ```
 
-The command first runs `pnpm check:links`, which fails on any committed `link:` or `file:` path into `starkeep-core`, and then runs each app's own tests. Run `pnpm typecheck` to check the types. `pnpm test:integration` runs the slower suites that start processes or open sockets.
+`pnpm test` first runs `pnpm check:links`, which fails on any committed `link:` or `file:` path into `starkeep-core`, and then runs each app's own tests. Run `pnpm typecheck` to check the types. `pnpm test:integration` runs the slower suites that start processes or open sockets.
 
 Photos' end-to-end suites, `pnpm test:e2e` and `pnpm test:aws` in `photos/`, boot a platform from a `starkeep-core` checkout. `scripts/link-core-harness.mjs` finds the checkout before each run, in `STARKEEP_CORE_DIR` or as the `starkeep-core` beside this repository, and links core's test harness. See [`photos/e2e/README.md`](photos/e2e/README.md).
 

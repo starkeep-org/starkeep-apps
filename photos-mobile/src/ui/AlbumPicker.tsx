@@ -16,6 +16,7 @@ import { searchAlbums, sortAlbums, type AlbumSort } from "@starkeep/photos-album
 import { albumSizeText } from "./album-text";
 import { colors, styles } from "./theme";
 import type { AlbumCard } from "./use-albums";
+import { useKeyboardInset } from "./use-keyboard-inset";
 
 export function AlbumPicker({
   visible,
@@ -34,6 +35,7 @@ export function AlbumPicker({
   readonly onClose: () => void;
 }) {
   const insets = useSafeAreaInsets();
+  const keyboard = useKeyboardInset();
   const [query, setQuery] = useState("");
   const [sort, setSort] = useState<AlbumSort>("last-modified");
   useEffect(() => {
@@ -53,7 +55,15 @@ export function AlbumPicker({
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
       <Pressable style={styles.sheetBackdrop} onPress={onClose}>
-        <Pressable style={[styles.sheet, { paddingBottom: insets.bottom + 8, maxHeight: "85%" }]}>
+        <Pressable
+          style={[
+            styles.sheet,
+            // Above the keyboard while the member searches, so the matches show.
+            keyboard > 0
+              ? { marginBottom: keyboard, paddingBottom: 8, maxHeight: "85%" }
+              : { paddingBottom: insets.bottom + 8, maxHeight: "85%" },
+          ]}
+        >
           <View style={styles.pickerSearch}>
             <Pressable accessibilityRole="button" accessibilityLabel="Back" onPress={onClose} style={styles.iconButton}>
               <MaterialIcons name="arrow-back" size={22} color={colors.text} />

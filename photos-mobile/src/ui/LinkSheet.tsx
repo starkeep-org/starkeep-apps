@@ -21,6 +21,7 @@ import {
 import { colors, styles } from "./theme";
 import { copyLinkAddress, shareLinkAddress } from "./use-share";
 import type { LinksState } from "./use-links";
+import { useKeyboardInset } from "./use-keyboard-inset";
 
 export type LinkTarget =
   | { readonly kind: "photo"; readonly photoId: string; readonly title: string }
@@ -42,6 +43,7 @@ export function LinkSheet({
   readonly onClose: () => void;
 }) {
   const insets = useSafeAreaInsets();
+  const keyboard = useKeyboardInset();
   const { client, refresh } = links;
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<LinkProblem | null>(null);
@@ -240,7 +242,13 @@ export function LinkSheet({
   return (
     <Modal visible transparent animationType="slide" onRequestClose={onClose}>
       <Pressable style={styles.sheetBackdrop} onPress={onClose}>
-        <Pressable style={[styles.sheet, { paddingBottom: insets.bottom + 16 }]}>
+        <Pressable
+          style={[
+            styles.sheet,
+            // Above the keyboard while the member edits the title.
+            keyboard > 0 ? { marginBottom: keyboard, paddingBottom: 16 } : { paddingBottom: insets.bottom + 16 },
+          ]}
+        >
           <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: 12, paddingVertical: 8 }}>
             <Text style={styles.sheetTitle}>Public link: {target.title}</Text>
             <Text style={styles.muted}>

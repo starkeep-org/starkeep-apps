@@ -78,7 +78,11 @@ export function useShare(node: NodeState, targets: ShareTargets): ShareControl {
             })
           : [];
       const request = buildShareRequest(
-        window.items.map((candidate) => ({ record: candidate.record, paintedUri: candidate.uri })),
+        window.items.map((candidate) => ({
+          record: candidate.record,
+          paintedUri: candidate.uri,
+          ownUri: candidate.playbackUri,
+        })),
         window.at,
         sources,
         actions,

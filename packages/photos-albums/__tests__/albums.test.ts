@@ -14,7 +14,9 @@ import {
   isAlbumId,
   newAlbumId,
   normalizeAlbumTitle,
-} from "@/photos-lib/albums";
+  searchAlbums,
+  sortAlbums,
+} from "../src/index";
 
 const ID = "4de58a3c4d2a33014de58a3c4d2a3301";
 const OTHER = "0123456789abcdef0123456789abcdef";
@@ -92,5 +94,34 @@ describe("titles, covers and batches", () => {
   it("splits membership changes into requests", () => {
     expect(chunk([1, 2, 3, 4, 5], 2)).toEqual([[1, 2], [3, 4], [5]]);
     expect(chunk([])).toEqual([]);
+  });
+});
+
+describe("sortAlbums", () => {
+  const albums = [
+    { id: "1", title: "garden", lastModifiedMs: 30 },
+    { id: "2", title: "Beach 2025", lastModifiedMs: 10 },
+    { id: "3", title: "Beach", lastModifiedMs: 20 },
+  ];
+
+  it("puts the most recently changed first", () => {
+    expect(sortAlbums(albums, "last-modified").map((a) => a.title)).toEqual(["garden", "Beach", "Beach 2025"]);
+  });
+
+  it("sorts by title, ignoring case", () => {
+    expect(sortAlbums(albums, "title").map((a) => a.title)).toEqual(["Beach", "Beach 2025", "garden"]);
+  });
+});
+
+describe("searchAlbums", () => {
+  const albums = [{ title: "Beach" }, { title: "Garden" }, { title: "Beach 2025" }, { title: "Été" }];
+
+  it("keeps titles containing the query, ignoring case and accents", () => {
+    expect(searchAlbums(albums, "bea").map((a) => a.title)).toEqual(["Beach", "Beach 2025"]);
+    expect(searchAlbums(albums, "ete").map((a) => a.title)).toEqual(["Été"]);
+  });
+
+  it("keeps every album for an empty query", () => {
+    expect(searchAlbums(albums, "  ")).toHaveLength(4);
   });
 });

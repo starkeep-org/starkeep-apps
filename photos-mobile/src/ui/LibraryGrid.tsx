@@ -58,7 +58,7 @@ import { viewerStageBox, type Dimensions as Box } from "../photos/render-target"
 import { libraryTileSize, styles } from "./theme";
 import { MotionBadge } from "./MotionBadge";
 import { VideoBadge } from "./VideoBadge";
-import { LibraryViewer } from "./LibraryViewer";
+import { LibraryViewer, type ViewerMenuAction } from "./LibraryViewer";
 import type { CaptionStore } from "../photos/captions";
 import { isVideo } from "./format";
 import { perf } from "./perf";
@@ -129,6 +129,10 @@ export interface ViewerHost {
   readonly captions?: CaptionStore | null;
   /** Load the next page, because a swipe came to rest near the end of this one. */
   readonly onLoadMore: () => void;
+  /** "Share" pressed in the viewer. Absent, the viewer offers no "Share". */
+  readonly onShare?: (item: LibraryItem, page: readonly LibraryItem[]) => void;
+  /** The viewer's "More options" menu for a record. */
+  readonly menuFor?: (item: LibraryItem) => readonly ViewerMenuAction[];
 }
 
 /** One row of the library grid: up to `libraryColumns` square tiles. */
@@ -334,6 +338,8 @@ export function useLibraryViewer(
     onDelete,
     captions = null,
     onLoadMore,
+    onShare,
+    menuFor,
   }: ViewerHost,
   items: readonly LibraryItem[],
 ): { open: (item: LibraryItem) => void; element: React.ReactElement } {
@@ -612,6 +618,8 @@ export function useLibraryViewer(
       onReadInfo={onReadInfo}
       onDelete={onDelete}
       captions={captions}
+      onShare={onShare}
+      menuFor={menuFor}
       onClose={close}
     />
   );

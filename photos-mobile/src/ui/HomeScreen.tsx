@@ -52,6 +52,7 @@ import { colors, GRID_GAP, libraryColumns, styles } from "./theme";
 import { onSessionRejected } from "../auth/session";
 import { useLibrary, useNode, useStorage } from "./use-library";
 import { useForegroundWork } from "./use-foreground-work";
+import { useShare } from "./use-share";
 import { AppBar } from "./AppBar";
 import { SettingsScreen } from "./SettingsScreen";
 import { useIsLandscape, useSystemBarsHidden } from "./orientation";
@@ -104,6 +105,8 @@ export function HomeScreen({ onConnect }: Props) {
    * tile being recycled while somebody is looking at the picture. See
    * `useLibraryViewer`.
    */
+  const sharing = useShare(node, {});
+
   const viewer = useLibraryViewer(
     {
       onFetch: library.fetchBlob,
@@ -115,6 +118,7 @@ export function HomeScreen({ onConnect }: Props) {
       onDelete: library.deleteRecord,
       captions: library.captions,
       onLoadMore: loadMoreQuietly,
+      ...(sharing.available ? { onShare: sharing.share } : {}),
     },
     library.items,
   );

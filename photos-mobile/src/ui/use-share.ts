@@ -110,3 +110,13 @@ export function useShare(node: NodeState, targets: ShareTargets): ShareControl {
 export async function shareLinkAddress(address: string, title: string | null): Promise<void> {
   await shareSheet?.shareText(address, title);
 }
+
+/**
+ * Put a link's address on the clipboard. Resolves false when this binary has
+ * no share module to do it with.
+ */
+export function copyLinkAddress(address: string): boolean {
+  if (!shareSheet) return false;
+  shareSheet.copyText(address, "Public link");
+  return true;
+}

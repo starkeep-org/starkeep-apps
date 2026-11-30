@@ -2,6 +2,7 @@ package app.starkeep.share
 
 import android.app.PendingIntent
 import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.graphics.drawable.Icon
@@ -116,6 +117,14 @@ class StarkeepShareModule : Module() {
           putExtra(Intent.EXTRA_TEXT, text)
         }
       start(context, Intent.createChooser(target, title))
+    }
+
+    // "Copy" on the link screen. Android 13 and later show their own
+    // confirmation when something lands on the clipboard.
+    Function("copyText") { text: String, label: String ->
+      val context = appContext.reactContext ?: throw Exceptions.ReactContextLost()
+      val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+      clipboard.setPrimaryClip(ClipData.newPlainText(label, text))
     }
 
     OnNewIntent { intent ->

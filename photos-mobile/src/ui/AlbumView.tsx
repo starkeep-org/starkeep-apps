@@ -33,6 +33,7 @@ export function AlbumView({
   library,
   viewerHost,
   shared,
+  hasLink,
   onShareLink,
   onDelete,
   onChanged,
@@ -45,6 +46,8 @@ export function AlbumView({
   readonly viewerHost: ViewerHost;
   /** Whether the album's link still opens. */
   readonly shared: boolean;
+  /** Whether the album has a link at all, live or expired, which deleting it stops. */
+  readonly hasLink: boolean;
   /** "Share link…" pressed. Absent, the menu leaves it out. */
   readonly onShareLink?: ((album: AlbumSummary) => void) | undefined;
   /** "Delete album" confirmed. Resolves once the album is gone. */
@@ -113,7 +116,7 @@ export function AlbumView({
   );
 
   const confirmDelete = () => {
-    Alert.alert("Delete album", deleteAlbumQuestion(title, shared), [
+    Alert.alert("Delete album", deleteAlbumQuestion(title, hasLink), [
       { text: "Cancel", style: "cancel" },
       {
         text: "Delete",

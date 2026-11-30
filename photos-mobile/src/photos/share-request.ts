@@ -24,7 +24,7 @@ import type { SendSource } from "./send-source";
 /** How many neighbors the strip offers on each side of the open photo. */
 export const STRIP_NEIGHBORS = 50;
 
-/** The poster a video's tile paints, which the strip shows for the video. */
+/** The type of a video's poster, which the strip shows for the video. */
 const VIDEO_PREVIEW_TYPE = "image/jpeg";
 
 export interface ShareSheetItem {
@@ -61,8 +61,24 @@ export type ShareRequest =
 /** One library item, as the request needs it. */
 export interface ShareCandidate {
   readonly record: DataRecord;
-  /** The still the item's tile paints, which for a video is its poster. */
+  /**
+   * The picture the item shows, which for a video is its poster once one
+   * exists. The viewer paints a video without a poster from the video itself.
+   */
   readonly paintedUri: string | null;
+  /** The record's own bytes on this phone, which for a video is the playable file. */
+  readonly ownUri?: string | null;
+}
+
+/**
+ * The still that stands for a video in the strip: its poster, never the video
+ * itself. Null leaves the share module to ask Android's media store for a
+ * frame.
+ */
+export function videoPreviewOf(candidate: ShareCandidate, sentUri: string): string | null {
+  const painted = candidate.paintedUri;
+  if (!painted || painted === sentUri || painted === candidate.ownUri) return null;
+  return painted;
 }
 
 /** The neighbors of `page[at]` the strip may offer, nearest included, in page order. */
@@ -106,14 +122,15 @@ export function buildShareRequest(
     if (!source) return;
     if (index === at) focused = items.length;
     const video = typeCategory(candidate.record.type) === "video";
+    const preview = video ? videoPreviewOf(candidate, source.uri) : null;
     items.push({
       recordId: candidate.record.id,
       uri: source.uri,
       mimeType: source.mimeType,
       displayName: displayNameFor(candidate.record, source.mimeType),
       sizeBytes: video && candidate.record.sizeBytes > 0 ? candidate.record.sizeBytes : null,
-      previewUri: video ? candidate.paintedUri : null,
-      previewMimeType: video && candidate.paintedUri ? VIDEO_PREVIEW_TYPE : null,
+      previewUri: preview,
+      previewMimeType: preview ? VIDEO_PREVIEW_TYPE : null,
     });
   });
   return { kind: "sheet", items, focused, actions };

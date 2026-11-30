@@ -1050,6 +1050,7 @@ Scenario: [PHOTOS-MOB-082] A member who lowers the phone's photo ceiling can fre
 @mobile
 Scenario: [PHOTOS-MOB-090] A member sends the open photo to another app at its 1280-pixel size
   # Intent: confirmed
+  # Note: Coverage: Unit (`test`): `photos-mobile/__tests__/send-source.test.ts`, which picks the file from the phone's stand-ins with no network; no test drives Android's share sheet.
   # Note: The phone sends the preview as stored, as an AVIF image. Some apps cannot open AVIF, and STA-122 revisits the format. A sent photo carries no location, because the phone's previews hold none. The phone never sends a photo's original and never downloads anything to send.
   Given the member has "IMG_0042.jpg" open in the viewer
   And the phone holds the photo's 1280-pixel preview
@@ -1061,6 +1062,7 @@ Scenario: [PHOTOS-MOB-090] A member sends the open photo to another app at its 1
 @mobile
 Scenario Outline: [PHOTOS-MOB-091] A member sends a photo whose 1280-pixel preview the phone lacks
   # Intent: confirmed
+  # Note: Coverage: Unit (`test`): `photos-mobile/__tests__/send-source.test.ts`, which picks the file from the phone's stand-ins with no network; no test drives Android's share sheet.
   # Note: The phone sends the largest preview below 1280 pixels, and else the smallest above. A photo with no preview on the phone has nothing to send yet, so the strip leaves it out.
   Given the member has a photo open in the viewer
   And the phone holds only the photo's previews at <held>
@@ -1078,6 +1080,7 @@ Scenario Outline: [PHOTOS-MOB-091] A member sends a photo whose 1280-pixel previ
 @mobile
 Scenario: [PHOTOS-MOB-092] A member sends a photo with no network connection
   # Intent: confirmed
+  # Note: Coverage: Unit (`test`): `photos-mobile/__tests__/send-source.test.ts`, which picks the file from the phone's stand-ins with no network; no test drives Android's share sheet.
   Given the phone has no network connection
   And the member has a photo open in the viewer
   When the member presses "Share" and picks a messaging app
@@ -1088,6 +1091,7 @@ Scenario: [PHOTOS-MOB-092] A member sends a photo with no network connection
 @mobile
 Scenario: [PHOTOS-MOB-093] A member ticks nearby photos in the share sheet and sends them together
   # Intent: confirmed
+  # Note: Coverage: Unit (`test`): `photos-mobile/__tests__/share-request.test.ts` builds the strip and the buttons; no test drives Android's share sheet.
   # Note: The strip shows up to 50 photos on each side of the open one, in library order. Android 14 shows no strip, so the member sends the open photo alone there (PHOTOS-MOB-097).
   Given the member has "IMG_0042.jpg" open in the viewer
   When the member presses "Share"
@@ -1102,6 +1106,7 @@ Scenario: [PHOTOS-MOB-093] A member ticks nearby photos in the share sheet and s
 @mobile
 Scenario: [PHOTOS-MOB-094] A member sends a short video taken on the phone
   # Intent: confirmed
+  # Note: Coverage: Unit (`test`): `photos-mobile/__tests__/send-source.test.ts`, which picks the file from the phone's stand-ins with no network; no test drives Android's share sheet.
   # Note: The phone sends a video's original only when the original sits on the phone and weighs at most 100 MB. A sent video keeps the location its camera recorded.
   Given the member recorded a 40 MB video on the phone
   And the member has the video open in the viewer
@@ -1113,6 +1118,7 @@ Scenario: [PHOTOS-MOB-094] A member sends a short video taken on the phone
 @mobile @cloud
 Scenario: [PHOTOS-MOB-095] A member who shares a video too large to send gets a link instead
   # Intent: confirmed
+  # Note: Coverage: Unit (`test`): `photos-mobile/__tests__/send-source.test.ts`, which picks the file from the phone's stand-ins with no network; no test drives Android's share sheet. The link screen's opening is in `photos-mobile/__tests__/share-request.test.ts`.
   # Note: The strip of the share sheet leaves such videos out too. The link screen is PHOTOS-MOB-120.
   Given the member has open in the viewer a video that weighs 300 MB, or one whose original is not on the phone
   When the member presses "Share"
@@ -1125,6 +1131,7 @@ Scenario: [PHOTOS-MOB-095] A member who shares a video too large to send gets a 
 @mobile
 Scenario: [PHOTOS-MOB-096] A member finds "Create link" and "Add to album" in the share sheet
   # Intent: confirmed
+  # Note: Coverage: Unit (`test`): `photos-mobile/__tests__/share-request.test.ts` builds the strip and the buttons; no test drives Android's share sheet.
   # Note: A deployment where visitors cannot open links leaves "Create link" out (PHOTOS-MOB-133).
   Given the member's phone runs Android 15 or later
   And the member has a photo open in the viewer
@@ -1138,6 +1145,7 @@ Scenario: [PHOTOS-MOB-096] A member finds "Create link" and "Add to album" in th
 @mobile
 Scenario: [PHOTOS-MOB-097] A member on an older Android finds "Create link" and "Add to album" in the viewer's menu
   # Intent: confirmed
+  # Note: Coverage: Component (`test:ui`): `photos-mobile/__ui_tests__/viewer-share.test.tsx` covers the viewer's menu; no test runs on Android 13.
   # Note: Android 14 shows the row of buttons and no strip. Android 13 and earlier show neither, so the viewer's menu carries both actions on every Android version.
   Given the member's phone runs Android 13
   And the member has a photo open in the viewer
@@ -1167,6 +1175,7 @@ Scenario: [PHOTOS-MOB-100] A member switches between the library and the albums 
 @mobile
 Scenario: [PHOTOS-MOB-101] A member sees each album's cover, title, size and "Shared" mark on the Albums tab
   # Intent: confirmed
+  # Note: Coverage: Component (`test:ui`): `photos-mobile/__ui_tests__/album-picker.test.tsx` covers the Albums tab; `photos-mobile/__tests__/albums.test.ts` covers sizes, covers and last-modified order.
   # Note: An album's cover is the photo the member chose, or else the album's newest photo. "Shared" appears only while the album's link still opens, and only while Photos can reach the cloud, as in web Photos (PHOTOS-SHARE-035).
   Given the member has the albums "Beach" with 12 photos and a public link, and "Garden" with 1 photo and no link
   And the member changed "Garden" after "Beach"
@@ -1191,6 +1200,7 @@ Scenario: [PHOTOS-MOB-102] A member makes an empty album on the Albums tab and l
 @mobile
 Scenario: [PHOTOS-MOB-103] A member adds the ticked photos to an album from the album picker
   # Intent: confirmed
+  # Note: Coverage: Unit (`test`): `photos-mobile/__tests__/albums.test.ts` against a real node and SQLite; the screens in `photos-mobile/__ui_tests__/album-picker.test.tsx`; no end-to-end test on a phone.
   # Note: The picker is a sheet over the viewer. It shows a "Search all albums" field, a sort control, a "New album" row, and then each album's cover, title and size. A photo already in the album stays once. The picker has no "Shared with me" and no "My albums" filters.
   Given the member has the albums "Trip" and "Garden"
   And the member ticked three photos in the share sheet
@@ -1203,6 +1213,7 @@ Scenario: [PHOTOS-MOB-103] A member adds the ticked photos to an album from the 
 @mobile
 Scenario: [PHOTOS-MOB-104] A member makes a new album for the ticked photos from the album picker
   # Intent: confirmed
+  # Note: Coverage: Unit (`test`): `photos-mobile/__tests__/albums.test.ts` against a real node and SQLite; the screens in `photos-mobile/__ui_tests__/album-picker.test.tsx`; no end-to-end test on a phone.
   Given the member ticked two photos in the share sheet and pressed "Add to album"
   When the member presses "New album", types "Party", and presses "Create"
   Then Photos says "Added 2 photos to Party"
@@ -1213,6 +1224,7 @@ Scenario: [PHOTOS-MOB-104] A member makes a new album for the ticked photos from
 @mobile
 Scenario: [PHOTOS-MOB-105] A member searches and sorts the album picker
   # Intent: confirmed
+  # Note: Coverage: Component (`test:ui`): `photos-mobile/__ui_tests__/album-picker.test.tsx`.
   Given the member has the albums "Beach", "Garden" and "Beach 2025"
   And the member has the album picker open
   When the member types "bea" in "Search all albums"
@@ -1225,6 +1237,7 @@ Scenario: [PHOTOS-MOB-105] A member searches and sorts the album picker
 @mobile
 Scenario: [PHOTOS-MOB-106] A member adds photos to an album with no network connection
   # Intent: confirmed
+  # Note: Coverage: Unit (`test`): `photos-mobile/__tests__/albums.test.ts` against a real node and SQLite; the screens in `photos-mobile/__ui_tests__/album-picker.test.tsx`; no end-to-end test on a phone.
   # Note: Albums live with the library on the phone and sync once the phone reaches the cloud again, as on a computer (PHOTOS-SHARE-022).
   Given the phone has no network connection
   When the member adds two photos to the album "Trip"
@@ -1235,6 +1248,7 @@ Scenario: [PHOTOS-MOB-106] A member adds photos to an album with no network conn
 @mobile
 Scenario: [PHOTOS-MOB-107] A member whose photo is already in 32 albums learns why it cannot join another
   # Intent: unclear Q76
+  # Note: Coverage: Unit (`test`): `photos-mobile/__tests__/albums.test.ts` against a real node and SQLite; the screens in `photos-mobile/__ui_tests__/album-picker.test.tsx`; no end-to-end test on a phone.
   # Note: The same rule as web Photos (PHOTOS-SHARE-016), which caps one key's values on one record at 32 (SHARED-059 in starkeep-core's shared-data.md (https://github.com/starkeep-org/starkeep-core/blob/main/scenarios/shared-data.md)).
   Given the member's photo "beach.jpg" belongs to 32 albums
   And the member's photo "dune.jpg" belongs to no album
@@ -1249,6 +1263,7 @@ Scenario: [PHOTOS-MOB-107] A member whose photo is already in 32 albums learns w
 @mobile
 Scenario: [PHOTOS-MOB-108] A member renames an album on the phone
   # Intent: confirmed
+  # Note: Coverage: Unit (`test`): `photos-mobile/__tests__/albums.test.ts` against a real node and SQLite; the screens in `photos-mobile/__ui_tests__/album-picker.test.tsx`; no end-to-end test on a phone.
   Given the member has the album "Trip" open on the phone
   When the member presses "Rename" in the album's menu, types "Trip 2026", and presses "Save"
   Then the album's heading reads "Trip 2026"
@@ -1259,6 +1274,7 @@ Scenario: [PHOTOS-MOB-108] A member renames an album on the phone
 @mobile
 Scenario: [PHOTOS-MOB-109] A member removes a photo from an album, or makes it the cover, from the viewer
   # Intent: confirmed
+  # Note: Coverage: Unit (`test`): `photos-mobile/__tests__/albums.test.ts` against a real node and SQLite; the screens in `photos-mobile/__ui_tests__/album-picker.test.tsx`; no end-to-end test on a phone.
   Given the member opened "a.jpg" from the album "Trip"
   When the member presses "Set as cover" in the viewer's menu
   Then the Albums tab shows "a.jpg" as the cover of "Trip"
@@ -1271,6 +1287,7 @@ Scenario: [PHOTOS-MOB-109] A member removes a photo from an album, or makes it t
 @mobile
 Scenario: [PHOTOS-MOB-110] A member deletes an album after confirming and keeps its photos
   # Intent: confirmed
+  # Note: Coverage: Unit (`test`): `photos-mobile/__tests__/albums.test.ts` against a real node and SQLite; the screens in `photos-mobile/__ui_tests__/album-picker.test.tsx`; no end-to-end test on a phone.
   Given the member's album "Beach" holds three photos and has no public link
   When the member presses "Delete album" in the album's menu and confirms "Delete the album "Beach"? The photos stay in your library."
   Then Photos returns to the Albums tab, which no longer lists "Beach"
@@ -1308,6 +1325,7 @@ Scenario: [PHOTOS-MOB-112] A member who deletes a shared album on a phone with n
 @mobile @cloud
 Scenario: [PHOTOS-MOB-113] A member finds an album made on the phone in cloud Photos
   # Intent: confirmed
+  # Note: Coverage: Unit (`test`): `photos-mobile/__tests__/albums.test.ts` ships an album's row and labels to in-process peers; no test reaches cloud Photos.
   Given the member made the album "Trip" with two photos on the phone while it had no network connection
   And the phone has since reached the cloud and synced
   When the member opens cloud Photos and its Albums tab
@@ -1333,6 +1351,7 @@ A public link lets anyone with the link see a photo or an album in a browser, wi
 @mobile @cloud
 Scenario: [PHOTOS-MOB-120] A member makes a link to the open photo from the share sheet
   # Intent: confirmed
+  # Note: Coverage: Unit (`test`): `photos-mobile/__tests__/public-links.test.ts` against a fake of the platform's routes, and `photos-mobile/__ui_tests__/link-sheet.test.tsx` for the screen; no test reaches a real cloud.
   # Note: A photo's link shows that photo alone, never an album it belongs to (PHOTOS-SHARE-028).
   Given the member has "IMG_0042.jpg" open in the viewer
   And the phone can reach the cloud
@@ -1345,6 +1364,7 @@ Scenario: [PHOTOS-MOB-120] A member makes a link to the open photo from the shar
 @mobile @cloud
 Scenario: [PHOTOS-MOB-121] A member who ticks several photos names a new album first, and the link screen opens for it
   # Intent: confirmed
+  # Note: Coverage: Unit (`test`): `photos-mobile/__tests__/public-links.test.ts` against a fake of the platform's routes, and `photos-mobile/__ui_tests__/link-sheet.test.tsx` for the screen; no test reaches a real cloud.
   # Note: A link always shows an album or one photo, never a loose selection (PHOTOS-SHARE-030).
   Given the member ticked three photos in the share sheet
   When the member presses "Create link", types "Party" under "Share 3 photos", and presses "Create album"
@@ -1356,6 +1376,7 @@ Scenario: [PHOTOS-MOB-121] A member who ticks several photos names a new album f
 @mobile @cloud
 Scenario: [PHOTOS-MOB-122] A member makes a link to an album from the album
   # Intent: confirmed
+  # Note: Coverage: Unit (`test`): `photos-mobile/__tests__/public-links.test.ts` against a fake of the platform's routes, and `photos-mobile/__ui_tests__/link-sheet.test.tsx` for the screen; no test reaches a real cloud.
   Given the member has the album "Beach" open on the phone
   When the member presses "Share link…" in the album's menu
   Then the link screen "Public link: Beach" says "Anyone with the link can see this album, including photos you add later."
@@ -1365,6 +1386,7 @@ Scenario: [PHOTOS-MOB-122] A member makes a link to an album from the album
 @mobile @cloud
 Scenario: [PHOTOS-MOB-123] A member creates a link and sends its address to another app
   # Intent: confirmed
+  # Note: Coverage: Unit (`test`): `photos-mobile/__tests__/public-links.test.ts` against a fake of the platform's routes, and `photos-mobile/__ui_tests__/link-sheet.test.tsx` for the screen; no test reaches a real cloud.
   # Note: "Copy" puts the address on the clipboard instead. The address is cloud Photos' own address followed by "/p/" and the link's code, and it opens the album in any browser (PHOTOS-SHARE-047).
   Given the member has the link screen of the album "Beach" open, with "Link expires after" at "30 days"
   When the member presses "Create link" and then "Send link"
@@ -1376,6 +1398,7 @@ Scenario: [PHOTOS-MOB-123] A member creates a link and sends its address to anot
 @mobile @cloud
 Scenario: [PHOTOS-MOB-124] A member makes a link to a photo taken a minute ago
   # Intent: confirmed
+  # Note: Coverage: Unit (`test`): `photos-mobile/__tests__/public-links.test.ts` against a fake of the platform's routes, and `photos-mobile/__ui_tests__/link-sheet.test.tsx` for the screen; no test reaches a real cloud.
   # Note: Photos sends the photo to the cloud first and then makes the link. A visitor who opens the link before the photo's display copies arrive sees that the photo is still uploading.
   Given the member took "IMG_0099.jpg" on the phone a minute ago
   And the phone can reach the cloud but has not yet sent the photo there
@@ -1387,6 +1410,7 @@ Scenario: [PHOTOS-MOB-124] A member makes a link to a photo taken a minute ago
 @mobile @cloud
 Scenario: [PHOTOS-MOB-125] A member whose photo cannot reach the cloud yet is told so, and can try again
   # Intent: confirmed
+  # Note: Coverage: Unit (`test`): `photos-mobile/__tests__/public-links.test.ts` against a fake of the platform's routes, and `photos-mobile/__ui_tests__/link-sheet.test.tsx` for the screen; no test reaches a real cloud.
   Given the member has a photo the phone has not yet sent to the cloud
   And the phone's connection to the cloud keeps failing
   When the member tries to make a link to the photo
@@ -1399,6 +1423,7 @@ Scenario: [PHOTOS-MOB-125] A member whose photo cannot reach the cloud yet is to
 @mobile @cloud
 Scenario: [PHOTOS-MOB-126] A member changes a link's lifetime on the phone, counted from the change
   # Intent: confirmed
+  # Note: Coverage: Unit (`test`): `photos-mobile/__tests__/public-links.test.ts` against a fake of the platform's routes, and `photos-mobile/__ui_tests__/link-sheet.test.tsx` for the screen; no test reaches a real cloud.
   # Note: The choices read "1 day", "7 days", "30 days", "1 year" and "Never expires", as in web Photos (PHOTOS-SHARE-033).
   Given the member made a 7-day link to the album "Beach" five days ago
   When the member opens the link screen and picks "7 days" under "Lifetime from now"
@@ -1410,6 +1435,7 @@ Scenario: [PHOTOS-MOB-126] A member changes a link's lifetime on the phone, coun
 @mobile @cloud
 Scenario: [PHOTOS-MOB-127] A member replaces a link after confirming, and the old address stops working
   # Intent: confirmed
+  # Note: Coverage: Unit (`test`): `photos-mobile/__tests__/public-links.test.ts` against a fake of the platform's routes, and `photos-mobile/__ui_tests__/link-sheet.test.tsx` for the screen; no test reaches a real cloud.
   Given the member's album "Beach" has a public link
   When the member opens the link screen, presses "Replace link", and confirms "Replace the link? The current link stops working, and the album is shared at a new one."
   Then the screen shows a new address with the same expiry
@@ -1420,6 +1446,7 @@ Scenario: [PHOTOS-MOB-127] A member replaces a link after confirming, and the ol
 @mobile @cloud
 Scenario: [PHOTOS-MOB-128] A member stops sharing after confirming, and the album loses its mark
   # Intent: confirmed
+  # Note: Coverage: Unit (`test`): `photos-mobile/__tests__/public-links.test.ts` against a fake of the platform's routes, and `photos-mobile/__ui_tests__/link-sheet.test.tsx` for the screen; no test reaches a real cloud.
   Given the member's album "Beach" has a public link
   When the member opens the link screen, presses "Stop sharing", and confirms "Stop sharing? Anyone holding the link loses access."
   Then the screen offers "Create link" again
@@ -1441,6 +1468,7 @@ Scenario: [PHOTOS-MOB-129] A member finds a link made in web Photos on the phone
 @mobile
 Scenario: [PHOTOS-MOB-130] A member on a phone that never signed in is told links need the cloud
   # Intent: confirmed
+  # Note: Coverage: Unit (`test`): `photos-mobile/__tests__/public-links.test.ts` against a fake of the platform's routes, and `photos-mobile/__ui_tests__/link-sheet.test.tsx` for the screen; no test reaches a real cloud.
   # Note: Albums keep working on a phone that never signs in. Only links need the cloud.
   Given the phone has never signed in to a deployment
   When the member opens the link screen for a photo
@@ -1451,6 +1479,7 @@ Scenario: [PHOTOS-MOB-130] A member on a phone that never signed in is told link
 @mobile
 Scenario: [PHOTOS-MOB-131] A member with no network connection is told links need one, and can try again
   # Intent: confirmed
+  # Note: Coverage: Unit (`test`): `photos-mobile/__tests__/public-links.test.ts` against a fake of the platform's routes, and `photos-mobile/__ui_tests__/link-sheet.test.tsx` for the screen; no test reaches a real cloud.
   Given the member's phone signed in earlier and now has no network connection
   When the member opens the link screen for the album "Beach"
   Then the screen says "Links need a connection." and offers "Try again"
@@ -1460,6 +1489,7 @@ Scenario: [PHOTOS-MOB-131] A member with no network connection is told links nee
 @mobile @cloud
 Scenario: [PHOTOS-MOB-132] A member whose Photos was never approved to publish is told whom to ask
   # Intent: confirmed
+  # Note: Coverage: Unit (`test`): `photos-mobile/__tests__/public-links.test.ts` against a fake of the platform's routes, and `photos-mobile/__ui_tests__/link-sheet.test.tsx` for the screen; no test reaches a real cloud.
   # Note: An album or photo that already has a link still shows it, so the member can stop it (PHOTOS-SHARE-044).
   Given the cloud operator installed Photos without approving public links
   When the member opens the link screen for the album "Beach" on the phone

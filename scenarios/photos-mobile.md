@@ -1,6 +1,6 @@
 # Photos on the phone: library, viewer, sign-in, and Settings
 
-This file specifies how a member uses Photos on an Android phone: opening the app with or without signing in, the first run, access to the phone's photos, the library grid, the full-screen viewer, the info sheet, captions, deleting a photo, signing in and out, and the Settings screen's Sync and Storage sections. Photos on the phone works offline and needs no sign-in for the photos the phone holds. Signing in buys sync with the member's deployment. Every scenario has the member as its actor.
+This file specifies how a member uses Photos on an Android phone: opening the app with or without signing in, the first run, access to the phone's photos, the library grid, the full-screen viewer, the info sheet, captions, deleting a photo, signing in and out, the Settings screen's Sync and Storage sections, sending photos to other apps, albums, and public links. Photos on the phone works offline and needs no sign-in for the photos the phone holds. Signing in buys sync with the member's deployment. Every scenario has the member as its actor.
 
 The scenario conventions live in [README.md](README.md).
 
@@ -9,7 +9,7 @@ Related files:
 - [photos-mobile-sync.md](photos-mobile-sync.md): what the phone imports from its camera roll, background sync, the phone's own previews, and large video imports
 - [photos-library.md](photos-library.md): the web grid's order and the web viewer
 - [photos-import-and-processing.md](photos-import-and-processing.md): the details read from each file, and the info rows the phone shares with the web
-- [photos-sharing-and-cloud.md](photos-sharing-and-cloud.md): how photos from the phone look in cloud Photos
+- [photos-sharing-and-cloud.md](photos-sharing-and-cloud.md): how photos from the phone look in cloud Photos, and the album and link rules the phone shares with web Photos
 - starkeep-core [users-and-access.md](https://github.com/starkeep-org/starkeep-core/blob/main/scenarios/users-and-access.md): phone sign-in on the platform side, attested keys, and "Sign out all devices"
 - starkeep-core [residency-and-stand-ins.md](https://github.com/starkeep-org/starkeep-core/blob/main/scenarios/residency-and-stand-ins.md): which sizes a phone keeps under its ceilings
 - starkeep-core [shared-data.md](https://github.com/starkeep-org/starkeep-core/blob/main/scenarios/shared-data.md): deletion, the trash window, and restore
@@ -1038,4 +1038,440 @@ Scenario: [PHOTOS-MOB-082] A member who lowers the phone's photo ceiling can fre
   Given the member chose "2560 px" under "Photos" in Settings, and the phone holds 2560-pixel previews of the library's photos
   When the member chooses "1280 px" under "Photos"
   Then Settings offers a way to free the space the 2560-pixel previews take
+```
+
+## Sending photos
+
+"Share" in the viewer opens Android's own share sheet. The sheet holds a strip of nearby photos to tick, a row of Photos' own buttons beside Android's "Copy", and the apps the member can send to.
+
+### What the phone sends
+
+```gherkin
+@mobile
+Scenario: [PHOTOS-MOB-090] A member sends the open photo to another app at its 1280-pixel size
+  # Intent: confirmed
+  # Note: The phone sends the preview as stored, as an AVIF image. Some apps cannot open AVIF, and STA-122 revisits the format. A sent photo carries no location, because the phone's previews hold none. The phone never sends a photo's original and never downloads anything to send.
+  Given the member has "IMG_0042.jpg" open in the viewer
+  And the phone holds the photo's 1280-pixel preview
+  When the member presses "Share" and picks a messaging app
+  Then the messaging app's draft holds the photo, 1280 pixels on its long edge
+```
+
+```gherkin
+@mobile
+Scenario Outline: [PHOTOS-MOB-091] A member sends a photo whose 1280-pixel preview the phone lacks
+  # Intent: confirmed
+  # Note: The phone sends the largest preview below 1280 pixels, and else the smallest above. A photo with no preview on the phone has nothing to send yet, so the strip leaves it out.
+  Given the member has a photo open in the viewer
+  And the phone holds only the photo's previews at <held>
+  When the member presses "Share" and picks a messaging app
+  Then the messaging app's draft holds the photo, <sent> on its long edge
+
+  Examples:
+    | held                      | sent          |
+    | 320 and 640 pixels        | 640 pixels    |
+    | 2560 and 4272 pixels      | 2560 pixels   |
+    | 640 and 2560 pixels       | 640 pixels    |
+```
+
+```gherkin
+@mobile
+Scenario: [PHOTOS-MOB-092] A member sends a photo with no network connection
+  # Intent: confirmed
+  Given the phone has no network connection
+  And the member has a photo open in the viewer
+  When the member presses "Share" and picks a messaging app
+  Then the messaging app's draft holds the photo
+```
+
+```gherkin
+@mobile
+Scenario: [PHOTOS-MOB-093] A member ticks nearby photos in the share sheet and sends them together
+  # Intent: confirmed
+  # Note: The strip shows up to 50 photos on each side of the open one, in library order. Android 14 shows no strip, so the member sends the open photo alone there (PHOTOS-MOB-097).
+  Given the member has "IMG_0042.jpg" open in the viewer
+  When the member presses "Share"
+  Then the share sheet shows a strip of the photos around "IMG_0042.jpg", with "IMG_0042.jpg" ticked
+  When the member ticks the two photos after it and picks a messaging app
+  Then the messaging app's draft holds all three photos
+```
+
+### Videos
+
+```gherkin
+@mobile
+Scenario: [PHOTOS-MOB-094] A member sends a short video taken on the phone
+  # Intent: confirmed
+  # Note: The phone sends a video's original only when the original sits on the phone and weighs at most 100 MB. A sent video keeps the location its camera recorded.
+  Given the member recorded a 40 MB video on the phone
+  And the member has the video open in the viewer
+  When the member presses "Share" and picks a messaging app
+  Then the messaging app's draft holds the video as it was recorded
+```
+
+```gherkin
+@mobile @cloud
+Scenario: [PHOTOS-MOB-095] A member who shares a video too large to send gets a link instead
+  # Intent: confirmed
+  # Note: The strip of the share sheet leaves such videos out too. The link screen is PHOTOS-MOB-120.
+  Given the member has open in the viewer a video that weighs 300 MB, or one whose original is not on the phone
+  When the member presses "Share"
+  Then Photos opens the link screen for the video instead of the share sheet
+```
+
+### Photos' buttons in the share sheet
+
+```gherkin
+@mobile
+Scenario: [PHOTOS-MOB-096] A member finds "Create link" and "Add to album" in the share sheet
+  # Intent: confirmed
+  # Note: A deployment where visitors cannot open links leaves "Create link" out (PHOTOS-MOB-133).
+  Given the member's phone runs Android 15 or later
+  And the member has a photo open in the viewer
+  When the member presses "Share"
+  Then the share sheet's row of buttons shows "Create link" and "Add to album" beside Android's "Copy"
+  When the member ticks two more photos and presses "Add to album"
+  Then the share sheet closes, and Photos' album picker opens for the three ticked photos
+```
+
+```gherkin
+@mobile
+Scenario: [PHOTOS-MOB-097] A member on an older Android finds "Create link" and "Add to album" in the viewer's menu
+  # Intent: confirmed
+  # Note: Android 14 shows the row of buttons and no strip. Android 13 and earlier show neither, so the viewer's menu carries both actions on every Android version.
+  Given the member's phone runs Android 13
+  And the member has a photo open in the viewer
+  When the member presses the viewer's "More options" button
+  Then the menu offers "Create link" and "Add to album"
+  And "Share" opens Android's share sheet for the open photo alone
+```
+
+## Albums on the phone
+
+Albums on the phone are the member's albums from web Photos. An album made, filled, renamed or deleted on one device reaches the others when they sync. The rules match web Photos ([photos-sharing-and-cloud.md](photos-sharing-and-cloud.md), section "Albums").
+
+### The Albums tab
+
+```gherkin
+@mobile
+Scenario: [PHOTOS-MOB-100] A member switches between the library and the albums from the bottom bar
+  # Intent: confirmed
+  Given the member has Photos open on the phone
+  When the member presses "Albums" in the bottom bar
+  Then Photos shows the Albums tab
+  When the member presses "Photos" in the bottom bar
+  Then Photos shows the library grid at the place the member left it
+```
+
+```gherkin
+@mobile
+Scenario: [PHOTOS-MOB-101] A member sees each album's cover, title, size and "Shared" mark on the Albums tab
+  # Intent: confirmed
+  # Note: An album's cover is the photo the member chose, or else the album's newest photo. "Shared" appears only while the album's link still opens, and only while Photos can reach the cloud, as in web Photos (PHOTOS-SHARE-035).
+  Given the member has the albums "Beach" with 12 photos and a public link, and "Garden" with 1 photo and no link
+  And the member changed "Garden" after "Beach"
+  When the member opens the Albums tab
+  Then the tab lists "Garden" before "Beach", each under its cover
+  And "Beach" reads "12 items · Shared", and "Garden" reads "1 item"
+```
+
+```gherkin
+@mobile
+Scenario: [PHOTOS-MOB-102] A member makes an empty album on the Albums tab and learns how to fill it
+  # Intent: unclear Q92
+  # Note: The phone has no picker for choosing photos from inside an album. Photos join an album from the share sheet or the viewer's menu.
+  Given the member has the Albums tab open
+  When the member presses "New album", types "Trip", and presses "Create"
+  Then Photos opens the album "Trip", which reads "No photos yet. To add photos, open one and press Share, then Add to album."
+```
+
+### Adding photos
+
+```gherkin
+@mobile
+Scenario: [PHOTOS-MOB-103] A member adds the ticked photos to an album from the album picker
+  # Intent: confirmed
+  # Note: The picker is a sheet over the viewer. It shows a "Search all albums" field, a sort control, a "New album" row, and then each album's cover, title and size. A photo already in the album stays once. The picker has no "Shared with me" and no "My albums" filters.
+  Given the member has the albums "Trip" and "Garden"
+  And the member ticked three photos in the share sheet
+  When the member presses "Add to album" and picks "Trip"
+  Then the album picker closes, and Photos says "Added 3 photos to Trip"
+  And "Trip" shows the three photos
+```
+
+```gherkin
+@mobile
+Scenario: [PHOTOS-MOB-104] A member makes a new album for the ticked photos from the album picker
+  # Intent: confirmed
+  Given the member ticked two photos in the share sheet and pressed "Add to album"
+  When the member presses "New album", types "Party", and presses "Create"
+  Then Photos says "Added 2 photos to Party"
+  And the Albums tab lists "Party" first, reading "2 items"
+```
+
+```gherkin
+@mobile
+Scenario: [PHOTOS-MOB-105] A member searches and sorts the album picker
+  # Intent: confirmed
+  Given the member has the albums "Beach", "Garden" and "Beach 2025"
+  And the member has the album picker open
+  When the member types "bea" in "Search all albums"
+  Then the picker lists "Beach" and "Beach 2025" only
+  When the member clears the search and switches the sort from "Last modified" to "Title"
+  Then the picker lists "Beach", "Beach 2025" and "Garden", in that order
+```
+
+```gherkin
+@mobile
+Scenario: [PHOTOS-MOB-106] A member adds photos to an album with no network connection
+  # Intent: confirmed
+  # Note: Albums live with the library on the phone and sync once the phone reaches the cloud again, as on a computer (PHOTOS-SHARE-022).
+  Given the phone has no network connection
+  When the member adds two photos to the album "Trip"
+  Then "Trip" shows both photos
+```
+
+```gherkin
+@mobile
+Scenario: [PHOTOS-MOB-107] A member whose photo is already in 32 albums learns why it cannot join another
+  # Intent: unclear Q76
+  # Note: The same rule as web Photos (PHOTOS-SHARE-016), which caps one key's values on one record at 32 (SHARED-059 in starkeep-core's shared-data.md (https://github.com/starkeep-org/starkeep-core/blob/main/scenarios/shared-data.md)).
+  Given the member's photo "beach.jpg" belongs to 32 albums
+  And the member's photo "dune.jpg" belongs to no album
+  When the member ticks both photos, presses "Add to album", and picks the album "Extra"
+  Then Photos says that "beach.jpg" is already in 32 albums, the most a photo can join
+  And "Extra" shows "dune.jpg" but not "beach.jpg"
+```
+
+### Changing an album
+
+```gherkin
+@mobile
+Scenario: [PHOTOS-MOB-108] A member renames an album on the phone
+  # Intent: confirmed
+  Given the member has the album "Trip" open on the phone
+  When the member presses "Rename" in the album's menu, types "Trip 2026", and presses "Save"
+  Then the album's heading reads "Trip 2026"
+  And the Albums tab lists "Trip 2026" first
+```
+
+```gherkin
+@mobile
+Scenario: [PHOTOS-MOB-109] A member removes a photo from an album, or makes it the cover, from the viewer
+  # Intent: confirmed
+  Given the member opened "a.jpg" from the album "Trip"
+  When the member presses "Set as cover" in the viewer's menu
+  Then the Albums tab shows "a.jpg" as the cover of "Trip"
+  When the member opens "a.jpg" from "Trip" again and presses "Remove from album"
+  Then "Trip" no longer shows "a.jpg"
+  And the library still shows "a.jpg"
+```
+
+```gherkin
+@mobile
+Scenario: [PHOTOS-MOB-110] A member deletes an album after confirming and keeps its photos
+  # Intent: confirmed
+  Given the member's album "Beach" holds three photos and has no public link
+  When the member presses "Delete album" in the album's menu and confirms "Delete the album "Beach"? The photos stay in your library."
+  Then Photos returns to the Albums tab, which no longer lists "Beach"
+  And the library still shows the three photos
+```
+
+```gherkin
+@mobile @cloud
+Scenario: [PHOTOS-MOB-111] A member who deletes a shared album on the phone is warned that its link stops, and finds the link stopped
+  # Intent: confirmed
+  # Note: Photos stops the link before it deletes the album, as web Photos does (PHOTOS-SHARE-020).
+  Given the member's album "Beach" has a public link
+  And the phone can reach the cloud
+  When the member presses "Delete album" in the album's menu and confirms "Delete the album "Beach"? The photos stay in your library. Its public link stops working too."
+  Then the Albums tab no longer lists "Beach"
+  And the link's address, opened more than a minute later, shows "This link does not exist or was turned off."
+```
+
+```gherkin
+@mobile @cloud
+Scenario: [PHOTOS-MOB-112] A member who deletes a shared album on a phone with no network connection does not leave the link showing to visitors
+  # Intent: unclear Q78
+  # Defect: STA-266. Photos deletes the album and leaves the link live, exactly as web Photos does (PHOTOS-SHARE-021).
+  # Note: The phone and the web keep the same behavior on purpose, and a change to one changes both.
+  Given the member's album "Beach" has a public link
+  And the phone has no network connection
+  When the member deletes "Beach" on the phone and confirms
+  Then the Albums tab no longer lists "Beach"
+  And once the phone reaches the cloud again, the link's address shows "This link does not exist or was turned off."
+```
+
+### Albums across devices
+
+```gherkin
+@mobile @cloud
+Scenario: [PHOTOS-MOB-113] A member finds an album made on the phone in cloud Photos
+  # Intent: confirmed
+  Given the member made the album "Trip" with two photos on the phone while it had no network connection
+  And the phone has since reached the cloud and synced
+  When the member opens cloud Photos and its Albums tab
+  Then cloud Photos lists "Trip", which reads "2 photos"
+```
+
+```gherkin
+@mobile @cloud
+Scenario: [PHOTOS-MOB-114] A member sees an album renamed in cloud Photos under its new name on the phone
+  # Intent: confirmed
+  Given the member has the album "Trip" on the phone and in cloud Photos
+  When the member renames "Trip" to "Lisbon" in cloud Photos, and the phone syncs
+  Then the phone's Albums tab lists "Lisbon" and no longer lists "Trip"
+```
+
+## Public links from the phone
+
+A public link lets anyone with the link see a photo or an album in a browser, without signing in. The phone makes the same links as web Photos ([photos-sharing-and-cloud.md](photos-sharing-and-cloud.md), section "Public links from Photos"), and a link made on one device appears on the others.
+
+### Making a link
+
+```gherkin
+@mobile @cloud
+Scenario: [PHOTOS-MOB-120] A member makes a link to the open photo from the share sheet
+  # Intent: confirmed
+  # Note: A photo's link shows that photo alone, never an album it belongs to (PHOTOS-SHARE-028).
+  Given the member has "IMG_0042.jpg" open in the viewer
+  And the phone can reach the cloud
+  When the member presses "Share" and then "Create link"
+  Then the link screen "Public link: IMG_0042.jpg" opens over the viewer and says "Anyone with the link can see this photo."
+  And the screen offers "Title visitors see" filled with "IMG_0042.jpg", and "Link expires after" set to "30 days"
+```
+
+```gherkin
+@mobile @cloud
+Scenario: [PHOTOS-MOB-121] A member who ticks several photos names a new album first, and the link screen opens for it
+  # Intent: confirmed
+  # Note: A link always shows an album or one photo, never a loose selection (PHOTOS-SHARE-030).
+  Given the member ticked three photos in the share sheet
+  When the member presses "Create link", types "Party" under "Share 3 photos", and presses "Create album"
+  Then the link screen "Public link: Party" opens and says "Anyone with the link can see this album, including photos you add later."
+  And the Albums tab lists "Party", reading "3 items"
+```
+
+```gherkin
+@mobile @cloud
+Scenario: [PHOTOS-MOB-122] A member makes a link to an album from the album
+  # Intent: confirmed
+  Given the member has the album "Beach" open on the phone
+  When the member presses "Share link…" in the album's menu
+  Then the link screen "Public link: Beach" says "Anyone with the link can see this album, including photos you add later."
+```
+
+```gherkin
+@mobile @cloud
+Scenario: [PHOTOS-MOB-123] A member creates a link and sends its address to another app
+  # Intent: confirmed
+  # Note: "Copy" puts the address on the clipboard instead. The address is cloud Photos' own address followed by "/p/" and the link's code, and it opens the album in any browser (PHOTOS-SHARE-047).
+  Given the member has the link screen of the album "Beach" open, with "Link expires after" at "30 days"
+  When the member presses "Create link" and then "Send link"
+  Then Android's share sheet opens with the link's address as text
+  And the link screen shows "Expires" with the date 30 days from today
+```
+
+```gherkin
+@mobile @cloud
+Scenario: [PHOTOS-MOB-124] A member makes a link to a photo taken a minute ago
+  # Intent: confirmed
+  # Note: Photos sends the photo to the cloud first and then makes the link. A visitor who opens the link before the photo's display copies arrive sees that the photo is still uploading.
+  Given the member took "IMG_0099.jpg" on the phone a minute ago
+  And the phone can reach the cloud but has not yet sent the photo there
+  When the member opens the photo, presses "Share", then "Create link", and presses "Create link" on the link screen
+  Then the link screen shows the link's address
+```
+
+```gherkin
+@mobile @cloud
+Scenario: [PHOTOS-MOB-125] A member whose photo cannot reach the cloud yet is told so, and can try again
+  # Intent: confirmed
+  Given the member has a photo the phone has not yet sent to the cloud
+  And the phone's connection to the cloud keeps failing
+  When the member tries to make a link to the photo
+  Then the link screen says "This photo hasn't reached the cloud yet." and offers "Try again"
+```
+
+### Managing a link
+
+```gherkin
+@mobile @cloud
+Scenario: [PHOTOS-MOB-126] A member changes a link's lifetime on the phone, counted from the change
+  # Intent: confirmed
+  # Note: The choices read "1 day", "7 days", "30 days", "1 year" and "Never expires", as in web Photos (PHOTOS-SHARE-033).
+  Given the member made a 7-day link to the album "Beach" five days ago
+  When the member opens the link screen and picks "7 days" under "Lifetime from now"
+  Then the screen reads "Expires" with the date seven days from today
+  And the screen shows the same address as before
+```
+
+```gherkin
+@mobile @cloud
+Scenario: [PHOTOS-MOB-127] A member replaces a link after confirming, and the old address stops working
+  # Intent: confirmed
+  Given the member's album "Beach" has a public link
+  When the member opens the link screen, presses "Replace link", and confirms "Replace the link? The current link stops working, and the album is shared at a new one."
+  Then the screen shows a new address with the same expiry
+  And the old address, opened more than a minute later, shows "This link does not exist or was turned off."
+```
+
+```gherkin
+@mobile @cloud
+Scenario: [PHOTOS-MOB-128] A member stops sharing after confirming, and the album loses its mark
+  # Intent: confirmed
+  Given the member's album "Beach" has a public link
+  When the member opens the link screen, presses "Stop sharing", and confirms "Stop sharing? Anyone holding the link loses access."
+  Then the screen offers "Create link" again
+  And the Albums tab no longer shows "Shared" on "Beach"
+```
+
+```gherkin
+@mobile @cloud
+Scenario: [PHOTOS-MOB-129] A member finds a link made in web Photos on the phone
+  # Intent: confirmed
+  Given the member made a link to the album "Beach" in web Photos
+  When the member opens "Beach" on the phone and presses "Share link…"
+  Then the link screen shows the same address and expiry as web Photos
+```
+
+### When links are unavailable
+
+```gherkin
+@mobile
+Scenario: [PHOTOS-MOB-130] A member on a phone that never signed in is told links need the cloud
+  # Intent: confirmed
+  # Note: Albums keep working on a phone that never signs in. Only links need the cloud.
+  Given the phone has never signed in to a deployment
+  When the member opens the link screen for a photo
+  Then the screen says "Links need the cloud. Sign in to make one."
+```
+
+```gherkin
+@mobile
+Scenario: [PHOTOS-MOB-131] A member with no network connection is told links need one, and can try again
+  # Intent: confirmed
+  Given the member's phone signed in earlier and now has no network connection
+  When the member opens the link screen for the album "Beach"
+  Then the screen says "Links need a connection." and offers "Try again"
+```
+
+```gherkin
+@mobile @cloud
+Scenario: [PHOTOS-MOB-132] A member whose Photos was never approved to publish is told whom to ask
+  # Intent: confirmed
+  # Note: An album or photo that already has a link still shows it, so the member can stop it (PHOTOS-SHARE-044).
+  Given the cloud operator installed Photos without approving public links
+  When the member opens the link screen for the album "Beach" on the phone
+  Then the screen says "Photos wasn't approved to publish links. Ask whoever runs Starkeep."
+```
+
+```gherkin
+@mobile @cloud
+Scenario: [PHOTOS-MOB-133] A member whose deployment runs no cloud Photos is not offered links that visitors cannot open
+  # Intent: unclear Q93
+  # Note: A visitor opens a link in cloud Photos, so a deployment without cloud Photos has nowhere to show one. The phone cannot yet tell such a deployment apart, so the phone offers "Create link" on every deployment.
+  Given the cloud operator registered Photos for phones only, without cloud Photos
+  When the member presses "Share" on a photo
+  Then the share sheet offers "Add to album" and no "Create link"
 ```

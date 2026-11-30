@@ -456,7 +456,7 @@ Recommendation: Keep the name, and say that saving failed.
 
 ### Q76. What should happen when one photo of a selection is already in 32 albums?
 
-Scenarios: [PHOTOS-SHARE-016] in [photos-sharing-and-cloud.md](photos-sharing-and-cloud.md)
+Scenarios: [PHOTOS-SHARE-016] in [photos-sharing-and-cloud.md](photos-sharing-and-cloud.md), [PHOTOS-MOB-107] in [photos-mobile.md](photos-mobile.md)
 
 Recommendation: Add what fits, and name the photo that is full.
 
@@ -468,7 +468,7 @@ Recommendation: Say that the removal failed.
 
 ### Q78. Should deleting a shared album while offline still turn its public link off?
 
-Scenarios: [PHOTOS-SHARE-021] in [photos-sharing-and-cloud.md](photos-sharing-and-cloud.md)
+Scenarios: [PHOTOS-SHARE-021] in [photos-sharing-and-cloud.md](photos-sharing-and-cloud.md), [PHOTOS-MOB-112] in [photos-mobile.md](photos-mobile.md)
 
 Recommendation: Yes: the link turns off once the computer reaches the cloud.
 
@@ -549,6 +549,18 @@ Recommendation: Retry on its own.
 Scenarios: [PHOTOS-SHARE-061] in [photos-sharing-and-cloud.md](photos-sharing-and-cloud.md)
 
 Recommendation: The album's title, with no photo.
+
+### Q92. How should a member fill an empty album on the phone?
+
+Scenarios: [PHOTOS-MOB-102] in [photos-mobile.md](photos-mobile.md)
+
+Recommendation: The empty album says to add photos from a photo's Share button.
+
+### Q93. Should the phone offer public links on a deployment that runs no cloud Photos?
+
+Scenarios: [PHOTOS-MOB-133] in [photos-mobile.md](photos-mobile.md)
+
+Recommendation: No: the share sheet offers albums only.
 
 ## Answered
 

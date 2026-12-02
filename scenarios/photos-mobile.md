@@ -1160,6 +1160,19 @@ Scenario: [PHOTOS-MOB-093] A member ticks nearby photos in the share sheet and s
 - **Coverage:** unit (`test`): `photos-mobile/__tests__/share-request.test.ts` builds the strip and the buttons; device (`maestro`): `photos-mobile/maestro/share-sheet.yaml` on an Android 17 emulator.
 - **Notes:** the strip shows up to 50 photos on each side of the open one, in library order. Android 14 shows no strip, so the member sends the open photo alone there (PHOTOS-MOB-097).
 
+```gherkin
+@mobile
+@intent:confirmed @coverage:partial
+Scenario: [PHOTOS-MOB-098] The app a member sends photos to receives only the ticked photos
+  Given the member has "IMG_0042.jpg" open in the viewer
+  When the member presses "Share", leaves only "IMG_0042.jpg" ticked, and picks another app
+  Then that app can read "IMG_0042.jpg"
+  And that app cannot read any other photo in the strip
+```
+
+- **Coverage:** unit (`test:android`): `ShareSessionsTest.kt` › `aRecipientReadsOnlyTheTickedItems`, `aRecipientCannotListTheShare` and `aRecipientCannotChangeWhatIsTicked`. No automated test drives a receiving app. A manual device check used the test app in `~/projects/starkeep/tools/share-leak-check`.
+- **Notes:** only Android's own share sheet may read every photo in the strip, because it draws the strip.
+
 ### Videos
 
 ```gherkin

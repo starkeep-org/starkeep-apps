@@ -4,6 +4,7 @@ import android.content.ClipDescription
 import android.content.ContentProvider
 import android.content.ContentValues
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.content.res.AssetFileDescriptor
 import android.database.Cursor
 import android.database.MatrixCursor
@@ -37,6 +38,15 @@ import java.io.FileNotFoundException
  * name and a size, which messaging apps show.
  *
  * Exported, and every path needs a session token; see [ShareSessions].
+ *
+ * ## Who may read what
+ *
+ * The app that receives a share holds the token, because the token is part of
+ * each URI it receives. So the token alone is not enough: the provider asks
+ * who is calling. Android's own share sheet reads every item, lists the strip
+ * and reports the ticks. Any other app reads only the ticked items. Without
+ * this, an app sent one photo could read every photo in the strip by changing
+ * the index in its URI.
  */
 class ShareProvider : ContentProvider() {
   private val sessions get() = ShareSessions.shared
@@ -59,16 +69,16 @@ class ShareProvider : ContentProvider() {
   ): Cursor? = answer(uri, projection)
 
   private fun answer(uri: Uri, projection: Array<out String>?): Cursor? {
-    return when (val path = SharePath.parse(uri.pathSegments)) {
+    return when (val path = parse(uri)) {
       is SharePath.Items -> {
-        val items = sessions.items(path.token) ?: return null
+        val items = sessions.items(path.token, reader()) ?: return null
         val cursor = MatrixCursor(arrayOf(URI_COLUMN), items.size)
         items.indices.forEach { cursor.addRow(arrayOf<Any>(itemUri(path.token, it).toString())) }
         cursor.extras = Bundle().apply { putInt(POSITION_EXTRA, sessions.focused(path.token) ?: 0) }
         cursor
       }
       is SharePath.Item -> {
-        val item = sessions.item(path.token, path.index) ?: return null
+        val item = sessions.item(path.token, path.index, reader()) ?: return null
         val columns = projection?.filter { it in OPENABLE_COLUMNS }?.toTypedArray() ?: OPENABLE_COLUMNS
         val cursor = MatrixCursor(columns, 1)
         cursor.addRow(
@@ -86,14 +96,19 @@ class ShareProvider : ContentProvider() {
     }
   }
 
+  /**
+   * An item's type, for any caller. Android does not always name the caller of
+   * `getType`, and the share sheet needs every item's type to draw the strip.
+   * A type reveals no picture.
+   */
   override fun getType(uri: Uri): String? {
-    val path = SharePath.parse(uri.pathSegments) as? SharePath.Item ?: return null
-    return sessions.item(path.token, path.index)?.mimeType
+    val path = parse(uri) as? SharePath.Item ?: return null
+    return sessions.item(path.token, path.index, ShareSessions.Reader.SHARE_SHEET)?.mimeType
   }
 
   override fun getStreamTypes(uri: Uri, mimeTypeFilter: String): Array<String>? {
-    val path = SharePath.parse(uri.pathSegments) as? SharePath.Item ?: return null
-    val item = sessions.item(path.token, path.index) ?: return null
+    val path = parse(uri) as? SharePath.Item ?: return null
+    val item = sessions.item(path.token, path.index, reader()) ?: return null
     val still = item.previewUri?.let { item.previewMimeType } ?: if (hasMediaThumbnail(item)) THUMBNAIL_TYPE else null
     val types = listOfNotNull(item.mimeType, still)
     return types.filter { ClipDescription.compareMimeTypes(it, mimeTypeFilter) }.toTypedArray().ifEmpty { null }
@@ -101,8 +116,8 @@ class ShareProvider : ContentProvider() {
 
   override fun openFile(uri: Uri, mode: String): ParcelFileDescriptor {
     if (mode != "r") throw SecurityException("A shared file opens read-only")
-    val path = SharePath.parse(uri.pathSegments) as? SharePath.Item ?: throw FileNotFoundException(uri.toString())
-    val item = sessions.item(path.token, path.index) ?: throw FileNotFoundException(uri.toString())
+    val path = parse(uri) as? SharePath.Item ?: throw FileNotFoundException(uri.toString())
+    val item = sessions.item(path.token, path.index, reader()) ?: throw FileNotFoundException(uri.toString())
     return openSource(item.sourceUri)
   }
 
@@ -114,8 +129,8 @@ class ShareProvider : ContentProvider() {
    * `opts`.
    */
   override fun openTypedAssetFile(uri: Uri, mimeTypeFilter: String, opts: Bundle?): AssetFileDescriptor {
-    val path = SharePath.parse(uri.pathSegments) as? SharePath.Item ?: throw FileNotFoundException(uri.toString())
-    val item = sessions.item(path.token, path.index) ?: throw FileNotFoundException(uri.toString())
+    val path = parse(uri) as? SharePath.Item ?: throw FileNotFoundException(uri.toString())
+    val item = sessions.item(path.token, path.index, reader()) ?: throw FileNotFoundException(uri.toString())
     if (ClipDescription.compareMimeTypes(item.mimeType, mimeTypeFilter)) {
       return AssetFileDescriptor(openSource(item.sourceUri), 0, AssetFileDescriptor.UNKNOWN_LENGTH)
     }
@@ -153,7 +168,7 @@ class ShareProvider : ContentProvider() {
         val path = SharePath.parse(stream.pathSegments) as? SharePath.Item
         path?.takeIf { it.token == token && stream.authority == authority() }?.index
       }
-    sessions.select(token, indexes)
+    if (!sessions.select(token, indexes, reader())) return null
     // The custom actions read the selection when pressed, so they need no update.
     return Bundle()
   }
@@ -167,6 +182,43 @@ class ShareProvider : ContentProvider() {
     throw UnsupportedOperationException()
 
   private fun authority(): String = authorityFor(context!!.packageName)
+
+  /** A path under the authority that serves it: the strip's list, or one item's file. */
+  private fun parse(uri: Uri): SharePath? =
+    when (val path = SharePath.parse(uri.pathSegments)) {
+      is SharePath.Items -> path.takeIf { uri.authority == stripAuthorityFor(context!!.packageName) }
+      is SharePath.Item -> path.takeIf { uri.authority == authority() }
+      null -> null
+    }
+
+  /** Who is calling: Android's share sheet, or any other app. */
+  private fun reader(): ShareSessions.Reader {
+    val caller =
+      try {
+        callingPackage
+      } catch (_: SecurityException) {
+        null
+      }
+    return ShareSessions.readerOf(caller, shareSheets)
+  }
+
+  /**
+   * The system apps that answer `ACTION_CHOOSER`: `com.android.intentresolver`
+   * on Android 14 and later, `android` before. The manifest's `<queries>` makes
+   * them visible to this app.
+   */
+  private val shareSheets: Set<String> by lazy {
+    val chooser = Intent(Intent.ACTION_CHOOSER)
+    val pm = context!!.packageManager
+    val found =
+      if (Build.VERSION.SDK_INT >= 33) {
+        pm.queryIntentActivities(chooser, PackageManager.ResolveInfoFlags.of(PackageManager.MATCH_SYSTEM_ONLY.toLong()))
+      } else {
+        @Suppress("DEPRECATION")
+        pm.queryIntentActivities(chooser, PackageManager.MATCH_SYSTEM_ONLY)
+      }
+    found.mapNotNull { it.activityInfo?.packageName }.toSet()
+  }
 
   /** A video in the media store, which draws a thumbnail of any video it holds. */
   private fun hasMediaThumbnail(item: ShareSessions.Item): Boolean =

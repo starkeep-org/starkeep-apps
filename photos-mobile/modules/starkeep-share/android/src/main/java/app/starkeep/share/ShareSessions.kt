@@ -17,6 +17,15 @@ import java.security.SecureRandom
  * app that was handed a URI from a share can open one. A token expires after
  * [ttlMs], and only the newest [maxSessions] sessions stay open.
  *
+ * ## Who reads what
+ *
+ * A token alone opens nothing beyond what the member chose. The receiving app
+ * holds the token too, because the token is part of every URI it receives, and
+ * it can change the index in a URI. So every read names its [Reader]. The
+ * share sheet sees every item, because it draws the strip and reports the
+ * ticks. Any other app reads only the ticked items, and can neither list the
+ * share nor change what is ticked.
+ *
  * Held in memory only. A receiving app reads the files when the person sends,
  * and a share outliving this process has nothing left to send anyway.
  */
@@ -46,6 +55,15 @@ class ShareSessions(
     var selected: List<Int>,
   )
 
+  /** Who is reading a share. See [readerOf]. */
+  enum class Reader {
+    /** Android's own share sheet, which draws the strip and reports the ticks. */
+    SHARE_SHEET,
+
+    /** Any other app, such as the one the member sends to. */
+    RECIPIENT,
+  }
+
   private val sessions = LinkedHashMap<String, Session>()
 
   /** Open a share of [items] with [focused] ticked. Returns its token. */
@@ -60,24 +78,37 @@ class ShareSessions(
     return token
   }
 
-  /** The share's items, or null for an unknown or expired token. */
+  /**
+   * The share's items, or null for an unknown or expired token. Only the share
+   * sheet may list them.
+   */
   @Synchronized
-  fun items(token: String): List<Item>? = live(token)?.items
+  fun items(token: String, reader: Reader): List<Item>? =
+    if (reader == Reader.SHARE_SHEET) live(token)?.items else null
 
   /** The item the share opened on, or null for an unknown or expired token. */
   @Synchronized
   fun focused(token: String): Int? = live(token)?.focused
 
-  /** One item, or null when the token or the index names nothing. */
+  /**
+   * One item, or null when the token or the index names nothing. A recipient
+   * gets only a ticked item.
+   */
   @Synchronized
-  fun item(token: String, index: Int): Item? = live(token)?.items?.getOrNull(index)
+  fun item(token: String, index: Int, reader: Reader): Item? {
+    val session = live(token) ?: return null
+    if (reader == Reader.RECIPIENT && index !in session.selected) return null
+    return session.items.getOrNull(index)
+  }
 
   /**
    * Record what the share sheet now has ticked, as item indexes. Indexes that
-   * name no item are dropped. Returns false for an unknown or expired token.
+   * name no item are dropped. Returns false for an unknown or expired token,
+   * and for any reader but the share sheet.
    */
   @Synchronized
-  fun select(token: String, indexes: List<Int>): Boolean {
+  fun select(token: String, indexes: List<Int>, reader: Reader): Boolean {
+    if (reader != Reader.SHARE_SHEET) return false
     val session = live(token) ?: return false
     session.selected = indexes.filter { it in session.items.indices }.distinct()
     return true
@@ -119,6 +150,13 @@ class ShareSessions(
       random.nextBytes(bytes)
       return bytes.joinToString("") { "%02x".format(it) }
     }
+
+    /**
+     * The reader behind [callingPackage]. [shareSheets] holds the system apps
+     * that answer `Intent.ACTION_CHOOSER`. An unknown caller is a recipient.
+     */
+    fun readerOf(callingPackage: String?, shareSheets: Set<String>): Reader =
+      if (callingPackage != null && callingPackage in shareSheets) Reader.SHARE_SHEET else Reader.RECIPIENT
 
     /** Whether [token] has the shape [randomToken] makes. Checked before any lookup. */
     fun isToken(token: String): Boolean = token.length == 32 && token.all { it in '0'..'9' || it in 'a'..'f' }

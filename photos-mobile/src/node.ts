@@ -392,6 +392,10 @@ export interface MobileNode {
    *
    * Every round, and why the sync stopped, goes to the sync trace under
    * `trigger`. See {@link syncTrace}.
+   *
+   * With `downloadFiles: false`, both channels move their rows and labels and
+   * download no file, for a metered connection. The files stay owed, and the
+   * next sync without it downloads them.
    */
   sync(options?: SyncOptions & { readonly trigger?: SyncTrigger }): Promise<SyncResult | null>;
   /**
@@ -996,6 +1000,7 @@ export async function createMobileNode(options: MobileNodeOptions): Promise<Mobi
           await syncPhotos({
             trigger,
             ...(engineOptions.signal ? { signal: engineOptions.signal } : {}),
+            ...(engineOptions.downloadFiles === false ? { downloadFiles: false } : {}),
           }).catch((err: unknown) => {
             console.warn(`[sync] the Photos channel's sync failed: ${String(err)}`);
           });

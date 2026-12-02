@@ -36,6 +36,7 @@ import {
   ALBUMS_PER_PHOTO_MAX,
   ALBUMS_TABLE,
   albumsFromRows,
+  coverOf,
   isAlbumId,
   isDeletedAlbumRow,
   newAlbumId,
@@ -223,11 +224,10 @@ export function createAlbumStore(options: {
       0,
       ...labels.filter((label) => memberIds.has(label.recordId)).map((label) => label.updatedAt.wallTime),
     );
-    const chosen = album.coverRecordId ? members.find((m) => m.id === album.coverRecordId) : undefined;
     return {
       ...album,
       memberCount: members.length,
-      cover: chosen ?? members[0] ?? null,
+      cover: coverOf(album, members),
       lastModifiedMs: Math.max(album.createdAtMs, rowUpdatedMs(updatedAt), lastLabelMs),
     };
   }

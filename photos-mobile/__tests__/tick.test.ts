@@ -133,28 +133,22 @@ describe("uploads", () => {
 });
 
 describe("the metered connection", () => {
-  it("holds the Drive channel back, because its round downloads stand-ins, and syncs Photos' own", async () => {
+  it("syncs both channels' rows and downloads no file", async () => {
     const d = deps({ device: device({ isUnmetered: false }) });
     const report = await runWorkTick(d, far());
-    expect(d.node.sync).not.toHaveBeenCalled();
-    expect(d.node.syncPhotos).toHaveBeenCalledWith(
-      expect.objectContaining({ trigger: "background" }),
+    expect(d.node.sync).toHaveBeenCalledWith(
+      expect.objectContaining({ trigger: "background", downloadFiles: false }),
     );
-    expect(find(report, "sync-metadata").detail).toContain("metered: Photos channel only");
+    expect(d.node.syncPhotos).not.toHaveBeenCalled();
+    expect(find(report, "sync-metadata").detail).toContain("metered: rows only");
     expect(find(report, "push-blobs").detail).toBe("connection is metered");
   });
 
-  it("says why nothing synced on a node with no Photos channel", async () => {
-    const node = fakeNode({ syncPhotos: vi.fn(async () => null) });
-    const report = await runWorkTick(deps({ node, device: device({ isUnmetered: false }) }), far());
-    expect(node.sync).not.toHaveBeenCalled();
-    expect(find(report, "sync-metadata").detail).toContain("this connection is metered");
-  });
-
-  it("syncs both channels on an unmetered connection, through sync alone", async () => {
+  it("syncs both channels with their files on an unmetered connection", async () => {
     const d = deps();
     await runWorkTick(d, far());
     expect(d.node.sync).toHaveBeenCalledTimes(1);
+    expect(d.node.sync).toHaveBeenCalledWith(expect.not.objectContaining({ downloadFiles: false }));
     expect(d.node.syncPhotos).not.toHaveBeenCalled();
   });
 

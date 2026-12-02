@@ -91,7 +91,7 @@ Scenario: [PHOTOS-MOB-083] A member who cancels the warning finds nothing import
 @mobile @cloud
 Scenario: [PHOTOS-MOB-006] A signed-in member on mobile data reads why the phone's own photos are not in the grid yet
   # Intent: confirmed
-  # Note: Automatic syncs of the library wait for Wi-Fi (photos-mobile-sync.md), so the notice offers a sync on demand.
+  # Note: On mobile data, automatic syncs bring the library's details and leave its files for Wi-Fi (photos-mobile-sync.md). "Sync now" brings both at once.
   Given the member signed in from the first-run screen on a fresh phone
   And the member's library has not arrived on the phone yet
   And the phone is on mobile data, not Wi-Fi

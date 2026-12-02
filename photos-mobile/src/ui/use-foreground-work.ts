@@ -26,7 +26,7 @@ import {
   createForegroundSyncLoop,
   createSyncFollowUp,
   mayAutoSync,
-  photosChannelOnly,
+  rowsOnly,
   uploadsMayRun,
 } from "../work/foreground-sync";
 import type { SyncTrigger } from "../work/sync-trace";
@@ -311,25 +311,32 @@ export function useForegroundWork(
   }, [node]);
 
   /**
-   * Photos' own channel alone, for a metered connection: captions and the
-   * other private rows, and none of the Drive channel's downloads. See
-   * `photosChannelOnly`. Its engine queues its own syncs, so a call while one
-   * runs waits rather than racing it.
+   * Rows and labels on both channels, and no file, for a metered connection.
+   * See `rowsOnly`. The node queues its syncs, so a call while one runs waits
+   * rather than racing it. Quiet, like the automatic syncs: no button state and
+   * no error line, because the files it leaves are owed, not failed.
    */
-  const syncPhotosAlone = useCallback(
+  const syncRowsOnly = useCallback(
     (trigger: SyncTrigger) => {
       if (node.status !== "ready") return;
-      void node.node.syncPhotos({ trigger }).catch((err: unknown) => {
-        console.warn(`[sync] the Photos channel's sync failed: ${String(err)}`);
-      });
+      void node.node
+        .sync({ trigger, downloadFiles: false })
+        .then(async () => {
+          // The rows a fresh library's import waits for can all arrive here.
+          setImportGate(node.node.importGate());
+          await library.reload();
+        })
+        .catch((err: unknown) => {
+          console.warn(`[sync] the rows-only sync failed: ${String(err)}`);
+        });
     },
-    [node],
+    [node, library],
   );
 
   /**
    * A sync nobody tapped for: a timer tick, a photograph just taken. Kept to
-   * the catch-up's rule — never over a metered connection — because the sync
-   * downloads stand-ins. See `mayAutoSync`.
+   * the catch-up's rule — no file over a metered connection — because the
+   * sync downloads stand-ins. See `mayAutoSync` and `rowsOnly`.
    */
   const autoSync = useCallback(
     async (trigger: SyncTrigger) => {
@@ -340,10 +347,10 @@ export function useForegroundWork(
         device: conditions,
       };
       if (mayAutoSync(state)) runSync(trigger);
-      else if (photosChannelOnly(state)) syncPhotosAlone(trigger);
+      else if (rowsOnly(state)) syncRowsOnly(trigger);
       if (trigger === "timer") await updateUploads();
     },
-    [node, runSync, syncPhotosAlone, updateUploads],
+    [node, runSync, syncRowsOnly, updateUploads],
   );
 
   /**
@@ -406,17 +413,16 @@ export function useForegroundWork(
         lastRunMs: force ? null : catchUpAt.current,
         nowMs: Date.now(),
       });
-      // On a metered connection the Drive channel waits for Wi-Fi, and Photos'
-      // own channel runs alone.
+      // On a metered connection the files wait for Wi-Fi, and the rows sync.
       if (
         !plan.sync &&
-        photosChannelOnly({
+        rowsOnly({
           nodeReady: node.status === "ready",
           hasCloud: node.status === "ready" && node.node.engine !== null,
           device: conditions,
         })
       ) {
-        syncPhotosAlone("open");
+        syncRowsOnly("open");
       }
       if (!plan.import && !plan.sync) {
         // Nothing ran, so nothing is recorded and nothing is said. The interval
@@ -496,7 +502,7 @@ export function useForegroundWork(
     } finally {
       catchingUpRef.current = false;
     }
-  }, [node, library, runSync, syncPhotosAlone]);
+  }, [node, library, runSync, syncRowsOnly]);
 
   /**
    * The latest {@link runCatchUp}, reachable from the subscription below.

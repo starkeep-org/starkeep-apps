@@ -20,13 +20,12 @@
  *     seconds after the last change. See {@link createDebouncer}.
  *   - **Upload continuously while open on Wi-Fi.** See {@link uploadsMayRun}.
  *
- * Every automatic sync keeps the Wi-Fi gate the catch-up pass already had
- * (decision 3 of `plan-sync-latency-fixes-2026-10-14.md`): `MobileNode.sync()`
- * moves originals as well as rows, and an original over cellular is the one
- * thing on this device that costs a person money. "Sync now" stays the
- * unconstrained override. Background windows are untouched. On a metered
- * connection an automatic sync runs Photos' own channel alone; see
- * {@link photosChannelOnly}.
+ * Files keep the Wi-Fi gate the catch-up pass already had (decision 3 of
+ * `plan-sync-latency-fixes-2026-10-14.md`): a file over cellular is the one
+ * thing on this device that costs a person money. On a metered connection an
+ * automatic sync moves rows and downloads no file; see {@link rowsOnly}.
+ * "Sync now" stays the unconstrained override. Background windows follow the
+ * same split in `tick.ts`.
  */
 
 import { canRun, jobSpec, type DeviceState } from "./job-graph";
@@ -74,12 +73,12 @@ export function mayAutoSync(state: AutoSyncState): boolean {
 }
 
 /**
- * Whether an automatic sync must run Photos' own channel alone: a node with a
- * cloud, on a metered connection. That channel moves small rows and downloads
- * no files, so it syncs on any network, while the Drive channel keeps the
- * Wi-Fi rule (decision 6 of `plan-mobile-private-channel-and-captions-2026-10-27.md`).
+ * Whether an automatic sync must leave files for later: a node with a cloud,
+ * on a metered connection. Rows and labels are small, so both channels move
+ * them on any network, while files keep the Wi-Fi rule. The sync runs with
+ * `downloadFiles: false`, and the files stay owed for the next sync on Wi-Fi.
  */
-export function photosChannelOnly(state: AutoSyncState): boolean {
+export function rowsOnly(state: AutoSyncState): boolean {
   return (
     state.nodeReady &&
     state.hasCloud &&

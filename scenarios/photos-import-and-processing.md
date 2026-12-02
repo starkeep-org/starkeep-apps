@@ -511,7 +511,7 @@ Scenario: [PHOTOS-IMPORT-038] A member plays a video on the computer that holds 
 @cloud
 Scenario: [PHOTOS-IMPORT-039] A member plays a video in cloud Photos from its playable copy
   # Intent: confirmed
-  # Note: Cloud Photos plays only the playable copy and never streams the original, which may be far larger. A visitor's public link to a video plays the same copy (SHARED-153 in starkeep-core's shared-data.md (https://github.com/starkeep-org/starkeep-core/blob/main/scenarios/shared-data.md)).
+  # Note: Cloud Photos plays only the playable copy and never streams the original, which may be far larger. A visitor's public link to a video plays the same copy once it exists, and the original until then (SHARED-153 and SHARED-212 in starkeep-core's shared-data.md (https://github.com/starkeep-org/starkeep-core/blob/main/scenarios/shared-data.md)).
   Given Photos on the member's computer made a video's playable copy, and the copy reached the cloud
   When the member opens the video in cloud Photos
   Then the video plays with the player's controls

@@ -6,7 +6,8 @@
  * An album's link is a label share of Photos' `album` label; a photo's link
  * is a record share of the photo's record. The platform owns every rule that
  * matters, such as who may publish, what a visitor sees and the lifetimes,
- * and checks them on each call. Every Photos link serves stand-ins.
+ * and checks them on each call. A Photos link serves stand-ins, and a video's
+ * original only while the cloud holds no playable copy of it.
  *
  * Links live in the cloud alone, so every call needs the cloud. Albums do not.
  *

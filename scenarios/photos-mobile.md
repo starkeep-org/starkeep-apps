@@ -101,7 +101,7 @@ Scenario: [PHOTOS-MOB-006] A signed-in member on mobile data reads why the phone
   And Photos offers "Sync now" and "Import without waiting"
 ```
 
-- **Notes:** automatic syncs of the library wait for Wi-Fi ([photos-mobile-sync.md](photos-mobile-sync.md)), so the notice offers a sync on demand.
+- **Notes:** on mobile data, automatic syncs bring the library's details and leave its files for Wi-Fi ([photos-mobile-sync.md](photos-mobile-sync.md)). "Sync now" brings both at once.
 
 ```gherkin
 @mobile @cloud

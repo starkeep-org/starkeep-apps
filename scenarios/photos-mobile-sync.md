@@ -345,40 +345,40 @@ Scenario: [PHOTOS-MOBSYNC-025] A member whose phone charged overnight sees its n
 
 ```gherkin
 @mobile @cloud
-@intent:confirmed
-Scenario: [PHOTOS-MOBSYNC-026] A member whose phone is on mobile data finds a photo taken with Photos closed stays off the computer while on mobile data
+@intent:unclear
+Scenario: [PHOTOS-MOBSYNC-026] A member whose phone is on mobile data sees a photo taken with Photos closed as a blurred preview on the computer until the phone reaches Wi-Fi
   Given the member's phone is signed in and on mobile data, and the member used Photos on the phone earlier today
   And Photos runs on the member's computer, signed in to the same deployment
   When the member takes a photo with Photos closed, and keeps the phone on mobile data all afternoon
-  Then Photos on the computer does not show the photo that afternoon
+  Then Photos on the computer shows the photo's blurred preview that afternoon, and not the photo itself
 ```
 
-- **Notes:** the photo goes up at the phone's first background window on Wi-Fi, or when the member taps "Sync now" (PHOTOS-MOB-073 in [photos-mobile.md](photos-mobile.md)). Captions sync over mobile data (PHOTOS-MOB-045).
+- **Notes:** the photo's details travel over mobile data, and its file goes up at the phone's first background window on Wi-Fi, or when the member taps "Sync now" (PHOTOS-MOB-073 in [photos-mobile.md](photos-mobile.md)). Captions sync over mobile data (PHOTOS-MOB-045).
 
 ```gherkin
 @mobile @cloud
-@intent:confirmed
-Scenario: [PHOTOS-MOBSYNC-027] A member whose phone uses another phone's hotspot finds new photos stay off the computer while on the hotspot
+@intent:unclear
+Scenario: [PHOTOS-MOBSYNC-027] A member whose phone uses another phone's hotspot sees new photos as blurred previews on the computer while on the hotspot
   Given the member's phone is signed in and joined the hotspot of another phone, and the member used Photos on the phone earlier today
   And Photos runs on the member's computer, signed in to the same deployment
   When the member takes a photo with Photos closed, and keeps the phone on the hotspot all afternoon
-  Then Photos on the computer does not show the photo that afternoon
+  Then Photos on the computer shows the photo's blurred preview that afternoon, and not the photo itself
 ```
 
 - **Notes:** Implementation gap: Photos treats every Wi-Fi network as free to use, so it uploads over a hotspot or a Wi-Fi network the member marked as metered in Android's settings. The same reading decides when the open app uploads (PHOTOS-MOB-071 in [photos-mobile.md](photos-mobile.md)).
 
 ```gherkin
 @mobile @cloud
-@intent:confirmed @suboptimal
-Scenario: [PHOTOS-MOBSYNC-028] A member with Photos open on mobile data does not see a photo added on the computer
+@intent:confirmed
+Scenario: [PHOTOS-MOBSYNC-028] A member with Photos open on mobile data sees a photo added on the computer as a blurred preview within a minute
   Given the member's phone is signed in and on mobile data
   And a photo the member added on the computer shows in cloud Photos
-  When the member keeps Photos open on the phone for five minutes without tapping "Sync now"
-  Then the phone's grid does not show the photo
+  When the member keeps Photos open on the phone for a minute without tapping "Sync now"
+  Then the phone's grid shows the photo's blurred preview
+  And the grid shows the photo itself once the phone joins Wi-Fi
 ```
 
-- **Suboptimal:** Revisit letting the library's photo listings sync over mobile data while their files still wait for Wi-Fi.
-- **Notes:** "Sync now" brings the photo at once (PHOTOS-MOB-073 in [photos-mobile.md](photos-mobile.md)).
+- **Notes:** "Sync now" brings the photo itself at once (PHOTOS-MOB-073 in [photos-mobile.md](photos-mobile.md)).
 
 ### A nearly full phone
 
@@ -455,7 +455,7 @@ Scenario: [PHOTOS-MOBSYNC-034] A member with Photos open on Wi-Fi sees a photo a
   Then the phone's grid shows the photo within a minute
 ```
 
-- **Notes:** an open Photos syncs every 30 seconds on Wi-Fi. On mobile data it waits (PHOTOS-MOBSYNC-028).
+- **Notes:** an open Photos syncs every 30 seconds. On mobile data the photo arrives as a blurred preview (PHOTOS-MOBSYNC-028).
 
 ```gherkin
 @mobile

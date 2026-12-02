@@ -86,7 +86,9 @@ function fakeOpSqlite() {
   const connection: OpSqliteConnection = {
     executeSync(query: string, params?: unknown[]) {
       const stmt = db.prepare(query);
-      if (/^\s*(select|pragma|with)/i.test(query)) {
+      // Rows for any statement that yields them, `INSERT … RETURNING` included,
+      // as op-sqlite returns them.
+      if (stmt.columns().length > 0) {
         return { rows: stmt.all(...((params ?? []) as never[])) as unknown[] };
       }
       stmt.run(...((params ?? []) as never[]));

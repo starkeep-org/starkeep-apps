@@ -29,7 +29,7 @@ function fakeConnection(): OpSqliteConnection & { closed: boolean; queries: stri
       state.queries.push(query);
       const stmt = db.prepare(query);
       // op-sqlite returns `{ rows }` for everything, reads and writes alike.
-      const isRead = /^\s*(select|pragma)/i.test(query);
+      const isRead = stmt.columns().length > 0;
       if (isRead) return { rows: stmt.all(...((params ?? []) as never[])) as unknown[] };
       stmt.run(...((params ?? []) as never[]));
       return { rows: [] };

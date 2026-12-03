@@ -562,12 +562,6 @@ Scenarios: [PHOTOS-MOB-133] in [photos-mobile.md](photos-mobile.md)
 
 Recommendation: No: the share sheet offers albums only.
 
-### Q94. Should the computer show a blurred preview of a phone photo whose file waits for Wi-Fi?
-
-Scenarios: [PHOTOS-MOBSYNC-026], [PHOTOS-MOBSYNC-027] in [photos-mobile-sync.md](photos-mobile-sync.md)
-
-Recommendation: Yes: the blurred preview shows until the file arrives.
-
 ## Answered
 
 None yet.

@@ -634,12 +634,12 @@ Scenario: [PHOTOS-SHARE-048] A visitor opens a photo large, steps through the al
 @cloud
 @intent:confirmed
 Scenario: [PHOTOS-SHARE-049] A visitor plays a video from the album
-  Given a member's shared album holds a video
+  Given a member's shared album holds a video whose playable copy is in the cloud
   When a visitor opens the album link and clicks the video, which shows a play mark
   Then the video's playable copy starts on its own, over its poster frame, with the browser's playback controls
 ```
 
-- **Notes:** a visitor never receives the video's original (SHARED-153).
+- **Notes:** a visitor receives the video's original only while the cloud holds no playable copy, and never while the original is archived (SHARED-153, SHARED-212 and SHARED-213 in starkeep-core's [shared-data.md](https://github.com/starkeep-org/starkeep-core/blob/main/scenarios/shared-data.md)).
 
 ```gherkin
 @cloud

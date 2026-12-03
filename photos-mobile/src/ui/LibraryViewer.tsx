@@ -49,6 +49,7 @@ import {
   BackHandler,
   FlatList,
   InteractionManager,
+  Modal,
   Pressable,
   Text,
   View,
@@ -89,6 +90,12 @@ const LOAD_MORE_WITHIN = 5;
  */
 const STALLED_AFTER_MS = 2000;
 
+/** One entry of the viewer's "More options" menu. */
+export interface ViewerMenuAction {
+  readonly label: string;
+  readonly onPress: (item: LibraryItem) => void;
+}
+
 /** What the active page tells the frame, so the frame can draw its controls. */
 interface PageReport {
   readonly id: string;
@@ -116,6 +123,8 @@ export function LibraryViewer({
   onReadInfo,
   onDelete,
   captions = null,
+  onShare,
+  menuFor,
   onClose,
 }: {
   /** The page the grid is drawing, in the grid's order. */
@@ -145,6 +154,10 @@ export function LibraryViewer({
   readonly onDelete: (record: DataRecord) => Promise<void>;
   /** Photos' captions on this phone, or null before the node is ready. */
   readonly captions?: CaptionStore | null;
+  /** "Share" pressed on a record. Absent, the viewer offers no "Share". */
+  readonly onShare?: ((item: LibraryItem, page: readonly LibraryItem[]) => void) | undefined;
+  /** The "More options" menu for a record. Empty or absent, the viewer offers no menu. */
+  readonly menuFor?: ((item: LibraryItem) => readonly ViewerMenuAction[]) | undefined;
   readonly onClose: () => void;
 }) {
   /**
@@ -168,6 +181,8 @@ export function LibraryViewer({
   /** Whether the active page's Motion Photo clip is playing. Off on every page change. */
   const [playingMotion, setPlayingMotion] = useState(false);
   const [infoRecord, setInfoRecord] = useState<DataRecord | null>(null);
+  /** The record whose "More options" menu is open, if any. */
+  const [menuItem, setMenuItem] = useState<LibraryItem | null>(null);
   useEffect(() => {
     setPlayingMotion(false);
   }, [openId]);
@@ -304,6 +319,7 @@ export function LibraryViewer({
 
   if (index < 0) return null;
   const current = items[index]!;
+  const menuActions = menuFor?.(current) ?? [];
   const currentReport = report?.id === current.record.id ? report : null;
   // A video ignores the focused view: whether it is playing decides. A still
   // shows its controls unless the person tapped them away.
@@ -389,6 +405,8 @@ export function LibraryViewer({
               record stays one image everywhere else in the app — it sorts,
               syncs and counts as a single still — and this is the only place
               its bytes behave differently. */}
+          {/* Motion sits beside info on the left; Share and the menu sit on
+              the right, as in Google Photos. */}
           {currentReport?.motion ? (
             <Pressable
               accessibilityRole="button"
@@ -402,6 +420,27 @@ export function LibraryViewer({
                 color="#fff"
               />
               <Text style={styles.viewerMotionLabel}>{playingMotion ? "Stop" : "Motion"}</Text>
+            </Pressable>
+          ) : null}
+          <View style={{ flex: 1 }} />
+          {onShare ? (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Share"
+              onPress={() => onShare(current, items)}
+              style={styles.iconButton}
+            >
+              <MaterialIcons name="share" size={24} color="#fff" />
+            </Pressable>
+          ) : null}
+          {menuActions.length > 0 ? (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="More options"
+              onPress={() => setMenuItem(current)}
+              style={styles.iconButton}
+            >
+              <MaterialIcons name="more-vert" size={24} color="#fff" />
             </Pressable>
           ) : null}
         </View>
@@ -432,6 +471,40 @@ export function LibraryViewer({
       {landscape && controlsVisible ? (
         <View style={[styles.viewerFloatingBack, { left: 4 + insets.left }]}>{back}</View>
       ) : null}
+      {/* A transparent `Modal`, as the app bar's menu is, so a tap outside it
+          or Android back closes it. Anchored over the footer's right edge. */}
+      <Modal
+        visible={menuItem !== null}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setMenuItem(null)}
+      >
+        <Pressable style={styles.menuBackdrop} onPress={() => setMenuItem(null)}>
+          <View
+            style={[
+              styles.menu,
+              { left: undefined, right: 8, bottom: VIEWER_BAR_HEIGHT + insets.bottom },
+            ]}
+          >
+            {menuItem
+              ? (menuFor?.(menuItem) ?? []).map((action) => (
+                  <Pressable
+                    key={action.label}
+                    accessibilityRole="menuitem"
+                    onPress={() => {
+                      const target = menuItem;
+                      setMenuItem(null);
+                      action.onPress(target);
+                    }}
+                    style={styles.menuItem}
+                  >
+                    <Text style={styles.menuItemLabel}>{action.label}</Text>
+                  </Pressable>
+                ))
+              : null}
+          </View>
+        </Pressable>
+      </Modal>
       <PhotoInfoSheet
         record={infoRecord}
         readInfo={onReadInfo}

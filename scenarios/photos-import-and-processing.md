@@ -552,7 +552,7 @@ Scenario: [PHOTOS-IMPORT-039] A member plays a video in cloud Photos from its pl
   And the member can skip to any point in the video
 ```
 
-- **Notes:** cloud Photos plays only the playable copy and never streams the original, which may be far larger. A visitor's public link to a video plays the same copy (SHARED-153 in starkeep-core's [shared-data.md](https://github.com/starkeep-org/starkeep-core/blob/main/scenarios/shared-data.md)).
+- **Notes:** cloud Photos plays only the playable copy and never streams the original, which may be far larger. A visitor's public link to a video plays the same copy once it exists, and the original until then (SHARED-153 and SHARED-212 in starkeep-core's [shared-data.md](https://github.com/starkeep-org/starkeep-core/blob/main/scenarios/shared-data.md)).
 
 ```gherkin
 @cloud

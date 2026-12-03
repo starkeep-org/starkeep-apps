@@ -40,18 +40,31 @@ import {
 // the screen can drop the decoded bitmaps when the app leaves the foreground.
 import { Image } from "expo-image";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { MaterialIcons } from "@expo/vector-icons";
 import {
   libraryRowKey,
   libraryRows,
   LibraryRow,
   useLibraryViewer,
   type LibraryGridRow,
+  type ViewerHost,
 } from "./LibraryGrid";
+import type { ViewerMenuAction } from "./LibraryViewer";
 import type { LibraryItem } from "../library";
 import { colors, GRID_GAP, libraryColumns, styles } from "./theme";
 import { onSessionRejected } from "../auth/session";
 import { useLibrary, useNode, useStorage } from "./use-library";
 import { useForegroundWork } from "./use-foreground-work";
+import { useShare } from "./use-share";
+import { useAlbums, type AlbumCard } from "./use-albums";
+import { AlbumsTab } from "./AlbumsTab";
+import { AlbumView } from "./AlbumView";
+import { AlbumPicker } from "./AlbumPicker";
+import { TitlePrompt } from "./TitlePrompt";
+import type { AlbumSummary } from "../photos/albums";
+import type { StarkeepId } from "@starkeep/protocol-primitives";
+import { useLinks } from "./use-links";
+import { LinkSheet, type LinkTarget } from "./LinkSheet";
 import { AppBar } from "./AppBar";
 import { SettingsScreen } from "./SettingsScreen";
 import { useIsLandscape, useSystemBarsHidden } from "./orientation";
@@ -104,8 +117,68 @@ export function HomeScreen({ onConnect }: Props) {
    * tile being recycled while somebody is looking at the picture. See
    * `useLibraryViewer`.
    */
-  const viewer = useLibraryViewer(
-    {
+  /** Which tab the bottom bar has chosen. */
+  const [tab, setTab] = useState<"photos" | "albums">("photos");
+  const albums = useAlbums(node, library);
+  /** The album open over the Albums tab, if any. */
+  const [openAlbum, setOpenAlbum] = useState<AlbumSummary | null>(null);
+  /** The records the album picker adds, while it is open. */
+  const [picking, setPicking] = useState<readonly string[] | null>(null);
+  /**
+   * The "New album" prompt, while it is open: for the records the picker was
+   * adding, or for an empty album from the Albums tab.
+   */
+  const [naming, setNaming] = useState<{ readonly recordIds: readonly string[] } | null>(null);
+  const links = useLinks(node);
+  /** The albums whose link still opens. Empty while the cloud cannot answer. */
+  const sharedAlbumIds = links.sharedAlbumIds;
+  /** What the link screen links, while it is open. */
+  const [linkTarget, setLinkTarget] = useState<LinkTarget | null>(null);
+  /** The photos a link to several needs an album for, while its prompt is open. */
+  const [linkingSeveral, setLinkingSeveral] = useState<readonly string[] | null>(null);
+
+  const addToAlbum = useCallback((recordIds: readonly string[]) => setPicking(recordIds), []);
+
+  /**
+   * "Create link": one photo gets its own link; several get a new album
+   * first, and the album's link, as web Photos does (PHOTOS-MOB-121).
+   */
+  const ready = node.status === "ready" ? node : null;
+  const createLink = useCallback(
+    (recordIds: readonly string[]) => {
+      if (recordIds.length !== 1) {
+        setLinkingSeveral(recordIds);
+        return;
+      }
+      const recordId = recordIds[0]!;
+      void (async () => {
+        const record = library.items.find((item) => item.record.id === recordId)?.record ??
+          (await ready?.node.databaseAdapter.get(recordId as StarkeepId)) ?? null;
+        setLinkTarget({
+          kind: "photo",
+          photoId: recordId,
+          title: record?.originalFilename ?? "Photo",
+        });
+      })();
+    },
+    [library.items, ready],
+  );
+  const sharing = useShare(node, { onAddToAlbum: addToAlbum, onCreateLink: createLink });
+
+  /**
+   * The viewer's "More options" menu, wherever the viewer opens. It repeats
+   * the share sheet's buttons, because Android 13 and earlier show none.
+   */
+  const menuFor = useCallback(
+    (_item: unknown): readonly ViewerMenuAction[] => [
+      { label: "Create link", onPress: (target) => createLink([target.record.id]) },
+      { label: "Add to album", onPress: (target) => addToAlbum([target.record.id]) },
+    ],
+    [addToAlbum, createLink],
+  );
+
+  const viewerHost: ViewerHost = useMemo(
+    () => ({
       onFetch: library.fetchBlob,
       onFetchRendition: library.fetchRendition,
       onDeriveNow: library.deriveNow,
@@ -115,9 +188,85 @@ export function HomeScreen({ onConnect }: Props) {
       onDelete: library.deleteRecord,
       captions: library.captions,
       onLoadMore: loadMoreQuietly,
-    },
-    library.items,
+      menuFor,
+      ...(sharing.available ? { onShare: sharing.share } : {}),
+    }),
+    [
+      library.fetchBlob,
+      library.fetchRendition,
+      library.deriveNow,
+      library.openForViewer,
+      library.openMotion,
+      library.readInfo,
+      library.deleteRecord,
+      library.captions,
+      loadMoreQuietly,
+      menuFor,
+      sharing.available,
+      sharing.share,
+    ],
   );
+  const viewer = useLibraryViewer(viewerHost, library.items);
+
+  const { store: albumStore, addAndTell, reload: reloadAlbums } = albums;
+  const pickAlbum = useCallback(
+    (card: AlbumCard) => {
+      const recordIds = picking ?? [];
+      setPicking(null);
+      void addAndTell(card.album.id, card.album.title, recordIds);
+    },
+    [picking, addAndTell],
+  );
+  const createAlbum = useCallback(
+    async (title: string, recordIds: readonly string[]) => {
+      if (!albumStore) return;
+      const album = await albumStore.create(title);
+      if (recordIds.length > 0) {
+        await addAndTell(album.id, album.title, recordIds);
+        return;
+      }
+      await reloadAlbums();
+      const created = await albumStore.get(album.id);
+      if (created) setOpenAlbum(created);
+    },
+    [albumStore, addAndTell, reloadAlbums],
+  );
+  /**
+   * "Delete album", exactly as web Photos deletes one (decision D): a link the
+   * phone knows of stops first, and a failure to stop it keeps the album. A
+   * phone that cannot list its links deletes the album and leaves the link
+   * live, the gap PHOTOS-MOB-112 records for both.
+   */
+  const deleteAlbum = useCallback(
+    async (album: AlbumSummary) => {
+      if (!albumStore) return;
+      const link = links.list?.links.find((l) => l.albumId === album.id);
+      if (link && links.client) {
+        const stopped = await links.client.stop(link.id);
+        if (!stopped.ok) throw new Error("The album's public link could not be stopped. Try again.");
+        await links.refresh();
+      }
+      await albumStore.delete(album.id);
+      await reloadAlbums();
+    },
+    [albumStore, reloadAlbums, links],
+  );
+  /** The new album for a link to several photos, then its link screen. */
+  const linkSeveral = useCallback(
+    async (title: string, recordIds: readonly string[]) => {
+      if (!albumStore || !ready) return;
+      const album = await albumStore.create(title);
+      await albumStore.add(album.id, recordIds);
+      await reloadAlbums();
+      // The members' labels ride Drive's channel; send them now, so visitors
+      // see the photos rather than an empty album.
+      void ready.node.sync({ trigger: "link" }).catch(() => undefined);
+      setLinkTarget({ kind: "album", albumId: album.id, title: album.title });
+    },
+    [albumStore, ready, reloadAlbums],
+  );
+  const closeAlbum = useCallback(() => setOpenAlbum(null), []);
+  const albumsChanged = useCallback(() => void reloadAlbums(), [reloadAlbums]);
 
   // Laid out against the window's current width, so a rotation re-flows the rows
   // rather than leaving them measured for the old one. Landscape keeps the rows
@@ -265,14 +414,23 @@ export function HomeScreen({ onConnect }: Props) {
           Paging the library and virtualizing it are one change rather than
           two — a paginated grid that never releases a tile is worse than the
           ceiling it replaces. */}
-      {signInFirst ?? (
+      {signInFirst ?? (tab === "albums" ? (
+        <AlbumsTab
+          cards={albums.cards}
+          loaded={albums.loaded}
+          sharedAlbumIds={sharedAlbumIds}
+          bottomInset={0}
+          onOpen={(card) => setOpenAlbum(card.album)}
+          onNewAlbum={() => setNaming({ recordIds: [] })}
+        />
+      ) : (
         <FlatList
           data={rows}
           keyExtractor={libraryRowKey}
           renderItem={renderRow}
           contentContainerStyle={{
             paddingTop: landscape ? insets.top : 0,
-            paddingBottom: insets.bottom + GRID_GAP,
+            paddingBottom: (landscape ? insets.bottom : 0) + GRID_GAP,
             paddingLeft: landscape ? insets.left : 0,
             paddingRight: landscape ? insets.right : 0,
           }}
@@ -314,8 +472,87 @@ export function HomeScreen({ onConnect }: Props) {
             />
           }
         />
+      ))}
+      {landscape || signInFirst ? null : (
+        <View style={[styles.bottomBar, { paddingBottom: insets.bottom }]}>
+          {(
+            [
+              { id: "photos", label: "Photos", icon: "photo" },
+              { id: "albums", label: "Albums", icon: "photo-album" },
+            ] as const
+          ).map((entry) => (
+            <Pressable
+              key={entry.id}
+              accessibilityRole="tab"
+              accessibilityState={{ selected: tab === entry.id }}
+              accessibilityLabel={entry.label}
+              onPress={() => setTab(entry.id)}
+              style={styles.bottomTab}
+            >
+              <MaterialIcons name={entry.icon} size={24} color={tab === entry.id ? colors.heading : colors.muted} />
+              <Text style={[styles.bottomTabLabel, tab === entry.id ? styles.bottomTabLabelActive : null]}>
+                {entry.label}
+              </Text>
+            </Pressable>
+          ))}
+        </View>
       )}
+      {openAlbum && albumStore ? (
+        <AlbumView
+          key={openAlbum.id}
+          album={openAlbum}
+          store={albumStore}
+          library={library}
+          viewerHost={viewerHost}
+          shared={sharedAlbumIds.has(openAlbum.id)}
+          hasLink={links.list?.links.some((l) => l.albumId === openAlbum.id) ?? false}
+          onShareLink={(album) => setLinkTarget({ kind: "album", albumId: album.id, title: album.title })}
+          onDelete={deleteAlbum}
+          onChanged={albumsChanged}
+          onClose={closeAlbum}
+        />
+      ) : null}
       {viewer.element}
+      <AlbumPicker
+        visible={picking !== null && naming === null}
+        cards={albums.cards}
+        sharedAlbumIds={sharedAlbumIds}
+        onPick={pickAlbum}
+        onNewAlbum={() => setNaming({ recordIds: picking ?? [] })}
+        onClose={() => setPicking(null)}
+      />
+      <TitlePrompt
+        visible={linkingSeveral !== null}
+        heading={`Share ${linkingSeveral?.length ?? 0} photos`}
+        message="A public link shows an album. Name one for these photos, and the link screen opens next."
+        confirmLabel="Create album"
+        onCancel={() => setLinkingSeveral(null)}
+        onSubmit={(title) => {
+          const recordIds = linkingSeveral ?? [];
+          setLinkingSeveral(null);
+          void linkSeveral(title, recordIds);
+        }}
+      />
+      <LinkSheet
+        target={linkTarget}
+        links={links}
+        onClose={() => {
+          setLinkTarget(null);
+          void reloadAlbums();
+        }}
+      />
+      <TitlePrompt
+        visible={naming !== null}
+        heading="New album"
+        confirmLabel="Create"
+        onCancel={() => setNaming(null)}
+        onSubmit={(title) => {
+          const recordIds = naming?.recordIds ?? [];
+          setNaming(null);
+          setPicking(null);
+          void createAlbum(title, recordIds);
+        }}
+      />
       {settingsOpen ? (
         <SettingsScreen
           node={node}

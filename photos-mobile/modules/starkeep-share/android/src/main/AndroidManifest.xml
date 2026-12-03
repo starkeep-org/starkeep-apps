@@ -1,0 +1,23 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+  <!-- The provider lets Android's share sheet read a whole share, and finds
+       the share sheet by the system apps that answer this intent. -->
+  <queries>
+    <intent>
+      <action android:name="android.intent.action.CHOOSER" />
+    </intent>
+  </queries>
+  <application>
+    <!-- Exported, because the share sheet and the receiving app read it
+         without a grant: the strip's items join the share after the sheet
+         opens, so no intent carries a grant for them. Every path needs a
+         session's random token, so an app that never received a URI from a
+         share cannot name one, and an app that did reads only the ticked
+         items. The second authority serves the strip's
+         cursor, which the share sheet ignores when it shares an authority
+         with the items. See ShareProvider. -->
+    <provider
+      android:name="app.starkeep.share.ShareProvider"
+      android:authorities="${applicationId}.starkeepshare;${applicationId}.starkeepshare.strip"
+      android:exported="true" />
+  </application>
+</manifest>

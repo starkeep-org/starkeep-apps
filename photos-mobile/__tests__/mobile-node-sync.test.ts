@@ -29,7 +29,9 @@ function fakeOpSqlite() {
   const connection: OpSqliteConnection = {
     executeSync(query: string, params?: unknown[]) {
       const stmt = db.prepare(query);
-      if (/^\s*(select|pragma|with)/i.test(query)) {
+      // Rows for any statement that yields them, `INSERT … RETURNING` included,
+      // as op-sqlite returns them.
+      if (stmt.columns().length > 0) {
         return { rows: stmt.all(...((params ?? []) as never[])) as unknown[] };
       }
       stmt.run(...((params ?? []) as never[]));
@@ -237,6 +239,46 @@ describe("the phone as a peer", () => {
     const { records } = await phone.databaseAdapter.query({});
     expect(records.length).toBe(MOBILE_MAX_ITEMS + 20);
   }, 60_000);
+});
+
+/**
+ * A metered connection: rows on both channels, and no file until Wi-Fi.
+ */
+describe("a rows-only sync", () => {
+  it("brings the cloud's records and leaves their files in the cloud", async () => {
+    const seeded = await seedCloud(3);
+    const result = await phone.sync({ downloadFiles: false });
+    expect(result?.applied).toBe(3);
+    for (const r of seeded) {
+      expect(await phone.databaseAdapter.get(r.id)).not.toBeNull();
+      expect(await phone.objectStorage.has(r.objectStorageKey!)).toBe(false);
+    }
+  });
+
+  it("sends the phone's own records", async () => {
+    const bytes = bytesFor(99);
+    const local = record({
+      contentHash: hashOf(bytes),
+      objectStorageKey: `shared/image/${hashOf(bytes).slice(0, 2)}/${hashOf(bytes)}`,
+      createdAt: { wallTime: Date.UTC(2026, 0, 2), counter: 1, nodeId: "phone-a" },
+      updatedAt: { wallTime: Date.UTC(2026, 0, 2), counter: 1, nodeId: "phone-a" },
+    });
+    await phone.databaseAdapter.put(local);
+    await phone.objectStorage.put(local.objectStorageKey!, bytes);
+
+    await phone.sync({ downloadFiles: false });
+    expect(await cloudDb.get(local.id)).not.toBeNull();
+  });
+
+  it("leaves the files owed, so the next full sync downloads them", async () => {
+    const seeded = await seedCloud(3);
+    await phone.sync({ downloadFiles: false });
+    const result = await phone.sync();
+    expect(result?.complete).toBe(true);
+    for (const r of seeded) {
+      expect(await phone.objectStorage.has(r.objectStorageKey!)).toBe(true);
+    }
+  });
 });
 
 /**

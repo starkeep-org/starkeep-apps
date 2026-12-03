@@ -10,9 +10,9 @@
  * until the window closes.
  *
  * Scheduling a bare `sync()` instead would have been shorter and would have
- * thrown away the part that matters. A sync uploads originals, and uploading
- * originals over cellular is the one thing on this device that costs a person
- * money. The graph says so; something has to read it.
+ * thrown away the part that matters. Moving files over cellular is the one
+ * thing on this device that costs a person money. The graph says so; something
+ * has to read it.
  *
  * ## Why the deadline is a getter rather than a timer
  *
@@ -319,31 +319,21 @@ async function runJob(
     }
 
     // Uploads left the round for the engine's uploader, which `push-blobs`
-    // drains below. The Drive channel's round still downloads stand-ins, so it
-    // keeps the unmetered gate: on a metered connection only Photos' own
-    // channel runs, whose rows are small and which downloads no files
-    // (decision 6 of plan-mobile-private-channel-and-captions-2026-10-27.md).
-    // Todo #69 may later let Drive's rows through too.
+    // drains below. The round still downloads stand-ins, so on a metered
+    // connection it runs with `downloadFiles: false`: both channels move their
+    // rows and labels, and the files stay owed for a window on Wi-Fi.
     case "sync-metadata": {
-      if (!canRun(jobSpec("push-blobs"), deps.device)) {
-        const photos = await node.syncPhotos({
-          signal: shareOf(options, now, SYNC_DEADLINE_SHARE),
-          trigger: "background",
-        });
-        if (photos === null) return "skipped — sync downloads stand-ins too, and this connection is metered";
-        return (
-          `metered: Photos channel only, rounds=${photos.rounds} applied=${photos.applied} ` +
-          `shipped=${photos.shipped} complete=${photos.complete}`
-        );
-      }
+      const metered = !canRun(jobSpec("push-blobs"), deps.device);
       // The share exists so the jobs after sync still get a window. See
       // SYNC_DEADLINE_SHARE.
       const result = await node.sync({
         signal: shareOf(options, now, SYNC_DEADLINE_SHARE),
         trigger: "background",
+        ...(metered ? { downloadFiles: false } : {}),
       });
       if (result === null) return "no cloud on this node — nothing to exchange";
       return (
+        `${metered ? "metered: rows only, " : ""}` +
         `rounds=${result.rounds} applied=${result.applied} shipped=${result.shipped} ` +
         `elided=${result.elided} complete=${result.complete} stalled=${result.stalled}`
       );

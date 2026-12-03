@@ -1,0 +1,26 @@
+# PHOTOS-MOB-094: a short video taken on the phone goes to the share sheet as
+# the video itself, under its poster.
+appId: app.starkeep.photos
+---
+- runFlow: subflows/import.yaml
+# push-media.sh's short video sorts last, on the right of the last row.
+- scroll
+- scroll
+- tapOn:
+    point: "75%,78%"
+- waitForAnimationToEnd:
+    timeout: 3000
+- runFlow:
+    when:
+      visible: "Open debugger to view warnings."
+    commands:
+      - tapOn:
+          point: "92%,92%"
+- extendedWaitUntil:
+    visible: "Share"
+    timeout: 10000
+- tapOn: "Share"
+- extendedWaitUntil:
+    visible: "Sharing video"
+    timeout: 10000
+- assertVisible: "Create link"

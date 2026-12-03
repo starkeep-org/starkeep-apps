@@ -92,6 +92,7 @@ import {
 import { createChannelSyncStateStore } from "./work/channel-sync-state";
 import { createImportGateStore, importGateOf, type ImportGate } from "./media/import-gate";
 import { createCaptionStore, type CaptionStore } from "./photos/captions";
+import { createAlbumStore, type AlbumStore } from "./photos/albums";
 
 /**
  * Byte budget for one exchange round's downloads on a phone, and for one
@@ -327,6 +328,12 @@ export interface MobileNode {
    */
   readonly captions: CaptionStore;
   /**
+   * Photos' albums on this phone: rows in Photos' `albums` table and a label
+   * on each member. Editable on every node, signed in or not; a change ships
+   * with the next sync. See `photos/albums.ts`.
+   */
+  readonly albums: AlbumStore;
+  /**
    * Whether this library may import from the camera roll yet. A fresh library
    * waits for a sign-in and the first pull's rows, or for the person's choice
    * to import without waiting. See `media/import-gate.ts`.
@@ -385,6 +392,10 @@ export interface MobileNode {
    *
    * Every round, and why the sync stopped, goes to the sync trace under
    * `trigger`. See {@link syncTrace}.
+   *
+   * With `downloadFiles: false`, both channels move their rows and labels and
+   * download no file, for a metered connection. The files stay owed, and the
+   * next sync without it downloads them.
    */
   sync(options?: SyncOptions & { readonly trigger?: SyncTrigger }): Promise<SyncResult | null>;
   /**
@@ -846,14 +857,18 @@ export async function createMobileNode(options: MobileNodeOptions): Promise<Mobi
     });
   }
 
+  // Photos' app-specific view, which stamps each row it writes with this
+  // node's clock, so the row ships like one written on the desktop.
+  const photosView = createAppSpecificFactory({
+    namespace: photosOnly,
+    applier: photosApplier,
+    fileStorage: localObjectStorage,
+    clock,
+    userId: () => userSegment,
+  })({ subjectType: "app", subjectId: PHOTOS_APP_ID });
+
   const captions = createCaptionStore({
-    view: createAppSpecificFactory({
-      namespace: photosOnly,
-      applier: photosApplier,
-      fileStorage: localObjectStorage,
-      clock,
-      userId: () => userSegment,
-    })({ subjectType: "app", subjectId: PHOTOS_APP_ID }),
+    view: photosView,
     hasCloud: photosEngine !== null,
     pulled: () => photosSyncState.pulled(),
     // A saved caption ships at once, on any network. A failure leaves it for
@@ -861,6 +876,20 @@ export async function createMobileNode(options: MobileNodeOptions): Promise<Mobi
     onWrite: () => {
       void syncPhotos({ trigger: "caption" }).catch((err: unknown) => {
         console.warn(`[sync] could not ship a caption yet: ${String(err)}`);
+      });
+    },
+  });
+
+  const albums = createAlbumStore({
+    view: photosView,
+    database: databaseAdapter,
+    raw: databaseAdapter.getRawDatabase(),
+    clock,
+    // The album's row ships at once on Photos' channel, on any network, as a
+    // caption does. Its labels ride Drive's channel with the next sync.
+    onWrite: () => {
+      void syncPhotos({ trigger: "album" }).catch((err: unknown) => {
+        console.warn(`[sync] could not ship an album yet: ${String(err)}`);
       });
     },
   });
@@ -896,6 +925,7 @@ export async function createMobileNode(options: MobileNodeOptions): Promise<Mobi
     engine,
     photosEngine,
     captions,
+    albums,
     importGate: () =>
       importGateOf({
         imported: (mediaAliases?.listAfter(null, 1).length ?? 0) > 0,
@@ -970,6 +1000,7 @@ export async function createMobileNode(options: MobileNodeOptions): Promise<Mobi
           await syncPhotos({
             trigger,
             ...(engineOptions.signal ? { signal: engineOptions.signal } : {}),
+            ...(engineOptions.downloadFiles === false ? { downloadFiles: false } : {}),
           }).catch((err: unknown) => {
             console.warn(`[sync] the Photos channel's sync failed: ${String(err)}`);
           });

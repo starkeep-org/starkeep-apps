@@ -12,3 +12,5 @@ Every app resolves `@starkeep/*` packages from npm, so a green `pnpm test` means
 When reviewing code that touches a credential, a signing capability, a role assumption, or any privileged operation, run the reachability pass in starkeep-core/docs/reachability-review-requirement.md and include its table in the review.
 
 The Gherkin scenarios in `scenarios/` specify Starkeep's intended behavior from the user's point of view. These scenarios must be maintained as changes are made.
+
+Follow `scenarios/README.md` and the `write-scenarios` skill when writing or changing a scenario.

@@ -23,6 +23,9 @@ export default async function globalSetup() {
   );
   const stack = await startPlatformStack({ appParentDirs: [appsRepoRoot] });
   process.env.E2E_LDS_URL = stack.lds.url;
+  // The data server's own directory. A test removes a photo's bytes under
+  // `objects/` to stand in for a photo whose files are still on another device.
+  process.env.E2E_LDS_DIR = stack.lds.starkeepDir;
   process.env.E2E_ADMIN_URL = stack.adminUrl;
   process.env.E2E_ADMIN_DATA_DIR = stack.adminDataDir;
   process.env.E2E_DRIVE_URL = stack.driveUrl ?? "";

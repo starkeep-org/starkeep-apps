@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 /**
  * How the app shell treats a photo whose files have not reached this surface
- * yet: the grid leaves it out, while its album still counts it (PHOTOS-SHARE-065,
+ * yet: the grid leaves it out and the viewer steps past it, while its album
+ * still counts it and a link still opens it (PHOTOS-SHARE-065, PHOTOS-SHARE-068,
  * PHOTOS-SHARE-069).
  *
  * The shell renders whole. Only the library load and the albums list are
@@ -14,6 +15,8 @@ import { render, screen, act, cleanup, fireEvent, within } from "@testing-librar
 import type { AppImage } from "../src/photos-lib";
 import type { Album } from "../src/photos-lib/client";
 import { canonicalTarget, currentRenditionPolicies } from "../src/photos-lib/rendition-policy";
+import { RETRY_START_MS } from "../src/lib/rendition-resolution-client";
+import { photoPath } from "../src/lib/photo-route";
 
 const POLICIES = currentRenditionPolicies();
 
@@ -267,5 +270,62 @@ describe("a library whose photos all wait for their files", () => {
     await renderShell();
     expect(screen.queryByText(/No photos yet/)).toBeNull();
     expect(screen.queryByText("Loading...")).toBeNull();
+  });
+});
+
+const tileIds = () =>
+  screen.queryAllByTestId("photo-tile").map((tile) => tile.getAttribute("data-record-id"));
+
+describe("a photo whose files have not reached this surface (PHOTOS-SHARE-065)", () => {
+  beforeEach(() => {
+    library = [photo("newer", "2026-12-03"), photo("waiting", "2026-12-02"), photo("older", "2026-12-01")];
+    waitingIds = new Set(["waiting"]);
+  });
+
+  it("leaves the grid once its tile's answer finds no file", async () => {
+    await renderShell();
+    expect(tileIds()).toEqual(["newer", "older"]);
+  });
+
+  it("comes back to the grid once a file arrives, without a reload", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"], shouldAdvanceTime: true });
+    try {
+      await renderShell();
+      expect(tileIds()).toEqual(["newer", "older"]);
+      waitingIds = new Set();
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(RETRY_START_MS + 100);
+      });
+      await settle();
+      expect(tileIds()).toEqual(["newer", "waiting", "older"]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});
+
+describe("the viewer and a photo whose files have not reached this surface (PHOTOS-SHARE-068)", () => {
+  beforeEach(() => {
+    library = [photo("newer", "2026-12-03"), photo("waiting", "2026-12-02"), photo("older", "2026-12-01")];
+    waitingIds = new Set(["waiting"]);
+  });
+
+  const viewerShows = () => screen.getByTestId("photo-viewer").getAttribute("data-record-id");
+
+  it("steps past the photo", async () => {
+    await renderShell();
+    fireEvent.click(screen.getAllByTestId("photo-tile")[0]!);
+    await settle();
+    expect(viewerShows()).toBe("newer");
+    fireEvent.keyDown(window, { key: "ArrowRight" });
+    await settle();
+    expect(viewerShows()).toBe("older");
+  });
+
+  it("keeps the photo open when a link opened it", async () => {
+    window.history.replaceState(null, "", photoPath("waiting"));
+    await renderShell();
+    expect(viewerShows()).toBe("waiting");
+    expect(window.location.pathname).toBe(photoPath("waiting"));
   });
 });

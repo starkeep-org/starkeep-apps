@@ -837,13 +837,26 @@ Scenario: [PHOTOS-SHARE-068] A member stepping through photos in cloud Photos sk
 Scenario: [PHOTOS-SHARE-069] A member whose album holds only photos still on their way sees the album's full count and no empty message
   # Intent: unclear Q94
   # Note: The album's grid leaves the photos out as the library grid does (PHOTOS-SHARE-065). The album's card shows its cover once a photo in the album can show. On a computer, a photo is on its way until sync downloads a file for it (PHOTOS-MOBSYNC-026 in photos-mobile-sync.md).
-  # Note: Coverage: Unit (`test`): `photos/__tests__/photos-app-waiting-photos.test.tsx` renders the app with an album whose photos all wait. No end-to-end test opens such an album.
+  # Note: Coverage: Unit (`test`): `photos/__tests__/photos-app-waiting-photos.test.tsx` renders the app with an album whose photos all wait, and checks the card's count, the heading's count and the missing message. No test checks that the album shows a photo once its file arrives. No end-to-end test opens such an album.
   Given the member made the album "Beach" on the phone with two new photos
   And no file of either photo has reached the Photos the member has open yet
   When the member opens the Albums tab and then "Beach"
   Then the card of "Beach" on the Albums tab reads "2 photos"
   And the album's heading reads "2 photos", with no message under it
   And the album shows each photo once one of its files arrives, without a reload
+```
+
+```gherkin
+@local @cloud
+Scenario: [PHOTOS-SHARE-070] A member whose photos are all still on their way sees no message that the library is empty
+  # Intent: unclear Q94
+  # Note: The grid leaves the photos out (PHOTOS-SHARE-065), and "No photos yet" (PHOTOS-LIB-016 in photos-library.md) would be false. An album whose photos all wait follows the same rule (PHOTOS-SHARE-069).
+  # Note: Coverage: Unit (`test`): `photos/__tests__/photos-app-waiting-photos.test.tsx` › "a library whose photos all wait for their files" checks that no message shows. No test checks that a photo shows once its file arrives in this state. No end-to-end test covers it.
+  Given the member's only two photos were taken on the phone
+  And no file of either photo has reached the Photos the member has open yet
+  When the member opens Photos
+  Then the library shows no message
+  And the library shows each photo once one of its files arrives, without a reload
 ```
 
 ## Photos' log

@@ -102,7 +102,7 @@ const IMAGE_EXTENSIONS: Record<string, string> = {
   tiff: "image/tiff",
 };
 
-function PhotosAppInner() {
+export function PhotosAppInner() {
   const { state, dispatch } = usePhotoContext();
   const resolutionCache = useRenditionResolutionCache();
   const [adding, setAdding] = useState(false);
@@ -182,19 +182,29 @@ function PhotosAppInner() {
     view.kind === "album"
       ? (albums.albums.find((a) => a.id === view.id) ?? null)
       : null;
+  // An album counts every photo in it, including the ones the grid leaves out
+  // while their files are on their way, so an album of such photos reads
+  // neither empty nor short (PHOTOS-SHARE-069).
   const membersOf = useCallback(
+    (albumId: string) =>
+      libraryImages.filter((img) => img.albumIds?.includes(albumId)),
+    [libraryImages],
+  );
+  const shownMembersOf = useCallback(
     (albumId: string) =>
       shownLibrary.filter((img) => img.albumIds?.includes(albumId)),
     [shownLibrary],
   );
 
   // The grid shows the library, or one album's members in the library's order.
-  const displayImages = openAlbum ? membersOf(openAlbum.id) : shownLibrary;
-  // The same list with the photos that have no file yet, so a photo opened
-  // directly stays open while its file is on its way.
-  const allDisplayImages = openAlbum
-    ? libraryImages.filter((img) => img.albumIds?.includes(openAlbum.id))
-    : libraryImages;
+  const displayImages = openAlbum ? shownMembersOf(openAlbum.id) : shownLibrary;
+  // The same list with the photos that have no file yet. It counts the album,
+  // decides whether it is empty, and keeps a photo opened directly open while
+  // its file is on its way.
+  const allDisplayImages = openAlbum ? membersOf(openAlbum.id) : libraryImages;
+  // Photos that all wait for their files leave the grid with nothing to show,
+  // and neither "empty" message would be true.
+  const onlyWaiting = displayImages.length === 0 && allDisplayImages.length > 0;
   const shownIds = React.useMemo(
     () => displayImages.map((img) => img.id),
     [displayImages],
@@ -465,6 +475,7 @@ function PhotosAppInner() {
           <AlbumsView
             albums={albums.albums}
             membersOf={membersOf}
+            shownMembersOf={shownMembersOf}
             linkedAlbumIds={albums.linkedAlbumIds}
             loading={albums.loading}
             error={albums.error}
@@ -480,7 +491,7 @@ function PhotosAppInner() {
               <AlbumHeader
                 key={openAlbum.id}
                 album={openAlbum}
-                count={displayImages.length}
+                count={allDisplayImages.length}
                 linked={albums.linkedAlbumIds.has(openAlbum.id)}
                 onBack={() => setView({ kind: "albums" })}
                 onRename={(title) => albums.rename(openAlbum, title)}
@@ -493,12 +504,12 @@ function PhotosAppInner() {
                 }
               />
             ) : null}
-            {openAlbum && displayImages.length === 0 && state.loaded ? (
+            {openAlbum && allDisplayImages.length === 0 && state.loaded ? (
               <p style={{ padding: "24px 16px", color: "#888", margin: 0 }}>
                 This album is empty. Select photos in the library and choose
                 "Add to album…".
               </p>
-            ) : (
+            ) : onlyWaiting ? null : (
               <PhotoGrid
                 images={displayImages}
                 loading={state.loading}

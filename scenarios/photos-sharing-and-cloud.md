@@ -828,6 +828,19 @@ Scenario: [PHOTOS-SHARE-068] A member stepping through photos in cloud Photos sk
   Then the viewer shows the photo taken just after it
 ```
 
+```gherkin
+@local @cloud
+Scenario: [PHOTOS-SHARE-069] A member whose album holds only photos still on their way sees the album's full count and no empty message
+  # Intent: unclear F42
+  # Note: The album's grid leaves the photos out as the library grid does (PHOTOS-SHARE-065). The album's card shows its cover once a photo in the album can show. On a computer, a photo is on its way until sync downloads a file for it (PHOTOS-MOBSYNC-026 in photos-mobile-sync.md).
+  Given the member made the album "Beach" on the phone with two new photos
+  And no file of either photo has reached the Photos the member has open yet
+  When the member opens the Albums tab and then "Beach"
+  Then the card of "Beach" on the Albums tab reads "2 photos"
+  And the album's heading reads "2 photos", with no message under it
+  And the album shows each photo once one of its files arrives, without a reload
+```
+
 ## Photos' log
 
 ```gherkin

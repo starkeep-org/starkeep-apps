@@ -2,14 +2,7 @@ import { useEffect, useRef, useCallback } from "react";
 import type { AppImage } from "@/photos-lib/client";
 import { fetchRuntimeConfig } from "./runtime-config";
 import { withBasePath } from "./base-path";
-import {
-  listDeletedPhotosSince,
-  listPhotos,
-  LIST_BY_IDS_MAX,
-  listPhotosByIds,
-  listPhotosSince,
-  type PhotoRecord,
-} from "./data-server-client";
+import { listDeletedPhotosSince, listPhotos, listPhotosSince } from "./data-server-client";
 import { getLatestLibraryPolicies } from "./data-server-client";
 import type { RenditionPolicies } from "@/photos-lib/rendition-policy";
 import { photoRecordToAppImage } from "./photoRecordToAppImage";
@@ -26,26 +19,6 @@ const RESUME_FETCH_THRESHOLD_MS = 30_000;
  * a bounded tick and one more page next time.
  */
 const MAX_DELTA_PAGES = 20;
-/**
- * How soon the hook asks again about records held back for want of a file,
- * doubling up to the cap. Nothing tells this page when a phone's upload
- * lands, and the delta never re-delivers the record, so the hook asks by id.
- */
-export const HELD_RECHECK_START_MS = 5_000;
-export const HELD_RECHECK_MAX_MS = 60_000;
-
-/** The records the page may show: those with a file this surface can load. */
-function shownImages(records: readonly PhotoRecord[]): AppImage[] {
-  return records
-    .filter((r) => r.loadable !== false)
-    .map((r) => photoRecordToAppImage(r, r.metadata ?? null));
-}
-
-/** The watermark of a page: its greatest `updated_at`, held-back records included. */
-function cursorOf(records: readonly PhotoRecord[]): string | null {
-  if (records.length === 0) return null;
-  return records.reduce((max, r) => (r.updated_at > max ? r.updated_at : max), records[0]!.updated_at);
-}
 
 interface UsePhotoFreshnessOptions {
   onInitialLoad: (images: AppImage[]) => void;
@@ -121,69 +94,10 @@ export function usePhotoFreshness({
   const strategyRef = useRef<FreshnessStrategy | null>(null);
   const refreshRef = useRef<() => Promise<void>>(async () => {});
   const coalescedRefreshRef = useRef<(() => Promise<void>) | null>(null);
-  /**
-   * Records listed with no file this surface can load yet. The page never
-   * sees them, so the grid shows no placeholder for a file that is not there.
-   */
-  const heldRef = useRef(new Set<string>());
-  const recheckTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const recheckDelayRef = useRef(HELD_RECHECK_START_MS);
-  const recheckRef = useRef<() => Promise<void>>(async () => {});
 
-  const stopRecheck = () => {
-    if (recheckTimerRef.current) clearTimeout(recheckTimerRef.current);
-    recheckTimerRef.current = null;
-  };
-
-  const scheduleRecheck = () => {
-    if (recheckTimerRef.current || heldRef.current.size === 0) return;
-    if (typeof document !== "undefined" && document.hidden) return;
-    recheckTimerRef.current = setTimeout(() => {
-      recheckTimerRef.current = null;
-      void recheckRef.current();
-    }, recheckDelayRef.current);
-  };
-
-  /** Track which records of a page are held back, and start asking about them. */
-  const noteHeld = (records: readonly PhotoRecord[]) => {
-    for (const r of records) {
-      if (r.loadable === false) heldRef.current.add(r.id);
-      else heldRef.current.delete(r.id);
-    }
-    scheduleRecheck();
-  };
-
-  recheckRef.current = async () => {
-    const ids = [...heldRef.current];
-    if (ids.length === 0) return;
-    let arrived = 0;
-    // One request per chunk, each applied as it answers. A failed request
-    // (a busy data server) ends the round, and the records earlier requests
-    // found stay on the page.
-    for (let start = 0; start < ids.length; start += LIST_BY_IDS_MAX) {
-      const chunk = ids.slice(start, start + LIST_BY_IDS_MAX);
-      let records: PhotoRecord[];
-      try {
-        records = await listPhotosByIds(chunk);
-      } catch (err) {
-        console.warn("[usePhotoFreshness] re-checking held-back records failed", err);
-        break;
-      }
-      const live = new Set(records.map((r) => r.id));
-      // Deleted while held back: nothing to wait for.
-      for (const id of chunk) if (!live.has(id)) heldRef.current.delete(id);
-      const loadable = records.filter((r) => r.loadable !== false);
-      for (const r of loadable) heldRef.current.delete(r.id);
-      if (loadable.length > 0) onMerge(shownImages(loadable));
-      arrived += loadable.length;
-    }
-    // Something arrived, so more is likely on its way: a phone uploads a
-    // library file after file. Ask again soon.
-    recheckDelayRef.current =
-      arrived > 0
-        ? HELD_RECHECK_START_MS
-        : Math.min(recheckDelayRef.current * 2, HELD_RECHECK_MAX_MS);
-    scheduleRecheck();
+  const computeCursor = (images: AppImage[]): string | null => {
+    if (images.length === 0) return null;
+    return images.reduce((max, img) => (img.updatedAt > max.updatedAt ? img : max)).updatedAt;
   };
 
   const fetchAll = useCallback(async () => {
@@ -195,14 +109,13 @@ export function usePhotoFreshness({
       const records = await listPhotos();
       const policies = getLatestLibraryPolicies();
       if (policies) onPolicies?.(policies);
-      const cursor = cursorOf(records);
+      const images = records.map((r) => photoRecordToAppImage(r, r.metadata ?? null));
+      const cursor = computeCursor(images);
       if (cursor) {
         cursorRef.current = cursor;
         deletedCursorRef.current = cursor;
       }
-      heldRef.current.clear();
-      noteHeld(records);
-      onInitialLoad(shownImages(records));
+      onInitialLoad(images);
     } catch (err) {
       onError(err instanceof Error ? err.message : "Failed to load photos");
     } finally {
@@ -226,7 +139,6 @@ export function usePhotoFreshness({
       if (!cursor) return;
       const { records, hasMore } = await listDeletedPhotosSince(cursor);
       if (records.length === 0) return;
-      for (const r of records) heldRef.current.delete(r.id);
       onRemove(records.map((r) => r.id));
       const newCursor = records.reduce((max, r) => (r.updated_at > max ? r.updated_at : max), cursor);
       if (newCursor <= cursor) return;
@@ -261,10 +173,9 @@ export function usePhotoFreshness({
         const policies = getLatestLibraryPolicies();
         if (policies) onPolicies?.(policies);
         if (records.length === 0) break;
-        const newCursor = cursorOf(records);
-        noteHeld(records);
-        const images = shownImages(records);
-        if (images.length > 0) onMerge(images);
+        const images = records.map((r) => photoRecordToAppImage(r, r.metadata ?? null));
+        const newCursor = computeCursor(images);
+        onMerge(images);
         // A page that does not move the watermark cannot be followed: the next
         // request would carry the same bound and return the same rows.
         if (!newCursor || newCursor <= cursor) break;
@@ -319,7 +230,6 @@ export function usePhotoFreshness({
       if (!strategy) return;
       if (document.hidden) {
         hiddenAtRef.current = Date.now();
-        stopRecheck();
         if (strategy.kind === "poll") {
           stopPolling();
         } else {
@@ -328,7 +238,6 @@ export function usePhotoFreshness({
       } else {
         const hiddenDuration = hiddenAtRef.current != null ? Date.now() - hiddenAtRef.current : Infinity;
         hiddenAtRef.current = null;
-        scheduleRecheck();
         if (strategy.kind === "poll") {
           if (hiddenDuration > RESUME_FETCH_THRESHOLD_MS) void requestRefresh();
           scheduleNextPoll();
@@ -369,7 +278,6 @@ export function usePhotoFreshness({
     return () => {
       cancelled = true;
       stopPolling();
-      stopRecheck();
       disconnectSSE();
     };
   // eslint-disable-next-line react-hooks/exhaustive-deps

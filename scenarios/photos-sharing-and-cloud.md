@@ -782,7 +782,7 @@ Scenario Outline: [PHOTOS-SHARE-063] A member finds a change made in cloud Photo
 
 ### Photos still uploading from another device
 
-A phone sends a photo's record to the cloud before the photo's files, and uploads the files afterward, the smallest first ([uploads-and-file-bytes.md](https://github.com/starkeep-org/starkeep-core/blob/main/scenarios/uploads-and-file-bytes.md)). Cloud Photos therefore lists photos whose files are still on the phone. Cloud Photos waits for those files instead of trying to make them itself. The general tile states are PHOTOS-IMPORT-025 to PHOTOS-IMPORT-032 in [photos-import-and-processing.md](photos-import-and-processing.md).
+A phone sends a photo's record to the cloud before the photo's files, and uploads the files afterward, the smallest first ([uploads-and-file-bytes.md](https://github.com/starkeep-org/starkeep-core/blob/main/scenarios/uploads-and-file-bytes.md)). Cloud Photos leaves such a photo out of its grid until the first file it can show arrives, and then shows the photo without a reload. Cloud Photos waits for those files instead of trying to make them itself. The general tile states are PHOTOS-IMPORT-025 to PHOTOS-IMPORT-032 in [photos-import-and-processing.md](photos-import-and-processing.md).
 
 ```gherkin
 @cloud
@@ -797,24 +797,24 @@ Scenario: [PHOTOS-SHARE-064] A member sees a photo from the phone at a smaller s
 
 ```gherkin
 @cloud
-Scenario: [PHOTOS-SHARE-065] A member sees a spinner on a photo whose files are all still on the phone, then its thumbnail once the phone uploads it
+Scenario: [PHOTOS-SHARE-065] A member does not see a phone photo in cloud Photos until the phone uploads one of its files
   # Intent: confirmed
-  # Note: When the phone already sent the photo's colours and shape, the blurred version shows under the spinner (PHOTOS-IMPORT-025). Cloud Photos keeps asking at a growing interval of up to one minute.
+  # Note: A blurred preview shows only while a file that exists is loading (PHOTOS-IMPORT-025). Cloud Photos keeps asking at a growing interval of up to one minute. Implementation gap: the grid shows the photo with a spinner, over its blurred version when the phone sent the photo's colours and shape.
   Given the member's phone has sent a photo larger than 512 KB to the cloud, but none of its files yet
-  When the member scrolls the photo into view in cloud Photos
-  Then the tile shows a spinner and no broken-image icon
-  And the tile shows the photo's thumbnail once the phone has uploaded it, without a reload
+  When the member opens cloud Photos
+  Then the grid does not show the photo, not even as a blurred preview
+  And the grid shows the photo once the phone has uploaded one of its files, without a reload
 ```
 
 ```gherkin
 @cloud
-Scenario: [PHOTOS-SHARE-066] A member sees a spinner, not "Cannot be displayed", on a phone's HEIC photo whose previews are still uploading
+Scenario: [PHOTOS-SHARE-066] A member does not see "Cannot be displayed" on a phone's HEIC photo whose previews are still uploading
   # Intent: confirmed
-  # Note: Cloud Photos cannot read HEIC photos itself, so a HEIC photo that no device made previews for shows "Cannot be displayed" (PHOTOS-IMPORT-036).
+  # Note: Cloud Photos cannot read HEIC photos itself, so the HEIC original does not count as a file cloud Photos can show. A HEIC photo that no device made previews for shows "Cannot be displayed" (PHOTOS-IMPORT-036). Implementation gap: the grid shows the photo with a spinner.
   Given the member's phone made previews of a HEIC photo, and none of them has reached the cloud yet
-  When the member scrolls the photo into view in cloud Photos
-  Then the tile shows a spinner, not "Cannot be displayed"
-  And the tile shows the phone's thumbnail once the phone has uploaded it, without a reload
+  When the member opens cloud Photos
+  Then the grid does not show the photo
+  And the grid shows the phone's thumbnail once the phone has uploaded it, without a reload
 ```
 
 ## Photos' log

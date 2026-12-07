@@ -265,6 +265,56 @@ describe("RenditionResolutionCache retry timer", () => {
     expect(send).toHaveBeenCalledTimes(1);
   });
 
+  it("asks nothing while the tab is hidden, and asks once when the tab shows again", async () => {
+    const send = vi.fn(async (_requests: Request[]) => ({ policies, results: [waiting("a", 400)] }));
+    const cache = new RenditionResolutionCache(policies, send);
+    const key = cache.request("a", "still", 300, 400)!;
+    await cache.flush();
+    cache.subscribe(key, () => {});
+
+    cache.setHidden(true);
+    await vi.advanceTimersByTimeAsync(RETRY_MAX_MS * 3);
+    expect(send).toHaveBeenCalledTimes(1);
+
+    cache.setHidden(false);
+    await vi.advanceTimersByTimeAsync(FLUSH_MS);
+    expect(send).toHaveBeenCalledTimes(2);
+    // The timer runs again after the round, at the wait it had reached.
+    await expectRetryAfter(send, RETRY_START_MS * 2);
+    cache.dispose();
+  });
+
+  it("asks nothing about a record with no file while the tab is hidden", async () => {
+    const send = vi.fn(async (_requests: Request[]) => ({
+      policies,
+      results: [{ ...waiting("a", 400), loadable: false }],
+    }));
+    const cache = new RenditionResolutionCache(policies, send);
+    cache.request("a", "still", 300, 400);
+    cache.setHidden(true);
+    await cache.flush();
+    await vi.advanceTimersByTimeAsync(RETRY_MAX_MS * 3);
+    expect(send).toHaveBeenCalledTimes(1);
+
+    cache.setHidden(false);
+    await vi.advanceTimersByTimeAsync(FLUSH_MS);
+    expect(send).toHaveBeenCalledTimes(2);
+    cache.dispose();
+  });
+
+  it("asks nothing when a tab with nothing waiting shows again", async () => {
+    const send = vi.fn(async (_requests: Request[]) => ({ policies, results: [ready("a", 400)] }));
+    const cache = new RenditionResolutionCache(policies, send);
+    const key = cache.request("a", "still", 300, 400)!;
+    await cache.flush();
+    cache.subscribe(key, () => {});
+    cache.setHidden(true);
+    cache.setHidden(false);
+    await vi.advanceTimersByTimeAsync(RETRY_MAX_MS * 3);
+    expect(send).toHaveBeenCalledTimes(1);
+    cache.dispose();
+  });
+
   it("asks again after a request fails, at the same backoff", async () => {
     const send = vi.fn((_requests: Request[]) =>
       Promise.reject<{ policies: typeof policies; results: never[] }>(new Error("network down")),

@@ -799,7 +799,7 @@ Scenario: [PHOTOS-SHARE-064] A member sees a photo from the phone at a smaller s
 @cloud
 Scenario: [PHOTOS-SHARE-065] A member does not see a phone photo in cloud Photos until the phone uploads one of its files
   # Intent: confirmed
-  # Note: A blurred preview shows only while a file that exists is loading (PHOTOS-IMPORT-025). Cloud Photos keeps asking at a growing interval of up to one minute. A photo that comes into view can hold an empty place for a moment before the grid closes the gap. A day with no other photos shows its heading for that moment.
+  # Note: A blurred preview shows only while a file that exists is loading (PHOTOS-IMPORT-025). Cloud Photos keeps asking at a growing interval of up to one minute while its tab shows, and asks again as soon as a hidden tab shows. A photo that comes into view can hold an empty place for a moment before the grid closes the gap. A day with no other photos shows its heading for that moment.
   Given the member's phone has sent a photo's details to the cloud, but none of its files yet
   When the member opens cloud Photos
   Then the grid does not show the photo, not even as a blurred preview

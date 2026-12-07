@@ -19,6 +19,13 @@ export function RenditionResolutionProvider({
     setDerivationCompletedHandler(() => cache.refreshPending());
     return () => setDerivationCompletedHandler(null);
   }, [cache]);
+  // A hidden tab shows nothing, so the cache stops asking until it shows again.
+  useEffect(() => {
+    const update = () => cache.setHidden(document.visibilityState === "hidden");
+    update();
+    document.addEventListener("visibilitychange", update);
+    return () => document.removeEventListener("visibilitychange", update);
+  }, [cache]);
   useEffect(() => () => cache.dispose(), [cache]);
   return <ResolutionContext.Provider value={cache}>{children}</ResolutionContext.Provider>;
 }

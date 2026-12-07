@@ -19,6 +19,16 @@ ffmpeg -loglevel error -y -f lavfi -i "nullsrc=s=1280x720:r=30,geq=random(1)*255
   -c:v libx264 -b:v 110M -maxrate 110M -bufsize 220M -pix_fmt yuv420p \
   -metadata creation_time=2020-01-01T00:00:00Z "$out/VID_9001.mp4"
 
+# The phone orders its camera roll by each file's modification time, which
+# adb push keeps. Set the times the flows rely on instead of leaving them to
+# how long each file took to make: the short video oldest, then the photos
+# from IMG_1001 to IMG_1010, and the large video newest.
+touch -t 202601010000 "$out/VID_2001.mp4"
+for i in $(seq 1 10); do
+  touch -t "2026010101$(printf %02d "$i")" "$out/IMG_10$(printf %02d "$i").jpg"
+done
+touch -t 202601010200 "$out/VID_9001.mp4"
+
 adb shell mkdir -p /sdcard/DCIM/Camera
 for file in "$out"/*; do
   name=$(basename "$file")

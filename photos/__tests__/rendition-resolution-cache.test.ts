@@ -344,3 +344,102 @@ describe("RenditionResolutionCache retry timer", () => {
     cache.dispose();
   });
 });
+
+/** An answer for a record with no file this surface can show yet. */
+function noFile(recordId: string, target: number) {
+  return { ...waiting(recordId, target), loadable: false };
+}
+
+describe("RenditionResolutionCache, photos with no file to load", () => {
+  type Request = { recordId: string };
+  const FLUSH_MS = 12;
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("knows nothing about a record's files before its first answer", () => {
+    const cache = new RenditionResolutionCache(policies, async () => ({ policies, results: [] }));
+    expect(cache.fileState("a")).toBeUndefined();
+    expect(cache.recordsWithoutFile().size).toBe(0);
+  });
+
+  it("lists a record whose answer found no file, and drops it once a file arrives", async () => {
+    let uploaded = false;
+    const send = vi.fn(async (_requests: Request[]) => ({
+      policies,
+      results: [uploaded ? ready("a", 400) : noFile("a", 400), ready("b", 400)],
+    }));
+    const cache = new RenditionResolutionCache(policies, send);
+    const changed = vi.fn();
+    cache.subscribeRecordsWithoutFile(changed);
+    cache.request("a", "still", 300, 400);
+    cache.request("b", "still", 300, 400);
+    await cache.flush();
+    expect([...cache.recordsWithoutFile()]).toEqual(["a"]);
+    expect(cache.fileState("a")).toBe("none");
+    expect(cache.fileState("b")).toBe("loadable");
+    expect(changed).toHaveBeenCalledTimes(1);
+
+    uploaded = true;
+    await vi.advanceTimersByTimeAsync(RETRY_START_MS + FLUSH_MS);
+    expect(cache.recordsWithoutFile().size).toBe(0);
+    expect(cache.fileState("a")).toBe("loadable");
+    expect(changed).toHaveBeenCalledTimes(2);
+    cache.dispose();
+  });
+
+  it("asks again about a record with no file that no tile shows, doubling the wait up to the cap", async () => {
+    const send = vi.fn(async (_requests: Request[]) => ({ policies, results: [noFile("a", 400)] }));
+    const cache = new RenditionResolutionCache(policies, send);
+    cache.request("a", "still", 300, 400);
+    await cache.flush();
+    expect(send).toHaveBeenCalledTimes(1);
+
+    let delay = RETRY_START_MS;
+    let calls = 1;
+    while (delay <= RETRY_MAX_MS * 2) {
+      await vi.advanceTimersByTimeAsync(Math.min(delay, RETRY_MAX_MS) - 1);
+      expect(send).toHaveBeenCalledTimes(calls);
+      await vi.advanceTimersByTimeAsync(1 + FLUSH_MS);
+      expect(send).toHaveBeenCalledTimes(++calls);
+      delay *= 2;
+    }
+    cache.dispose();
+  });
+
+  it("waits on a HEIC photo that reads undecodable while its previews are on their way", async () => {
+    const send = vi.fn(async (_requests: Request[]) => ({
+      policies,
+      results: [
+        {
+          ...noFile("heic", 400),
+          decision: { ideal: { available: false, longEdge: 400, state: "undecodable-here" as const } },
+        },
+      ],
+    }));
+    const cache = new RenditionResolutionCache(policies, send);
+    const key = cache.request("heic", "still", 300, 400)!;
+    await cache.flush();
+    expect(cache.get(key)?.status).toBe("pending");
+    await vi.advanceTimersByTimeAsync(RETRY_START_MS + FLUSH_MS);
+    expect(send).toHaveBeenCalledTimes(2);
+    cache.dispose();
+  });
+
+  it("forgets a record with no file once the library no longer holds it", async () => {
+    const send = vi.fn(async (_requests: Request[]) => ({ policies, results: [noFile("a", 400)] }));
+    const cache = new RenditionResolutionCache(policies, send);
+    cache.request("a", "still", 300, 400);
+    await cache.flush();
+    cache.retainRecords(new Set());
+    expect(cache.recordsWithoutFile().size).toBe(0);
+    expect(cache.fileState("a")).toBeUndefined();
+    await vi.advanceTimersByTimeAsync(RETRY_MAX_MS * 2);
+    expect(send).toHaveBeenCalledTimes(1);
+    cache.dispose();
+  });
+});

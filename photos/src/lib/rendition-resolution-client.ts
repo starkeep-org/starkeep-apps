@@ -68,9 +68,18 @@ interface ResolutionResponse {
         canonicalTargetLongEdge: number;
         effectiveCoverage?: { requiredLongEdgeMin: number; requiredLongEdgeMax: number };
         decision: ResolutionDecision;
+        /** False while no file this surface can show exists for the record. */
+        loadable?: boolean;
       }
   >;
 }
+
+/**
+ * What the answers so far say about a record's files: `loadable` once an
+ * answer found a file this surface can show, `none` while the latest answer
+ * found none, and `undefined` before any answer.
+ */
+export type RecordFileState = "loadable" | "none" | undefined;
 
 export function resolutionKey(recordId: string, policyVersion: string, target: number): string {
   return `${recordId}\u0000${policyVersion}\u0000${target}`;
@@ -173,6 +182,15 @@ export class RenditionResolutionCache {
   private retryDelayMs = RETRY_START_MS;
   /** Keys that have answered `pending` or failed since they were last ready. */
   private waiting = new Set<string>();
+  /** Each answered record's file state; see {@link RecordFileState}. */
+  private fileStates = new Map<string, "loadable" | "none">();
+  /**
+   * The records whose latest answer found no file. Replaced, never mutated,
+   * so a React snapshot of it changes exactly when its contents do.
+   */
+  private noFile: ReadonlySet<string> = new Set();
+  private fileListeners = new Map<string, Set<() => void>>();
+  private noFileListeners = new Set<() => void>();
 
   constructor(
     private policies: RenditionPolicies | null,
@@ -212,6 +230,35 @@ export class RenditionResolutionCache {
   subscribePolicy = (listener: () => void) => {
     this.policyListeners.add(listener);
     return () => this.policyListeners.delete(listener);
+  };
+
+  /** What the answers so far say about a record's files. */
+  fileState(recordId: string): RecordFileState {
+    return this.fileStates.get(recordId);
+  }
+
+  subscribeFileState(recordId: string, listener: () => void): () => void {
+    let listeners = this.fileListeners.get(recordId);
+    if (!listeners) this.fileListeners.set(recordId, (listeners = new Set()));
+    listeners.add(listener);
+    return () => {
+      listeners!.delete(listener);
+      if (listeners!.size === 0) this.fileListeners.delete(recordId);
+    };
+  }
+
+  /**
+   * The records whose latest answer found no file this surface can show. The
+   * grid leaves them out and the viewer steps past them; the retry timer keeps
+   * asking about them although no tile shows them (PHOTOS-SHARE-065).
+   */
+  recordsWithoutFile(): ReadonlySet<string> {
+    return this.noFile;
+  }
+
+  subscribeRecordsWithoutFile = (listener: () => void) => {
+    this.noFileListeners.add(listener);
+    return () => this.noFileListeners.delete(listener);
   };
 
   get(key: string | null): ResolutionEntry | undefined {
@@ -336,9 +383,15 @@ export class RenditionResolutionCache {
             canonicalTargetLongEdge: result.canonicalTargetLongEdge,
             effectiveCoverage: result.effectiveCoverage,
             decision: retainStableUrls(result.mediaKind, previous?.decision ?? source.decision, result.decision),
-            status: isPendingDecision(result.mediaKind, result.decision) ? "pending" : "ready",
+            // A record with no file waits whatever its decision says: a HEIC
+            // original reads "undecodable" while its previews are on their way.
+            status:
+              result.loadable === false || isPendingDecision(result.mediaKind, result.decision)
+                ? "pending"
+                : "ready",
             error: undefined,
           };
+          this.setFileState(result.recordId, result.loadable === false ? "none" : "loadable");
           for (const old of matching) {
             if (old.key !== newKey) {
               this.entries.delete(old.key);
@@ -408,7 +461,7 @@ export class RenditionResolutionCache {
 
   refreshPending(): void {
     for (const entry of this.entries.values()) {
-      const active = (this.listeners.get(entry.key)?.size ?? 0) > 0;
+      const active = this.isActive(entry);
       if (active && (isWaiting(entry) || (entry.status === "ready" && expiresSoon(entry)))) {
         entry.status = "queued";
         entry.generation = this.nextGeneration++;
@@ -427,6 +480,9 @@ export class RenditionResolutionCache {
         this.waiting.delete(key);
         this.notify(key);
       }
+    }
+    for (const recordId of [...this.fileStates.keys()]) {
+      if (!recordIds.has(recordId)) this.setFileState(recordId, undefined);
     }
   }
 
@@ -462,9 +518,32 @@ export class RenditionResolutionCache {
 
   private hasActiveWaiting(): boolean {
     for (const entry of this.entries.values()) {
-      if (isWaiting(entry) && (this.listeners.get(entry.key)?.size ?? 0) > 0) return true;
+      if (isWaiting(entry) && this.isActive(entry)) return true;
     }
     return false;
+  }
+
+  /**
+   * Whether the retry timer asks about an entry: a tile shows it, or its record
+   * has no file yet. The grid leaves such a record out, so no tile would ever
+   * ask about it again, and nothing else tells this browser when its file lands.
+   */
+  private isActive(entry: ResolutionEntry): boolean {
+    return (this.listeners.get(entry.key)?.size ?? 0) > 0 || this.noFile.has(entry.recordId);
+  }
+
+  private setFileState(recordId: string, state: "loadable" | "none" | undefined): void {
+    if (this.fileStates.get(recordId) === state) return;
+    if (state) this.fileStates.set(recordId, state);
+    else this.fileStates.delete(recordId);
+    if ((state === "none") !== this.noFile.has(recordId)) {
+      const next = new Set(this.noFile);
+      if (state === "none") next.add(recordId);
+      else next.delete(recordId);
+      this.noFile = next;
+      for (const listener of this.noFileListeners) listener();
+    }
+    for (const listener of this.fileListeners.get(recordId) ?? []) listener();
   }
 
   /**

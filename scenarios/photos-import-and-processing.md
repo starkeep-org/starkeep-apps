@@ -61,7 +61,7 @@ Scenario: [PHOTOS-IMPORT-003] A member who adds a photo already in the library i
 @local @cloud
 Scenario: [PHOTOS-IMPORT-004] A member can add every kind of file Photos shows, videos and camera raw files included
   # Intent: unclear Q1
-  # Note: Implementation gap: the file chooser offers only JPEG, PNG, GIF, WebP, HEIC, HEIF, AVIF, and TIFF files, although Photos shows videos, camera raw files, and BMP files that arrive from a watched folder or a phone. A file that the chooser's "All files" option lets through, such as a video, registers as a JPEG photo unless its extension names an image type.
+  # Defect: STA-195. The file chooser offers only JPEG, PNG, GIF, WebP, HEIC, HEIF, AVIF and TIFF files, and a video let through by "All files" registers as a JPEG photo unless its extension names an image type.
   Given the member's library shows videos and camera raw photos
   When the member presses "Add Photo" or "Upload Photo"
   Then the file chooser offers videos, camera raw files, and BMP files beside JPEG, PNG, GIF, WebP, HEIC, HEIF, AVIF, and TIFF photos
@@ -72,7 +72,7 @@ Scenario: [PHOTOS-IMPORT-004] A member can add every kind of file Photos shows, 
 @local @cloud
 Scenario: [PHOTOS-IMPORT-005] A member whose add fails reads what went wrong in plain words
   # Intent: unclear Q2
-  # Note: Implementation gap: the alert above the library shows the failing request's raw error text, such as "S3 PUT failed: 403 Forbidden" or "Data server POST /data/records → 500: …".
+  # Defect: STA-196. The alert above the library shows the failing request's raw error text, such as "S3 PUT failed: 403 Forbidden".
   Given the member's computer, or the cloud, cannot take new files at the moment
   When the member adds "beach.jpg" with "Add Photo" or "Upload Photo"
   Then Photos says in plain words that "beach.jpg" could not be added and that the member can try again
@@ -135,7 +135,7 @@ Scenario: [PHOTOS-IMPORT-046] A member who adds many photos and videos at once s
 @local
 Scenario: [PHOTOS-IMPORT-009] A member sees a Live Photo added to a watched folder as one photo, not a photo and a separate clip
   # Intent: unclear Q4
-  # Note: Implementation gap: the two files appear as a photo and a separate short video. Photos holds the pairing rules (a shared content identifier, or matching names in one folder), but only an import loop that nothing calls uses them, so no Live Photo is ever paired.
+  # Defect: STA-197. The two files appear as a photo and a separate short video.
   Given the member has an iPhone Live Photo exported as "IMG_0042.HEIC" and "IMG_0042.MOV"
   When the member copies both files into a watched folder
   Then Photos shows one tile for "IMG_0042.HEIC"
@@ -218,7 +218,7 @@ Scenario: [PHOTOS-IMPORT-015] A member sees a photo whose file names no time zon
 @local @cloud
 Scenario: [PHOTOS-IMPORT-016] A member reads a photo's date taken in the info panel as the camera's clock showed it
   # Intent: unclear Q5
-  # Note: Implementation gap: the panel prints the moment in UTC with no zone, "2026-04-04 16:29:21". The phone's info sheet prints the same.
+  # Defect: STA-198. The panel prints the moment in UTC with no zone, such as "2026-04-04 16:29:21", on the web and on the phone.
   Given the member's photo was taken at 10:29:21 on 4 April 2026 in a place six hours behind UTC, and the file records that offset
   When the member opens the photo's info panel
   Then the panel shows "Date taken" as "2026-04-04 10:29:21"
@@ -228,7 +228,7 @@ Scenario: [PHOTOS-IMPORT-016] A member reads a photo's date taken in the info pa
 @local @cloud
 Scenario: [PHOTOS-IMPORT-017] A member sees no date taken for a photo whose file states none
   # Intent: unclear Q6
-  # Note: Implementation gap: the web panel shows the date the screenshot was added under "Date taken". A camera whose clock was never set writes a time of all zeroes, which Photos reads as no time taken. The phone's sheet leaves the row out (PHOTOS-IMPORT-024).
+  # Defect: STA-199. The web panel shows the date the photo was added under "Date taken".
   Given the member's screenshot carries no time taken in its file
   When the member opens the screenshot's info panel in Photos on the web
   Then the panel shows the "Date taken" row with no value
@@ -309,7 +309,8 @@ Scenario Outline: [PHOTOS-IMPORT-022] A member reads a photo's dimensions, megap
 @cloud
 Scenario: [PHOTOS-IMPORT-023] A member sees a blank "Dimensions" row in the web info panel for a photo whose size no device could read
   # Intent: confirmed
-  # Note: The web panel always keeps its five core rows, "Filename", "Dimensions", "MIME type", "File size", and "Date taken", with a blank value when one is unknown, and leaves out every other unknown row. Implementation gap: the "Dimensions" row reads "0 × 0px".
+  # Defect: STA-200. The "Dimensions" row reads "0 × 0px".
+  # Note: The web panel always keeps its five core rows, "Filename", "Dimensions", "MIME type", "File size", and "Date taken", with a blank value when one is unknown, and leaves out every other unknown row.
   Given the member uploaded "IMG_0042.HEIC" through "Upload Photo" in cloud Photos, in a browser that cannot show HEIC files
   And no device has made previews for the photo
   When the member opens the photo's info panel in cloud Photos
@@ -413,7 +414,7 @@ Scenario: [PHOTOS-IMPORT-031] A member who opens cloud Photos sees previews for 
 @cloud
 Scenario: [PHOTOS-IMPORT-032] A member sees a tile whose preview the busy cloud could not make fill in later without a reload
   # Intent: unclear Q7
-  # Note: Implementation gap: Photos asks for each missing size once per page load and does not ask again after a failed request, so the tile keeps its spinner until the member reloads the page.
+  # Defect: STA-201. The tile keeps its spinner until the member reloads the page.
   Given the member opens cloud Photos on photos that have no previews yet
   And the deployment is too busy to make one tile's preview at the first request
   When the member keeps cloud Photos open
@@ -453,7 +454,7 @@ Scenario: [PHOTOS-IMPORT-034] A member sees a camera raw photo as the camera's o
 @local
 Scenario Outline: [PHOTOS-IMPORT-035] A member sees "Cannot be displayed" and an accurate explanation on a photo the computer cannot read, for a HEIC photo off a Mac and a raw file with no preview
   # Intent: unclear Q8
-  # Note: Implementation gap: the explanation reads "This photo is stored in a format this server cannot read, so the smaller sizes the grid needs have not been made yet." and then "The photo itself is safe and unmodified. Opening Photos on the machine that holds it, or on the mobile app, will produce the missing sizes and fix this automatically." The computer that shows the tile already holds the photo, and nothing makes sizes for a raw file without a preview. Photos does not try the photo again until someone deletes the computer's record of the failed attempt.
+  # Defect: STA-202. The explanation says that opening Photos on the machine that holds the photo, or on the phone, will fix it, although this computer already holds the photo and nothing makes sizes for a raw file without a preview.
   Given Photos is running on the member's computer
   And the member copied <photo> into a watched folder
   When the member opens Photos once Photos' pass has reached the photo
@@ -471,7 +472,7 @@ Scenario Outline: [PHOTOS-IMPORT-035] A member sees "Cannot be displayed" and an
 @cloud
 Scenario: [PHOTOS-IMPORT-036] A member sees "Cannot be displayed" and an accurate explanation in cloud Photos on a photo nothing can make previews for
   # Intent: unclear Q9
-  # Note: Implementation gap: the explanation tells the member that opening Photos on the machine that holds the photo, or on the mobile app, will fix it. No machine holds a photo uploaded through cloud Photos, and Photos on a computer makes still previews only from an original already on that computer. A HEIC photo from the member's phone arrives with the phone's own previews (photos-mobile-sync.md), so cloud Photos shows it.
+  # Defect: STA-202. The explanation says that opening Photos on the machine that holds the photo, or on the phone, will fix it, although no machine holds a photo uploaded through cloud Photos.
   Given the member uploaded "IMG_0042.HEIC" through "Upload Photo" in cloud Photos
   And no device has made previews for the photo
   When the member scrolls the photo into view in cloud Photos
@@ -532,7 +533,7 @@ Scenario: [PHOTOS-IMPORT-040] A member sees "Video data is syncing…" over the 
 @local
 Scenario: [PHOTOS-IMPORT-041] A member whose browser cannot play a video's original learns that the video is waiting for its playable copy
   # Intent: unclear Q10
-  # Note: Implementation gap: the viewer shows "Video data is syncing…", although the video's file sits on this computer and nothing is syncing.
+  # Defect: STA-203. The viewer shows "Video data is syncing…", although the video's file sits on this computer and nothing is syncing.
   Given the member copied an iPhone video recorded in HEVC into a watched folder on a computer
   And the member's browser cannot play HEVC video
   And Photos has not made the video's playable copy yet
@@ -556,7 +557,7 @@ Scenario: [PHOTOS-IMPORT-042] A member plays a phone video in cloud Photos once 
 @cloud
 Scenario: [PHOTOS-IMPORT-043] A member with no computer running Photos learns why phone videos do not play in cloud Photos
   # Intent: unclear Q11
-  # Note: Implementation gap: the viewer shows "Video data is syncing…" with no end, because no device makes the playable copy.
+  # Defect: STA-204. The viewer shows "Video data is syncing…" with no end.
   Given the member uses Photos on a phone and in the cloud, and no computer of the member's runs Photos
   And the member's phone finished uploading a video
   When the member opens the video in cloud Photos
@@ -567,7 +568,7 @@ Scenario: [PHOTOS-IMPORT-043] A member with no computer running Photos learns wh
 @local
 Scenario: [PHOTOS-IMPORT-044] A member whose computer lacks the video tools learns why videos get no previews there
   # Intent: unclear Q12
-  # Note: Implementation gap: each video tile keeps its play mark and a spinner with no poster, and nothing tells the member why. Photos does not try those videos again until someone deletes the computer's record of the failed attempts.
+  # Defect: STA-205. Each video tile keeps its play mark and a spinner with no poster, and nothing tells the member why.
   Given Photos is running on a computer that has no ffmpeg installed
   When the member copies videos into a watched folder
   And the member opens Photos
@@ -579,7 +580,7 @@ Scenario: [PHOTOS-IMPORT-044] A member whose computer lacks the video tools lear
 @local
 Scenario: [PHOTOS-IMPORT-045] A local operator finds that a phone video's original does not stay on the computer after Photos made its playable copy
   # Intent: unclear Q13
-  # Note: Implementation gap: the original that Photos fetched to make the playable copy stays on the computer until the local operator runs "Free up space" (RESIDENCY-030 in starkeep-core's residency-and-stand-ins.md (https://github.com/starkeep-org/starkeep-core/blob/main/scenarios/residency-and-stand-ins.md)), although the computer's video ceiling keeps no original.
+  # Defect: STA-206. The original stays on the computer until the local operator runs "Free up space", although the computer's video ceiling keeps no original.
   Given Photos is running on the local operator's computer
   And nobody changed the computer's ceilings, and "Keep originals here" is off
   And a member's phone uploaded a video, and Photos on the computer made the video's playable copy

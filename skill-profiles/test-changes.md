@@ -23,3 +23,9 @@ This profile holds starkeep-apps' values for the `test-changes` skill.
 
 - `<expected-failure marker>`: `it.fails`, over the correct assertion, with the defect's ticket in a comment.
 - `<transient errors>`: 429 and 503, mostly from the account's Lambda concurrency cap of 10.
+
+## Development environments
+
+- Tier 1 and integration run in-process or in temporary folders. Any number of sessions may run them at once.
+- Tier 2 runs on the core e2e harness, which boots its own platform stack on ephemeral ports in throwaway temporary folders. Any number of sessions may run it at once.
+- Tier 3 deploys a stack under the run's prefix in the shared AWS account, with the run's state in the harness's run-state folder instead of `~/.starkeep`. Two sessions keep apart only through separate prefixes. Each operator lists the prefixes they own, the AWS profile and the region in `~/.claude/skill-profiles/test-changes.md`, and every prefix starts with `sktest`.

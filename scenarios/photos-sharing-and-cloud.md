@@ -799,7 +799,7 @@ Scenario: [PHOTOS-SHARE-064] A member sees a photo from the phone at a smaller s
 @cloud
 Scenario: [PHOTOS-SHARE-065] A member does not see a phone photo in cloud Photos until the phone uploads one of its files
   # Intent: confirmed
-  # Note: A blurred preview shows only while a file that exists is loading (PHOTOS-IMPORT-025). Cloud Photos keeps asking at a growing interval of up to one minute. Implementation gap: a cloud data server older than starkeep-core's BYTES-053 does not report which files are missing, so cloud Photos shows the photo with a spinner, over its blurred version when the phone sent the photo's colours and shape.
+  # Note: A blurred preview shows only while a file that exists is loading (PHOTOS-IMPORT-025). Cloud Photos keeps asking at a growing interval of up to one minute. Cloud Photos needs a cloud data server with starkeep-core's BYTES-053 to tell which files are missing. With an older data server, cloud Photos shows the photo with a spinner, over its blurred version when the phone sent the photo's colours and shape, until the deployment's next cloud update.
   Given the member's phone has sent a photo larger than 512 KB to the cloud, but none of its files yet
   When the member opens cloud Photos
   Then the grid does not show the photo, not even as a blurred preview
@@ -810,7 +810,7 @@ Scenario: [PHOTOS-SHARE-065] A member does not see a phone photo in cloud Photos
 @cloud
 Scenario: [PHOTOS-SHARE-066] A member does not see "Cannot be displayed" on a phone's HEIC photo whose previews are still uploading
   # Intent: confirmed
-  # Note: Cloud Photos cannot read HEIC photos itself, so the HEIC original does not count as a file cloud Photos can show. A HEIC photo that no device made previews for shows "Cannot be displayed" (PHOTOS-IMPORT-036). Implementation gap: a cloud data server older than starkeep-core's BYTES-053 does not report which files are missing, so cloud Photos shows the photo with a spinner.
+  # Note: Cloud Photos cannot read HEIC photos itself, so the HEIC original does not count as a file cloud Photos can show. A HEIC photo that no device made previews for shows "Cannot be displayed" (PHOTOS-IMPORT-036). With a cloud data server older than starkeep-core's BYTES-053, cloud Photos shows the photo with a spinner until the deployment's next cloud update.
   Given the member's phone made previews of a HEIC photo, and none of them has reached the cloud yet
   When the member opens cloud Photos
   Then the grid does not show the photo

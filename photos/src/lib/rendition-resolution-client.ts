@@ -211,13 +211,20 @@ export class RenditionResolutionCache {
     if (!policies) return;
     const changed = JSON.stringify(this.policies) !== JSON.stringify(policies);
     if (this.policies) {
+      const dropped = new Set<string>();
       for (const [key, entry] of this.entries) {
         if (entry.policyVersion !== policies[entry.mediaKind].version) {
           this.entries.delete(key);
           this.queued.delete(key);
+          dropped.add(entry.recordId);
           this.notify(key);
         }
       }
+      // A record with no file and no answer left would stay out of the grid
+      // with nothing asking about it. Forgetting its state shows its tile
+      // again, and the tile asks under the new policy.
+      for (const entry of this.entries.values()) dropped.delete(entry.recordId);
+      for (const recordId of dropped) this.setFileState(recordId, undefined);
     }
     this.policies = policies;
     if (changed) for (const listener of this.policyListeners) listener();

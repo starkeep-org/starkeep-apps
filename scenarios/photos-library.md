@@ -34,7 +34,7 @@ Scenario: [PHOTOS-LIB-001] A member opens Photos on a computer and sees the libr
 @cloud
 Scenario: [PHOTOS-LIB-002] A member who follows a link to a photo while signed out sees that photo after signing in
   # Intent: confirmed
-  # Note: Implementation gap: Photos' sign-in page always returns to the library, so the member lands on the grid and must find the photo again. The general rule is ACCESS-034.
+  # Defect: STA-207. The member lands on the grid after signing in and must find the photo again.
   Given the member holds no session for cloud Photos
   And the member saved the address of one of the member's photos while signed in earlier
   When the member opens the saved address, chooses "Sign in" on "Sign in to Photos", and signs in on the managed login page
@@ -149,7 +149,7 @@ Scenario: [PHOTOS-LIB-011] A member sees no date headings until turning on "Date
 @local @cloud
 Scenario: [PHOTOS-LIB-012] A member sees an evening photo under the heading of the day it was taken, not the next day
   # Intent: confirmed
-  # Note: Implementation gap: the headings split days at midnight UTC, so the photo sits under "November 24, 2026". Every photo taken in New York after 19:00 in winter lands on the next day.
+  # Defect: STA-208. The photo sits under the next day's heading, as does every photo taken in New York after 19:00 in winter.
   Given the member lives in New York and the browser runs on New York time
   And the member took a photo at 21:30 on 23 November 2026 in New York, and the photo's file records that time and its offset
   And "Date headings" is on
@@ -161,7 +161,7 @@ Scenario: [PHOTOS-LIB-012] A member sees an evening photo under the heading of t
 @local @cloud
 Scenario: [PHOTOS-LIB-013] A member who views the library in another time zone sees a photo under the day it was taken where it was taken
   # Intent: unclear Q15
-  # Note: Implementation gap: the headings split days at midnight UTC, so the photo sits under "March 3, 2026". The info panel's own date taken is PHOTOS-IMPORT-016.
+  # Defect: STA-208. The photo sits under the heading of the day in UTC, not the day where it was taken.
   Given the member took a photo at 08:00 on 4 March 2026 in Tokyo, and the photo's file records that time and its offset
   And the member now opens Photos in a browser that runs on New York time, where that moment was 18:00 on 3 March
   And "Date headings" is on
@@ -173,7 +173,7 @@ Scenario: [PHOTOS-LIB-013] A member who views the library in another time zone s
 @local @cloud
 Scenario: [PHOTOS-LIB-014] A member sees photos with no date taken under a heading of their own at the end of the library
   # Intent: unclear Q16
-  # Note: Implementation gap: the screenshot sits under a second "November 24, 2026" heading at the end of the library, the day it was added in UTC.
+  # Defect: STA-199. The photo sits under a second heading at the end of the library, named for the day it was added in UTC.
   Given the member's library holds photos taken on 24 November 2026
   And the member added a screenshot with no date taken on 24 November 2026
   And "Date headings" is on
@@ -209,7 +209,7 @@ Scenario: [PHOTOS-LIB-016] A member with an empty library reads "No photos yet. 
 @cloud
 Scenario: [PHOTOS-LIB-017] A member opens cloud Photos while the deployment is busy and sees the library with no error
   # Intent: confirmed
-  # Note: Implementation gap: Photos retries a turned-away request for file links, but not for the library list, a delete, or a caption, so a busy moment shows a red error with a status code. The rule for the example app is CLOUD-RUN-020 in starkeep-core's cloud-runtime.md (https://github.com/starkeep-org/starkeep-core/blob/main/scenarios/cloud-runtime.md).
+  # Defect: STA-209. A busy moment shows a red error with a status code, because Photos retries only requests for file links.
   Given the member's deployment is busy enough that it turns some requests away for a moment
   When the member opens cloud Photos
   Then the grid shows the member's photos, perhaps a moment later than usual
@@ -220,7 +220,7 @@ Scenario: [PHOTOS-LIB-017] A member opens cloud Photos while the deployment is b
 @local @cloud
 Scenario: [PHOTOS-LIB-018] A member whose library failed to load once sees the error go away once the library loads
   # Intent: confirmed
-  # Note: Implementation gap: the error stays on the page until the member adds a photo or reloads. In cloud Photos the next update comes within a minute. On a computer it comes with the next change to the library.
+  # Defect: STA-210. The error stays on the page until the member adds a photo or reloads.
   Given the member's Photos page showed an error after a brief network failure
   And the network works again
   When the member keeps the page open while a new photo reaches the library
@@ -232,7 +232,7 @@ Scenario: [PHOTOS-LIB-018] A member whose library failed to load once sees the e
 @local
 Scenario: [PHOTOS-LIB-019] A member whose library cannot load reads what went wrong in plain words
   # Intent: unclear Q18
-  # Note: Implementation gap: the error repeats the failed request, in the form "<request path> failed: <status> <response body>".
+  # Defect: STA-196. The error repeats the failed request, in the form "<request path> failed: <status> <response body>".
   Given the data server on the member's computer has stopped while Photos stayed open
   When the member reloads the Photos page
   Then the page says in plain words that Photos cannot reach the member's library right now
@@ -582,7 +582,7 @@ Scenario: [PHOTOS-LIB-050] A member whose photo failed to load in the viewer see
 @local
 Scenario: [PHOTOS-LIB-052] A member who opens a newly added large photo on the computer sees it sharp within seconds
   # Intent: unclear Q20
-  # Note: Implementation gap: the viewer shows the small grid picture, scaled up and blurry, until Photos' background pass reaches the larger sizes for that photo, which can take as long as the whole import. Cloud Photos makes a missing size on demand (PHOTOS-IMPORT-031).
+  # Defect: STA-211. The viewer shows the small grid picture, scaled up and blurry, until Photos' background pass reaches the larger sizes, which can take as long as the whole import.
   Given the member just copied 2,000 large photos into a watched folder
   And Photos on the computer has made the smallest previews for them, but not the larger ones yet
   When the member opens one of the new photos in the viewer
@@ -593,7 +593,7 @@ Scenario: [PHOTOS-LIB-052] A member who opens a newly added large photo on the c
 @local @cloud
 Scenario: [PHOTOS-LIB-053] A member who opens a photo that cannot be displayed reads why in the viewer
   # Intent: unclear Q21
-  # Note: Implementation gap: the viewer shows its pulsing box for as long as it stays open. The grid's message and explanation are PHOTOS-IMPORT-035 and PHOTOS-IMPORT-036.
+  # Defect: STA-212. The viewer shows its pulsing box for as long as it stays open.
   Given the member's grid shows "Cannot be displayed" on a photo that Photos cannot read here, such as a HEIC photo on a computer that is not a Mac
   When the member opens the photo
   Then the viewer shows "Cannot be displayed" and the same explanation the grid offers
@@ -680,7 +680,7 @@ Scenario: [PHOTOS-LIB-060] A member finds no Photos caption in Drive
 @local @cloud
 Scenario: [PHOTOS-LIB-061] A member who types a caption longer than 2,000 characters learns that it was not saved
   # Intent: unclear Q22
-  # Note: Implementation gap: the text shows under the photo as if saved, and is gone the next time the member opens the panel. The phone keeps the same 2,000-character limit.
+  # Defect: STA-213. The text shows under the photo as if saved, and is gone the next time the member opens the panel.
   Given the member has the info panel open on a photo
   When the member pastes 2,500 characters into the caption box and clicks outside the box
   Then the panel says that a caption holds at most 2,000 characters and that this one was not saved
@@ -735,7 +735,7 @@ Scenario: [PHOTOS-LIB-065] A member who deletes a photo in cloud Photos learns w
 @local
 Scenario: [PHOTOS-LIB-066] A member whose delete fails stays in the viewer and reads why in plain words
   # Intent: unclear Q24
-  # Note: Implementation gap: the message repeats the failed request, in the form "<request path> failed: <status> <response body>".
+  # Defect: STA-196. The message repeats the failed request, in the form "<request path> failed: <status> <response body>".
   Given the data server on the member's computer has stopped while a photo stayed open in Photos
   When the member chooses "Delete" and confirms
   Then the viewer stays open on the photo
@@ -757,7 +757,7 @@ Scenario: [PHOTOS-LIB-067] A member who restores a deleted photo in Drive sees i
 @local @cloud
 Scenario: [PHOTOS-LIB-068] A member who restores a deleted photo finds its caption again
   # Intent: unclear Q25
-  # Note: Implementation gap: Photos deletes the caption with the photo, so the restored photo comes back without it. The platform keeps an app's own rows across a delete and a restore (SHARED-123).
+  # Defect: STA-214. The restored photo comes back without its caption.
   Given the member's photo has the caption "Grandma's 90th"
   And the member deleted the photo in Photos and restored it from Drive's Trash
   When the member opens the photo in Photos
@@ -835,7 +835,7 @@ Scenario: [PHOTOS-LIB-075] A member who picks a cover larger than 20 MB reads "C
 @cloud
 Scenario: [PHOTOS-LIB-076] A member sets a 10 MB cover in cloud Photos and sees it above the library
   # Intent: unclear Q28
-  # Note: Implementation gap: the picture travels to the cloud in one request, and the cloud refuses a request that large before Photos' own 20 MB check runs, so the section shows an upload failure with a status code. The cloud's one-request limit is BYTES-038 in starkeep-core's uploads-and-file-bytes.md (https://github.com/starkeep-org/starkeep-core/blob/main/scenarios/uploads-and-file-bytes.md).
+  # Defect: STA-215. The section shows an upload failure with a status code.
   Given the member has cloud Photos open
   When the member chooses "Set cover" and picks a 10 MB picture
   Then the picture shows as the banner above the library grid

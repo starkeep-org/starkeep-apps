@@ -5,6 +5,7 @@ import { withBasePath } from "./base-path";
 import {
   listDeletedPhotosSince,
   listPhotos,
+  LIST_BY_IDS_MAX,
   listPhotosByIds,
   listPhotosSince,
   type PhotoRecord,
@@ -155,22 +156,31 @@ export function usePhotoFreshness({
   recheckRef.current = async () => {
     const ids = [...heldRef.current];
     if (ids.length === 0) return;
-    let arrived: PhotoRecord[] = [];
-    try {
-      const records = await listPhotosByIds(ids);
+    let arrived = 0;
+    // One request per chunk, each applied as it answers. A failed request
+    // (a busy data server) ends the round, and the records earlier requests
+    // found stay on the page.
+    for (let start = 0; start < ids.length; start += LIST_BY_IDS_MAX) {
+      const chunk = ids.slice(start, start + LIST_BY_IDS_MAX);
+      let records: PhotoRecord[];
+      try {
+        records = await listPhotosByIds(chunk);
+      } catch (err) {
+        console.warn("[usePhotoFreshness] re-checking held-back records failed", err);
+        break;
+      }
       const live = new Set(records.map((r) => r.id));
       // Deleted while held back: nothing to wait for.
-      for (const id of ids) if (!live.has(id)) heldRef.current.delete(id);
-      arrived = records.filter((r) => r.loadable !== false);
-      for (const r of arrived) heldRef.current.delete(r.id);
-      if (arrived.length > 0) onMerge(shownImages(arrived));
-    } catch (err) {
-      console.warn("[usePhotoFreshness] re-checking held-back records failed", err);
+      for (const id of chunk) if (!live.has(id)) heldRef.current.delete(id);
+      const loadable = records.filter((r) => r.loadable !== false);
+      for (const r of loadable) heldRef.current.delete(r.id);
+      if (loadable.length > 0) onMerge(shownImages(loadable));
+      arrived += loadable.length;
     }
     // Something arrived, so more is likely on its way: a phone uploads a
     // library file after file. Ask again soon.
     recheckDelayRef.current =
-      arrived.length > 0
+      arrived > 0
         ? HELD_RECHECK_START_MS
         : Math.min(recheckDelayRef.current * 2, HELD_RECHECK_MAX_MS);
     scheduleRecheck();

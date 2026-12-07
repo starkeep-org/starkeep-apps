@@ -12,7 +12,7 @@
  */
 
 import { expect, test, type Locator, type Page } from "@playwright/test";
-import { mkdtemp, readFile, writeFile } from "node:fs/promises";
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -338,4 +338,84 @@ test("opening an image with no metadata row lazily extracts and persists it", as
   expect(meta.height).toBe(8);
   expect(meta.camera_make).toBe("WatchMake");
   expect(meta.camera_model).toBe("WatchModel 9");
+});
+
+/**
+ * A photo whose files have not reached this computer: its record arrived by
+ * sync, but neither its original nor a preview is on the disk. The grid leaves
+ * it out, the viewer steps past it, a link still opens it, and the grid shows
+ * it once a file arrives.
+ *
+ * Covers PHOTOS-SHARE-065 and PHOTOS-SHARE-068 in local mode, and the
+ * computer's side of PHOTOS-MOBSYNC-026 and PHOTOS-MOBSYNC-027: Photos on the
+ * computer does not show such a photo, not even as a blurred preview. The cloud
+ * case of PHOTOS-SHARE-065 and PHOTOS-SHARE-068 belongs to the `aws` tier.
+ *
+ * The fixture is an 8-pixel PNG, which takes no stand-ins, so removing the
+ * original's bytes leaves the record with no file on the computer. The data
+ * server then reads the original `absent`.
+ */
+test.describe("a photo whose files have not reached the computer", () => {
+  const ldsDir = () => process.env.E2E_LDS_DIR!;
+  const names = { newer: "e2e-wait-newer.png", waiting: "e2e-wait-waiting.png", older: "e2e-wait-older.png" };
+  const ids = { newer: "", waiting: "", older: "" };
+  let waitingBytes: Buffer;
+  let waitingPath: string;
+
+  const tile = (page: Page, id: string) => page.locator(`[data-testid="photo-tile"][data-record-id="${id}"]`);
+  const viewer = (page: Page) => page.getByTestId("photo-viewer");
+
+  test.beforeAll(async () => {
+    // Created oldest first, so the library lists them newest first.
+    const colours: Record<keyof typeof names, [number, number, number]> = {
+      older: [20, 120, 220],
+      waiting: [220, 40, 120],
+      newer: [40, 200, 90],
+    };
+    for (const key of ["older", "waiting", "newer"] as const) {
+      const bytes = solidPng(colours[key], PNG_EDGE);
+      const { record } = await createRecordWithBytes(photosApp, { bytes, fileName: names[key] });
+      ids[key] = record.id;
+      if (key === "waiting") {
+        const objectKey = record.object_storage_key ?? record.objectStorageKey;
+        if (typeof objectKey !== "string") throw new Error("the record names no object key");
+        waitingBytes = bytes;
+        waitingPath = join(ldsDir(), "objects", objectKey);
+        await rm(waitingPath);
+      }
+    }
+  });
+
+  test("the grid leaves the photo out, and the viewer steps past it", async ({ page }) => {
+    await page.goto(photosUrl);
+    await expect(tile(page, ids.newer)).toBeVisible({ timeout: 60_000 });
+    await expect(tile(page, ids.older)).toBeVisible();
+    await expect(tile(page, ids.waiting)).toHaveCount(0);
+
+    await page.getByAltText(names.newer).first().click();
+    await expect(viewer(page)).toHaveAttribute("data-record-id", ids.newer);
+    await page.keyboard.press("ArrowRight");
+    await expect(viewer(page)).toHaveAttribute("data-record-id", ids.older);
+  });
+
+  test("a link opens the photo, and the photo stays open while its file is on its way", async ({ page }) => {
+    await page.goto(new URL(`photo/${encodeURIComponent(ids.waiting)}`, photosUrl).toString());
+    await expect(viewer(page)).toHaveAttribute("data-record-id", ids.waiting, { timeout: 60_000 });
+    // The grid under the viewer has heard that the photo has no file.
+    await expect(tile(page, ids.newer)).toHaveCount(1);
+    await expect(tile(page, ids.waiting)).toHaveCount(0);
+    await expect(viewer(page)).toHaveAttribute("data-record-id", ids.waiting);
+    expect(new URL(page.url()).pathname).toContain(`/photo/${encodeURIComponent(ids.waiting)}`);
+  });
+
+  test("the grid shows the photo once its file arrives, without a reload", async ({ page }) => {
+    await page.goto(photosUrl);
+    await expect(tile(page, ids.newer)).toBeVisible({ timeout: 60_000 });
+    await expect(tile(page, ids.waiting)).toHaveCount(0);
+
+    await writeFile(waitingPath, waitingBytes);
+    // The page asks again at 5 seconds, doubling, so a minute covers it.
+    await expect(tile(page, ids.waiting)).toBeVisible({ timeout: 60_000 });
+    await expect(page.getByAltText(names.waiting)).toBeVisible();
+  });
 });

@@ -799,7 +799,9 @@ Scenario: [PHOTOS-SHARE-064] A member sees a photo from the phone at a smaller s
 @cloud
 Scenario: [PHOTOS-SHARE-065] A member does not see a phone photo in cloud Photos until the phone uploads one of its files
   # Intent: confirmed
+  # Result: no test yet
   # Note: A blurred preview shows only while a file that exists is loading (PHOTOS-IMPORT-025). Cloud Photos keeps asking at a growing interval of up to one minute while its tab shows, and asks again as soon as a hidden tab shows. A photo that comes into view can hold an empty place for a moment before the grid closes the gap. A day with no other photos shows its heading for that moment.
+  # Note: Coverage: Unit (`test`): `photos/__tests__/photos-app-waiting-photos.test.tsx` renders the app with a photo whose answer finds no file. E2e (`test:e2e`): `photos/e2e/photos-app.spec.ts` › "a photo whose files have not reached the computer" drives the same grid in local mode, with a record whose bytes are not on the computer. The cloud case belongs to the `aws` tier and has no test yet.
   Given the member's phone has sent a photo's details to the cloud, but none of its files yet
   When the member opens cloud Photos
   Then the grid does not show the photo, not even as a blurred preview
@@ -821,7 +823,9 @@ Scenario: [PHOTOS-SHARE-066] A member does not see "Cannot be displayed" on a ph
 @cloud
 Scenario: [PHOTOS-SHARE-068] A member stepping through photos in cloud Photos skips a phone photo whose files have not reached the cloud
   # Intent: confirmed
+  # Result: no test yet
   # Note: The viewer skips the photo as the grid leaves it out (PHOTOS-SHARE-065). A photo the member opens by a link stays open while its files are on their way. Stepping past the photos the grid has shown can land on such a photo, which shows its loading state.
+  # Note: Coverage: Unit (`test`): `photos/__tests__/photos-app-waiting-photos.test.tsx` steps the viewer past a photo whose answer finds no file, and opens it by a link. E2e (`test:e2e`): `photos/e2e/photos-app.spec.ts` › "a photo whose files have not reached the computer" drives the same viewer in local mode. The cloud case belongs to the `aws` tier and has no test yet.
   Given the member's phone has sent a photo's details to the cloud, but none of its files yet
   And cloud Photos shows the photos taken just before and just after that photo
   When the member opens the photo taken just before it and presses the right arrow key
@@ -833,6 +837,7 @@ Scenario: [PHOTOS-SHARE-068] A member stepping through photos in cloud Photos sk
 Scenario: [PHOTOS-SHARE-069] A member whose album holds only photos still on their way sees the album's full count and no empty message
   # Intent: unclear F42
   # Note: The album's grid leaves the photos out as the library grid does (PHOTOS-SHARE-065). The album's card shows its cover once a photo in the album can show. On a computer, a photo is on its way until sync downloads a file for it (PHOTOS-MOBSYNC-026 in photos-mobile-sync.md).
+  # Note: Coverage: Unit (`test`): `photos/__tests__/photos-app-waiting-photos.test.tsx` renders the app with an album whose photos all wait. No end-to-end test opens such an album.
   Given the member made the album "Beach" on the phone with two new photos
   And no file of either photo has reached the Photos the member has open yet
   When the member opens the Albums tab and then "Beach"

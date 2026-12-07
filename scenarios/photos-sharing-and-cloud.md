@@ -640,7 +640,8 @@ Scenario: [PHOTOS-SHARE-052] A visitor who keeps an album page open past an hour
 @cloud
 Scenario: [PHOTOS-SHARE-053] A visitor of an album whose photos are all still uploading is told how many are on their way
   # Intent: unclear Q88
-  # Note: A photo appears once its display-size copies reach the cloud (SHARED-155). Implementation gap: the page shows the album's title and "0 items" with no explanation.
+  # Defect: STA-284. The page shows the album's title and "0 items" with no explanation.
+  # Note: A photo appears once its display-size copies reach the cloud (SHARED-155).
   Given a member added five photos to a new album on a computer and made a public link to it
   And none of the photos' display-size copies has reached the cloud yet
   When a visitor opens the link
@@ -722,7 +723,8 @@ Scenario: [PHOTOS-SHARE-058] A visitor of a malformed link address is told the l
 @cloud
 Scenario: [PHOTOS-SHARE-059] A visitor whose link page cannot load right now gets it once the connection works
   # Intent: unclear Q90
-  # Note: The same holds for an album's link. Implementation gap: the page asks once, and then says "This album could not be loaded. Try again in a moment." for every link, a photo's link included.
+  # Defect: STA-284. The page asks once, and then says "This album could not be loaded. Try again in a moment." for every link, a photo's link included.
+  # Note: The same holds for an album's link.
   Given a visitor opens a member's public link to one photo
   And the visitor's network connection drops as the page loads
   When the visitor waits for the page
@@ -736,7 +738,8 @@ Scenario: [PHOTOS-SHARE-059] A visitor whose link page cannot load right now get
 @cloud
 Scenario: [PHOTOS-SHARE-061] A member who pastes an album link into a chat sees the album's title in the link preview
   # Intent: unclear Q91
-  # Note: A chat app keeps its own copy of the preview image, which outlives "Stop sharing". Implementation gap: every link's preview reads "Photos" and shows no image.
+  # Defect: STA-284. Every link's preview reads "Photos" and shows no image.
+  # Note: A chat app keeps its own copy of the preview image, which outlives "Stop sharing".
   Given the member made a public link titled "Beach" to an album
   When the member pastes the link's address into a chat app that shows link previews
   Then the preview names "Beach"

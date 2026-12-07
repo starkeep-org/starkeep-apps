@@ -430,6 +430,29 @@ describe("RenditionResolutionCache, photos with no file to load", () => {
     cache.dispose();
   });
 
+  it("shows a record with no file again when a new policy drops its answers, so its tile asks afresh", async () => {
+    const send = vi.fn(async (_requests: Request[]) => ({ policies, results: [noFile("a", 400)] }));
+    const cache = new RenditionResolutionCache(policies, send);
+    cache.request("a", "still", 300, 400);
+    await cache.flush();
+    expect([...cache.recordsWithoutFile()]).toEqual(["a"]);
+
+    cache.setPolicies({ ...policies, still: { ...policies.still, version: "still-v2" } });
+    expect(cache.recordsWithoutFile().size).toBe(0);
+    expect(cache.fileState("a")).toBeUndefined();
+    cache.dispose();
+  });
+
+  it("keeps a record with no file listed when a policy for another kind changes", async () => {
+    const send = vi.fn(async (_requests: Request[]) => ({ policies, results: [noFile("a", 400)] }));
+    const cache = new RenditionResolutionCache(policies, send);
+    cache.request("a", "still", 300, 400);
+    await cache.flush();
+    cache.setPolicies({ ...policies, video: { ...policies.video, version: "video-v2" } });
+    expect([...cache.recordsWithoutFile()]).toEqual(["a"]);
+    cache.dispose();
+  });
+
   it("forgets a record with no file once the library no longer holds it", async () => {
     const send = vi.fn(async (_requests: Request[]) => ({ policies, results: [noFile("a", 400)] }));
     const cache = new RenditionResolutionCache(policies, send);

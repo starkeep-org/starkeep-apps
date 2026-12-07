@@ -180,6 +180,10 @@ export class RenditionResolutionCache {
   private nextGeneration = 1;
   private retryTimer: ReturnType<typeof setTimeout> | null = null;
   private retryDelayMs = RETRY_START_MS;
+  /** Whether the page is hidden, which pauses the retry timer. */
+  private hidden = false;
+  /** Whether the retry timer wanted to run while the page was hidden. */
+  private retryDeferred = false;
   /** Keys that have answered `pending` or failed since they were last ready. */
   private waiting = new Set<string>();
   /** Each answered record's file state; see {@link RecordFileState}. */
@@ -493,6 +497,27 @@ export class RenditionResolutionCache {
     }
   }
 
+  /**
+   * Pause the retry timer while the page is hidden, and ask once when it shows
+   * again. A hidden tab shows nothing, so its retries would only cost
+   * requests. A request already in flight still lands.
+   */
+  setHidden(hidden: boolean): void {
+    if (hidden === this.hidden) return;
+    this.hidden = hidden;
+    if (hidden) {
+      if (this.retryTimer) {
+        clearTimeout(this.retryTimer);
+        this.retryTimer = null;
+        this.retryDeferred = true;
+      }
+      return;
+    }
+    if (!this.retryDeferred) return;
+    this.retryDeferred = false;
+    this.refreshPending();
+  }
+
   dispose(): void {
     if (this.timer) clearTimeout(this.timer);
     this.timer = null;
@@ -506,6 +531,10 @@ export class RenditionResolutionCache {
     if (this.retryTimer) return;
     if (!this.hasActiveWaiting()) {
       this.retryDelayMs = RETRY_START_MS;
+      return;
+    }
+    if (this.hidden) {
+      this.retryDeferred = true;
       return;
     }
     const delay = this.retryDelayMs;

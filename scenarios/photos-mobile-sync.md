@@ -324,7 +324,7 @@ Scenario: [PHOTOS-MOBSYNC-025] A member whose phone charged overnight sees its n
 ```gherkin
 @mobile @cloud
 Scenario: [PHOTOS-MOBSYNC-026] A member whose phone is on mobile data finds a photo taken with Photos closed stays off the computer while on mobile data
-  # Intent: unclear F43
+  # Intent: unclear Q95
   # Note: The photo goes up at the phone's first background window on Wi-Fi, or when the member taps "Sync now" (PHOTOS-MOB-073 in photos-mobile.md). Captions sync over mobile data (PHOTOS-MOB-045). A blurred preview shows only while a file that exists is loading (PHOTOS-IMPORT-025 in photos-import-and-processing.md). The photo can hold an empty place on the computer for a moment before the grid closes the gap (PHOTOS-SHARE-065 in photos-sharing-and-cloud.md).
   # Note: Photos on the computer shows the photo once sync downloads a file for it to the computer. A file that has reached the cloud but not the computer does not show the photo yet.
   # Note: Coverage: E2e (`test:e2e`): `photos/e2e/photos-app.spec.ts` › "a photo whose files have not reached the computer" covers the computer's side, with a record whose bytes are not on the computer. No test drives the phone.

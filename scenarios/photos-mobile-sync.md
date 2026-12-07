@@ -325,7 +325,7 @@ Scenario: [PHOTOS-MOBSYNC-025] A member whose phone charged overnight sees its n
 @mobile @cloud
 Scenario: [PHOTOS-MOBSYNC-026] A member whose phone is on mobile data finds a photo taken with Photos closed stays off the computer while on mobile data
   # Intent: confirmed
-  # Note: The photo goes up at the phone's first background window on Wi-Fi, or when the member taps "Sync now" (PHOTOS-MOB-073 in photos-mobile.md). Captions sync over mobile data (PHOTOS-MOB-045). A blurred preview shows only while a file that exists is loading (PHOTOS-IMPORT-025 in photos-import-and-processing.md). Implementation gap: the phone sends the photo's details over mobile data, so the computer shows the photo's blurred preview all afternoon.
+  # Note: The photo goes up at the phone's first background window on Wi-Fi, or when the member taps "Sync now" (PHOTOS-MOB-073 in photos-mobile.md). Captions sync over mobile data (PHOTOS-MOB-045). A blurred preview shows only while a file that exists is loading (PHOTOS-IMPORT-025 in photos-import-and-processing.md). Implementation gap: the computer shows a blurred preview of the photo while no file for the photo exists in the cloud.
   Given the member's phone is signed in and on mobile data, and the member used Photos on the phone earlier today
   And Photos runs on the member's computer, signed in to the same deployment
   When the member takes a photo with Photos closed, and keeps the phone on mobile data all afternoon
@@ -345,12 +345,22 @@ Scenario: [PHOTOS-MOBSYNC-027] A member whose phone uses another phone's hotspot
 
 ```gherkin
 @mobile @cloud
-Scenario: [PHOTOS-MOBSYNC-028] A member with Photos open on mobile data does not see a photo added on the computer
+Scenario: [PHOTOS-MOBSYNC-028] A member with Photos open on mobile data sees a photo added on the computer within a minute
   # Intent: confirmed
-  # Suboptimal: Revisit downloading the grid's small previews over mobile data, so the photo shows sharp without waiting for Wi-Fi.
-  # Note: "Sync now" brings the photo at once (PHOTOS-MOB-073 in photos-mobile.md). Implementation gap: the phone receives the photo's details over mobile data, so the grid shows the photo's blurred preview until the phone joins Wi-Fi.
+  # Note: The phone downloads the grid's small previews over any network. The full-size photo waits for Wi-Fi. A photo with no preview in the cloud stays off the grid (PHOTOS-MOBSYNC-041).
   Given the member's phone is signed in and on mobile data
-  And a photo the member added on the computer shows in cloud Photos
+  And a photo the member added on the computer shows in cloud Photos with its thumbnail
+  When the member keeps Photos open on the phone without tapping "Sync now"
+  Then the phone's grid shows the photo's thumbnail within a minute
+```
+
+```gherkin
+@mobile @cloud
+Scenario: [PHOTOS-MOBSYNC-041] A member with Photos open on mobile data does not see a photo that has no preview in the cloud
+  # Intent: confirmed
+  # Note: "Sync now" brings the photo at once (PHOTOS-MOB-073 in photos-mobile.md). A blurred preview shows only while a file that exists is loading (PHOTOS-IMPORT-025 in photos-import-and-processing.md). Implementation gap: the grid shows a blurred preview of the photo until the phone joins Wi-Fi.
+  Given the member's phone is signed in and on mobile data
+  And the cloud holds the original of a photo added on the computer, but none of its previews
   When the member keeps Photos open on the phone for five minutes without tapping "Sync now"
   Then the phone's grid does not show the photo, not even as a blurred preview
   And the grid shows the photo once the phone joins Wi-Fi
@@ -420,7 +430,7 @@ Scenario: [PHOTOS-MOBSYNC-033] A member who returns to Photos within a minute se
 @mobile @cloud
 Scenario: [PHOTOS-MOBSYNC-034] A member with Photos open on Wi-Fi sees a photo added on the computer within a minute
   # Intent: confirmed
-  # Note: An open Photos syncs every 30 seconds. On mobile data the photo waits for Wi-Fi (PHOTOS-MOBSYNC-028).
+  # Note: An open Photos syncs every 30 seconds. On mobile data the photo arrives the same way (PHOTOS-MOBSYNC-028), unless the cloud holds none of its previews (PHOTOS-MOBSYNC-041).
   Given the member's phone is signed in and on Wi-Fi, with Photos open
   And a photo the member added on the computer has just appeared in cloud Photos
   When the member keeps Photos open on the phone without touching it

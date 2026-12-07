@@ -73,7 +73,7 @@ STA issues in the project's issue tracker, with IDs such as `STA-143`.
 
 ## Tooling
 
-- Check: `node .claude/skills/write-scenarios/scripts/check-scenarios.mjs scenarios`, with the `write-scenarios` skill linked into `.claude/skills/`.
+- Check: `pnpm check:scenarios` runs `scripts/check-scenarios.mjs`, a copy of the `write-scenarios` checker, with `--questions`. The copy's second line names the amkoller/skills commit that the copy came from. A change to the standard replaces the copy.
 - No scenario cites a test yet, so this repository has no marks tool. The change that adds the first `# Test:` lines also adds starkeep-core's `scripts/scenario-marks.mjs`, configured with the tiers above, and records its first marks with it.
 
 ## Development rule
@@ -110,6 +110,7 @@ Scenario: [SYNC-14] An album renamed offline shows the new name on the laptop af
   # Suboptimal: The laptop waits a full sync cycle; a push would show the change at once.
   # Test: packages/sync/__tests__/offline.test.ts › "a rename made offline reaches the other device"
   # Result: passing since 2026-11-18 (unit, a1b2c3d)
+  # Defect: D12. Cover photos stay on the old album name until the next restart.
   # Coverage: partial. No end-to-end test drives the phone-to-laptop path.
   # Note: Free-form context.
   Given a member has Photos open on a laptop and on a phone
@@ -143,6 +144,7 @@ Metadata lines are comment lines between the `Scenario:` line and the first step
 | `# Test: <repository path> › "<full test name>"` | Repeatable. A test that decides the scenario. Several tests decide the scenario together. |
 | `# Result: <mark>` | Required once the scenario has a test line. Also states `no test yet`. |
 | `# Fails with: <test>: <failure>` | Repeatable. The failure that the unmarked run of known failures recorded. |
+| `# Defect: <defect ID>` or `# Defect: <defect ID>. <what the actor gets today instead>` | Repeatable. A known defect keeps the product from the scenario's outcome, in all rows or in the rows the text names. |
 | `# Coverage: partial. <what no test asserts>` | The tests leave some `Then` clause, environment or step unasserted. An absent coverage line means the tests assert every `Then` clause. |
 | `# Note: <context>` | Repeatable. Anything else. |
 | Project lines | Lines the project part defines. Project lines come last. |
@@ -153,6 +155,8 @@ Rules for metadata lines:
 - A test line cites a path from the repository root and the full test name, including the names of enclosing groups, joined as the test runner reports them.
 - An edit to a scenario's title or steps removes the scenario's review lines, because each review covered the old wording. An edit to metadata lines keeps them.
 - An unclear question ID resolves in `questions.md`. While a change is still unmerged, an ID may resolve in a question list outside the repository, such as a feature pipeline's owner review. A merged scenario cites only questions in `questions.md`.
+- A `# Defect:` line names one defect. A scenario names each defect that affects the scenario, whether or not a test shows the defect yet. A `fails as expected, <defect ID>` mark needs a `# Defect:` line that names the same defect.
+- When a fix removes a defect from `defects.md`, the same change removes the defect's `# Defect:` lines.
 - Metadata lines never appear above the `Scenario:` line or between steps.
 
 ### Result marks
@@ -227,7 +231,7 @@ An implementation gap, a bug, a missing test or a failing test never makes a sce
 | `README.md` | This README: the project part and the standard |
 | `<area>.md` | The scenarios of one area |
 | `questions.md` | Open questions with their scenario IDs and the recommended answer, then answered questions with the answer and its date. The owner review document, outside the repository, holds each question's context, options and full scenarios. |
-| `defects.md` | Current defects with their scenarios, unless the project part names a ticket tracker |
+| `defects.md` | Current defects with their scenarios, unless the project part names a ticket tracker. The scenarios name their defects on `# Defect:` lines. |
 | `run-log.md` | Every test run, conclusive or not, when the project records marks |
 
 Each question in `questions.md` has a heading `### <ID>. <question>` under `## Open` or `## Answered`. Each defect in `defects.md` has a heading `### <ID>. <title>`.
@@ -242,4 +246,6 @@ The `write-scenarios` skill's checker validates every area file in the folder:
 - tags, tiers, review kinds and project lines against the project part
 - that every cited test file exists
 
-With `--questions`, the checker also requires every unclear scenario to cite an open question in `questions.md`.
+- that every `fails as expected` mark names a defect that a `# Defect:` line of the scenario names
+
+With `--questions`, the checker also requires every unclear scenario to cite an open question in `questions.md`. With `--defects`, the checker also requires every `# Defect:` line to name a defect in `defects.md`.

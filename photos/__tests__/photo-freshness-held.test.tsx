@@ -175,4 +175,28 @@ describe("records with no file to load", () => {
     expect(listPhotosByIds).toHaveBeenLastCalledWith(ids.slice(100));
     expect(merged.flat()).toEqual(ids);
   });
+
+  it("sends nothing more to a data server that refused a request, and asks about the rest next round", async () => {
+    const ids = Array.from({ length: 250 }, (_, i) => `h${String(i).padStart(3, "0")}`);
+    listPhotos.mockResolvedValue(ids.map((id) => record(id, false)));
+    let busy = true;
+    // The second of three requests meets a busy data server.
+    listPhotosByIds.mockImplementation(async (asked: string[]) => {
+      if (busy && asked.some((id) => id >= "h100" && id < "h200")) {
+        throw new Error("503 Service Unavailable");
+      }
+      return asked.map((id) => record(id, true));
+    });
+
+    await mount();
+    await advance(HELD_RECHECK_START_MS);
+    expect(listPhotosByIds.mock.calls.map((c) => c[0])).toEqual([ids.slice(0, 100), ids.slice(100, 200)]);
+    expect(merged.flat()).toEqual(ids.slice(0, 100));
+
+    busy = false;
+    listPhotosByIds.mockClear();
+    await advance(HELD_RECHECK_START_MS);
+    expect(listPhotosByIds.mock.calls.map((c) => c[0])).toEqual([ids.slice(100, 200), ids.slice(200)]);
+    expect(merged.flat()).toEqual(ids);
+  });
 });

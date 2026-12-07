@@ -325,7 +325,7 @@ Scenario: [PHOTOS-MOBSYNC-025] A member whose phone charged overnight sees its n
 @mobile @cloud
 Scenario: [PHOTOS-MOBSYNC-026] A member whose phone is on mobile data finds a photo taken with Photos closed stays off the computer while on mobile data
   # Intent: confirmed
-  # Note: The photo goes up at the phone's first background window on Wi-Fi, or when the member taps "Sync now" (PHOTOS-MOB-073 in photos-mobile.md). Captions sync over mobile data (PHOTOS-MOB-045). A blurred preview shows only while a file that exists is loading (PHOTOS-IMPORT-025 in photos-import-and-processing.md).
+  # Note: The photo goes up at the phone's first background window on Wi-Fi, or when the member taps "Sync now" (PHOTOS-MOB-073 in photos-mobile.md). Captions sync over mobile data (PHOTOS-MOB-045). A blurred preview shows only while a file that exists is loading (PHOTOS-IMPORT-025 in photos-import-and-processing.md). The photo can hold an empty place on the computer for a moment before the grid closes the gap (PHOTOS-SHARE-065 in photos-sharing-and-cloud.md).
   Given the member's phone is signed in and on mobile data, and the member used Photos on the phone earlier today
   And Photos runs on the member's computer, signed in to the same deployment
   When the member takes a photo with Photos closed, and keeps the phone on mobile data all afternoon
@@ -337,6 +337,7 @@ Scenario: [PHOTOS-MOBSYNC-026] A member whose phone is on mobile data finds a ph
 Scenario: [PHOTOS-MOBSYNC-027] A member whose phone uses another phone's hotspot finds new photos stay off the computer while on the hotspot
   # Intent: confirmed
   # Defect: STA-223. Photos uploads over a hotspot or over a Wi-Fi network marked as metered.
+  # Note: The photo can hold an empty place on the computer for a moment before the grid closes the gap (PHOTOS-SHARE-065 in photos-sharing-and-cloud.md).
   Given the member's phone is signed in and joined the hotspot of another phone, and the member used Photos on the phone earlier today
   And Photos runs on the member's computer, signed in to the same deployment
   When the member takes a photo with Photos closed, and keeps the phone on the hotspot all afternoon

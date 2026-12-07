@@ -1,0 +1,13 @@
+# Merge and release: project profile
+
+This profile holds Starkeep's values for the `merge-and-release` skill.
+
+## Values
+
+- `<branch format>`: `<type>/sta-nnn-slug`, with the type `fix`, `feat`, `chore`, `docs`, `test` or `refactor`.
+- `<commit format>`: every subject starts with `STA-nnn: `.
+- `<merge method>`: rebase only, so every commit lands on main and must stand alone. The owner merges.
+- <CI workflows>: `CI` (`.github/workflows/ci.yml`), every job green on the PR's head commit.
+- `<upgrade policy>`: none yet. Other people run Starkeep, so a change that breaks existing deployments names its upgrade path in the plan, and the owner approves it.
+- `<release process>`: the apps consume released core packages; core releases by its own profile. An agent never releases.
+- `<package sources>`: committed app code uses published core, and `pnpm check:links` forbids committed links, except in the private e2e harnesses. During development, a temporary `pnpm.overrides` link, never committed, lets a developer try an app against unreleased core. The e2e harnesses build from the core checkout, so tier-2 and tier-3 runs test platform-side core changes with no release and no link. Only changes to `@starkeep/app-client` and `@starkeep/admin-manifest` need a release or a temporary link.

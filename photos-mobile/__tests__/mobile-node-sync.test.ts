@@ -268,6 +268,8 @@ describe("a rows-only sync", () => {
 
     await phone.sync({ downloadFiles: false });
     expect(await cloudDb.get(local.id)).not.toBeNull();
+    // The file waits for Wi-Fi in this direction too.
+    expect(await cloudStorage.has(local.objectStorageKey!)).toBe(false);
   });
 
   it("leaves the files owed, so the next full sync downloads them", async () => {

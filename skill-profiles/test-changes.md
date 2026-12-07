@@ -22,7 +22,7 @@ This profile holds starkeep-apps' values for the `test-changes` skill.
 ## Other values
 
 - `<expected-failure marker>`: `it.fails`, over the correct assertion, with the defect's ticket in a comment.
-- `<transient errors>`: 429 and 503, mostly from the account's Lambda concurrency cap of 10.
+- `<transient errors>`: 429 and 503, mostly from the account's Lambda concurrency cap of 10. A review checks that every new server-side platform call and page polling loop survives a throttle.
 
 ## Development environments
 

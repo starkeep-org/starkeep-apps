@@ -17,7 +17,7 @@ This profile holds starkeep-apps' values for the `test-changes` skill.
 
 ## Live deployment
 
-- The live deployment uses the prefix `starkeep`, with its IDs in `~/.starkeep/config.json`. The live deployment shares the AWS account with the tests. Tests run in a region no live deployment uses.
+- The live deployment uses the prefix `starkeep`, with its IDs in `~/.starkeep/config.json`. Each developer has their own AWS account, which holds that developer's live deployment and test stacks. Tests run in a region no live deployment uses.
 
 ## Other values
 
@@ -28,4 +28,4 @@ This profile holds starkeep-apps' values for the `test-changes` skill.
 
 - Tier 1 and integration run in-process or in temporary folders. Any number of sessions may run them at once.
 - Tier 2 runs on the core e2e harness, which boots its own platform stack on ephemeral ports in throwaway temporary folders. Any number of sessions may run it at once.
-- Tier 3 deploys a stack under the run's prefix in the shared AWS account, with the run's state in the harness's run-state folder instead of `~/.starkeep`. Two sessions keep apart only through separate prefixes. Each operator lists the prefixes they own, the AWS profile and the region as `<my environments>` in `~/.claude/skill-profiles/development-process.md`, and every prefix starts with `sktest`.
+- Tier 3 deploys a stack under the run's prefix in the shared AWS account, with the run's state in the harness's run-state folder instead of `~/.starkeep`. Within one account, two sessions keep apart only through separate prefixes. Each operator lists their prefixes, the AWS profile and the region as `<my environments>` in `~/.claude/skill-profiles/development-process.md`, and every prefix starts with `sktest`.

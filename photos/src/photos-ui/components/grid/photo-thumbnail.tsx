@@ -131,7 +131,7 @@ export function PhotoThumbnail({
   // ladder; a video's children include a poster and a transcode at the same long
   // edge, so it keeps the type-filtered resolution that can tell them apart.
   //
-  // A tile with no published policy shows its ThumbHash and waits. The grid used
+  // A tile with no published policy asks nothing and waits. The grid used
   // to fall back to a second, client-side sizing helper here, and the two paths
   // disagreed about device pixel ratio by construction: the helper capped the
   // multiplier at 1024 px and the measured path applies the real ratio, so the

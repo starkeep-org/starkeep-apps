@@ -42,7 +42,7 @@ function photo(over: Partial<LoadabilityFacts> & { sizes?: WireStandInSize[] } =
 }
 
 describe("in the cloud", () => {
-  it("holds back a photo whose original and sizes all await upload", () => {
+  it("finds no file for a photo whose original and sizes all await upload", () => {
     const record = photo({
       availability: { state: "awaiting-upload" },
       sizes: [size({ awaiting_upload: true }), size({ fidelity: 2560, role: "canonical", awaiting_upload: true })],
@@ -63,7 +63,7 @@ describe("in the cloud", () => {
     expect(hasLoadableFile(record, true)).toBe(true);
   });
 
-  it("holds back a HEIC photo whose previews are still uploading, though its original arrived", () => {
+  it("finds no file for a HEIC photo whose previews are still uploading, though its original arrived", () => {
     const record = photo({
       type: "image/heic",
       mime_type: "image/heic",
@@ -83,7 +83,7 @@ describe("in the cloud", () => {
 });
 
 describe("on the computer", () => {
-  it("holds back a photo with no file on the computer", () => {
+  it("finds no file for a photo with no file on the computer", () => {
     const record = photo({ availability: { state: "absent" }, sizes: [size({ placement: "cloud" })] });
     expect(hasLoadableFile(record, false)).toBe(false);
   });

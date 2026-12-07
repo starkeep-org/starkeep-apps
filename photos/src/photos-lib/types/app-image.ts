@@ -125,8 +125,9 @@ export interface AppImage {
 
   /**
    * Base64 ThumbHash — a ~25-byte inline placeholder, rendered client-side with
-   * **zero requests**. Stage zero of progressive presentation: the grid paints
-   * every tile before a single byte of image data is fetched.
+   * **zero image requests**. Stage zero of progressive presentation: the grid
+   * paints it once the tile's renditions answer says a file can load, before a
+   * single byte of image data is fetched (PHOTOS-SHARE-065).
    */
   thumbHash: string | null;
 

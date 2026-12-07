@@ -408,8 +408,11 @@ export async function resolveLibraryItems(
     .map((record) => record.objectStorageKey as string);
   const withMotion = deps.motionIndex?.withMotion(motionKeys) ?? null;
 
-  return records.map((record) => {
+  const shown = new Set<string>();
+  const items = records.map((record): LibraryItem => {
     const resolved = renditions?.get(record.id) ?? null;
+    const poster = posters?.get(record.id);
+    if (resolved?.hasStandIn || poster?.thumb || poster?.large) shown.add(record.id);
     // The rendition when its bytes are actually here — which is what `paint`
     // means, and why nothing here re-checks residency. A record whose ideal
     // rung is known but not yet fetched paints the largest resident rung below
@@ -479,6 +482,28 @@ export async function resolveLibraryItems(
       renditionTarget: grid ? targetFor(record) : null,
     };
   });
+  return grid ? items.filter((item) => shown.has(item.record.id) || hasShowableFile(item)) : items;
+}
+
+/**
+ * Whether the phone has a file it can show for an item, or one it can fetch.
+ *
+ * A blurred preview is a placeholder for a file that is loading. A record
+ * synced from another device can arrive with no file the phone can load: no
+ * preview or copy anywhere, and no original on the phone to make one from.
+ * A record with any stand-in or poster, here or in the cloud, passes before
+ * this is asked. Such an item stays off the grid until a
+ * file arrives, so the grid shows no placeholder for a file that is not there
+ * (PHOTOS-MOBSYNC-041). A preview the cloud holds is fetched over any network,
+ * so a computer's photo shows on mobile data (PHOTOS-MOBSYNC-028).
+ *
+ * Only for a grid: a caller resolving without one, such as the viewer asking
+ * for a record it already holds, gets every record.
+ */
+export function hasShowableFile(
+  item: Pick<LibraryItem, "uri" | "bytesHere" | "missingRendition">,
+): boolean {
+  return item.uri !== null || item.bytesHere || item.missingRendition !== null;
 }
 
 /**

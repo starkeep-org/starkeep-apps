@@ -325,7 +325,7 @@ Scenario: [PHOTOS-MOBSYNC-025] A member whose phone charged overnight sees its n
 @mobile @cloud
 Scenario: [PHOTOS-MOBSYNC-026] A member whose phone is on mobile data finds a photo taken with Photos closed stays off the computer while on mobile data
   # Intent: confirmed
-  # Note: The photo goes up at the phone's first background window on Wi-Fi, or when the member taps "Sync now" (PHOTOS-MOB-073 in photos-mobile.md). Captions sync over mobile data (PHOTOS-MOB-045). A blurred preview shows only while a file that exists is loading (PHOTOS-IMPORT-025 in photos-import-and-processing.md). Implementation gap: the computer shows a blurred preview of the photo while no file for the photo exists in the cloud.
+  # Note: The photo goes up at the phone's first background window on Wi-Fi, or when the member taps "Sync now" (PHOTOS-MOB-073 in photos-mobile.md). Captions sync over mobile data (PHOTOS-MOB-045). A blurred preview shows only while a file that exists is loading (PHOTOS-IMPORT-025 in photos-import-and-processing.md).
   Given the member's phone is signed in and on mobile data, and the member used Photos on the phone earlier today
   And Photos runs on the member's computer, signed in to the same deployment
   When the member takes a photo with Photos closed, and keeps the phone on mobile data all afternoon
@@ -347,7 +347,7 @@ Scenario: [PHOTOS-MOBSYNC-027] A member whose phone uses another phone's hotspot
 @mobile @cloud
 Scenario: [PHOTOS-MOBSYNC-028] A member with Photos open on mobile data sees a photo added on the computer within a minute
   # Intent: confirmed
-  # Note: The phone downloads the grid's small previews over any network. The full-size photo waits for Wi-Fi. A photo with no preview in the cloud stays off the grid (PHOTOS-MOBSYNC-041).
+  # Note: The phone downloads the grid's small previews over any network. The full-size photo waits for Wi-Fi. A photo with no preview in the cloud stays off the grid (PHOTOS-MOBSYNC-041). Implementation gap: when the photo's preview record reaches the phone before the preview's file reaches the cloud, the tile's one download fails, and the grid shows the photo's blurred preview until the app restarts.
   Given the member's phone is signed in and on mobile data
   And a photo the member added on the computer shows in cloud Photos with its thumbnail
   When the member keeps Photos open on the phone without tapping "Sync now"
@@ -358,7 +358,7 @@ Scenario: [PHOTOS-MOBSYNC-028] A member with Photos open on mobile data sees a p
 @mobile @cloud
 Scenario: [PHOTOS-MOBSYNC-041] A member with Photos open on mobile data does not see a photo that has no preview in the cloud
   # Intent: confirmed
-  # Note: "Sync now" brings the photo at once (PHOTOS-MOB-073 in photos-mobile.md). A blurred preview shows only while a file that exists is loading (PHOTOS-IMPORT-025 in photos-import-and-processing.md). Implementation gap: the grid shows a blurred preview of the photo until the phone joins Wi-Fi.
+  # Note: "Sync now" brings the photo at once (PHOTOS-MOB-073 in photos-mobile.md). A blurred preview shows only while a file that exists is loading (PHOTOS-IMPORT-025 in photos-import-and-processing.md).
   Given the member's phone is signed in and on mobile data
   And the cloud holds the original of a photo added on the computer, but none of its previews
   When the member keeps Photos open on the phone for five minutes without tapping "Sync now"

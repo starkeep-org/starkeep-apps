@@ -306,6 +306,39 @@ describe("what a tile paints", () => {
   });
 });
 
+// A blurred preview is a placeholder for a file that is loading. A record the
+// phone has no file for, and can fetch none for, stays off the grid
+// (PHOTOS-MOBSYNC-041); one with a preview to fetch shows (PHOTOS-MOBSYNC-028).
+describe("a record with no file to show", () => {
+  it("leaves the grid when no rung exists, and the original is not on the phone", async () => {
+    const kept = await seedParent({ bytesHere: true });
+    await seedParent({ bytesHere: false });
+
+    const page = await listLibrary(deps(), { limit: 10, grid: GRID });
+
+    expect(page.items.map((item) => item.record.id)).toEqual([kept.id]);
+  });
+
+  it("stays on the grid when a rung exists for the phone to fetch", async () => {
+    const parent = await seedParent({ bytesHere: false });
+    const thumb = await seedRendition(parent, 640, { resident: false });
+
+    const item = await tile();
+
+    expect(item.record.id).toBe(parent.id);
+    expect(item.missingRendition).toBe(thumb.id);
+  });
+
+  it("returns to the grid once the original reaches the phone", async () => {
+    const parent = await seedParent({ bytesHere: false });
+    expect((await listLibrary(deps(), { limit: 10, grid: GRID })).items).toEqual([]);
+
+    held.add(parent.objectStorageKey!);
+
+    expect((await tile()).record.id).toBe(parent.id);
+  });
+});
+
 describe("the viewer wants a bigger rung than the tile", () => {
   it("resolves a larger ideal for the same record on the same device", async () => {
     const parent = await seedParent({ bytesHere: true });

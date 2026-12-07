@@ -329,6 +329,12 @@ const syncedRungKeys = new Map<string, string>();
  */
 let heldOriginal: HeldFile & { fileName: string };
 let heldStandIn: HeldFile;
+/**
+ * The photos made just before and just after the held one, whose files do
+ * reach the cloud. The library lists the newer one first, then the held one,
+ * then the older one.
+ */
+const heldNeighbours = { older: "", newer: "" };
 
 function photosSteps(ctx: JourneyContext): void {
   // The ladder-sync step stops the server on its way out, because everything
@@ -506,11 +512,13 @@ function photosSteps(ctx: JourneyContext): void {
 
   it("derives a one-rung photo, then holds its files back from the cloud", async () => {
     // The state a phone leaves the cloud in while it uploads: rows first, then
-    // stand-ins, then originals. A tile that reads a row before its file lands
-    // must not show a broken image, and when the stand-in has landed and the
-    // original has not, the grid and the viewer must paint the stand-in. That
-    // needs a photo the real app has derived a stand-in for, with both files
-    // still missing from the cloud when the rows arrive.
+    // stand-ins, then originals. Cloud Photos leaves a photo with no file in
+    // the cloud out of its grid and out of the viewer's steps, and shows it
+    // once a file lands; when the stand-in has landed and the original has
+    // not, the grid and the viewer paint the stand-in. That needs a photo the
+    // real app has derived a stand-in for, with both files still missing from
+    // the cloud when the rows arrive, and a photo on either side of it whose
+    // files do reach the cloud.
     //
     // 480 px sits above the bottom rung's 320 and below the next rung's 640,
     // so the ladder takes exactly one stand-in. It is the smallest photo that
@@ -527,6 +535,17 @@ function photosSteps(ctx: JourneyContext): void {
     const pause = await drive.fetch("/sync/pause", { method: "POST" });
     expect(pause.status, await pause.clone().text()).toBe(200);
     try {
+      // An 8-pixel photo takes no stand-ins, so the neighbours add no
+      // derivation work. Made one before and one after the held photo, so the
+      // library lists them on either side of it.
+      const neighbour = async (role: "older" | "newer") => {
+        const { record } = await createRecordWithBytes(photos, {
+          bytes: solidPng([...randomBytes(3)] as [number, number, number], 8),
+          fileName: `e2e-held-${role}-${Date.now()}.png`,
+        });
+        heldNeighbours[role] = record.id;
+      };
+      await neighbour("older");
       const bytes = solidPng([...randomBytes(3)] as [number, number, number], longEdge);
       const { record } = await createRecordWithBytes(photos, { bytes, fileName });
       const classes = applicableStillClasses(
@@ -569,12 +588,14 @@ function photosSteps(ctx: JourneyContext): void {
 
       heldOriginal = { ...(await holdBackLocalFile(photos, record.id)), fileName };
       heldStandIn = await holdBackLocalFile(photos, rung!.id);
+      await neighbour("newer");
     } finally {
       const resume = await drive.fetch("/sync/resume", { method: "POST" });
       expect(resume.status, await resume.clone().text()).toBe(200);
     }
 
-    // Both rows reach the cloud, and neither file does.
+    // Both rows reach the cloud, and neither file does. The neighbours reach
+    // it whole.
     const cloudPhotos = ctx.cloudApp();
     await eventually(
       async () => {
@@ -583,6 +604,12 @@ function photosSteps(ctx: JourneyContext): void {
         for (const { id } of [heldOriginal, heldStandIn]) {
           const res = await cloudPhotos.fetch(`/data/records/${id}`);
           if (res.status !== 200) throw new Error(`row ${id} has not reached the cloud (${res.status})`);
+        }
+        for (const id of [heldNeighbours.older, heldNeighbours.newer]) {
+          const res = await cloudPhotos.fetch(`/data/records/${id}/file-url`);
+          if (res.status !== 200) {
+            throw new Error(`neighbour ${id} has no file in the cloud yet (${res.status})`);
+          }
         }
       },
       { timeoutMs: 60_000, intervalMs: 2_000 },
@@ -814,14 +841,18 @@ function photosSteps(ctx: JourneyContext): void {
       await browser.close();
     }
   });
-  it("the cloud grid and viewer wait for a photo's files, then paint each as it lands", async () => {
-    // The user-facing half of a phone's upload, one stage at a time. Before
-    // anything lands, the tile and the viewer wait with a placeholder. Once
-    // the stand-in lands, both paint it without a reload, while the original
-    // is still on the phone. Once the original lands, the viewer paints it.
-    // At no stage does a broken image reach the screen, and nothing asks the
-    // resize Lambda to derive from an original the cloud does not hold.
+  it("the cloud grid leaves out a photo with no file, the viewer steps past it, and each file paints as it lands", async () => {
+    // The user-facing half of a phone's upload, one stage at a time
+    // (PHOTOS-SHARE-065, PHOTOS-SHARE-068). Before anything lands, the grid
+    // leaves the photo out, not even as a blurred preview, and the viewer's
+    // arrow keys step past it; a link still opens it, with the viewer's
+    // loading state. Once the stand-in lands, the grid shows the photo without
+    // a reload and paints the stand-in, while the original is still on the
+    // phone. Once the original lands, the viewer paints it. At no stage does a
+    // broken image reach the screen, and nothing asks the resize Lambda to
+    // derive from an original the cloud does not hold.
     expect(heldOriginal && heldStandIn, "the hold-back step must have run first").toBeTruthy();
+    expect(heldNeighbours.older && heldNeighbours.newer, "the hold-back step made no neighbours").toBeTruthy();
     const config = ctx.config();
     const appUrl = `${config.publicBaseUrl}/apps/photos/`;
     const cloudPhotos = ctx.cloudApp();
@@ -848,45 +879,93 @@ function photosSteps(ctx: JourneyContext): void {
         problemReport,
       });
 
-      // Located by record id: a tile whose files have not landed may hold no
-      // `<img>` to find by alt text.
-      const tile = page.locator(`[data-testid="photo-tile"][data-record-id="${heldOriginal.id}"]`);
-      await tile.waitFor({ state: "attached", timeout: 120_000 });
-      await tile.scrollIntoViewIfNeeded();
+      const tileOf = (id: string) => page.locator(`[data-testid="photo-tile"][data-record-id="${id}"]`);
+      const tile = tileOf(heldOriginal.id);
+      const newerTile = tileOf(heldNeighbours.newer);
+      const olderTile = tileOf(heldNeighbours.older);
       const spinner = tile.getByTestId("tile-loading-spinner");
       const viewer = page.getByTestId("photo-viewer");
       const skeleton = viewer.getByTestId("photo-skeleton");
 
-      // Stage 1: nothing has landed. Watched across the first two retries,
-      // at 5 and 10 seconds, so a retry that turned the wait into a broken
-      // image would show here.
-      await spinner.waitFor({ state: "visible", timeout: 30_000 });
-      for (const deadline = Date.now() + 15_000; Date.now() < deadline; ) {
-        expect(
-          await look(tile, "in the tile before any upload"),
-          "the tile painted a photo before either file landed",
-        ).toBeUndefined();
-        expect(await spinner.isVisible(), "the waiting tile lost its spinner").toBe(true);
-        await page.waitForTimeout(1_000);
-      }
-      await tile.click();
-      await viewer.waitFor({ state: "visible", timeout: 30_000 });
+      // Stage 1a: a link opens the photo, and the viewer waits with its
+      // loading state while the files are on their way.
+      await page.goto(`${appUrl}photo/${encodeURIComponent(heldOriginal.id)}`);
+      await viewer.waitFor({ state: "visible", timeout: 60_000 });
       expect(await viewer.getAttribute("data-record-id")).toBe(heldOriginal.id);
       for (const deadline = Date.now() + 8_000; Date.now() < deadline; ) {
         expect(
-          await look(viewer, "in the viewer before any upload"),
+          await look(viewer, "in the viewer opened by a link before any upload"),
           "the viewer painted a photo before either file landed",
         ).toBeUndefined();
         expect(await skeleton.isVisible(), "the waiting viewer lost its skeleton").toBe(true);
+        expect(await viewer.getAttribute("data-record-id"), "the linked photo did not stay open").toBe(
+          heldOriginal.id,
+        );
         await page.waitForTimeout(1_000);
       }
+
+      // Stage 1b: the grid. Its neighbours show, and the photo leaves the
+      // grid once its tile's answer finds no file. Until then the tile is a
+      // plain box: no blurred preview, no photo.
+      await page.goto(appUrl);
+      await newerTile.waitFor({ state: "visible", timeout: 120_000 });
+      await newerTile.scrollIntoViewIfNeeded();
+      await olderTile.waitFor({ state: "visible", timeout: 30_000 });
+      const paintedWhileWaiting: string[] = [];
+      await eventually(
+        async () => {
+          const painted = (await imagesIn(tile)).filter((image) => image.visible);
+          paintedWhileWaiting.push(...painted.map((image) => image.path.slice(0, 80)));
+          const count = await tile.count();
+          if (count !== 0) throw new Error("the photo with no file is still in the grid");
+        },
+        { timeoutMs: 60_000, intervalMs: 250 },
+      );
+      expect(paintedWhileWaiting, "the grid painted the photo before either file landed").toEqual([]);
+      // It stays out across the next retries, at 5 and 10 seconds.
+      for (const deadline = Date.now() + 15_000; Date.now() < deadline; ) {
+        expect(await tile.count(), "the photo with no file came back into the grid").toBe(0);
+        expect(await newerTile.isVisible(), "the grid lost the photo made just after it").toBe(true);
+        await page.waitForTimeout(1_000);
+      }
+
+      // Stage 1c: the viewer's right arrow steps from the photo made just
+      // after it to the one made just before it, past the waiting photo, and
+      // the left arrow steps back.
+      await newerTile.click();
+      await viewer.waitFor({ state: "visible", timeout: 30_000 });
+      expect(await viewer.getAttribute("data-record-id")).toBe(heldNeighbours.newer);
+      await page.keyboard.press("ArrowRight");
+      await eventually(
+        async () => {
+          const id = await viewer.getAttribute("data-record-id");
+          if (id !== heldNeighbours.older) {
+            throw new Error(`the right arrow landed on ${id}, not the photo made before the waiting one`);
+          }
+        },
+        { timeoutMs: 10_000, intervalMs: 250 },
+      );
+      await page.keyboard.press("ArrowLeft");
+      await eventually(
+        async () => {
+          const id = await viewer.getAttribute("data-record-id");
+          if (id !== heldNeighbours.newer) {
+            throw new Error(`the left arrow landed on ${id}, not the photo made after the waiting one`);
+          }
+        },
+        { timeoutMs: 10_000, intervalMs: 250 },
+      );
       await viewer.getByRole("button", { name: "Close" }).click();
       await viewer.waitFor({ state: "detached", timeout: 10_000 });
+      expect(await tile.count(), "the photo with no file came back into the grid").toBe(0);
       expectNothingBroken("before any upload");
 
-      // Stage 2: the stand-in lands. The tile was told to wait, so its retry
-      // timer is what finds the stand-in; the backoff tops out at a minute.
+      // Stage 2: the stand-in lands. The page keeps asking about the photo on
+      // its retry timer, which tops out at a minute, and the grid shows it
+      // again without a reload.
       await uploadFile(cloudPhotos, heldStandIn);
+      await tile.waitFor({ state: "attached", timeout: 120_000 });
+      await tile.scrollIntoViewIfNeeded();
       await eventually(
         async () => {
           const shown = await look(tile, "in the tile once the stand-in landed");
@@ -894,7 +973,7 @@ function photosSteps(ctx: JourneyContext): void {
             throw new Error(`the tile paints ${shown ?? "nothing"}, not the stand-in ${standInPath}`);
           }
         },
-        { timeoutMs: 120_000, intervalMs: 1_000 },
+        { timeoutMs: 60_000, intervalMs: 1_000 },
       );
       expect(await spinner.isVisible(), "the tile kept its spinner over a painted photo").toBe(false);
 

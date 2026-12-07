@@ -1104,7 +1104,7 @@ Scenario: [PHOTOS-MOB-093] A member ticks nearby photos in the share sheet and s
 @mobile
 Scenario: [PHOTOS-MOB-098] The app a member sends photos to receives only the ticked photos
   # Intent: confirmed
-  # Note: Coverage: Unit (`test:android`): `ShareSessionsTest.kt` › `aRecipientReadsOnlyTheTickedItems`, `aRecipientCannotListTheShare` and `aRecipientCannotChangeWhatIsTicked`. No automated test drives a receiving app. A manual device check used the test app in `~/projects/starkeep/tools/share-leak-check`.
+  # Note: Coverage: Unit (`test:android`): `ShareSessionsTest.kt` › `aRecipientReadsOnlyTheTickedItems`, `aRecipientCannotListTheShare` and `aRecipientCannotChangeWhatIsTicked`. No automated test drives a receiving app. A manual device check used a test app from the developer-operator's tools outside the repositories.
   # Note: Only Android's own share sheet may read every photo in the strip, because it draws the strip.
   Given the member has "IMG_0042.jpg" open in the viewer
   When the member presses "Share", leaves only "IMG_0042.jpg" ticked, and picks another app

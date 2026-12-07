@@ -68,7 +68,19 @@ describe("GET /api/photos/library, which files can load", () => {
     const res = await GET(new Request("http://localhost/api/photos/library"));
     expect(res.status).toBe(200);
     expect(upstreamParams(1).get("include")).toBe("metadata,labels");
+    const body = await res.json();
+    expect(body.records.map((r: { loadable: boolean }) => r.loadable)).toEqual([true]);
   });
+
+  it.each([429, 503])(
+    "passes a %i from a busy data server on, and does not drop presence",
+    async (status) => {
+      upstreamFetch.mockResolvedValueOnce(new Response("busy", { status }));
+      const res = await GET(new Request("http://localhost/api/photos/library"));
+      expect(res.status).toBe(status);
+      expect(upstreamFetch).toHaveBeenCalledTimes(1);
+    },
+  );
 
   it("does not ask a computer's data server for presence", async () => {
     vi.stubEnv("STARKEEP_APP_CLIENT_MODE", "local");

@@ -63,6 +63,12 @@ export interface PhotoRecord {
    * Stills only. See `AppImage.renditions` for why video keeps `variants`.
    */
   renditions?: Record<string, RenditionChoice>;
+  /**
+   * False when this surface has no file for the record yet: its files are
+   * still on the device that wrote it. The library route sets it; the grid
+   * holds such a record back until a file arrives.
+   */
+  loadable?: boolean;
 }
 
 export interface VideoRenditionEntry {
@@ -395,6 +401,25 @@ export async function listPhotosSince(
   }>(libraryQuery(`updated_after=${encodeURIComponent(updatedAfter)}`));
   latestLibraryPolicies = result.policies;
   return { records: result.records, hasMore: result.hasMore === true };
+}
+
+/** The most ids {@link listPhotosByIds} sends in one request. */
+export const LIST_BY_IDS_MAX = 100;
+
+/**
+ * The live records among `ids`, read afresh. A deleted or unknown id is simply
+ * absent from the answer.
+ */
+export async function listPhotosByIds(ids: readonly string[]): Promise<PhotoRecord[]> {
+  const out: PhotoRecord[] = [];
+  for (let start = 0; start < ids.length; start += LIST_BY_IDS_MAX) {
+    const chunk = ids.slice(start, start + LIST_BY_IDS_MAX);
+    const result = await requestOwnApi<{ records: PhotoRecord[] }>(
+      libraryQuery(`ids=${chunk.map(encodeURIComponent).join(",")}`),
+    );
+    out.push(...result.records);
+  }
+  return out;
 }
 
 /**

@@ -81,6 +81,12 @@ export interface ResolvedRendition {
    * is something to fetch, and this is it".
    */
   readonly missingIdeal: StarkeepId | null;
+  /**
+   * Whether any stand-in of the record names bytes, here or elsewhere: a still's
+   * smaller size or a video's copy. Such a record has a file somewhere other
+   * than its own original, even when this tile neither paints nor fetches it.
+   */
+  readonly hasStandIn: boolean;
 }
 
 /** The stored facts a record's resolution depends on. */
@@ -242,6 +248,7 @@ export async function resolveLibraryRenditions(
     out.set(record.id, {
       paint: paintId && key ? { id: paintId as StarkeepId, objectStorageKey: key } : null,
       missingIdeal,
+      hasStandIn: (standInsByParent.get(record.id) ?? []).some((c) => Boolean(c.objectStorageKey)),
     });
   }
   return out;

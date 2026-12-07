@@ -13,6 +13,7 @@ import { MAX_VARIANT_TARGETS } from "@/photos-lib/rendition-targets";
 import { standInTargetOf, VIDEO_LADDER } from "@/photos-lib/ladder";
 import { currentRenditionPolicies } from "@/photos-lib/rendition-policy";
 import { LIBRARY_ORDER } from "@/photos-lib/capture-order";
+import { hasLoadableFile } from "@/photos-lib/loadable";
 
 /**
  * GET /api/photos/library — the record list, with renditions resolved against
@@ -59,8 +60,16 @@ export async function GET(req: Request): Promise<Response> {
   // honored, so a misspelled value reads the live library rather than mixing
   // the two. A tombstone needs no metadata or labels, so none are hydrated.
   const deletedOnly = url.searchParams.get("deleted") === "only";
+  const cloud = process.env.STARKEEP_APP_CLIENT_MODE === "cloud";
+  // `ids` re-reads records the grid holds back because no file for them could
+  // load yet. A file's arrival does not move its record's `updated_at`, so the
+  // delta never brings such a record back on its own.
+  const ids = parseIds(url.searchParams.get("ids"));
+  if (ids === "invalid") {
+    return Response.json({ error: `ids accepts 1 to ${MAX_IDS} record ids` }, { status: 400 });
+  }
   const params = [
-    `limit=${clampLimit(url.searchParams.get("limit"))}`,
+    `limit=${ids ? ids.length : clampLimit(url.searchParams.get("limit"))}`,
     ...(deletedOnly ? ["deleted=only"] : ["include=metadata,labels"]),
     // Renditions are excluded from the page and returned *on* their parents.
     // With a ladder, a 60k-item library is 300k+ records, and a page that mixes
@@ -69,7 +78,9 @@ export async function GET(req: Request): Promise<Response> {
     // are derived records it lists, so Photos leaves out its own.
     `notLabel=${encodeURIComponent(DERIVED_LABEL_REF)}`,
   ];
-  if (updatedAfter) {
+  if (ids) {
+    params.push(`where=${encodeURIComponent(JSON.stringify({ id: { in: ids } }))}`);
+  } else if (updatedAfter) {
     // The delta is cut in the order the caller is walking, which is sync time.
     //
     // `updated_after` selects what has changed, and the client's watermark is
@@ -113,7 +124,16 @@ export async function GET(req: Request): Promise<Response> {
   if (cursor) params.push(`page_token=${encodeURIComponent(cursor)}`);
 
   const upstreamStartedAt = Date.now();
-  const upstream = await authorized.fetch(`/data/records?${params.join("&")}`);
+  // In the cloud, the live list asks which files have reached storage, so a
+  // record with none can be marked. A data server older than `presence`
+  // refuses the include, and the list then reads as it did before the check.
+  const withPresence = cloud && !deletedOnly;
+  let upstream = await authorized.fetch(
+    `/data/records?${withPresence ? withPresenceInclude(params).join("&") : params.join("&")}`,
+  );
+  if (withPresence && upstream.status === 400) {
+    upstream = await authorized.fetch(`/data/records?${params.join("&")}`);
+  }
   if (!upstream.ok) {
     return new Response(await upstream.text(), {
       status: upstream.status,
@@ -132,7 +152,9 @@ export async function GET(req: Request): Promise<Response> {
   );
 
   return withRefreshedSession(Response.json({
-    records: body.records,
+    records: deletedOnly
+      ? body.records
+      : body.records.map((record) => ({ ...record, loadable: hasLoadableFile(record, cloud) })),
     hasMore: body.hasMore ?? false,
     nextCursor: body.nextCursor ?? null,
     policies: currentRenditionPolicies(),
@@ -352,6 +374,19 @@ function parseTargets(
     values.push(Number(part));
   }
   return { ok: true, values: [...new Set(values)] };
+}
+
+/** The most ids one re-read takes, well under the data server's `in` limit. */
+export const MAX_IDS = 100;
+
+function parseIds(raw: string | null): string[] | null | "invalid" {
+  if (raw === null) return null;
+  const ids = [...new Set(raw.split(",").map((s) => s.trim()).filter(Boolean))];
+  return ids.length === 0 || ids.length > MAX_IDS ? "invalid" : ids;
+}
+
+function withPresenceInclude(params: readonly string[]): string[] {
+  return params.map((p) => (p === "include=metadata,labels" ? "include=metadata,labels,presence" : p));
 }
 
 function clampLimit(raw: string | null): number {

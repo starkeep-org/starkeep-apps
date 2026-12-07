@@ -17,6 +17,7 @@ const CARD_HEIGHT = 135;
 export function AlbumsView({
   albums,
   membersOf,
+  shownMembersOf = membersOf,
   linkedAlbumIds,
   loading,
   error,
@@ -24,7 +25,13 @@ export function AlbumsView({
   onCreate,
 }: {
   albums: readonly Album[];
+  /** Every photo in an album, for its count. */
   membersOf: (albumId: string) => readonly AppImage[];
+  /**
+   * The album's photos the grid shows, for its cover: a photo whose files are
+   * still on their way has nothing to show on a card. Every member by default.
+   */
+  shownMembersOf?: (albumId: string) => readonly AppImage[];
   linkedAlbumIds: ReadonlySet<string>;
   loading: boolean;
   error: string | null;
@@ -102,9 +109,8 @@ export function AlbumsView({
             }}
           >
             {albums.map((album) => {
-              const members = membersOf(album.id);
-              const cover = coverOf(album, members);
-              const count = members.length;
+              const cover = coverOf(album, shownMembersOf(album.id));
+              const count = membersOf(album.id).length;
               return (
                 <li key={album.id}>
                   <button

@@ -386,6 +386,13 @@ test.describe("a photo whose files have not reached the computer", () => {
     }
   });
 
+  // The last test puts the bytes back. A failure before it skips the rest of
+  // this serial file, so the bytes go back here too, and the suites after this
+  // one never meet a record whose file is gone.
+  test.afterAll(async () => {
+    if (waitingPath) await writeFile(waitingPath, waitingBytes);
+  });
+
   test("the grid leaves the photo out, and the viewer steps past it", async ({ page }) => {
     await page.goto(photosUrl);
     await expect(tile(page, ids.newer)).toBeVisible({ timeout: 60_000 });

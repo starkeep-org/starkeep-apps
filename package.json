@@ -2,6 +2,7 @@
   "private": true,
   "name": "starkeep-workspace",
   "scripts": {
+    "check:scenarios": "node scripts/check-scenarios.mjs scenarios --questions",
     "check:links": "node scripts/check-core-links.mjs",
     "check:icons": "node scripts/icons.mjs --check",
     "icons": "node scripts/icons.mjs",

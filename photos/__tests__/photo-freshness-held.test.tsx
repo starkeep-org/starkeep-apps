@@ -21,6 +21,7 @@ vi.mock("../src/lib/data-server-client", () => ({
   listPhotosByIds: (...args: unknown[]) => listPhotosByIds(...args),
   listDeletedPhotosSince: (...args: unknown[]) => listDeletedPhotosSince(...args),
   getLatestLibraryPolicies: () => null,
+  LIST_BY_IDS_MAX: 100,
 }));
 vi.mock("../src/lib/runtime-config", () => ({ fetchRuntimeConfig: async () => null }));
 
@@ -150,5 +151,28 @@ describe("records with no file to load", () => {
     ]);
     await advance(HELD_RECHECK_START_MS);
     expect(listPhotosByIds).toHaveBeenCalledWith(["held"]);
+  });
+
+  it("keeps the records one request found when a later request of the same re-check fails", async () => {
+    const ids = Array.from({ length: 150 }, (_, i) => `h${String(i).padStart(3, "0")}`);
+    listPhotos.mockResolvedValue(ids.map((id) => record(id, false)));
+    let busy = true;
+    // The data server answers by id, and throttles any request that asks about
+    // a record from the busy range while `busy` holds.
+    listPhotosByIds.mockImplementation(async (asked: string[]) => {
+      if (busy && asked.some((id) => id >= "h100")) throw new Error("503 Service Unavailable");
+      return asked.map((id) => record(id, true));
+    });
+
+    await mount();
+    await advance(HELD_RECHECK_START_MS);
+    expect(merged.flat()).toEqual(ids.slice(0, 100));
+
+    // Something arrived, so the next round comes at the start interval and
+    // asks only about the records still held.
+    busy = false;
+    await advance(HELD_RECHECK_START_MS);
+    expect(listPhotosByIds).toHaveBeenLastCalledWith(ids.slice(100));
+    expect(merged.flat()).toEqual(ids);
   });
 });

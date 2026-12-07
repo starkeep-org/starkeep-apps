@@ -115,7 +115,7 @@ function photo(id: string, day: string, albumIds: string[] = []): AppImage {
 }
 
 function album(id: string, title: string): Album {
-  return { id, title, coverRecordId: null, createdAt: "2026-12-01T00:00:00.000Z" } as Album;
+  return { id, title, coverRecordId: null, createdAtMs: Date.parse("2026-12-01T00:00:00.000Z") };
 }
 
 /** The renditions route: a ready file for every record not waiting. */

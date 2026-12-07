@@ -403,23 +403,19 @@ export async function listPhotosSince(
   return { records: result.records, hasMore: result.hasMore === true };
 }
 
-/** The most ids {@link listPhotosByIds} sends in one request. */
+/** The most ids {@link listPhotosByIds} takes. */
 export const LIST_BY_IDS_MAX = 100;
 
 /**
- * The live records among `ids`, read afresh. A deleted or unknown id is simply
- * absent from the answer.
+ * The live records among `ids`, read afresh in one request. A deleted or
+ * unknown id is simply absent from the answer. The caller splits a longer
+ * list, so that one refused request costs only its own answer.
  */
 export async function listPhotosByIds(ids: readonly string[]): Promise<PhotoRecord[]> {
-  const out: PhotoRecord[] = [];
-  for (let start = 0; start < ids.length; start += LIST_BY_IDS_MAX) {
-    const chunk = ids.slice(start, start + LIST_BY_IDS_MAX);
-    const result = await requestOwnApi<{ records: PhotoRecord[] }>(
-      libraryQuery(`ids=${chunk.map(encodeURIComponent).join(",")}`),
-    );
-    out.push(...result.records);
-  }
-  return out;
+  const result = await requestOwnApi<{ records: PhotoRecord[] }>(
+    libraryQuery(`ids=${ids.map(encodeURIComponent).join(",")}`),
+  );
+  return result.records;
 }
 
 /**

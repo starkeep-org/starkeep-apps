@@ -835,7 +835,7 @@ Scenario: [PHOTOS-SHARE-068] A member stepping through photos in cloud Photos sk
 ```gherkin
 @local @cloud
 Scenario: [PHOTOS-SHARE-069] A member whose album holds only photos still on their way sees the album's full count and no empty message
-  # Intent: unclear F42
+  # Intent: unclear Q94
   # Note: The album's grid leaves the photos out as the library grid does (PHOTOS-SHARE-065). The album's card shows its cover once a photo in the album can show. On a computer, a photo is on its way until sync downloads a file for it (PHOTOS-MOBSYNC-026 in photos-mobile-sync.md).
   # Note: Coverage: Unit (`test`): `photos/__tests__/photos-app-waiting-photos.test.tsx` renders the app with an album whose photos all wait. No end-to-end test opens such an album.
   Given the member made the album "Beach" on the phone with two new photos

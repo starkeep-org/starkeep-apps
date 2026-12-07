@@ -562,6 +562,18 @@ Scenarios: [PHOTOS-MOB-133] in [photos-mobile.md](photos-mobile.md)
 
 Recommendation: No: the share sheet offers albums only.
 
+### Q94. What should an album show while all its photos wait for their files?
+
+Scenarios: [PHOTOS-SHARE-069] in [photos-sharing-and-cloud.md](photos-sharing-and-cloud.md)
+
+Recommendation: Count every photo in the album, and show no empty message while photos wait.
+
+### Q95. On a computer, should Photos hide a photo until sync downloads a file for it?
+
+Scenarios: [PHOTOS-MOBSYNC-026] in [photos-mobile-sync.md](photos-mobile-sync.md)
+
+Recommendation: Yes, and PHOTOS-MOBSYNC-026 states the delay until the next sync pass.
+
 ## Answered
 
 None yet.

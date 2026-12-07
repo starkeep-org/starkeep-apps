@@ -7,6 +7,7 @@ import {
   type RenditionThresholdPolicy,
 } from "@/photos-lib/rendition-policy";
 import { authorizePhotosRoute, withRefreshedSession } from "@/lib/photos-route-server";
+import { hasLoadableFile } from "@/photos-lib/loadable";
 import {
   loadLocalVerdicts,
   resolveFor,
@@ -156,6 +157,10 @@ export async function POST(req: Request): Promise<Response> {
       canonicalTargetLongEdge: targetLongEdge,
       effectiveCoverage: coverage(policy, targetLongEdge),
       decision,
+      // False while no file this surface can show exists, such as a photo
+      // whose files are still on the phone that took it. The grid leaves the
+      // photo out and asks again (PHOTOS-SHARE-065).
+      loadable: hasLoadableFile(record, cloud),
     });
   }
 

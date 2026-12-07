@@ -5,12 +5,14 @@
  * photos whose files are still on another device. A blurred preview is a
  * placeholder for a file that is loading. A record with no file this surface
  * can load gets no placeholder, so the grid leaves it out until a file
- * arrives (PHOTOS-SHARE-065, PHOTOS-MOBSYNC-026).
+ * arrives (PHOTOS-SHARE-065, PHOTOS-MOBSYNC-026). The renditions batch, which
+ * the grid's tiles ask, answers this per record.
  *
  * The facts come from the data server that answered:
  *
- * - In the cloud, a list asked with `include=presence` marks the original
- *   `awaiting-upload` and each missing size `awaiting_upload`.
+ * - In the cloud, a read with `include=stand-in-urls` checks which files have
+ *   reached storage. It marks the original `awaiting-upload` and each missing
+ *   size `awaiting_upload`.
  * - On a computer, the original reads `absent` when its bytes are not on the
  *   disk, and a size reads `placement: "here"` only when its bytes are.
  *

@@ -9,6 +9,7 @@ import {
   PeopleView,
   RenditionResolutionProvider,
   useRenditionResolutionCache,
+  useRecordsWithoutFile,
   SelectionProvider,
   SelectionLayer,
   AlbumsView,
@@ -34,6 +35,7 @@ import { signOut } from "./src/lib/sign-out";
 import { photoRecordToAppImage } from "./src/lib/photoRecordToAppImage";
 import { usePhotoFreshness } from "./src/lib/usePhotoFreshness";
 import { usePhotoRoute } from "./src/lib/photo-route";
+import { stepNeighbours, withoutRecords } from "./src/lib/shown-photos";
 import { useListLayoutPreferences } from "./src/lib/list-layout-preferences";
 import {
   useNarrowViewport,
@@ -151,6 +153,14 @@ function PhotosAppInner() {
     [state.images],
   );
 
+  // A photo whose tile found no file to show stays out of the grid, the
+  // albums and the viewer's steps until a file arrives (PHOTOS-SHARE-065).
+  const withoutFile = useRecordsWithoutFile();
+  const shownLibrary = React.useMemo(
+    () => withoutRecords(libraryImages, withoutFile),
+    [libraryImages, withoutFile],
+  );
+
   const [view, setView] = useState<View>({ kind: "library" });
   const albums = useAlbums(
     (ids, albumId, member) =>
@@ -174,12 +184,17 @@ function PhotosAppInner() {
       : null;
   const membersOf = useCallback(
     (albumId: string) =>
-      libraryImages.filter((img) => img.albumIds?.includes(albumId)),
-    [libraryImages],
+      shownLibrary.filter((img) => img.albumIds?.includes(albumId)),
+    [shownLibrary],
   );
 
   // The grid shows the library, or one album's members in the library's order.
-  const displayImages = openAlbum ? membersOf(openAlbum.id) : libraryImages;
+  const displayImages = openAlbum ? membersOf(openAlbum.id) : shownLibrary;
+  // The same list with the photos that have no file yet, so a photo opened
+  // directly stays open while its file is on its way.
+  const allDisplayImages = openAlbum
+    ? libraryImages.filter((img) => img.albumIds?.includes(openAlbum.id))
+    : libraryImages;
   const shownIds = React.useMemo(
     () => displayImages.map((img) => img.id),
     [displayImages],
@@ -195,7 +210,7 @@ function PhotosAppInner() {
   // The grid displays originals, so the clicked tile already *is* the record
   // the viewer wants. There is no thumbnail-to-parent hop to make.
   const selectedIndex = photoId
-    ? displayImages.findIndex((img) => img.id === photoId)
+    ? allDisplayImages.findIndex((img) => img.id === photoId)
     : -1;
   // A photo opened by a link, or outside the open album, still opens over
   // the library.
@@ -203,16 +218,16 @@ function PhotosAppInner() {
     photoId && selectedIndex < 0
       ? libraryImages.findIndex((img) => img.id === photoId)
       : -1;
-  const stepList = selectedIndex >= 0 ? displayImages : libraryImages;
+  const stepList = selectedIndex >= 0 ? allDisplayImages : libraryImages;
   const stepIndex = selectedIndex >= 0 ? selectedIndex : linkedIndex;
   const selectedImage = stepIndex >= 0 ? stepList[stepIndex] : null;
-  // The viewer steps through the same list the grid shows, in the same order, so
-  // the arrow keys land on the tile beside the one that was opened.
-  const previousImage = stepIndex > 0 ? stepList[stepIndex - 1] : null;
-  const nextImage =
-    stepIndex >= 0 && stepIndex < stepList.length - 1
-      ? stepList[stepIndex + 1]
-      : null;
+  // The viewer steps through the same photos the grid shows, in the same
+  // order, so the arrow keys land on the tile beside the one that was opened.
+  const { previous: previousImage, next: nextImage } = stepNeighbours(
+    stepList,
+    stepIndex,
+    withoutFile,
+  );
 
   const freshness = usePhotoFreshness({
     onInitialLoad: (images) => dispatch({ type: "SET_IMAGES", images }),

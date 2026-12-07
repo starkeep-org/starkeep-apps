@@ -4,6 +4,7 @@ export { PhotoUrlProvider, usePhotoUrls } from "./context/photo-url-context";
 export {
   RenditionResolutionProvider,
   useRenditionResolutionCache,
+  useRecordsWithoutFile,
   useRenditionPolicy,
   useMeasuredResolution,
 } from "./context/rendition-resolution-context";

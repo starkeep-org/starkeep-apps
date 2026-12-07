@@ -8,6 +8,7 @@ import { requestDerivation } from "@/lib/on-demand-derivation";
 import { usePhotoUrls } from "../../context/photo-url-context";
 import {
   useMeasuredResolution,
+  useRecordFileState,
   useRenditionPolicy,
   useRenditionResolutionCache,
 } from "../../context/rendition-resolution-context";
@@ -108,6 +109,11 @@ export function PhotoThumbnail({
   const target = policy ? canonicalMeasuredTarget(policy, requiredLongEdge) : null;
   const cache = useRenditionResolutionCache();
   const resolution = useMeasuredResolution(image.id, kind, requiredLongEdge, target);
+  // Whether an answer has found a file this tile can show. A photo whose files
+  // are all still on another device has none: it gets no blurred preview, and
+  // the grid leaves it out until a file arrives (PHOTOS-SHARE-065).
+  const fileState = useRecordFileState(image.id);
+  const noFile = fileState === "none";
 
   // Ask in pixels: tile size × device pixel ratio, because a 180 px tile on a
   // 3× phone is a 540 px image. The tile size is the one the row layout
@@ -159,12 +165,14 @@ export function PhotoThumbnail({
   // downloading 40 MB to fill a list tile is the exact cost the ladder
   // exists to avoid.
   const fallbackSrc =
-    resolved === null && inView && image.sizeBytes <= DIRECT_SERVE_MAX_BYTES
+    resolved === null && inView && !noFile && image.sizeBytes <= DIRECT_SERVE_MAX_BYTES
       ? getFullSizeSrc(image.id)
       : null;
 
   const desiredSrc = resolved?.url ?? fallbackSrc;
-  const placeholder = usePlaceholderDataUrl(image.thumbHash);
+  // The blurred preview stands in for a file that is loading, so it waits for
+  // an answer that says a file exists.
+  const placeholder = usePlaceholderDataUrl(fileState === "loadable" ? image.thumbHash : null);
 
   // **The picture stays through an upgrade.** The tile's one `<img>` moves to a
   // better rung's URL in place, after that URL has loaded off screen, so the
@@ -183,13 +191,14 @@ export function PhotoThumbnail({
   // is missing *for now* and says nothing, because there is nothing to do about
   // it; this one is a photo in a format the node answering cannot read, which
   // is temporary and self-healing and looks exactly like a bug if left silent.
-  const undecodable = display?.state === "undecodable-here" && desiredSrc === null && !imageShown;
+  const undecodable =
+    !noFile && display?.state === "undecodable-here" && desiredSrc === null && !imageShown;
 
   // The spinner marks a tile that has drawn no image yet. Its bytes may be
   // loading, being derived, or still on the phone that took the photo; the
   // cache keeps asking in every case, so the spinner never claims progress
   // that is not being sought.
-  const loading = !undecodable && !imageShown && inView;
+  const loading = !undecodable && !noFile && !imageShown && inView;
 
   // Selection. With a selection under way a click toggles the tile instead of
   // opening it; a long press starts one on touch, and the hover checkbox on a
@@ -240,10 +249,9 @@ export function PhotoThumbnail({
       {undecodable ? (
         <UndisplayableTile />
       ) : !imageShown && placeholder ? (
-        // Stage zero: the inline ThumbHash, painted with zero requests. This is
-        // what a record looks like before any image bytes are fetched — and
-        // what it keeps looking like if its renditions never arrive. It stays
-        // under the real image until that image has loaded.
+        // Stage zero: the inline ThumbHash, decoded from the record with no
+        // image request once an answer says a file can load. It stays under
+        // the real image until that image has loaded.
         <img
           src={placeholder}
           alt=""

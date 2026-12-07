@@ -55,3 +55,23 @@ export function useMeasuredResolution(
     () => cache.get(key),
   );
 }
+
+/** What the renditions answers so far say about a record's files. */
+export function useRecordFileState(recordId: string) {
+  const cache = useRenditionResolutionCache();
+  return useSyncExternalStore(
+    (listener) => cache.subscribeFileState(recordId, listener),
+    () => cache.fileState(recordId),
+    () => cache.fileState(recordId),
+  );
+}
+
+/** The records whose latest renditions answer found no file this surface can show. */
+export function useRecordsWithoutFile(): ReadonlySet<string> {
+  const cache = useRenditionResolutionCache();
+  return useSyncExternalStore(
+    cache.subscribeRecordsWithoutFile,
+    () => cache.recordsWithoutFile(),
+    () => cache.recordsWithoutFile(),
+  );
+}

@@ -73,7 +73,7 @@ STA issues in the project's issue tracker, with IDs such as `STA-143`.
 
 ## Tooling
 
-- Check: `pnpm check:scenarios` runs `scripts/check-scenarios.mjs`, a copy of the `write-scenarios` checker, with `--questions`. The copy's second line names the amkoller/skills commit that the copy came from. A change to the standard replaces the copy.
+- Check: `pnpm check:scenarios` runs `scripts/check-scenarios.mjs`, a copy of the `write-scenarios` checker, with `--questions --feature-questions pipeline`, so a branch may cite an open question that still lives in `pipeline/<feature>/owner-questions.md`. `pnpm check:scenarios:strict` drops `--feature-questions`; CI runs it on main, and the merge gate runs it before a PR is marked ready. The copy's second line names the amkoller/skills commit that the copy came from. A change to the standard replaces the copy.
 - No scenario cites a test yet, so this repository has no marks tool. The change that adds the first `# Test:` lines also adds starkeep-core's `scripts/scenario-marks.mjs`, configured with the tiers above, and records its first marks with it.
 
 ## Development rule

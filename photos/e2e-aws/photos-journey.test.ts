@@ -240,9 +240,35 @@ async function uploadFile(app: LdsApp, file: HeldFile): Promise<void> {
 
 type Locator = ReturnType<Page["locator"]>;
 
+/**
+ * The URL path a CloudFront-signed file URL names for a shared file's key.
+ *
+ * Since STA-118 the URL leaves out the key's two-character shard: a key
+ * `shared/<user>/<category>/<hash[0:2]>/<hash>` is served at
+ * `/shared/<user>/<category>/<hash>`, and a CloudFront Function puts the shard
+ * back before S3. This mirrors core's `shardlessUrlPathFromDataRecordObjectKey`
+ * (protocol-primitives), which Photos web does not depend on. Any other key
+ * shape throws, so a step can never pass by matching nothing.
+ */
+function signedUrlPathForKey(key: string): string {
+  const segments = key.split("/");
+  const [namespace, userId, category, shard, hash] = segments;
+  if (
+    segments.length !== 5 ||
+    namespace !== "shared" ||
+    !userId ||
+    !category ||
+    !hash ||
+    shard !== hash.slice(0, 2)
+  ) {
+    throw new Error(`not a sharded shared-file key: ${key}`);
+  }
+  return `/shared/${userId}/${category}/${hash}`;
+}
+
 /** What one `<img>` puts on screen, read off the DOM. */
 interface DrawnImage {
-  /** The object key a signed URL names, or the `src` itself for anything else. */
+  /** The path a signed URL names, or the `src` itself for anything else. */
   path: string;
   /** Painted at all: not transparent, and bigger than the viewer's hidden 1 px probe. */
   visible: boolean;
@@ -774,12 +800,13 @@ function photosSteps(ctx: JourneyContext): void {
     ).toBeGreaterThan(0);
     const config = ctx.config();
     const appUrl = `${config.publicBaseUrl}/apps/photos/`;
-    // A CloudFront signed URL's path is the object key itself — the signature
-    // rides the query string — so what a tile resolved to is readable straight
-    // off its `src`.
+    // A CloudFront signed URL's path names the file (the signature rides the
+    // query string), so what a tile resolved to is readable straight off its
+    // `src`. The path leaves out the key's shard (STA-118).
     const rungPaths = new Set(
-      [...syncedRungKeys.values()].map((key) => `/${key}`),
+      [...syncedRungKeys.values()].map(signedUrlPathForKey),
     );
+    const originalPath = signedUrlPathForKey(ladderOriginalKey);
 
     const browser = await chromium.launch();
     let problemReport: () => string = () => "";
@@ -816,7 +843,7 @@ function photosSteps(ctx: JourneyContext): void {
           if (!rungPaths.has(path)) {
             throw new Error(
               `the tile is serving ${path || "(no src)"}, which is ` +
-                (path === `/${ladderOriginalKey}`
+                (path === originalPath
                   ? "the ORIGINAL — the cloud resolved no rendition for this record"
                   : "not one of the rungs this run synced up"),
             );
@@ -829,7 +856,7 @@ function photosSteps(ctx: JourneyContext): void {
       // Said the other way round as well, because "is a rung" and "is not the
       // original" fail differently: the first catches a tile resolving to some
       // other record's bytes, the second catches the fallback path.
-      expect(settled).not.toBe(`/${ladderOriginalKey}`);
+      expect(settled).not.toBe(originalPath);
     } catch (err) {
       throw new Error(
         `${err instanceof Error ? err.message : String(err)}${problemReport()}`,
@@ -856,8 +883,8 @@ function photosSteps(ctx: JourneyContext): void {
     const config = ctx.config();
     const appUrl = `${config.publicBaseUrl}/apps/photos/`;
     const cloudPhotos = ctx.cloudApp();
-    const originalPath = `/${heldOriginal.key}`;
-    const standInPath = `/${heldStandIn.key}`;
+    const originalPath = signedUrlPathForKey(heldOriginal.key);
+    const standInPath = signedUrlPathForKey(heldStandIn.key);
     const brokenSeen: string[] = [];
     const look = surfaceWatcher(brokenSeen);
     const expectNothingBroken = (stage: string) =>

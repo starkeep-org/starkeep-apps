@@ -79,7 +79,7 @@ either file, because a later run wrote newer state there:
 
 ```bash
 PREFIX=sktest95
-FROM=<worktree>/photos/e2e-aws/.run/$PREFIX
+FROM="<worktree>/photos/e2e-aws/.run/$PREFIX"
 TO=${STARKEEP_E2E_STATE_DIR:-$HOME/.local/state/starkeep-e2e}/$PREFIX
 (
   for f in config.json admin.json; do

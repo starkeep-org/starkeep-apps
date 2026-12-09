@@ -8,7 +8,7 @@ This profile holds starkeep-apps' values for the `test-changes` skill.
 - Integration: `pnpm test:integration`. Runs on every change to an app with integration tests, and needs no approval. CI runs it on every PR.
 - Tier 2: `pnpm --filter photos-web test:e2e`, the local end-to-end suite. Runs on every change to Photos web code or its data flow, and needs no approval. CI does not run it.
 - Tier 3: `STARKEEP_AWS_TESTS=1 STARKEEP_AWS_TEARDOWN=none pnpm --filter photos-web test:aws`, with `STARKEEP_AWS_E2E_REGION` set. Runs on every change to Photos' cloud behaviour, and needs no approval. The stack stays up after a green run and after a red run.
-- Device flows: `pnpm --filter photos-mobile test:device`, the Maestro flows in `photos-mobile/maestro/`, on the Android emulator under the device lock. Runs on every change under `photos-mobile/maestro/`, and needs no approval. A change under `photos-mobile/maestro/` gets one device-flow run before its commit, because a broken flow script or library fails every flow and no other tier runs the flows.
+- Device flows: `pnpm --filter photos-mobile test:device`, the Maestro flows in `photos-mobile/maestro/`, on the Android emulator under the device lock, after the setup in `photos-mobile/maestro/README.md`, section "Running them". Runs on every change under `photos-mobile/maestro/`, and needs no approval. A change under `photos-mobile/maestro/` gets one device-flow run before its commit, because a broken flow script or library fails every flow and no other tier runs the flows.
 
 ## Environments
 

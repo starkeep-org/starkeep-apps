@@ -110,7 +110,9 @@ function describeCommit(core) {
   try {
     const commit = git("rev-parse", "--short", "HEAD");
     const branch = git("rev-parse", "--abbrev-ref", "HEAD");
-    const dirty = git("status", "--porcelain", "--untracked-files=no") ? ", with uncommitted changes" : "";
+    const dirty = git("status", "--porcelain", "--untracked-files=no")
+      ? ", with uncommitted changes"
+      : "";
     return `commit ${commit} (${branch === "HEAD" ? "detached" : branch}${dirty})`;
   } catch {
     return "an unknown commit";

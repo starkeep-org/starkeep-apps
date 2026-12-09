@@ -13,13 +13,13 @@ This fast-track document replaces steps 1 to 3 (requirements, scenarios, plan) f
 
 ## Requirements
 
-- R1. `scripts/link-core-harness.mjs` deletes every `node_modules/.vitest-cache` from the app's folder up to its repository's root when the harness link moves to another checkout, or was missing.
+- R1. `scripts/link-core-harness.mjs` writes the linked checkout into a marker file in each `node_modules/.vitest-cache` from the app's folder up to its repository's root, and deletes a cache whose marker is missing or names another checkout (step-5 decision).
 - R2. The script prints the resolved core checkout and its commit, with the branch and an uncommitted-changes note, before it links. `pnpm test:e2e` and `pnpm test:aws` run the script first, so the line opens each run's log.
 - R3. A tier-1 test runs a throwaway app's tier-3 suite (Vitest) and tier-2 suite (Playwright) after two different links, and asserts that each run imports the harness from the checkout linked last. The test fails before R1.
 - R4. Every copy of `link-core-harness.mjs` gets the same change: starkeep-apps, starkeep-core's `example-app`, and the private app repository's copy.
 - R5. Photos' tier-3 runner uses the verbose reporter, which lists every step's status and each skip's reason.
 - R6. Photos' journey keeps its run state in core's default folder, so it shares the folder and the run lock with core's journeys. `photos/e2e-aws/README.md` names the folder and the copy command for a kept-up stack's old state.
-- R7. Core's `prepareAppCloudRun` and `finishAppCloudRun` take the prefix's run lock around the work that writes the run state, and release it at their end.
+- R7. Core's app cloud run holds the prefix's run lock from `prepare` to `finish`, under the suite's own process that `prepare --holder-pid` names. `finish` gives back only a lock that names its run's holder, and a crash between the two leaves a lock that the next run takes over (step-5 decision).
 - R8. The apps test profile requires one device-flow run before a commit that changes `photos-mobile/maestro/`, and names the emulator's stop command.
 - R9. `photos-mobile/maestro/README.md` stops the emulator with `adb shell sync && adb emu kill`, and `push-media.sh` ends with `adb shell sync`. Both files exist only on PR #78's branch, so the change lands there as its own commit, after one device-flow run.
 
@@ -43,7 +43,7 @@ None. The change touches test tooling only, and no scenario names the link scrip
 ### Fix 3: run state and lock (problems 3 and 4, R6 and R7)
 
 - `photos-journey.test.ts` calls `defineCloudJourney(photosApp)` without `runStateDir`. Core's journey then keeps the state in `~/.local/state/starkeep-e2e/<prefix>/` and takes `run.lock` there.
-- A core draft PR stacked on #277 adds the lock to `e2e-aws/src/app-cloud-run.ts` and carries core's copy of the link script (R4). Each of `prepare` and `finish` runs in its own process, so each takes the lock for its own work and releases it at its end.
+- A core draft PR stacked on #277 adds the lock to `e2e-aws/src/app-cloud-run.ts` and carries core's copy of the link script (R4). `prepare` and `finish` run as short-lived children of the suite, so `prepare --holder-pid` names the suite's process in the lock until `finish`.
 
 ### Fix 4: device flows (problems 5 and 6, R8 and R9)
 

@@ -23,3 +23,19 @@
 - Choice: each command for its own work, because `prepare` and `finish` run as separate child processes under `pnpm exec tsx`, so no stable pid of the suite reaches them. The browser suite between the two only reads the stack and never resets the local node state, the hazard the lock guards against.
 - Cost to reverse: low, the calls in `e2e-aws/src/app-cloud-run.ts`.
 - Tags: e2e, environment
+
+### STA-326 · step 5 · 2026-12-08
+
+- Question: How do worktrees that already hold a stale Vitest cache get rid of it (review 1, problem 5)?
+- Alternatives: an operator step that deletes `node_modules/.vitest-cache` once in each worktree; a marker file in the cache that names the linked checkout, with the cache deleted when the marker is missing or names another checkout.
+- Choice: the marker, because existing worktrees then clear themselves at their next e2e command with no operator step. The script writes the marker into `node_modules/.vitest-cache` of each folder from the app's folder up to the repository's root that holds `node_modules`, so the cache Vitest fills names its checkout. The coordinator decided. It replaces the earlier rule "delete when the link moves".
+- Cost to reverse: low, one function in `scripts/link-core-harness.mjs` and its two copies.
+- Tags: e2e, environment
+
+### STA-326 · step 5 · 2026-12-08
+
+- Question: Should `typecheck:e2e` without `STARKEEP_CORE_DIR` stop relinking the worktree's harness to the sibling `starkeep-core` (reviewer's friction note)?
+- Alternatives: keep the default and print which checkout the script linked, why, and when the link moved; keep the link already in place when `STARKEEP_CORE_DIR` is unset.
+- Choice: keep the default and print, because changing the default is more than a one-line fix: the script would need a rule for a link that points at a removed checkout. Each run now prints "which STARKEEP_CORE_DIR names", "the starkeep-core checkout that holds this app" or "the starkeep-core beside this repository, because STARKEEP_CORE_DIR is unset", and "The harness link moved from A to B". The coordinator decided.
+- Cost to reverse: low, one function in `scripts/link-core-harness.mjs` and its two copies.
+- Tags: e2e, environment

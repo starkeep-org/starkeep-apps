@@ -73,13 +73,20 @@ prefix refuses to start and names the run that holds it.
 
 Until STA-326, the state lived in `photos/e2e-aws/.run/<prefix>/` of the
 worktree that last ran the prefix. To keep a kept-up stack's admin password,
-copy the two files that outlive a run, and leave the old folder alone:
+copy the two files that outlive a run, and leave the old folder alone. The
+command copies nothing and names the file when the new folder already holds
+either file, because a later run wrote newer state there:
 
 ```bash
 PREFIX=sktest95
 FROM=<worktree>/photos/e2e-aws/.run/$PREFIX
 TO=${STARKEEP_E2E_STATE_DIR:-$HOME/.local/state/starkeep-e2e}/$PREFIX
-mkdir -p "$TO" && cp -p "$FROM/config.json" "$FROM/admin.json" "$TO/"
+(
+  for f in config.json admin.json; do
+    if [ -e "$TO/$f" ]; then echo "Not copying: $TO/$f exists" >&2; exit 1; fi
+  done
+  mkdir -p "$TO" && cp -p "$FROM/config.json" "$FROM/admin.json" "$TO/"
+)
 ```
 
 A run without the copy still works: it re-seeds `config.json` from the stack

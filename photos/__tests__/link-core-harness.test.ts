@@ -18,6 +18,7 @@
 import { spawnSync } from "node:child_process";
 import {
   copyFileSync,
+  existsSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
@@ -64,8 +65,7 @@ function makeCore(name: string): string {
 }
 
 /** An app with the real script, and a suite that records where its harness came from. */
-function makeApp(): string {
-  const app = join(root, "app");
+function makeApp(app: string = join(root, "app")): string {
   mkdirSync(join(app, "scripts"), { recursive: true });
   copyFileSync(script, join(app, "scripts", "link-core-harness.mjs"));
   writeFileSync(join(app, "package.json"), JSON.stringify({ name: "app", private: true, type: "module" }));
@@ -104,11 +104,15 @@ function makeApp(): string {
   return app;
 }
 
-/** The environment of a fresh shell: none of this runner's own Vitest variables. */
+/**
+ * The environment of a fresh shell: none of this runner's own Vitest
+ * variables, and no git variables that would point git at another repository.
+ */
 function childEnv(extra: Record<string, string>): NodeJS.ProcessEnv {
   const env: NodeJS.ProcessEnv = {};
   for (const [key, value] of Object.entries(process.env)) {
-    if (!key.startsWith("VITEST") && key !== "NODE_OPTIONS" && key !== "TEST") env[key] = value;
+    if (key.startsWith("VITEST") || key.startsWith("GIT_")) continue;
+    if (key !== "NODE_OPTIONS" && key !== "TEST") env[key] = value;
   }
   return { ...env, ...extra };
 }
@@ -121,11 +125,16 @@ function run(app: string, command: string[], env: Record<string, string>): strin
   return result.stdout;
 }
 
-/** Link `core`, as `pnpm test:aws` and `pnpm test:e2e` do first, then run the suite. */
+/** Link `core`, as `pnpm test:aws` and `pnpm test:e2e` do first. */
+function link(app: string, core: string, env: Record<string, string> = {}): string {
+  return run(app, ["scripts/link-core-harness.mjs"], { STARKEEP_CORE_DIR: core, ...env });
+}
+
+/** Link `core`, then run the suite. */
 function runSuite(app: string, core: string, suite: string[]): string {
   const out = join(root, "where.txt");
   rmSync(out, { force: true });
-  run(app, ["scripts/link-core-harness.mjs"], { STARKEEP_CORE_DIR: core });
+  link(app, core);
   run(app, suite, { WHERE_OUT: out });
   return readFileSync(out, "utf8").trim();
 }
@@ -151,5 +160,64 @@ describe("an e2e run after STARKEEP_CORE_DIR changes", () => {
 
     expect(runSuite(app, first, tier2)).toBe(join(first, "e2e-aws", "src", "index.ts"));
     expect(runSuite(app, second, tier2)).toBe(join(second, "e2e-aws", "src", "index.ts"));
+  });
+});
+
+describe("the link script's deletion of Vitest's module cache", () => {
+  /** A cache folder holding one entry, as a Vitest run leaves it. */
+  function makeCache(dir: string): string {
+    const cache = join(dir, "node_modules", ".vitest-cache");
+    mkdirSync(cache, { recursive: true });
+    writeFileSync(join(cache, "entry"), "");
+    return cache;
+  }
+
+  function gitInit(dir: string): void {
+    mkdirSync(dir, { recursive: true });
+    const result = spawnSync("git", ["init", "-q", dir], { env: childEnv({}), encoding: "utf8" });
+    if (result.status !== 0) throw new Error(`git init exited ${result.status}: ${result.stderr}`);
+  }
+
+  it("keeps the cache while the link stays on the same checkout", () => {
+    const app = makeApp();
+    const first = makeCore("core-a");
+    link(app, first);
+    const cache = makeCache(app);
+
+    link(app, first);
+    expect(existsSync(cache)).toBe(true);
+
+    link(app, makeCore("core-b"));
+    expect(existsSync(cache)).toBe(false);
+  });
+
+  it("deletes the caches from the app's folder up to the repository's root, and none above it", () => {
+    const repo = join(root, "repo");
+    gitInit(repo);
+    const app = makeApp(join(repo, "apps", "app"));
+    const inApp = makeCache(app);
+    const between = makeCache(join(repo, "apps"));
+    const atRepoRoot = makeCache(repo);
+    const aboveRepo = makeCache(root);
+
+    link(app, makeCore("core-a"));
+
+    expect(existsSync(inApp)).toBe(false);
+    expect(existsSync(between)).toBe(false);
+    expect(existsSync(atRepoRoot)).toBe(false);
+    expect(existsSync(aboveRepo)).toBe(true);
+  });
+
+  it("stays in the app's folder when git names a repository that does not hold the app", () => {
+    const other = join(root, "other");
+    gitInit(other);
+    const app = makeApp(join(root, "outside", "app"));
+    const inApp = makeCache(app);
+    const aboveApp = makeCache(join(root, "outside"));
+
+    link(app, makeCore("core-a"), { GIT_DIR: join(other, ".git"), GIT_WORK_TREE: other });
+
+    expect(existsSync(inApp)).toBe(false);
+    expect(existsSync(aboveApp)).toBe(true);
   });
 });

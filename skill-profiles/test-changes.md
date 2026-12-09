@@ -12,8 +12,10 @@ This profile holds starkeep-apps' values for the `test-changes` skill.
 
 ## Environments
 
+- The cloud test stacks are personal. Each developer deploys them into their own AWS account, and the operator's `<my environments>` lists the prefixes the operator may use. Starkeep has no shared test environment.
+- The local tiers and the device flows are personal, because each run uses the developer's own machine, emulator and servers (section "Development environments").
 - `STARKEEP_AWS_STACK_PREFIX` selects a cloud test stack. A stack whose prefix starts with `sktest` is a disposable test stack, and every other stack counts as live.
-- Parallel runs use separate prefixes, such as `sktest` and `sktest95`. A prefix holds at most 16 characters.
+- Parallel runs use separate prefixes from `<my environments>`. A prefix holds at most 16 characters.
 - A prefix is in use while an e2e-aws or Playwright cloud process names it.
 
 ## Live deployment
@@ -29,7 +31,7 @@ This profile holds starkeep-apps' values for the `test-changes` skill.
 
 - Tier 1 and integration run in-process or in temporary folders. Any number of sessions may run them at once.
 - Tier 2 runs on the core e2e harness, which boots its own platform stack on ephemeral ports in throwaway temporary folders. Any number of sessions may run it at once.
-- Tier 3 deploys a stack under the run's prefix in the shared AWS account. The run's state lives in core's run-state folder `~/.local/state/starkeep-e2e/<prefix>/` (`STARKEEP_E2E_STATE_DIR` replaces the root), outside every checkout and shared with core's journeys, so any worktree of either repository can continue a kept-up stack. The journey holds the prefix with core's run lock `run.lock` in that folder, and a second run on the prefix refuses to start. Within one account, two sessions keep apart only through separate prefixes. Each operator lists their prefixes, the AWS profile and the region as `<my environments>` in `~/.claude/skill-profiles/development-process.md`, and every prefix starts with `sktest`.
+- Tier 3 deploys a stack under the run's prefix in the operator's own AWS account. The run's state lives in core's run-state folder `~/.local/state/starkeep-e2e/<prefix>/` (`STARKEEP_E2E_STATE_DIR` replaces the root), outside every checkout and shared with core's journeys, so any worktree of either repository can continue a kept-up stack. The journey holds the prefix with core's run lock `run.lock` in that folder, and a second run on the prefix refuses to start. Within one account, two sessions keep apart only through separate prefixes. Each operator lists their prefixes, the AWS profile and the region as `<my environments>` in `~/.claude/skill-profiles/development-process.md`, and every prefix starts with `sktest`.
 
 ## Known pitfalls
 

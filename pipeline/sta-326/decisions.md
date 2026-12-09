@@ -55,3 +55,11 @@ Decided by the coordinator. Review 3's problem 3 (a disabled cloud run started i
 ### STA-326 · step 7 · 2026-12-08 — tier 3 for this set
 
 Decided by the coordinator. The set moves Photos' run state and holds the prefix lock through an app cloud run, so one Photos tier 3 on `sktest95` against core #279's harness runs before the merge gate. Alternatives: rely on the unit tests. Cost to reverse: one run.
+
+### STA-326 · step 7 · 2026-12-09 — skip the run-state copy on `sktest95`
+
+Decided by the shipper. The brief asked for the copy command in `photos/e2e-aws/README.md`, section "Run state", before the Photos run. Core's journey had already written newer `config.json` and `admin.json` files for `sktest95` into `~/.local/state/starkeep-e2e/sktest95/` (admin password set 2026-12-08 17:40, after the old Photos copy's 17:07), so the copy would have replaced the stack's current admin password with an older one. The run went ahead on the shared folder as it stood. Alternatives: copy as the README says; copy only the files the shared folder lacks. Cost to reverse: one copy command. The README's command overwrites without a check; review whether it should say to copy only into a folder that lacks the files.
+
+### STA-326 · step 7 · 2026-12-09 — rerun Photos' tier 3 with #78's route-sweep fix applied
+
+Decided by the shipper. The first Photos run on `sktest95` failed at "every app-facing data route answers through the cloud-served photos proxy" with `true !== false` on `mayPublish`, because Photos' journey on main does not tell core's route sweep that the manifest asks to publish public links. Commit `e351bbf` on starkeep-org/starkeep-apps#78 fixes that line, so the failure does not come from this set. A second run applied `e351bbf`'s four-line change to the worktree without a commit, to reach more of the journey against #279's core. That run passed the route sweep and failed at "the cloud grid paints a synced rendition, not the original", the known STA-317 failure that commit `559f4d1` on #78 addresses. The shipper reverted the change and stopped there, because the set's own checks (the link script's output, the cache deletion, the run lock and the shared run-state folder) had passed in both runs. Alternatives: stop at the first run; apply #78's STA-317 commit too and run a third time. Cost to reverse: one more run with #78's journey fixes.

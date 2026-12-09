@@ -33,5 +33,5 @@ This profile holds starkeep-apps' values for the `test-changes` skill.
 
 ## Known pitfalls
 
-- `pnpm test:e2e` and `pnpm test:aws` link the core harness first, and their first line names the core checkout and commit. When the link moves to another checkout, the script deletes Vitest's module cache, which would otherwise keep the old checkout's harness (STA-315). A run that skips the script, such as a bare `vitest run -c e2e-aws/vitest.config.ts`, needs `node scripts/link-core-harness.mjs` from the workspace root first.
+- `pnpm test:e2e` and `pnpm test:aws` link the core harness first, and their first line names the core checkout and commit. The script deletes Vitest's module cache when the cache's marker names another checkout or none, because the cache would otherwise keep the old checkout's harness (STA-315). A run that skips the script, such as a bare `vitest run -c e2e-aws/vitest.config.ts`, needs `node scripts/link-core-harness.mjs` from the workspace root first.
 - The Android emulator loses files that `push-media.sh` pushed when it stops on a signal before its storage syncs: after a cold boot, the files are empty while the media store still lists their sizes. Stop the emulator with `adb shell sync && adb emu kill`.

@@ -19,6 +19,7 @@ import { spawnSync } from "node:child_process";
 import {
   copyFileSync,
   existsSync,
+  readdirSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
@@ -112,7 +113,7 @@ function childEnv(extra: Record<string, string>): NodeJS.ProcessEnv {
   const env: NodeJS.ProcessEnv = {};
   for (const [key, value] of Object.entries(process.env)) {
     if (key.startsWith("VITEST") || key.startsWith("GIT_")) continue;
-    if (key !== "NODE_OPTIONS" && key !== "TEST") env[key] = value;
+    if (key !== "NODE_OPTIONS" && key !== "TEST" && key !== "STARKEEP_CORE_DIR") env[key] = value;
   }
   return { ...env, ...extra };
 }
@@ -178,6 +179,54 @@ describe("the link script's deletion of Vitest's module cache", () => {
     if (result.status !== 0) throw new Error(`git init exited ${result.status}: ${result.stderr}`);
   }
 
+  /** The file in a cache folder that names the checkout the cache's modules came from. */
+  const marker = (cache: string) => join(cache, "starkeep-core-checkout");
+
+  it("deletes a cache that names no checkout, though the link has not moved", () => {
+    const app = makeApp();
+    const first = makeCore("core-a");
+    link(app, first);
+    // A cache from before the script recorded its checkout, such as a worktree's
+    // cache from an earlier version of the script.
+    const cache = makeCache(app);
+    rmSync(marker(cache), { force: true });
+
+    const out = link(app, first);
+
+    expect(existsSync(join(cache, "entry"))).toBe(false);
+    expect(readFileSync(marker(cache), "utf8").trim()).toBe(first);
+    expect(out).toContain(`Deleted Vitest's module cache ${cache}`);
+  });
+
+  it("keeps the cache a suite run filled while the link stays on the same checkout", { timeout: 60_000 }, () => {
+    const app = makeApp();
+    const first = makeCore("core-a");
+    runSuite(app, first, tier3);
+    const cache = join(app, "node_modules", ".vitest-cache");
+    const filled = readdirSync(cache).sort();
+    expect(filled.length).toBeGreaterThan(1);
+
+    const out = link(app, first);
+
+    expect(out).not.toContain("Deleted");
+    expect(readdirSync(cache).sort()).toEqual(filled);
+  });
+
+  it("says which checkout it links, and why", () => {
+    const repo = join(root, "repo");
+    gitInit(repo);
+    const app = makeApp(join(repo, "app"));
+    const sibling = makeCore("starkeep-core");
+    const named = makeCore("core-b");
+
+    expect(run(app, ["scripts/link-core-harness.mjs"], {})).toContain(
+      `Linking the e2e harness from ${sibling}, the starkeep-core beside this repository, because STARKEEP_CORE_DIR is unset`,
+    );
+    const moved = link(app, named);
+    expect(moved).toContain(`Linking the e2e harness from ${named}, which STARKEEP_CORE_DIR names`);
+    expect(moved).toContain(`The harness link moved from ${sibling} to ${named}`);
+  });
+
   it("keeps the cache while the link stays on the same checkout", () => {
     const app = makeApp();
     const first = makeCore("core-a");
@@ -185,10 +234,12 @@ describe("the link script's deletion of Vitest's module cache", () => {
     const cache = makeCache(app);
 
     link(app, first);
-    expect(existsSync(cache)).toBe(true);
+    expect(existsSync(join(cache, "entry"))).toBe(true);
 
-    link(app, makeCore("core-b"));
-    expect(existsSync(cache)).toBe(false);
+    const second = makeCore("core-b");
+    link(app, second);
+    expect(existsSync(join(cache, "entry"))).toBe(false);
+    expect(readFileSync(marker(cache), "utf8").trim()).toBe(second);
   });
 
   it("deletes the caches from the app's folder up to the repository's root, and none above it", () => {
@@ -202,10 +253,11 @@ describe("the link script's deletion of Vitest's module cache", () => {
 
     link(app, makeCore("core-a"));
 
-    expect(existsSync(inApp)).toBe(false);
-    expect(existsSync(between)).toBe(false);
-    expect(existsSync(atRepoRoot)).toBe(false);
-    expect(existsSync(aboveRepo)).toBe(true);
+    expect(existsSync(join(inApp, "entry"))).toBe(false);
+    expect(existsSync(join(between, "entry"))).toBe(false);
+    expect(existsSync(join(atRepoRoot, "entry"))).toBe(false);
+    expect(existsSync(join(aboveRepo, "entry"))).toBe(true);
+    expect(existsSync(marker(aboveRepo))).toBe(false);
   });
 
   it("stays in the app's folder when git names a repository that does not hold the app", () => {
@@ -217,7 +269,8 @@ describe("the link script's deletion of Vitest's module cache", () => {
 
     link(app, makeCore("core-a"), { GIT_DIR: join(other, ".git"), GIT_WORK_TREE: other });
 
-    expect(existsSync(inApp)).toBe(false);
-    expect(existsSync(aboveApp)).toBe(true);
+    expect(existsSync(join(inApp, "entry"))).toBe(false);
+    expect(existsSync(join(aboveApp, "entry"))).toBe(true);
+    expect(existsSync(marker(aboveApp))).toBe(false);
   });
 });

@@ -1,6 +1,7 @@
 # STA-326 state
 
-- Step: 4 (implementation), fast track.
+- Step: 6 done (three reviews: ~/projects/starkeep/2026-12-08-sta-326-review-1.md to -3.md), fast track.
+- Next: after core #277 merges, rebase core #279 onto main; then one Photos tier 3 on `sktest95` against #279's core (with apps #78's run or before it) and the coordinator's merge gate.
 - Branch: `fix/sta-326-apps-test-tooling` on `main` at `1b8afd9`.
 - Depends on: core PR #277 (`fix/sta-324-e2e-harness-handover`), which moves the run state and adds the run lock. This PR merges after #277.
 - PR: starkeep-org/starkeep-apps#87 (draft).

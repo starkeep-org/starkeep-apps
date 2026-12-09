@@ -47,3 +47,11 @@
 - Choice: from `prepare` to `finish`, because a journey or a second app cloud run could otherwise redeploy or tear down the stack under the running browser suite. The example app's setup and finish reporter both run in Playwright's runner process, so its pid stays live for the whole suite. This reverses the step-4 decision "How long do the app cloud run's `prepare` and `finish` hold the prefix's run lock?" above, whose reason was wrong. starkeep-core's `pipeline/sta-326/decisions.md` on starkeep-org/starkeep-core#279 holds the full entry. No starkeep-apps code drives the app cloud run, so starkeep-apps passes nothing. The coordinator decided.
 - Cost to reverse: low, one option and the lock calls in core's `e2e-aws/src/app-cloud-run.ts`.
 - Tags: e2e, environment
+
+### STA-326 · step 6 · 2026-12-08 — leave review 3's two remaining races
+
+Decided by the coordinator. Review 3's problem 3 (a disabled cloud run started in the same folder as an enabled one replaces its run file without the lock) and problem 4 (two link runs that start together on a stale cache can make one fail at the rename) stay as they are: each needs two runs started by hand in one folder at the same moment, and each fails loudly rather than silently. Alternatives: take the lock for a disabled run; retry the rename. Cost to reverse: a small change each.
+
+### STA-326 · step 7 · 2026-12-08 — tier 3 for this set
+
+Decided by the coordinator. The set moves Photos' run state and holds the prefix lock through an app cloud run, so one Photos tier 3 on `sktest95` against core #279's harness runs before the merge gate. Alternatives: rely on the unit tests. Cost to reverse: one run.

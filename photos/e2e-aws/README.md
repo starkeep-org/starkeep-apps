@@ -63,6 +63,31 @@ for a test that lived in the wrong repository.
 
 ## Run state
 
-`e2e-aws/.run/<prefix>/` in *this* checkout (gitignored), passed as
-`runStateDir`. It holds the run's Cognito admin password and registry database,
-which have no business landing in core's working tree.
+The journey keeps its run state where core's journey does, in
+`~/.local/state/starkeep-e2e/<prefix>/` (`STARKEEP_E2E_STATE_DIR` replaces the
+root). The folder lies outside every checkout, so every worktree of either
+repository that runs the prefix reads the one stack's state. It holds the run's
+Cognito admin password and registry database. Core's `e2e-aws/README.md`,
+section "Run state", describes the folder and its run lock: a second run on the
+prefix refuses to start and names the run that holds it.
+
+Until STA-326, the state lived in `photos/e2e-aws/.run/<prefix>/` of the
+worktree that last ran the prefix. To keep a kept-up stack's admin password,
+copy the two files that outlive a run, and leave the old folder alone:
+
+```bash
+PREFIX=sktest95
+FROM=<worktree>/photos/e2e-aws/.run/$PREFIX
+TO=${STARKEEP_E2E_STATE_DIR:-$HOME/.local/state/starkeep-e2e}/$PREFIX
+mkdir -p "$TO" && cp -p "$FROM/config.json" "$FROM/admin.json" "$TO/"
+```
+
+A run without the copy still works: it re-seeds `config.json` from the stack
+and sets a new admin password.
+
+## Reading the log
+
+The suite uses Vitest's verbose reporter, so the log lists every step with its
+status: `✓` passed, `×` failed, `↓` skipped with its reason in brackets, and `·`
+not run because the journey stopped at an earlier failure. The first line of
+`pnpm test:aws` names the core checkout and commit the harness came from.

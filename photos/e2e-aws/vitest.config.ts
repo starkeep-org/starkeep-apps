@@ -27,5 +27,9 @@ export default defineConfig({
     hookTimeout: 30 * 60 * 1000,
     // STARKEEP_AWS_TESTS unset → the suite self-skips; that's a pass.
     passWithNoTests: true,
+    // One line per step, with each skip's reason. The default reporter names
+    // only the failed step of a bailed journey, so a log cannot tell which
+    // steps passed, which skipped and why.
+    reporters: ["verbose"],
   },
 });

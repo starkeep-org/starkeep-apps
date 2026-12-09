@@ -972,6 +972,7 @@ const photosApp: JourneyApp = {
   extraSteps: photosSteps,
 };
 
-// The run state lands in this checkout, not core's: it holds this run's Cognito
-// admin password and its registry database.
-defineCloudJourney(photosApp, { runStateDir: resolve(PHOTOS_DIR, "e2e-aws") });
+// The run state lives in core's run-state folder for the prefix, outside every
+// checkout, so every worktree that runs the prefix reads the one stack's state.
+// The journey holds the prefix with core's run lock while it runs.
+defineCloudJourney(photosApp);

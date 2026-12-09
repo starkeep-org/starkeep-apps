@@ -25,6 +25,7 @@ import {
   readFileSync,
   realpathSync,
   rmSync,
+  statSync,
   symlinkSync,
   writeFileSync,
 } from "node:fs";
@@ -240,6 +241,22 @@ describe("the link script's deletion of Vitest's module cache", () => {
     link(app, second);
     expect(existsSync(join(cache, "entry"))).toBe(false);
     expect(readFileSync(marker(cache), "utf8").trim()).toBe(second);
+  });
+
+  it("leaves the marker untouched while the link stays on the same checkout", () => {
+    // Another run in the worktree may read the marker at any moment, so a run
+    // that finds it right must not rewrite it.
+    const app = makeApp();
+    const first = makeCore("core-a");
+    link(app, first);
+    const file = marker(join(app, "node_modules", ".vitest-cache"));
+    const before = statSync(file);
+
+    link(app, first);
+
+    const after = statSync(file);
+    expect(after.ino).toBe(before.ino);
+    expect(after.mtimeMs).toBe(before.mtimeMs);
   });
 
   it("deletes the caches from the app's folder up to the repository's root, and none above it", () => {

@@ -17,6 +17,7 @@ These Maestro flows drive the app on an Android emulator or phone, through Andro
 2. Load the test library with `./push-media.sh`, which needs `ffmpeg` and `adb`. The flows expect its order: the large video first, the newest photo second, and the short video last.
 3. Install a debug build and start Metro (`pnpm android`), or install a release build.
 4. Run `pnpm test:device` from `photos-mobile`, or run one flow with `maestro test maestro/share-sheet.yaml`.
+5. Stop the emulator with `adb shell sync && adb emu kill`. An emulator stopped by a signal can lose the files `push-media.sh` pushed.
 
 Files in `subflows/` are steps the flows share, and a directory run skips them.
 

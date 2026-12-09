@@ -43,3 +43,6 @@ for file in "$out"/*; do
     -d "file:///sdcard/DCIM/Camera/$name" >/dev/null
 done
 echo "Pushed $(ls "$out" | wc -l | tr -d ' ') files to /sdcard/DCIM/Camera."
+# Write the files to the emulator's disk now. An emulator that stops before
+# its storage syncs boots with empty files that the media store still lists.
+adb shell sync

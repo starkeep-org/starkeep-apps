@@ -39,3 +39,11 @@
 - Choice: keep the default and print, because changing the default is more than a one-line fix: the script would need a rule for a link that points at a removed checkout. Each run now prints "which STARKEEP_CORE_DIR names", "the starkeep-core checkout that holds this app" or "the starkeep-core beside this repository, because STARKEEP_CORE_DIR is unset", and "The harness link moved from A to B". The coordinator decided.
 - Cost to reverse: low, one function in `scripts/link-core-harness.mjs` and its two copies.
 - Tags: e2e, environment
+
+### STA-326 · step 5 · 2026-12-08
+
+- Question: How long does the app cloud run hold the prefix's run lock (review 1, problem 4)?
+- Alternatives: from `prepare` to `finish`, under the suite's own process that `prepare --holder-pid` names; each command only while it works, with the window documented.
+- Choice: from `prepare` to `finish`, because a journey or a second app cloud run could otherwise redeploy or tear down the stack under the running browser suite. The example app's setup and finish reporter both run in Playwright's runner process, so its pid stays live for the whole suite. This reverses the step-4 decision "How long do the app cloud run's `prepare` and `finish` hold the prefix's run lock?" above, whose reason was wrong. starkeep-core's `pipeline/sta-326/decisions.md` on starkeep-org/starkeep-core#279 holds the full entry. No starkeep-apps code drives the app cloud run, so starkeep-apps passes nothing. The coordinator decided.
+- Cost to reverse: low, one option and the lock calls in core's `e2e-aws/src/app-cloud-run.ts`.
+- Tags: e2e, environment

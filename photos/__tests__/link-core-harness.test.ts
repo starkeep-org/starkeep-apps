@@ -228,6 +228,16 @@ describe("the link script's deletion of Vitest's module cache", () => {
     expect(moved).toContain(`The harness link moved from ${sibling} to ${named}`);
   });
 
+  it("says the link moved when the checkout linked before is gone", () => {
+    const app = makeApp();
+    const removed = makeCore("core-a");
+    link(app, removed);
+    rmSync(removed, { recursive: true, force: true });
+    const second = makeCore("core-b");
+
+    expect(link(app, second)).toContain(`The harness link moved from ${removed} to ${second}`);
+  });
+
   it("keeps the cache while the link stays on the same checkout", () => {
     const app = makeApp();
     const first = makeCore("core-a");

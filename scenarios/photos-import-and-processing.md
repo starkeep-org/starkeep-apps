@@ -12,7 +12,7 @@ Related files:
 - [photos-mobile-sync.md](photos-mobile-sync.md): the phone's import, its own previews, and its uploads
 - [photos-people.md](photos-people.md): face recognition and its scan
 - starkeep-core [local-data-server.md](https://github.com/starkeep-org/starkeep-core/blob/main/scenarios/local-data-server.md): watched folders
-- starkeep-core [shared-data.md](https://github.com/starkeep-org/starkeep-core/blob/main/scenarios/shared-data.md): records, types, identical files, and capture-time order
+- starkeep-core [common-data.md](https://github.com/starkeep-org/starkeep-core/blob/main/scenarios/common-data.md): records, types, identical files, and capture-time order
 - starkeep-core [residency-and-stand-ins.md](https://github.com/starkeep-org/starkeep-core/blob/main/scenarios/residency-and-stand-ins.md): which sizes each device keeps, and the stand-in standards
 - starkeep-core [uploads-and-file-bytes.md](https://github.com/starkeep-org/starkeep-core/blob/main/scenarios/uploads-and-file-bytes.md): upload order and files awaiting upload
 - starkeep-core [sync.md](https://github.com/starkeep-org/starkeep-core/blob/main/scenarios/sync.md): photos and videos reaching the member's other devices
@@ -49,7 +49,7 @@ Scenario: [PHOTOS-IMPORT-002] A member uploads a photo with "Upload Photo" in cl
 @local @cloud
 Scenario: [PHOTOS-IMPORT-003] A member who adds a photo already in the library is told that nothing was added
   # Intent: confirmed
-  # Note: The same bytes under another file name become a second photo, under the platform's rule for identical files (SHARED-012 in starkeep-core's shared-data.md (https://github.com/starkeep-org/starkeep-core/blob/main/scenarios/shared-data.md), LDS-061 in local-data-server.md (https://github.com/starkeep-org/starkeep-core/blob/main/scenarios/local-data-server.md)).
+  # Note: The same bytes under another file name become a second photo, under the platform's rule for identical files (SHARED-012 in starkeep-core's common-data.md (https://github.com/starkeep-org/starkeep-core/blob/main/scenarios/common-data.md), LDS-061 in local-data-server.md (https://github.com/starkeep-org/starkeep-core/blob/main/scenarios/local-data-server.md)).
   Given the member's library already holds "beach.jpg"
   When the member adds the same "beach.jpg" file again with "Add Photo" or "Upload Photo"
   Then Photos says "\"beach.jpg\" is already in your photos — nothing was added."
@@ -183,7 +183,7 @@ Scenario: [PHOTOS-IMPORT-012] A member who opens the info panel of a photo whose
 @local @cloud
 Scenario: [PHOTOS-IMPORT-013] A member finds a photo in the library at the date it was taken, not the date it was added
   # Intent: confirmed
-  # Note: The library's order by capture time is SHARED-035 in starkeep-core's shared-data.md (https://github.com/starkeep-org/starkeep-core/blob/main/scenarios/shared-data.md). A photo from a watched folder sorts by its date added until Photos on the computer reads its details in the first stage of its next pass (PHOTOS-IMPORT-008).
+  # Note: The library's order by capture time is SHARED-035 in starkeep-core's common-data.md (https://github.com/starkeep-org/starkeep-core/blob/main/scenarios/common-data.md). A photo from a watched folder sorts by its date added until Photos on the computer reads its details in the first stage of its next pass (PHOTOS-IMPORT-008).
   Given the member's photo "PXL_1.jpg" was taken on 4 April 2019
   When the member adds the photo to the library today
   And the member opens Photos once Photos has read the photo's details
@@ -441,7 +441,7 @@ Scenario: [PHOTOS-IMPORT-033] A member on a Mac sees HEIC photos from a watched 
 @local
 Scenario: [PHOTOS-IMPORT-034] A member sees a camera raw photo as the camera's own full-size preview
   # Intent: confirmed
-  # Note: Photos takes the largest preview inside the file and skips the small thumbnail the camera also stores. Camera raw files are typed as images (SHARED-005 in starkeep-core's shared-data.md (https://github.com/starkeep-org/starkeep-core/blob/main/scenarios/shared-data.md)).
+  # Note: Photos takes the largest preview inside the file and skips the small thumbnail the camera also stores. Camera raw files are typed as images (SHARED-005 in starkeep-core's common-data.md (https://github.com/starkeep-org/starkeep-core/blob/main/scenarios/common-data.md)).
   Given Photos is running on the member's computer
   And the member's camera stores a full-size JPEG preview inside each raw file
   When the member copies the camera's DNG files into a watched folder
@@ -500,7 +500,7 @@ Scenario: [PHOTOS-IMPORT-037] A member sees a video in the grid as a poster fram
 @local
 Scenario: [PHOTOS-IMPORT-038] A member plays a video on the computer that holds it before its playable copy exists
   # Intent: confirmed
-  # Note: Once the playable copy exists, the viewer plays the copy instead. Seeking works because every file answer supports ranges (SHARED-101 in starkeep-core's shared-data.md (https://github.com/starkeep-org/starkeep-core/blob/main/scenarios/shared-data.md)).
+  # Note: Once the playable copy exists, the viewer plays the copy instead. Seeking works because every file answer supports ranges (SHARED-101 in starkeep-core's common-data.md (https://github.com/starkeep-org/starkeep-core/blob/main/scenarios/common-data.md)).
   Given the member copied an MP4 video recorded in H.264 into a watched folder a moment ago
   And Photos has not made the video's playable copy yet
   When the member opens the video in Photos on that computer
@@ -511,7 +511,7 @@ Scenario: [PHOTOS-IMPORT-038] A member plays a video on the computer that holds 
 @cloud
 Scenario: [PHOTOS-IMPORT-039] A member plays a video in cloud Photos from its playable copy
   # Intent: confirmed
-  # Note: Cloud Photos plays only the playable copy and never streams the original, which may be far larger. A visitor's public link to a video plays the same copy once it exists, and the original until then (SHARED-153 and SHARED-212 in starkeep-core's shared-data.md (https://github.com/starkeep-org/starkeep-core/blob/main/scenarios/shared-data.md)).
+  # Note: Cloud Photos plays only the playable copy and never streams the original, which may be far larger. A visitor's public link to a video plays the same copy once it exists, and the original until then (SHARED-153 and SHARED-212 in starkeep-core's common-data.md (https://github.com/starkeep-org/starkeep-core/blob/main/scenarios/common-data.md)).
   Given Photos on the member's computer made a video's playable copy, and the copy reached the cloud
   When the member opens the video in cloud Photos
   Then the video plays with the player's controls

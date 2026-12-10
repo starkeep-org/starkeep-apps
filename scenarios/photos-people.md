@@ -9,7 +9,7 @@ Related files:
 - [photos-library.md](photos-library.md): the library grid, the viewer and its buttons, and the Settings menu
 - [photos-import-and-processing.md](photos-import-and-processing.md): the previews Photos makes on a computer, which the scan reads
 - [photos-sharing-and-cloud.md](photos-sharing-and-cloud.md): cloud Photos
-- starkeep-core [shared-data.md](https://github.com/starkeep-org/starkeep-core/blob/main/scenarios/shared-data.md): labels, which carry the names and face counts Photos shares
+- starkeep-core [common-data.md](https://github.com/starkeep-org/starkeep-core/blob/main/scenarios/common-data.md): labels, which carry the names and face counts Photos shares
 - starkeep-core [app-lifecycle.md](https://github.com/starkeep-org/starkeep-core/blob/main/scenarios/app-lifecycle.md): uninstalling, Delete data, and reinstalling an app
 
 ## Opening face recognition
@@ -639,7 +639,7 @@ Scenario: [PHOTOS-PEOPLE-054] A local operator who deletes Photos' kept data fin
 
 ## Sharing names with other apps
 
-The "Share names and face counts with other apps" checkbox, off by default, lets other apps find the people in the member's photos. Photos then labels each photo with a face with its face count under `photos/face-count`, and with each named person under `photos/faces`, one label value per name. Photos never shares faces, boxes, or identity vectors. The examples use the library of "beach.jpg", which shows Alice, "party.jpg", which shows Alice and a person the member has not named, and "tree.jpg", which shows no one. Label queries, grants, and deletion belong to starkeep-core's [shared-data.md](https://github.com/starkeep-org/starkeep-core/blob/main/scenarios/shared-data.md): reverse queries (SHARED-071, SHARED-072), every reader seeing every app's labels (SHARED-067), labels leaving with a deleted photo (SHARED-107), and labels kept at uninstall (SHARED-083).
+The "Share names and face counts with other apps" checkbox, off by default, lets other apps find the people in the member's photos. Photos then labels each photo with a face with its face count under `photos/face-count`, and with each named person under `photos/faces`, one label value per name. Photos never shares faces, boxes, or identity vectors. The examples use the library of "beach.jpg", which shows Alice, "party.jpg", which shows Alice and a person the member has not named, and "tree.jpg", which shows no one. Label queries, grants, and deletion belong to starkeep-core's [common-data.md](https://github.com/starkeep-org/starkeep-core/blob/main/scenarios/common-data.md): reverse queries (SHARED-071, SHARED-072), every reader seeing every app's labels (SHARED-067), labels leaving with a deleted photo (SHARED-107), and labels kept at uninstall (SHARED-083).
 
 ```gherkin
 @local
@@ -725,7 +725,7 @@ Scenario: [PHOTOS-PEOPLE-061] An app developer finds the face labels of a photo 
 @local
 Scenario: [PHOTOS-PEOPLE-062] An app developer finds at most 32 names on one group photo
   # Intent: confirmed
-  # Note: The platform allows 32 values of one key on one record (SHARED-059 in shared-data.md (https://github.com/starkeep-org/starkeep-core/blob/main/scenarios/shared-data.md)). Photos shares the same 32 names every time, so the set stays stable.
+  # Note: The platform allows 32 values of one key on one record (SHARED-059 in common-data.md (https://github.com/starkeep-org/starkeep-core/blob/main/scenarios/common-data.md)). Photos shares the same 32 names every time, so the set stays stable.
   Given the member scanned "team.jpg", which shows 40 people, and named all 40 groups
   And the member shares names and face counts
   And the app developer's app holds a read grant on the member's images

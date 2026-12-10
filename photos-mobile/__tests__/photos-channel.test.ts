@@ -24,7 +24,7 @@ import {
   createSqliteSyncStateStore,
   type SyncTransport,
 } from "@starkeep/sync-engine";
-import { FILE_RECORDS_TABLE } from "@starkeep/shared-space-api";
+import { FILE_RECORDS_TABLE } from "@starkeep/common-data-api";
 import { MAX_CAPTION_LENGTH, photosSyncableSchema } from "@starkeep/photos-info";
 import { createMobileNode, type MobileNode, type MobileNodeOptions } from "../src/node";
 import { createOpSqliteDriver, type OpSqliteConnection } from "../src/db/op-sqlite-driver";
@@ -71,7 +71,7 @@ function photosPeer() {
     databaseAdapter: new MockDatabaseAdapter(),
     clock,
     objectStorage: storage,
-    syncSharedRecords: false,
+    syncCommonRecords: false,
     appSyncableSource: { namespaces, applier },
   });
   return {

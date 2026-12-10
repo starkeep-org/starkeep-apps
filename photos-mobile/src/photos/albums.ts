@@ -29,7 +29,7 @@ import {
   type StarkeepId,
 } from "@starkeep/protocol-primitives";
 import type { DatabaseAdapter, RawDatabase } from "@starkeep/storage-adapter";
-import type { AppSpecificOperations } from "@starkeep/shared-space-api";
+import type { AppSpecificOperations } from "@starkeep/common-data-api";
 import { appSyncableTableName } from "@starkeep/storage-sqlite";
 import {
   ALBUM_LABEL_KEY,

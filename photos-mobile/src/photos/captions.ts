@@ -15,7 +15,7 @@
  * (decision 7 of `plan-mobile-private-channel-and-captions-2026-10-27.md`).
  */
 
-import type { AppSpecificOperations } from "@starkeep/shared-space-api";
+import type { AppSpecificOperations } from "@starkeep/common-data-api";
 import { CAPTIONS_TABLE, MAX_CAPTION_LENGTH, captionValue } from "@starkeep/photos-info";
 
 export { MAX_CAPTION_LENGTH };

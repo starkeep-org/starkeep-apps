@@ -37,7 +37,7 @@ import {
   type AppSyncableDeclaration,
   type SqliteDriver,
 } from "@starkeep/storage-sqlite";
-import { createAppSpecificFactory } from "@starkeep/shared-space-api";
+import { createAppSpecificFactory } from "@starkeep/common-data-api";
 import { PHOTOS_APP_ID, photosSyncableSchema } from "@starkeep/photos-info";
 import {
   createLibrarySettings,
@@ -727,7 +727,7 @@ export async function createMobileNode(options: MobileNodeOptions): Promise<Mobi
         transport: photosChannel.transport,
         clock,
         syncState: photosSyncState,
-        syncSharedRecords: false,
+        syncCommonRecords: false,
         maxBytes: MOBILE_MAX_BYTES,
         maxItems: MOBILE_MAX_ITEMS,
         transferConcurrency: MOBILE_TRANSFER_CONCURRENCY,

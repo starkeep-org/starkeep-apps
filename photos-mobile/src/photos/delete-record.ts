@@ -4,7 +4,7 @@
  * ## What a delete is
  *
  * The same delete Photos web makes through its data server
- * (`stand-ins/delete.ts` in `@starkeep/shared-space-api`): the original, every
+ * (`stand-ins/delete.ts` in `@starkeep/common-data-api`): the original, every
  * child of it, and each one's metadata and labels become tombstones. Sync
  * carries them to every node, and each record sits in Drive's Trash until the
  * reaper removes its bytes. The phone reads the adapter directly rather than

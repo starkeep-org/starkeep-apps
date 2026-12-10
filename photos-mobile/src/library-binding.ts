@@ -16,7 +16,7 @@
  * See `~/projects/starkeep/plan-multi-user-roles-2026-10-16.md`, step 4.9.
  */
 
-import { LOCAL_USER_SEGMENT, sharedObjectPrefix } from "@starkeep/protocol-primitives";
+import { LOCAL_USER_SEGMENT, commonDataObjectPrefix } from "@starkeep/protocol-primitives";
 import type { RawDatabase } from "@starkeep/storage-adapter";
 import {
   checkLibraryBindable,
@@ -55,7 +55,7 @@ export function bindPhoneLibrary(
 ): PhoneBindReport {
   checkLibraryBindable(db, userId);
   const movedFiles = storage
-    ? storage.movePrefix(`shared/${LOCAL_USER_SEGMENT}/`, sharedObjectPrefix(userId))
+    ? storage.movePrefix(`shared/${LOCAL_USER_SEGMENT}/`, commonDataObjectPrefix(userId))
     : 0;
   const rewrittenKeys = commitLibraryBinding(db, userId, PHONE_KEY_COLUMNS);
   return { movedFiles, rewrittenKeys };

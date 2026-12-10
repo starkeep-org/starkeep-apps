@@ -251,7 +251,7 @@ describe("albums across devices", () => {
         databaseAdapter: new MockDatabaseAdapter(),
         clock: createHLCClock({ nodeId: "desktop" }),
         objectStorage: storage,
-        syncSharedRecords: false,
+        syncCommonRecords: false,
         appSyncableSource: { namespaces, applier },
       }),
     };

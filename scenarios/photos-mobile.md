@@ -12,7 +12,7 @@ Related files:
 - [photos-sharing-and-cloud.md](photos-sharing-and-cloud.md): how photos from the phone look in cloud Photos, and the album and link rules the phone shares with web Photos
 - starkeep-core [users-and-access.md](https://github.com/starkeep-org/starkeep-core/blob/main/scenarios/users-and-access.md): phone sign-in on the platform side, attested keys, and "Sign out all devices"
 - starkeep-core [residency-and-stand-ins.md](https://github.com/starkeep-org/starkeep-core/blob/main/scenarios/residency-and-stand-ins.md): which sizes a phone keeps under its ceilings
-- starkeep-core [shared-data.md](https://github.com/starkeep-org/starkeep-core/blob/main/scenarios/shared-data.md): deletion, the trash window, and restore
+- starkeep-core [common-data.md](https://github.com/starkeep-org/starkeep-core/blob/main/scenarios/common-data.md): deletion, the trash window, and restore
 - starkeep-core [sync.md](https://github.com/starkeep-org/starkeep-core/blob/main/scenarios/sync.md): photos and app rows reaching the member's other devices
 - starkeep-core [uploads-and-file-bytes.md](https://github.com/starkeep-org/starkeep-core/blob/main/scenarios/uploads-and-file-bytes.md): upload order, retries, and files awaiting upload
 
@@ -608,7 +608,7 @@ Scenario: [PHOTOS-MOB-046] A member sees a caption written in cloud Photos on th
 @mobile
 Scenario: [PHOTOS-MOB-047] A member deletes a photo from the info sheet after confirming, and the photo leaves the grid
   # Intent: confirmed
-  # Note: The deletion reaches the member's other devices like any deletion (SHARED-107 in starkeep-core's shared-data.md (https://github.com/starkeep-org/starkeep-core/blob/main/scenarios/shared-data.md)). What the question says about restoring is PHOTOS-MOB-051.
+  # Note: The deletion reaches the member's other devices like any deletion (SHARED-107 in starkeep-core's common-data.md (https://github.com/starkeep-org/starkeep-core/blob/main/scenarios/common-data.md)). What the question says about restoring is PHOTOS-MOB-051.
   Given the member's library holds the photo "IMG_0042.jpg", which came from the member's computer
   And the member has the photo open in the viewer on the phone
   When the member taps "Delete" in the photo's info sheet, and taps "Delete" in the question titled "Delete IMG_0042.jpg?"
@@ -1263,7 +1263,7 @@ Scenario: [PHOTOS-MOB-106] A member adds photos to an album with no network conn
 Scenario: [PHOTOS-MOB-107] A member whose photo is already in 32 albums learns why it cannot join another
   # Intent: unclear Q76
   # Note: Coverage: Unit (`test`): `photos-mobile/__tests__/albums.test.ts` against a real node and SQLite; the screens in `photos-mobile/__ui_tests__/album-picker.test.tsx`; no end-to-end test on a phone.
-  # Note: The same rule as web Photos (PHOTOS-SHARE-016), which caps one key's values on one record at 32 (SHARED-059 in starkeep-core's shared-data.md (https://github.com/starkeep-org/starkeep-core/blob/main/scenarios/shared-data.md)).
+  # Note: The same rule as web Photos (PHOTOS-SHARE-016), which caps one key's values on one record at 32 (SHARED-059 in starkeep-core's common-data.md (https://github.com/starkeep-org/starkeep-core/blob/main/scenarios/common-data.md)).
   Given the member's photo "beach.jpg" belongs to 32 albums
   And the member's photo "dune.jpg" belongs to no album
   When the member ticks both photos, presses "Add to album", and picks the album "Extra"

@@ -12,7 +12,7 @@ Related files:
 - starkeep-core [sync.md](https://github.com/starkeep-org/starkeep-core/blob/main/scenarios/sync.md): photos reaching the member's other devices
 - starkeep-core [uploads-and-file-bytes.md](https://github.com/starkeep-org/starkeep-core/blob/main/scenarios/uploads-and-file-bytes.md): upload order, large videos, retries, and files awaiting upload
 - starkeep-core [residency-and-stand-ins.md](https://github.com/starkeep-org/starkeep-core/blob/main/scenarios/residency-and-stand-ins.md): which sizes a phone keeps under its ceilings, and freeing up space
-- starkeep-core [shared-data.md](https://github.com/starkeep-org/starkeep-core/blob/main/scenarios/shared-data.md): deletion, the trash window, and restore
+- starkeep-core [common-data.md](https://github.com/starkeep-org/starkeep-core/blob/main/scenarios/common-data.md): deletion, the trash window, and restore
 
 ## What an import brings in
 
@@ -177,7 +177,7 @@ Scenario: [PHOTOS-MOBSYNC-013] A member who removes an uploaded photo from the c
 @mobile @cloud
 Scenario: [PHOTOS-MOBSYNC-014] A member who deletes a phone photo in cloud Photos does not see it return on the phone
   # Intent: confirmed
-  # Note: A deletion made on the phone is PHOTOS-MOB-047 to PHOTOS-MOB-050 in photos-mobile.md. A deletion reaching the member's devices is SHARED-110 in starkeep-core's shared-data.md (https://github.com/starkeep-org/starkeep-core/blob/main/scenarios/shared-data.md).
+  # Note: A deletion made on the phone is PHOTOS-MOB-047 to PHOTOS-MOB-050 in photos-mobile.md. A deletion reaching the member's devices is SHARED-110 in starkeep-core's common-data.md (https://github.com/starkeep-org/starkeep-core/blob/main/scenarios/common-data.md).
   Given the member's phone is signed in, and a photo the member took has reached the cloud
   And the member deleted the photo in cloud Photos, and the photo has left the phone's grid
   And the photo's file is still in the phone's camera roll

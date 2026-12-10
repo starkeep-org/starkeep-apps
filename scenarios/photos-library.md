@@ -11,7 +11,7 @@ Related files:
 - [photos-mobile.md](photos-mobile.md): the phone's library, viewer, info sheet, and captions
 - [photos-people.md](photos-people.md): face recognition, the viewer's Faces toggle, and its scan
 - starkeep-core [users-and-access.md](https://github.com/starkeep-org/starkeep-core/blob/main/scenarios/users-and-access.md): signing in to cloud apps, sessions, and the local Host and origin guard
-- starkeep-core [shared-data.md](https://github.com/starkeep-org/starkeep-core/blob/main/scenarios/shared-data.md): capture-time order, deletion, the trash window, and restore
+- starkeep-core [common-data.md](https://github.com/starkeep-org/starkeep-core/blob/main/scenarios/common-data.md): capture-time order, deletion, the trash window, and restore
 - starkeep-core [drive.md](https://github.com/starkeep-org/starkeep-core/blob/main/scenarios/drive.md): Drive's Trash
 - starkeep-core [sync.md](https://github.com/starkeep-org/starkeep-core/blob/main/scenarios/sync.md): photos and app rows reaching the member's other devices
 - starkeep-core [cloud-runtime.md](https://github.com/starkeep-org/starkeep-core/blob/main/scenarios/cloud-runtime.md): a busy deployment
@@ -60,7 +60,7 @@ Scenario: [PHOTOS-LIB-003] A member signs out of cloud Photos from the Settings 
 @local @cloud
 Scenario: [PHOTOS-LIB-004] A member sees photos and videos in one grid, the most recently taken first
   # Intent: confirmed
-  # Note: The order is the date taken, which Photos reads from each file (PHOTOS-IMPORT-013, PHOTOS-IMPORT-019). Two photos taken at the same moment keep one fixed order between loads. The platform's capture-time order is SHARED-035 in starkeep-core's shared-data.md (https://github.com/starkeep-org/starkeep-core/blob/main/scenarios/shared-data.md).
+  # Note: The order is the date taken, which Photos reads from each file (PHOTOS-IMPORT-013, PHOTOS-IMPORT-019). Two photos taken at the same moment keep one fixed order between loads. The platform's capture-time order is SHARED-035 in starkeep-core's common-data.md (https://github.com/starkeep-org/starkeep-core/blob/main/scenarios/common-data.md).
   Given the member's library holds a photo taken on 2 June 2026, a video recorded on 9 June 2026, and a photo taken on 30 May 2026
   When the member opens the Photos tab
   Then the grid shows the video first, then the 2 June photo, then the 30 May photo
@@ -693,7 +693,7 @@ Scenario: [PHOTOS-LIB-061] A member who types a caption longer than 2,000 charac
 @local
 Scenario: [PHOTOS-LIB-062] A member deletes a photo from the viewer after confirming, and the photo leaves the grid
   # Intent: confirmed
-  # Note: The photo's previews and its labels go with it, and the deletion reaches the member's other devices (SHARED-107 in starkeep-core's shared-data.md (https://github.com/starkeep-org/starkeep-core/blob/main/scenarios/shared-data.md)). Drive's Trash is DRIVE-038 in starkeep-core's drive.md (https://github.com/starkeep-org/starkeep-core/blob/main/scenarios/drive.md). How long the Trash keeps a photo is SHARED-200.
+  # Note: The photo's previews and its labels go with it, and the deletion reaches the member's other devices (SHARED-107 in starkeep-core's common-data.md (https://github.com/starkeep-org/starkeep-core/blob/main/scenarios/common-data.md)). Drive's Trash is DRIVE-038 in starkeep-core's drive.md (https://github.com/starkeep-org/starkeep-core/blob/main/scenarios/drive.md). How long the Trash keeps a photo is SHARED-200.
   Given the member uses Photos and Drive on the computer
   And the member has the photo "IMG_2041.jpg" open in Photos' viewer
   When the member chooses "Delete"
@@ -747,7 +747,7 @@ Scenario: [PHOTOS-LIB-066] A member whose delete fails stays in the viewer and r
 @local
 Scenario: [PHOTOS-LIB-067] A member who restores a deleted photo in Drive sees it back in Photos without reloading
   # Intent: confirmed
-  # Note: The restore itself is DRIVE-043 in starkeep-core's drive.md (https://github.com/starkeep-org/starkeep-core/blob/main/scenarios/drive.md) and SHARED-116 in shared-data.md (https://github.com/starkeep-org/starkeep-core/blob/main/scenarios/shared-data.md).
+  # Note: The restore itself is DRIVE-043 in starkeep-core's drive.md (https://github.com/starkeep-org/starkeep-core/blob/main/scenarios/drive.md) and SHARED-116 in common-data.md (https://github.com/starkeep-org/starkeep-core/blob/main/scenarios/common-data.md).
   Given the member deleted a photo in Photos on the computer and keeps Photos open
   When the member restores the photo from Drive's Trash on the same computer
   Then the photo appears in Photos' grid again at its place in the order, without a reload

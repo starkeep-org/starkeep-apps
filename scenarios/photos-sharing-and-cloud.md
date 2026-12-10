@@ -10,7 +10,7 @@ Related files:
 - [photos-import-and-processing.md](photos-import-and-processing.md): adding photos, previews, and the states of a grid tile
 - [photos-people.md](photos-people.md): face recognition, which runs on a computer only
 - [photos-mobile.md](photos-mobile.md): Photos on the phone, which has no albums yet
-- starkeep-core [shared-data.md](https://github.com/starkeep-org/starkeep-core/blob/main/scenarios/shared-data.md): labels, and the platform's rules for public links
+- starkeep-core [common-data.md](https://github.com/starkeep-org/starkeep-core/blob/main/scenarios/common-data.md): labels, and the platform's rules for public links
 - starkeep-core [users-and-access.md](https://github.com/starkeep-org/starkeep-core/blob/main/scenarios/users-and-access.md): sign-in to cloud apps, and sharing an album with another member (ACCESS-114)
 - starkeep-core [cloud-runtime.md](https://github.com/starkeep-org/starkeep-core/blob/main/scenarios/cloud-runtime.md): hosting an app under `/apps/<appId>`, and serving its files
 - starkeep-core [sync.md](https://github.com/starkeep-org/starkeep-core/blob/main/scenarios/sync.md): how albums and their photos reach the member's other devices
@@ -196,7 +196,7 @@ Scenario: [PHOTOS-SHARE-015] A member who adds a photo already in the library st
 Scenario: [PHOTOS-SHARE-016] A member whose photo is already in 32 albums learns why it cannot join another
   # Intent: unclear Q76
   # Defect: STA-264. No photo of the selection joins the album, and the dialog shows the platform's raw answer, such as `Failed to change the album: {"error":"more than 32 values …"}`.
-  # Note: The platform caps one key's values on one record at 32 (SHARED-059 in starkeep-core's shared-data.md (https://github.com/starkeep-org/starkeep-core/blob/main/scenarios/shared-data.md)).
+  # Note: The platform caps one key's values on one record at 32 (SHARED-059 in starkeep-core's common-data.md (https://github.com/starkeep-org/starkeep-core/blob/main/scenarios/common-data.md)).
   Given the member's photo "beach.jpg" belongs to 32 albums
   And the member's photo "dune.jpg" belongs to no album
   When the member selects both photos, presses "Add to album…", and picks the album "Extra"
@@ -220,7 +220,7 @@ Scenario: [PHOTOS-SHARE-017] A member whose removal from an album fails is told 
 @local @cloud
 Scenario: [PHOTOS-SHARE-018] A member who adds one photo to two albums on two devices finds it in both
   # Intent: confirmed
-  # Note: Each album keeps its own membership, so one addition never overwrites another (SHARED-057 in starkeep-core's shared-data.md (https://github.com/starkeep-org/starkeep-core/blob/main/scenarios/shared-data.md)).
+  # Note: Each album keeps its own membership, so one addition never overwrites another (SHARED-057 in starkeep-core's common-data.md (https://github.com/starkeep-org/starkeep-core/blob/main/scenarios/common-data.md)).
   Given the member has the albums "Beach" and "Summer" on a computer and in cloud Photos
   And the member added "beach.jpg" to "Beach" on the computer while it had no network connection
   And the member added "beach.jpg" to "Summer" in cloud Photos
@@ -246,7 +246,7 @@ Scenario: [PHOTOS-SHARE-019] A member deletes an album after confirming and stil
 @local @cloud
 Scenario: [PHOTOS-SHARE-020] A member who deletes a shared album is warned that its link stops, and finds the link stopped
   # Intent: confirmed
-  # Note: The edge cache can answer a stopped link for up to a minute (SHARED-177 in starkeep-core's shared-data.md (https://github.com/starkeep-org/starkeep-core/blob/main/scenarios/shared-data.md)). Photos stops the link before it deletes the album.
+  # Note: The edge cache can answer a stopped link for up to a minute (SHARED-177 in starkeep-core's common-data.md (https://github.com/starkeep-org/starkeep-core/blob/main/scenarios/common-data.md)). Photos stops the link before it deletes the album.
   Given the member's album "Beach" has a public link
   And the member's Photos can reach the cloud
   When the member opens "Beach", presses "Delete album", and confirms "Delete the album "Beach"? The photos stay in your library. Its public link stops working too."
@@ -325,7 +325,7 @@ Scenario: [PHOTOS-SHARE-026] A member who reloads the page inside an album comes
 
 ## Public links from Photos
 
-A public link lets anyone who holds its address see an album or one photo, without signing in. A visitor sees only display-size copies of the photos, never the originals. Photos keeps one link per album and one per photo, and each link carries a title that visitors see and a lifetime. The platform's rules for every public link, such as who may make one and what a visitor can reach, live in starkeep-core's [shared-data.md](https://github.com/starkeep-org/starkeep-core/blob/main/scenarios/shared-data.md) › "Public links". Making or changing a link needs the cloud, so Photos on a computer needs the computer to be signed in and online.
+A public link lets anyone who holds its address see an album or one photo, without signing in. A visitor sees only display-size copies of the photos, never the originals. Photos keeps one link per album and one per photo, and each link carries a title that visitors see and a lifetime. The platform's rules for every public link, such as who may make one and what a visitor can reach, live in starkeep-core's [common-data.md](https://github.com/starkeep-org/starkeep-core/blob/main/scenarios/common-data.md) › "Public links". Making or changing a link needs the cloud, so Photos on a computer needs the computer to be signed in and online.
 
 ### Opening the link dialog
 
@@ -400,7 +400,7 @@ Scenario: [PHOTOS-SHARE-032] A member creates a link and copies its address
 @local @cloud
 Scenario Outline: [PHOTOS-SHARE-033] A member chooses a link's lifetime and reads when it expires
   # Intent: confirmed
-  # Note: The dialog writes each date in the member's local time zone. The platform's lifetimes are SHARED-143 and SHARED-144 in starkeep-core's shared-data.md (https://github.com/starkeep-org/starkeep-core/blob/main/scenarios/shared-data.md).
+  # Note: The dialog writes each date in the member's local time zone. The platform's lifetimes are SHARED-143 and SHARED-144 in starkeep-core's common-data.md (https://github.com/starkeep-org/starkeep-core/blob/main/scenarios/common-data.md).
   Given the member has the link dialog of the album "Beach" open
   When the member picks "<choice>" under "Link expires after" and presses "Create link"
   Then the dialog reads "<expiry>"
@@ -442,7 +442,7 @@ Scenario: [PHOTOS-SHARE-035] A member sees the "Public link" mark on albums whos
 @local @cloud
 Scenario: [PHOTOS-SHARE-036] A member changes a link's lifetime, counted from the change
   # Intent: confirmed
-  # Note: The platform's rule is SHARED-146 in starkeep-core's shared-data.md (https://github.com/starkeep-org/starkeep-core/blob/main/scenarios/shared-data.md).
+  # Note: The platform's rule is SHARED-146 in starkeep-core's common-data.md (https://github.com/starkeep-org/starkeep-core/blob/main/scenarios/common-data.md).
   Given the member made a 7-day link to the album "Beach" five days ago
   When the member opens the link dialog and picks "7 days" under "Lifetime from now"
   Then the dialog reads "Expires" with the date seven days from today
@@ -574,7 +574,7 @@ A link's address opens Photos' visitor page in the cloud. The page needs no sign
 @cloud
 Scenario: [PHOTOS-SHARE-047] A visitor opens an album link without signing in and sees its title, item count, and photos
   # Intent: confirmed
-  # Note: The photos appear newest taken first. What the page may reveal, and that it never reaches an original, is the platform's rule (SHARED-152 in starkeep-core's shared-data.md (https://github.com/starkeep-org/starkeep-core/blob/main/scenarios/shared-data.md)). On a phone-width screen the rows run edge to edge and are shorter.
+  # Note: The photos appear newest taken first. What the page may reveal, and that it never reaches an original, is the platform's rule (SHARED-152 in starkeep-core's common-data.md (https://github.com/starkeep-org/starkeep-core/blob/main/scenarios/common-data.md)). On a phone-width screen the rows run edge to edge and are shorter.
   Given a member made a public link titled "Beach" to an album of 12 photos
   When a visitor opens the link's address in a browser that has never signed in to the deployment
   Then the page shows "Beach", "12 items", and the 12 photos in rows
@@ -597,7 +597,7 @@ Scenario: [PHOTOS-SHARE-048] A visitor opens a photo large, steps through the al
 @cloud
 Scenario: [PHOTOS-SHARE-049] A visitor plays a video from the album
   # Intent: confirmed
-  # Note: A visitor receives the video's original only while the cloud holds no playable copy, and never while the original is archived (SHARED-153, SHARED-212 and SHARED-213 in starkeep-core's shared-data.md (https://github.com/starkeep-org/starkeep-core/blob/main/scenarios/shared-data.md)).
+  # Note: A visitor receives the video's original only while the cloud holds no playable copy, and never while the original is archived (SHARED-153, SHARED-212 and SHARED-213 in starkeep-core's common-data.md (https://github.com/starkeep-org/starkeep-core/blob/main/scenarios/common-data.md)).
   Given a member's shared album holds a video whose playable copy is in the cloud
   When a visitor opens the album link and clicks the video, which shows a play mark
   Then the video's playable copy starts on its own, over its poster frame, with the browser's playback controls

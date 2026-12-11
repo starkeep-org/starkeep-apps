@@ -90,7 +90,7 @@ class MediaTriggerWorkerTest {
   }
 
   @Test
-  fun `the request triggers on images and video, without a network constraint`() {
+  fun `the request triggers on images and video, and asks for no network, charging or idle phone (PHOTOS-MOBSYNC-020)`() {
     val constraints = MediaTriggerWorker.request().workSpec.constraints
 
     val triggers = constraints.contentUriTriggers.associate { it.uri to it.isTriggeredForDescendants }
@@ -106,6 +106,7 @@ class MediaTriggerWorkerTest {
     assertEquals(NetworkType.NOT_REQUIRED, constraints.requiredNetworkType)
     assertFalse(constraints.requiresCharging())
     assertFalse(constraints.requiresBatteryNotLow())
+    assertFalse(constraints.requiresDeviceIdle())
   }
 
   @Test

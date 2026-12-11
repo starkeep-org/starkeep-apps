@@ -805,6 +805,7 @@ Scenario: [PHOTOS-SHARE-061] A member who pastes an album link into a chat sees 
   # Defect: STA-284. The link's page is the static index.html, titled "Photos", with no preview tags, so the preview names "Photos" and shows no image.
   # Coverage: partial. No test checks the preview a chat app draws, nor that the preview's image is one of the album's photos rather than any image.
   # Note: A chat app keeps its own copy of the preview image, which outlives "Stop sharing".
+  # Note: The test asserts this scenario as written. Q91 recommends instead that the preview names the album and shows no photo; an answer that picks it rewrites this scenario, its test and the `# Defect:` text in one commit.
   Given the member made a public link titled "Beach" to an album
   When the member pastes the link's address into a chat app that shows link previews
   Then the preview names "Beach"

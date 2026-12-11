@@ -247,6 +247,7 @@ Scenario: [PHOTOS-IMPORT-017] A member sees no date taken for a photo whose file
   # Result: not run yet
   # Fails with: photo-info-panel.test.tsx › "the web info panel › shows the date taken row with no value for a screenshot whose file states no time taken (PHOTOS-IMPORT-017)": expected '2026-11-30 08:15:00' to be ''
   # Defect: STA-199. The web panel shows the date the photo was added under "Date taken".
+  # Note: The test asserts this scenario as written. Q6 recommends instead that the panel leaves the "Date taken" row out, as on the phone; an answer that picks it rewrites this scenario, its test and the `# Defect:` text in one commit.
   Given the member's screenshot carries no time taken in its file
   When the member opens the screenshot's info panel in Photos on the web
   Then the panel shows the "Date taken" row with no value
@@ -594,6 +595,7 @@ Scenario: [PHOTOS-IMPORT-043] A member with no computer running Photos learns wh
   # Result: not run yet
   # Fails with: video-player.test.tsx › "VideoPlayer in cloud Photos › says a phone video becomes playable once Photos runs on one of the member's computers (PHOTOS-IMPORT-043)": expected 'Video data is syncing…' to match /once Photos runs on (one of )?your c…/i
   # Defect: STA-204. The viewer shows "Video data is syncing…" with no end.
+  # Note: The test asserts this scenario as written. Q11 recommends instead that cloud Photos makes the playable copy itself; an answer that picks it rewrites this scenario, its test and the `# Defect:` text in one commit.
   Given the member uses Photos on a phone and in the cloud, and no computer of the member's runs Photos
   And the member's phone finished uploading a video
   When the member opens the video in cloud Photos

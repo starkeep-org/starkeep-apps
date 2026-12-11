@@ -623,7 +623,7 @@ Scenario: [PHOTOS-IMPORT-045] A local operator finds that a phone video's origin
   # Intent: unclear Q13
   # Result: no test yet
   # Defect: STA-206. The original stays on the computer until the local operator runs "Free up space", although the computer's video ceiling keeps no original.
-  # Note: starkeep-core's RESIDENCY-145 holds the test that showed the defect, because a phone's upload reaches the computer only through a cloud, and the local stack of tier 2 has none. One answer settles Q13 and the open question of RESIDENCY-145.
+  # Note: starkeep-core's RESIDENCY-145 holds the test that showed the defect, because a phone's upload reaches the computer only through a cloud, and the local stack of tier 2 has none. One answer settles Q13 and starkeep-core Q66, the question of RESIDENCY-145.
   Given Photos is running on the local operator's computer
   And nobody changed the computer's ceilings, and "Keep originals here" is off
   And a member's phone uploaded a video, and Photos on the computer made the video's playable copy

@@ -122,6 +122,8 @@ function renditionsAnswer(body: string) {
  */
 let libraryAnswers: Array<() => Response> = [];
 let libraryCalls = 0;
+/** The runtime config the page reads: `{}` is the local page, which listens on the live stream. */
+let runtimeConfig: Record<string, unknown> = {};
 /** The answer Photos' delete route gives. */
 let deleteAnswer: () => Response = () => new Response(null, { status: 204 });
 
@@ -164,6 +166,7 @@ function tileIds(): string[] {
 beforeEach(() => {
   libraryAnswers = [];
   libraryCalls = 0;
+  runtimeConfig = {};
   deleteAnswer = () => new Response(null, { status: 204 });
   stream = null;
   window.history.replaceState(null, "", "/");
@@ -186,8 +189,7 @@ beforeEach(() => {
     "fetch",
     vi.fn(async (url: string, init?: RequestInit) => {
       const path = String(url);
-      // The local page: no gateway, so the shell listens on the live stream.
-      if (path.includes("starkeep-runtime-config")) return new Response(JSON.stringify({}));
+      if (path.includes("starkeep-runtime-config")) return new Response(JSON.stringify(runtimeConfig));
       if (path.includes("/api/photos/renditions")) {
         return new Response(JSON.stringify(renditionsAnswer(String(init?.body))));
       }
@@ -212,6 +214,9 @@ describe("the library list when it does not come back", () => {
   // STA-209: only the requests for file links retry a throttled answer; the
   // library list shows the 503 instead.
   it.fails("shows the library and no error after the deployment turns the list away for a moment (PHOTOS-LIB-017)", async () => {
+    // Cloud Photos: a gateway in the runtime config, so the page polls the
+    // library every 30 seconds instead of listening on the live stream.
+    runtimeConfig = { apiGatewayUrl: "https://gw.test", lambdaConcurrency: 10 };
     libraryAnswers = [
       () => new Response(JSON.stringify({ message: "Service Unavailable" }), { status: 503 }),
       libraryPage([record("beach", "2026-12-03")]),

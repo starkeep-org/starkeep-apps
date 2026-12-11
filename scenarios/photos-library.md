@@ -755,7 +755,11 @@ Scenario: [PHOTOS-LIB-065] A member who deletes a photo in cloud Photos learns w
 @local
 Scenario: [PHOTOS-LIB-066] A member whose delete fails stays in the viewer and reads why in plain words
   # Intent: unclear Q24
-  # Review: Suspected defect STA-196, not yet observed. The message repeats the failed request, in the form "<request path> failed: <status> <response body>".
+  # Test: photos/__tests__/photos-app-library-errors.test.tsx › "a delete that fails > keeps the viewer open and says in plain words that the photo was not deleted (PHOTOS-LIB-066)"
+  # Result: not run yet
+  # Fails with: a delete that fails > keeps the viewer open and says in plain words that the photo was not deleted (PHOTOS-LIB-066): expected '/api/photos/beach failed: 500 Internal Server Error' to match /could not delete/i
+  # Defect: STA-196. The viewer stays open and the photo stays in the grid, but the message reads "/api/photos/beach failed: 500 Internal Server Error".
+  # Coverage: partial. The test stands a 500 from Photos' delete route in for the stopped data server, and checks only that the message says the photo could not be deleted; no test asserts that it says why.
   Given the data server on the member's computer has stopped while a photo stayed open in Photos
   When the member chooses "Delete" and confirms
   Then the viewer stays open on the photo

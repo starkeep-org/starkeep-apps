@@ -2,7 +2,7 @@
 /**
  * What the member sees when the library list does not come back: a busy
  * deployment, a brief network failure, a stopped data server (PHOTOS-LIB-017,
- * PHOTOS-LIB-018, PHOTOS-LIB-019).
+ * PHOTOS-LIB-018, PHOTOS-LIB-019); and when a delete fails (PHOTOS-LIB-066).
  *
  * The shell renders whole, with the real freshness hook and the real data
  * client. Only `fetch`, the albums list and the live-update stream are stubbed,
@@ -10,7 +10,8 @@
  */
 import React from "react";
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { render, screen, act, cleanup } from "@testing-library/react";
+import { render, screen, act, cleanup, fireEvent, within } from "@testing-library/react";
+import { photoPath } from "../src/lib/photo-route";
 import { canonicalTarget, currentRenditionPolicies } from "../src/photos-lib/rendition-policy";
 import type { PhotoRecord } from "../src/lib/data-server-client";
 
@@ -121,6 +122,8 @@ function renditionsAnswer(body: string) {
  */
 let libraryAnswers: Array<() => Response> = [];
 let libraryCalls = 0;
+/** The answer Photos' delete route gives. */
+let deleteAnswer: () => Response = () => new Response(null, { status: 204 });
 
 function libraryPage(records: PhotoRecord[]): () => Response {
   return () => new Response(JSON.stringify({ records, policies: POLICIES, hasMore: false }));
@@ -161,6 +164,7 @@ function tileIds(): string[] {
 beforeEach(() => {
   libraryAnswers = [];
   libraryCalls = 0;
+  deleteAnswer = () => new Response(null, { status: 204 });
   stream = null;
   window.history.replaceState(null, "", "/");
   vi.stubGlobal("IntersectionObserver", OnScreenObserver);
@@ -187,6 +191,7 @@ beforeEach(() => {
       if (path.includes("/api/photos/renditions")) {
         return new Response(JSON.stringify(renditionsAnswer(String(init?.body))));
       }
+      if (path.startsWith("/api/photos/") && init?.method === "DELETE") return deleteAnswer();
       if (path.startsWith("/api/photos/library")) {
         const answer = libraryAnswers[Math.min(libraryCalls, libraryAnswers.length - 1)]!;
         libraryCalls += 1;
@@ -250,5 +255,30 @@ describe("the library list when it does not come back", () => {
     expect(alert).not.toMatch(/\/api\//);
     expect(alert).not.toMatch(/\b500\b/);
     expect(alert).toMatch(/library/i);
+  });
+});
+
+describe("a delete that fails", () => {
+  // STA-196: the viewer shows the failed request's path, status and body.
+  it.fails("keeps the viewer open and says in plain words that the photo was not deleted (PHOTOS-LIB-066)", async () => {
+    libraryAnswers = [libraryPage([record("beach", "2026-12-03"), record("garden", "2026-12-02")])];
+    // Photos' own server stays up; its delete route throws when the data server
+    // it asks is gone, and the framework answers 500.
+    deleteAnswer = () => new Response("Internal Server Error", { status: 500 });
+    vi.stubGlobal("confirm", vi.fn(() => true));
+    window.history.replaceState(null, "", photoPath("beach"));
+    await renderShell();
+    const viewer = screen.getByTestId("photo-viewer");
+    expect(viewer.getAttribute("data-record-id")).toBe("beach");
+    await act(async () => {
+      fireEvent.click(within(viewer).getByRole("button", { name: "Delete" }));
+    });
+    await settle();
+    expect(screen.getByTestId("photo-viewer").getAttribute("data-record-id")).toBe("beach");
+    expect(tileIds()).toContain("beach");
+    const message = within(screen.getByTestId("photo-viewer")).getByRole("alert").textContent ?? "";
+    expect(message).toMatch(/could not delete/i);
+    expect(message).not.toMatch(/\/api\//);
+    expect(message).not.toMatch(/\b500\b/);
   });
 });

@@ -143,17 +143,16 @@ describe("naming a group with a name already in use", () => {
     unnamed.focus();
     fireEvent.change(unnamed, { target: { value: "Alice" } });
     fireEvent.keyDown(unnamed, { key: "Enter" });
-    await waitFor(() => expect(readPeople().filter((p) => p.name === "Alice")).toHaveLength(2));
-    await new Promise((r) => setTimeout(r, 50));
-
-    const offers = [
+    // The offer may come before or after People saves the name, so the test
+    // waits for the offer itself rather than for the save.
+    const offers = () => [
       ...confirm.mock.calls.map(([message]) => String(message)).filter((m) => /merge/i.test(m)),
       ...screen
         .queryAllByText(/merge/i)
         .map((element) => element.textContent ?? "")
         .filter((text) => text.trim() !== "Merge"),
     ];
-    expect(offers, "People offers no merge").not.toEqual([]);
+    await waitFor(() => expect(offers(), "People offers no merge").not.toEqual([]));
   });
 });
 

@@ -2,7 +2,8 @@
  * Photos flows that pass through the platform's own surfaces: Drive's Trash, a
  * folder the data server watches, and admin-web's "Delete data". Each row
  * drives the real platform stack that `global-setup.ts` boots in throwaway
- * folders on ephemeral ports.
+ * folders on ephemeral ports. The row for a computer without ffmpeg boots a
+ * second stack of its own, whose processes cannot find ffmpeg on their path.
  *
  * Every test starts from a fresh install of Photos, because the other suites
  * share the stack and leave Photos in states this file must not depend on
@@ -12,16 +13,30 @@
  */
 
 import { expect, test, type Locator, type Page } from "@playwright/test";
-import { copyFile, mkdir, mkdtemp, realpath, rm, writeFile } from "node:fs/promises";
+import { existsSync } from "node:fs";
+import {
+  copyFile,
+  mkdir,
+  mkdtemp,
+  readdir,
+  readFile,
+  realpath,
+  rm,
+  symlink,
+  writeFile,
+} from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { delimiter, dirname, join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 import {
   eventually,
   installAppViaAdmin,
   solidPng,
   startAppDaemonViaAdmin,
+  startPlatformStack,
   stopAppDaemonViaAdmin,
   uninstallAppViaAdmin,
+  type PlatformStack,
 } from "@starkeep/e2e";
 import { FACE_MODEL_ID } from "../src/vision/models";
 import { FACE_SIDECAR_VERSION } from "../src/vision/types";
@@ -312,5 +327,152 @@ test.describe("Delete data before a reinstall", () => {
     ).toBeVisible({ timeout: 30_000 });
 
     await rm(dir, { recursive: true, force: true });
+  });
+});
+
+/**
+ * A search path that finds every program the current one finds, except the
+ * named ones. Each folder that holds one of them is replaced by a folder of
+ * links to its other programs, made under `into`.
+ */
+async function searchPathWithout(programs: readonly string[], into: string): Promise<string> {
+  const folders: string[] = [];
+  for (const folder of (process.env.PATH ?? "").split(delimiter).filter(Boolean)) {
+    if (!programs.some((program) => existsSync(join(folder, program)))) {
+      folders.push(folder);
+      continue;
+    }
+    const links = await mkdtemp(join(into, "bin-"));
+    for (const entry of await readdir(folder)) {
+      if (programs.includes(entry)) continue;
+      await symlink(join(folder, entry), join(links, entry));
+    }
+    folders.push(links);
+  }
+  return folders.join(delimiter);
+}
+
+test.describe("a computer without ffmpeg", () => {
+  test("says the computer needs ffmpeg, and shows video tiles with their play mark and no spinner (PHOTOS-IMPORT-044)", async ({
+    page,
+  }, testInfo) => {
+    // STA-205: a video Photos cannot process here keeps its spinner, and
+    // nothing tells the member that the computer lacks ffmpeg.
+    test.fail();
+    test.setTimeout(600_000);
+
+    // Given Photos is running on a computer that has no ffmpeg installed. The
+    // shared stack's processes find ffmpeg wherever this machine has it, so
+    // this test boots a stack of its own whose search path leaves out ffmpeg
+    // and ffprobe. Photos inherits that path from admin-web. The shared
+    // stack's Photos stops first, since two Photos servers must not run out
+    // of one folder.
+    await stopAppDaemonViaAdmin(adminUrl(), "photos").catch(() => {
+      /* not running */
+    });
+    const scratch = await fixtureDir("photos-e2e-no-ffmpeg-");
+    const withoutFfmpeg = await searchPathWithout(["ffmpeg", "ffprobe"], scratch);
+    for (const folder of withoutFfmpeg.split(delimiter)) {
+      expect(existsSync(join(folder, "ffmpeg")), `ffmpeg in ${folder}`).toBe(false);
+      expect(existsSync(join(folder, "ffprobe")), `ffprobe in ${folder}`).toBe(false);
+    }
+    const appsRepoRoot = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
+    const ownPath = process.env.PATH;
+    let stack: PlatformStack | undefined;
+    try {
+      process.env.PATH = withoutFfmpeg;
+      try {
+        stack = await startPlatformStack({ appParentDirs: [appsRepoRoot], drive: false });
+      } finally {
+        process.env.PATH = ownPath;
+      }
+      const lds = stack.lds.url;
+      await installAppViaAdmin(stack.adminUrl, "photos");
+      const { url: photosUrl } = await startAppDaemonViaAdmin(stack.adminUrl, "photos");
+
+      // When the member copies videos into a watched folder. No program here
+      // can read a video, so the bytes stand in for a clip.
+      const dir = await fixtureDir("photos-e2e-watched-videos-");
+      const added = await fetch(`${lds}/watches`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ directoryPath: dir, recursive: true }),
+      });
+      expect(added.ok, await added.clone().text()).toBe(true);
+      const files = ["beach-day.mp4", "birthday.mov"];
+      const source = await fixtureDir("photos-e2e-videos-");
+      for (const file of files) {
+        await writeFile(join(source, file), `video stand-in ${file}, ${Date.now()}`);
+        await copyFile(join(source, file), join(dir, file));
+      }
+      const recordIds = await eventually(
+        async () => {
+          const ids: string[] = [];
+          for (const file of files) {
+            const res = await fetch(
+              `${lds}/watches/file-status?path=${encodeURIComponent(join(dir, file))}`,
+            );
+            const status = (await res.json()) as { synced?: boolean; recordId?: string };
+            if (!status.synced || !status.recordId) {
+              throw new Error(`the watcher has not taken in ${file} yet`);
+            }
+            ids.push(status.recordId);
+          }
+          return ids;
+        },
+        { timeoutMs: 60_000, intervalMs: 500 },
+      );
+
+      // Photos has tried the videos: a pass started after both arrived has
+      // finished.
+      await eventually(
+        async () => {
+          const res = await fetch(`${photosUrl}/api/derive/sweep`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ action: "start" }),
+          });
+          if (!res.ok) throw new Error(`a derivation pass did not start: ${await res.text()}`);
+        },
+        { timeoutMs: 180_000, intervalMs: 1_000 },
+      );
+      await eventually(
+        async () => {
+          const res = await fetch(`${photosUrl}/api/derive/status`);
+          const { sweep } = (await res.json()) as { sweep: { running: boolean } };
+          if (sweep.running) throw new Error("the derivation pass is still running");
+        },
+        { timeoutMs: 180_000, intervalMs: 1_000 },
+      );
+
+      // And the member opens Photos.
+      await page.goto(photosUrl);
+      for (const id of recordIds) {
+        await expect(tileFor(page, id)).toHaveCount(1, { timeout: 120_000 });
+      }
+
+      // Then Photos says that this computer needs ffmpeg to make video posters
+      // and playable copies…
+      await expect.soft(page.locator("body")).toContainText(/\bffmpeg\b/i, { timeout: 30_000 });
+      // …and the video tiles show their play mark without an endless spinner.
+      for (const id of recordIds) {
+        await expect.soft(tileFor(page, id).getByTestId("video-play-badge")).toBeVisible();
+        await expect
+          .soft(tileFor(page, id).getByTestId("tile-loading-spinner"))
+          .toHaveCount(0, { timeout: 30_000 });
+      }
+
+      await rm(source, { recursive: true, force: true });
+      await rm(dir, { recursive: true, force: true });
+    } finally {
+      if (stack) {
+        const log = join(stack.adminDataDir, "pids", "photos.log");
+        if (existsSync(log)) {
+          await testInfo.attach("photos-without-ffmpeg.log", { body: await readFile(log) });
+        }
+        await stack.stop();
+      }
+      await rm(scratch, { recursive: true, force: true });
+    }
   });
 });

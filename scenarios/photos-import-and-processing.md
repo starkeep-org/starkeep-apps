@@ -604,7 +604,10 @@ Scenario: [PHOTOS-IMPORT-043] A member with no computer running Photos learns wh
 @local
 Scenario: [PHOTOS-IMPORT-044] A member whose computer lacks the video tools learns why videos get no previews there
   # Intent: unclear Q12
-  # Review: Suspected defect STA-205, not yet observed. Each video tile keeps its play mark and a spinner with no poster, and nothing tells the member why. Not exercisable in the unit tier without a test seam: the derivation worker builds its video tools inside, so no unit test can run a pass without ffmpeg, and no surface yet carries the missing tool to the member.
+  # Test: photos/e2e/photos-system-flows.spec.ts › "a computer without ffmpeg › says the computer needs ffmpeg, and shows video tiles with their play mark and no spinner (PHOTOS-IMPORT-044)"
+  # Result: not run yet
+  # Fails with: photos/e2e/photos-system-flows.spec.ts › "a computer without ffmpeg › says the computer needs ffmpeg, and shows video tiles with their play mark and no spinner (PHOTOS-IMPORT-044)": expect(locator).toContainText(expected) failed; locator('body'); Expected pattern: /\bffmpeg\b/i; Received string: "PhotosAlbumsAdd Photo⚙"; and for each video tile, getByTestId('tile-loading-spinner'): Expected: 0; Received: 1
+  # Defect: STA-205. Photos says nothing about ffmpeg, and each video tile keeps its play mark and a spinner with no poster.
   Given Photos is running on a computer that has no ffmpeg installed
   When the member copies videos into a watched folder
   And the member opens Photos
@@ -616,7 +619,7 @@ Scenario: [PHOTOS-IMPORT-044] A member whose computer lacks the video tools lear
 @local
 Scenario: [PHOTOS-IMPORT-045] A local operator finds that a phone video's original does not stay on the computer after Photos made its playable copy
   # Intent: unclear Q13
-  # Review: Suspected defect STA-206, not yet observed. The original stays on the computer until the local operator runs "Free up space", although the computer's video ceiling keeps no original. Not exercisable in starkeep-apps: the Storage page and the eviction of an original after its playable copy exist belong to starkeep-core's admin-web and residency, which no apps tier runs.
+  # Review: Suspected defect STA-206, not yet observed. The original stays on the computer until the local operator runs "Free up space", although the computer's video ceiling keeps no original. Not exercisable in starkeep-apps without a cloud: a phone's upload reaches the computer only through a cloud, and the local stack of tier 2 has none; a core data-server test with the fake cloud can show it (starkeep-core `apps/local-data-server/__tests__/integration/stand-ins-residency.test.ts`).
   Given Photos is running on the local operator's computer
   And nobody changed the computer's ceilings, and "Keep originals here" is off
   And a member's phone uploaded a video, and Photos on the computer made the video's playable copy

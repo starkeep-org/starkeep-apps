@@ -141,7 +141,11 @@ Scenario: [PHOTOS-IMPORT-046] A member who adds many photos and videos at once s
 @local
 Scenario: [PHOTOS-IMPORT-009] A member sees a Live Photo added to a watched folder as one photo, not a photo and a separate clip
   # Intent: unclear Q4
-  # Review: Suspected defect STA-197, not yet observed. The two files appear as a photo and a separate short video. Not exercisable in the unit tier: the watched folder registers files in starkeep-core's local data server, and no Photos unit test runs that watcher; a tier-2 test that copies both files into a real watched folder decides the row.
+  # Test: photos/e2e/photos-system-flows.spec.ts › "a Live Photo copied into a watched folder › shows as one photo, with no separate tile for its clip (PHOTOS-IMPORT-009)"
+  # Result: not run yet
+  # Fails with: photos/e2e/photos-system-flows.spec.ts › "a Live Photo copied into a watched folder › shows as one photo, with no separate tile for its clip (PHOTOS-IMPORT-009)": expect(locator).toHaveCount(expected) failed; the clip's tile, locator('[data-testid="photo-tile"][data-record-id="<the clip's record>"]'); Expected: 0; Received: 1
+  # Defect: STA-197. Photos shows "IMG_0042.MOV" as a tile of its own beside the tile for "IMG_0042.HEIC".
+  # Coverage: partial. The test copies stand-in bytes named "IMG_0042.HEIC" and "IMG_0042.MOV"; no test copies a real Live Photo's files.
   Given the member has an iPhone Live Photo exported as "IMG_0042.HEIC" and "IMG_0042.MOV"
   When the member copies both files into a watched folder
   Then Photos shows one tile for "IMG_0042.HEIC"

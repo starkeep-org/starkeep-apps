@@ -270,7 +270,7 @@ Scenario: [PHOTOS-MOB-017] A member opens a photo whose files are not on the pho
 @mobile
 Scenario: [PHOTOS-MOB-018] A member learns what the mark on a tile with nothing on the phone means
   # Intent: unclear Q39
-  # Defect: STA-226. The tile carries a bare "◇" with no explanation anywhere in Photos.
+  # Review: Suspected defect STA-226, not yet observed. The tile carries a bare "◇" with no explanation anywhere in Photos.
   Given the member set the phone's photo ceiling to "None" in Settings
   And a photo from the member's computer reached the phone's library after that
   When the member scrolls the photo into view in the grid
@@ -409,7 +409,7 @@ Scenario: [PHOTOS-MOB-029] A member whose photo does not draw within two seconds
 @mobile
 Scenario: [PHOTOS-MOB-030] A member who opens a photo with nothing on the phone and no network connection learns why it does not show
   # Intent: unclear Q40
-  # Defect: STA-227. The viewer reads "This record's bytes are not on this device.", which names neither the photo nor the remedy.
+  # Review: Suspected defect STA-227, not yet observed. The viewer reads "This record's bytes are not on this device.", which names neither the photo nor the remedy.
   Given the member set the phone's photo ceiling to "None" in Settings
   And a photo from the member's computer reached the phone's library after that
   And the phone has no network connection
@@ -455,7 +455,7 @@ Scenario: [PHOTOS-MOB-033] A member plays a video whose files are not on the pho
 @mobile
 Scenario: [PHOTOS-MOB-034] A member who taps play on a video not on the phone with no network connection learns why it does not play
   # Intent: unclear Q41
-  # Defect: STA-228. The play button shows "Loading…" and then the play button again, with no message.
+  # Review: Suspected defect STA-228, not yet observed. The play button shows "Loading…" and then the play button again, with no message.
   Given the member's library holds a video from the member's computer whose copies are not on the phone
   And the phone has no network connection
   When the member opens the video and taps the play button
@@ -552,7 +552,7 @@ Scenario: [PHOTOS-MOB-041] A member who saves an empty caption sees the caption 
 @mobile
 Scenario: [PHOTOS-MOB-042] A member typing a caption on the phone sees how close the caption is to 2,000 characters
   # Intent: unclear Q42
-  # Defect: STA-229. The field stops at 2,000 characters with no counter.
+  # Review: Suspected defect STA-229, not yet observed. The field stops at 2,000 characters with no counter.
   Given the member's phone is signed in and has synced captions since signing in
   And the member tapped "Edit caption" in a photo's info sheet
   When the member pastes 2,500 characters into the caption field
@@ -575,7 +575,7 @@ Scenario: [PHOTOS-MOB-043] A member whose phone has not yet synced captions read
 @mobile
 Scenario: [PHOTOS-MOB-044] A member on a phone that is not signed in captions a photo
   # Intent: unclear Q43
-  # Defect: STA-230. "Edit caption" is greyed out, and the sheet reads "Sign in to edit captions."
+  # Review: Suspected defect STA-230, not yet observed. "Edit caption" is greyed out, and the sheet reads "Sign in to edit captions."
   Given the member chose "Import without signing in" when Photos first ran on the phone
   And the phone has never signed in to a deployment
   When the member opens a photo's info sheet, taps "Edit caption", types "Lunch at the lake", and taps "Save"
@@ -724,7 +724,7 @@ Scenario: [PHOTOS-MOB-056] A member who chooses Cancel returns to Photos still s
 @mobile
 Scenario: [PHOTOS-MOB-057] A member who types the address of a site that is not a Starkeep cloud learns that it is not one
   # Intent: unclear Q45
-  # Defect: STA-231. The screen reads "The cloud answered 404 when asked how to sign in".
+  # Review: Suspected defect STA-231, not yet observed. The screen reads "The cloud answered 404 when asked how to sign in".
   Given the member opened the sign-in screen from Settings
   When the member types "https://example.com" and taps "Sign in"
   Then the sign-in screen says in plain words that the address is not a Starkeep deployment and asks the member to check the address the cloud operator sent
@@ -734,7 +734,7 @@ Scenario: [PHOTOS-MOB-057] A member who types the address of a site that is not 
 @mobile
 Scenario: [PHOTOS-MOB-058] A member who tries to sign in with no network connection learns that the phone is offline
   # Intent: unclear Q46
-  # Defect: STA-232. The screen shows the network library's raw error, "Network request failed".
+  # Review: Suspected defect STA-232, not yet observed. The screen shows the network library's raw error, "Network request failed".
   Given the member opened the sign-in screen from Settings
   And the phone has no network connection
   When the member types the deployment's address and taps "Sign in"
@@ -745,7 +745,7 @@ Scenario: [PHOTOS-MOB-058] A member who tries to sign in with no network connect
 @mobile @cloud
 Scenario: [PHOTOS-MOB-059] A member on a deployment where Photos is not set up for phones learns whom to ask
   # Intent: unclear Q47
-  # Defect: STA-233. The sign-in page ends on an error page, and closing it brings the member back with no message.
+  # Review: Suspected defect STA-233, not yet observed. The sign-in page ends on an error page, and closing it brings the member back with no message.
   Given the member's deployment offers phone sign-in, but no cloud operator registered Photos for phones there
   When the member types the deployment's address on the sign-in screen and taps "Sign in"
   Then Photos says that Photos is not set up for phones on this deployment and that the member's cloud operator can set it up
@@ -755,7 +755,7 @@ Scenario: [PHOTOS-MOB-059] A member on a deployment where Photos is not set up f
 @mobile @cloud
 Scenario: [PHOTOS-MOB-060] A member on a deployment that predates phone sign-in learns whom to ask
   # Intent: unclear Q48
-  # Defect: STA-234. The screen reads "This cloud does not offer sign-in to mobile apps yet", which names no next step.
+  # Review: Suspected defect STA-234, not yet observed. The screen reads "This cloud does not offer sign-in to mobile apps yet", which names no next step.
   Given the member's deployment runs a build from before phones could sign in
   When the member types the deployment's address on the sign-in screen and taps "Sign in"
   Then Photos says that this deployment does not support phone sign-in yet and that the member's cloud operator can update it
@@ -776,7 +776,7 @@ Scenario: [PHOTOS-MOB-061] A member whose account has no library reads that a cl
 @mobile @cloud
 Scenario: [PHOTOS-MOB-088] A member whose account has cloud operator rights but sits outside the data group signs the phone in and syncs the member's own library
   # Intent: confirmed
-  # Defect: STA-235. The phone refuses the account with "This account has no library to sync. Ask your admin to give it one."
+  # Review: Suspected defect STA-235, not yet observed. The phone refuses the account with "This account has no library to sync. Ask your admin to give it one."
   # Note: Every account with cloud operator rights holds a library of its own (ACCESS-004 in starkeep-core's users-and-access.md (https://github.com/starkeep-org/starkeep-core/blob/main/scenarios/users-and-access.md)).
   Given the member's account has cloud operator rights and does not belong to the data group
   When the member signs the phone in to "https://d111111abcdef8.cloudfront.net" with that account
@@ -809,7 +809,7 @@ Scenario: [PHOTOS-MOB-063] A member's first sign-in brings the photos the phone 
 @mobile @cloud
 Scenario: [PHOTOS-MOB-064] A member who signs in as another account on a phone whose library belongs to someone else learns how to go on
   # Intent: unclear Q49
-  # Defect: STA-236. The screen tells the member to reset the phone's library first, and Photos offers no way to do that.
+  # Review: Suspected defect STA-236, not yet observed. The screen tells the member to reset the phone's library first, and Photos offers no way to do that.
   Given another member signed this phone in earlier and then signed it out
   When the member signs the phone in with the member's own account
   Then the sign-in screen says that this phone's library belongs to another account
@@ -843,7 +843,7 @@ Scenario: [PHOTOS-MOB-089] A member who taps "Sign out" again is signed out and 
 @mobile @cloud
 Scenario: [PHOTOS-MOB-066] A member who taps "Sign out" while a sync runs signs out
   # Intent: unclear Q50
-  # Defect: STA-237. "Sign out" does nothing while a sync runs, and nothing on screen says why.
+  # Review: Suspected defect STA-237, not yet observed. "Sign out" does nothing while a sync runs, and nothing on screen says why.
   Given the member's phone is signed in and Settings shows "Syncing…"
   When the member taps "Sign out", and then taps the line again
   Then the sync stops and the phone signs out
@@ -854,7 +854,7 @@ Scenario: [PHOTOS-MOB-066] A member who taps "Sign out" while a sync runs signs 
 @mobile @cloud
 Scenario: [PHOTOS-MOB-067] A member whose sign-in a cloud operator ended reads in plain words why syncing stopped
   # Intent: unclear Q51
-  # Defect: STA-238. Settings shows the sign-in service's own error text, and nothing outside Settings says that syncing stopped.
+  # Review: Suspected defect STA-238, not yet observed. Settings shows the sign-in service's own error text, and nothing outside Settings says that syncing stopped.
   # Note: The sign-out itself is ACCESS-022 in starkeep-core's users-and-access.md (https://github.com/starkeep-org/starkeep-core/blob/main/scenarios/users-and-access.md).
   Given a cloud operator chose "Sign out all devices" for the member
   And the member has kept Photos open on the phone, on Wi-Fi, for 20 minutes since
@@ -941,7 +941,7 @@ Scenario: [PHOTOS-MOB-073] A member on mobile data who taps "Sync now" sends the
 @mobile @cloud
 Scenario: [PHOTOS-MOB-074] A member whose deployment is busy while files upload sees the uploads carry on with no alarm
   # Intent: unclear Q52
-  # Defect: STA-239. The line reads "Waiting for the network to upload 3 files (12 MB)", though the phone's network works.
+  # Review: Suspected defect STA-239, not yet observed. The line reads "Waiting for the network to upload 3 files (12 MB)", though the phone's network works.
   Given the member's phone is signed in and on Wi-Fi, with Photos open
   And 3 of the phone's files, 12 MB in all, wait to upload
   And the member's deployment is busy and turns away the phone's upload requests for a minute
@@ -966,7 +966,7 @@ Scenario: [PHOTOS-MOB-075] A member reads how many photos the phone can no longe
 @mobile @cloud
 Scenario: [PHOTOS-MOB-076] A member who taps "Sync now" with no network connection learns that the phone is offline
   # Intent: unclear Q53
-  # Defect: STA-232. The Sync section shows the network library's raw error, such as "TypeError: Network request failed".
+  # Review: Suspected defect STA-232, not yet observed. The Sync section shows the network library's raw error, such as "TypeError: Network request failed".
   Given the member's phone is signed in
   And the phone has no network connection
   When the member taps "Sync now" in Settings
@@ -977,7 +977,7 @@ Scenario: [PHOTOS-MOB-076] A member who taps "Sync now" with no network connecti
 @mobile @cloud
 Scenario: [PHOTOS-MOB-077] A member who taps "Sync now" while the deployment is busy sees the sync finish with no error
   # Intent: unclear Q54
-  # Defect: STA-240. The sync stops at the first refused request, and the Sync section shows it as raw text with the path "/sync/exchange" and the status code.
+  # Review: Suspected defect STA-240, not yet observed. The sync stops at the first refused request, and the Sync section shows it as raw text with the path "/sync/exchange" and the status code.
   Given the member's phone is signed in and on Wi-Fi
   And the member's deployment is busy and turns away requests for a minute
   When the member taps "Sync now" in Settings
@@ -1014,7 +1014,7 @@ Scenario: [PHOTOS-MOB-079] A member sees the phone's photo and video ceilings, w
 @mobile
 Scenario: [PHOTOS-MOB-080] A member learns from Settings what a ceiling decides
   # Intent: unclear Q55
-  # Defect: STA-241. The section shows "Sync-down ceilings" and the choices with no explanation.
+  # Review: Suspected defect STA-241, not yet observed. The section shows "Sync-down ceilings" and the choices with no explanation.
   Given nobody changed the phone's ceilings
   When the member opens Settings
   Then the Storage section explains in one plain sentence that the phone keeps every photo and video up to the chosen size for viewing offline, and fetches larger sizes when the member opens them
@@ -1034,7 +1034,7 @@ Scenario: [PHOTOS-MOB-081] A member chooses another photo ceiling and finds it s
 @mobile
 Scenario: [PHOTOS-MOB-082] A member who lowers the phone's photo ceiling can free the space the larger sizes took
   # Intent: unclear Q56
-  # Defect: STA-242. Settings offers no way to free space, so the phone keeps every size it ever downloaded.
+  # Review: Suspected defect STA-242, not yet observed. Settings offers no way to free space, so the phone keeps every size it ever downloaded.
   Given the member chose "2560 px" under "Photos" in Settings, and the phone holds 2560-pixel previews of the library's photos
   When the member chooses "1280 px" under "Photos"
   Then Settings offers a way to free the space the 2560-pixel previews take
@@ -1324,7 +1324,7 @@ Scenario: [PHOTOS-MOB-111] A member who deletes a shared album on the phone is w
 @mobile @cloud
 Scenario: [PHOTOS-MOB-112] A member who deletes a shared album on a phone with no network connection does not leave the link showing to visitors
   # Intent: unclear Q78
-  # Defect: STA-266. Photos deletes the album and leaves the link live, exactly as web Photos does (PHOTOS-SHARE-021).
+  # Review: Suspected defect STA-266, not yet observed. Photos deletes the album and leaves the link live, exactly as web Photos does (PHOTOS-SHARE-021).
   # Note: The phone and the web keep the same behavior on purpose, and a change to one changes both.
   Given the member's album "Beach" has a public link
   And the phone has no network connection

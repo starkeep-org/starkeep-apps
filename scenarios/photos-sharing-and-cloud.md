@@ -75,7 +75,7 @@ Scenario Outline: [PHOTOS-SHARE-004] A member cannot save a blank album name
 @local @cloud
 Scenario: [PHOTOS-SHARE-005] A member who pastes an album name longer than 200 characters gets it cut to 200 and can save it
   # Intent: unclear Q74
-  # Defect: STA-261. The "New album" and "Rename" forms take a name of any length, and leave "Create" or "Save" disabled with no explanation past 200 characters.
+  # Review: Suspected defect STA-261, not yet observed. The "New album" and "Rename" forms take a name of any length, and leave "Create" or "Save" disabled with no explanation past 200 characters.
   Given the member has the Albums tab's "New album" form open
   When the member pastes a name of 201 characters into the name field
   Then the field keeps only the first 200 characters
@@ -97,7 +97,7 @@ Scenario: [PHOTOS-SHARE-006] A member renames an album and sees the new name in 
 @cloud
 Scenario: [PHOTOS-SHARE-007] A member whose new album cannot be saved reads why, and keeps the typed name
   # Intent: unclear Q75
-  # Defect: STA-262. The form shows no message when saving fails, and nothing tells the member that no album was made.
+  # Review: Suspected defect STA-262, not yet observed. The form shows no message when saving fails, and nothing tells the member that no album was made.
   Given the member has cloud Photos open on the Albums tab
   And the deployment is too busy to answer at the moment
   When the member presses "New album", types "Summer 2026", and presses "Create"
@@ -184,7 +184,7 @@ Scenario: [PHOTOS-SHARE-014] A member who opens an empty album is told how to fi
 @local @cloud
 Scenario: [PHOTOS-SHARE-015] A member who adds a photo already in the library still finds it in its albums
   # Intent: confirmed
-  # Defect: STA-263. After the repeated add, the photo drops out of every album on screen until the member reloads the page.
+  # Review: Suspected defect STA-263, not yet observed. After the repeated add, the photo drops out of every album on screen until the member reloads the page.
   # Note: Photos also says that nothing was added (PHOTOS-IMPORT-003 in photos-import-and-processing.md).
   Given the member's album "Beach" holds "beach.jpg"
   When the member adds the same "beach.jpg" file again, with "Add Photo" on a computer or "Upload Photo" in cloud Photos
@@ -195,7 +195,7 @@ Scenario: [PHOTOS-SHARE-015] A member who adds a photo already in the library st
 @local @cloud
 Scenario: [PHOTOS-SHARE-016] A member whose photo is already in 32 albums learns why it cannot join another
   # Intent: unclear Q76
-  # Defect: STA-264. No photo of the selection joins the album, and the dialog shows the platform's raw answer, such as `Failed to change the album: {"error":"more than 32 values …"}`.
+  # Review: Suspected defect STA-264, not yet observed. No photo of the selection joins the album, and the dialog shows the platform's raw answer, such as `Failed to change the album: {"error":"more than 32 values …"}`.
   # Note: The platform caps one key's values on one record at 32 (SHARED-059 in starkeep-core's common-data.md (https://github.com/starkeep-org/starkeep-core/blob/main/scenarios/common-data.md)).
   Given the member's photo "beach.jpg" belongs to 32 albums
   And the member's photo "dune.jpg" belongs to no album
@@ -208,7 +208,7 @@ Scenario: [PHOTOS-SHARE-016] A member whose photo is already in 32 albums learns
 @cloud
 Scenario: [PHOTOS-SHARE-017] A member whose removal from an album fails is told so
   # Intent: unclear Q77
-  # Defect: STA-265. A failed "Remove from album" or "Set as cover" shows no message, so the member cannot tell that nothing changed.
+  # Review: Suspected defect STA-265, not yet observed. A failed "Remove from album" or "Set as cover" shows no message, so the member cannot tell that nothing changed.
   Given the member has cloud Photos open on the album "Beach", which holds "a.jpg"
   And the deployment is too busy to answer at the moment
   When the member selects "a.jpg" and presses "Remove from album"
@@ -258,7 +258,7 @@ Scenario: [PHOTOS-SHARE-020] A member who deletes a shared album is warned that 
 @local
 Scenario: [PHOTOS-SHARE-021] A member who deletes a shared album on a computer that cannot reach the cloud does not leave the link showing to visitors
   # Intent: unclear Q78
-  # Defect: STA-266. Photos deletes the album and leaves the link live, showing an empty page under the album's old title until the link expires, and never lists the link again.
+  # Review: Suspected defect STA-266, not yet observed. Photos deletes the album and leaves the link live, showing an empty page under the album's old title until the link expires, and never lists the link again.
   Given the member's album "Beach" has a public link
   And the member's computer has no network connection
   When the member deletes "Beach" in Photos on the computer and confirms
@@ -305,7 +305,7 @@ Scenario: [PHOTOS-SHARE-024] A member finds an album deleted on one device gone 
 @local @cloud
 Scenario: [PHOTOS-SHARE-025] A member with Photos open sees an album change made on another device without reloading
   # Intent: unclear Q79
-  # Defect: STA-267. A new album, a rename, and a change to an album's photos made on another device show only after the member reloads the page.
+  # Review: Suspected defect STA-267, not yet observed. A new album, a rename, and a change to an album's photos made on another device show only after the member reloads the page.
   Given the member has Photos open on a computer, showing the album "Trip"
   And the member added "sunset.jpg" to "Trip" in cloud Photos
   And the computer has since synced with the cloud
@@ -317,7 +317,7 @@ Scenario: [PHOTOS-SHARE-025] A member with Photos open sees an album change made
 @local @cloud
 Scenario: [PHOTOS-SHARE-026] A member who reloads the page inside an album comes back to the same album
   # Intent: unclear Q80
-  # Defect: STA-268. A reload returns to the library, and the browser's Back button does not step out of an album.
+  # Review: Suspected defect STA-268, not yet observed. A reload returns to the library, and the browser's Back button does not step out of an album.
   Given the member has the album "Trip" open in Photos
   When the member reloads the page
   Then Photos opens the album "Trip" again
@@ -497,7 +497,7 @@ Scenario: [PHOTOS-SHARE-040] A member who renames a shared album keeps the link 
 @local @cloud
 Scenario: [PHOTOS-SHARE-041] A member changes the title visitors see on an existing link
   # Intent: unclear Q81
-  # Defect: STA-269. The dialog of an existing link offers no title field.
+  # Review: Suspected defect STA-269, not yet observed. The dialog of an existing link offers no title field.
   Given the member's album "Beach" has a public link titled "Beach"
   When the member opens the link dialog, changes "Title visitors see" to "Summer", and saves the change
   Then the link's address shows the title "Summer"
@@ -521,7 +521,7 @@ Scenario: [PHOTOS-SHARE-042] A member on a computer that is not signed in is tol
 @local
 Scenario: [PHOTOS-SHARE-043] A member on a computer with no cloud is told plainly that public links need one
   # Intent: unclear Q82
-  # Defect: STA-270. The dialog shows the technical line "Cloud is not configured (no apiGatewayUrl / STARKEEP_CLOUD_URL)" and offers "Try again", which can never succeed.
+  # Review: Suspected defect STA-270, not yet observed. The dialog shows the technical line "Cloud is not configured (no apiGatewayUrl / STARKEEP_CLOUD_URL)" and offers "Try again", which can never succeed.
   Given the member's computer has never joined a cloud
   When the member opens the link dialog of the album "Beach"
   Then the dialog says that public links need a Starkeep cloud, and that this computer is not connected to one
@@ -532,7 +532,7 @@ Scenario: [PHOTOS-SHARE-043] A member on a computer with no cloud is told plainl
 @local
 Scenario: [PHOTOS-SHARE-044] A member whose Photos was never approved to publish is told whom to ask
   # Intent: unclear Q83
-  # Defect: STA-271. The dialog tells the member to reinstall Photos from admin-web, where only a cloud operator can sign in and install Photos in the cloud.
+  # Review: Suspected defect STA-271, not yet observed. The dialog tells the member to reinstall Photos from admin-web, where only a cloud operator can sign in and install Photos in the cloud.
   # Note: A cloud operator who redeploys the current Photos to the cloud approves public links at that install. An album or photo that already has a link still shows it, so the member can stop it.
   Given the cloud operator installed Photos in the cloud from an older build that did not ask to publish public links
   And the member's computer, signed in to that cloud, runs a current Photos
@@ -547,7 +547,7 @@ Scenario: [PHOTOS-SHARE-044] A member whose Photos was never approved to publish
 @local
 Scenario: [PHOTOS-SHARE-045] A member making a link on a computer is told that photos added there appear after they sync
   # Intent: unclear Q84
-  # Defect: STA-272. The dialog has no such line.
+  # Review: Suspected defect STA-272, not yet observed. The dialog has no such line.
   # Note: A visitor sees a photo only once its display-size copies have reached the cloud (SHARED-155).
   Given the member's computer is signed in to the member's cloud
   When the member opens the link dialog of the album "Beach" in Photos on the computer
@@ -558,7 +558,7 @@ Scenario: [PHOTOS-SHARE-045] A member making a link on a computer is told that p
 @local @cloud
 Scenario: [PHOTOS-SHARE-046] A member making a link is told that visitors can save the photos they see
   # Intent: unclear Q85
-  # Defect: STA-273. The dialog says only "Anyone with the link can see this album, including photos you add later."
+  # Review: Suspected defect STA-273, not yet observed. The dialog says only "Anyone with the link can see this album, including photos you add later."
   Given the member's album "Beach" has no public link
   When the member opens the link dialog of "Beach"
   Then the dialog says that visitors can save any photo they see, although the page offers no download button
@@ -618,7 +618,7 @@ Scenario: [PHOTOS-SHARE-050] A visitor sees "N+ items" while more of a large alb
 @cloud
 Scenario: [PHOTOS-SHARE-051] A visitor whose next photos of an album fail to load still gets the rest of the album
   # Intent: unclear Q86
-  # Defect: STA-274. The page keeps reading "60+ items" and asks again only when the visitor scrolls away and back, or reloads.
+  # Review: Suspected defect STA-274, not yet observed. The page keeps reading "60+ items" and asks again only when the visitor scrolls away and back, or reloads.
   Given a visitor has the page of a 150-photo album open, reading "60+ items"
   And the visitor's network connection dropped for a moment as the next photos loaded
   When the visitor waits at the end of the shown photos once the connection works again
@@ -630,7 +630,7 @@ Scenario: [PHOTOS-SHARE-051] A visitor whose next photos of an album fail to loa
 @cloud
 Scenario: [PHOTOS-SHARE-052] A visitor who keeps an album page open past an hour still sees its photos load
   # Intent: unclear Q87
-  # Defect: STA-275. Photos the visitor reaches after an hour show as broken images until the visitor reloads the page.
+  # Review: Suspected defect STA-275, not yet observed. Photos the visitor reaches after an hour show as broken images until the visitor reloads the page.
   Given a visitor opened an album link's page more than an hour ago and has not scrolled to its end
   When the visitor scrolls down or opens a photo large
   Then every photo the visitor reaches loads
@@ -640,7 +640,7 @@ Scenario: [PHOTOS-SHARE-052] A visitor who keeps an album page open past an hour
 @cloud
 Scenario: [PHOTOS-SHARE-053] A visitor of an album whose photos are all still uploading is told how many are on their way
   # Intent: unclear Q88
-  # Defect: STA-284. The page shows the album's title and "0 items" with no explanation.
+  # Review: Suspected defect STA-284, not yet observed. The page shows the album's title and "0 items" with no explanation.
   # Note: A photo appears once its display-size copies reach the cloud (SHARED-155).
   Given a member added five photos to a new album on a computer and made a public link to it
   And none of the photos' display-size copies has reached the cloud yet
@@ -723,7 +723,7 @@ Scenario: [PHOTOS-SHARE-058] A visitor of a malformed link address is told the l
 @cloud
 Scenario: [PHOTOS-SHARE-059] A visitor whose link page cannot load right now gets it once the connection works
   # Intent: unclear Q90
-  # Defect: STA-284. The page asks once, and then says "This album could not be loaded. Try again in a moment." for every link, a photo's link included.
+  # Review: Suspected defect STA-284, not yet observed. The page asks once, and then says "This album could not be loaded. Try again in a moment." for every link, a photo's link included.
   # Note: The same holds for an album's link.
   Given a visitor opens a member's public link to one photo
   And the visitor's network connection drops as the page loads
@@ -738,7 +738,7 @@ Scenario: [PHOTOS-SHARE-059] A visitor whose link page cannot load right now get
 @cloud
 Scenario: [PHOTOS-SHARE-061] A member who pastes an album link into a chat sees the album's title in the link preview
   # Intent: unclear Q91
-  # Defect: STA-284. Every link's preview reads "Photos" and shows no image.
+  # Review: Suspected defect STA-284, not yet observed. Every link's preview reads "Photos" and shows no image.
   # Note: A chat app keeps its own copy of the preview image, which outlives "Stop sharing".
   Given the member made a public link titled "Beach" to an album
   When the member pastes the link's address into a chat app that shows link previews

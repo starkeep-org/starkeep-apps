@@ -31,7 +31,7 @@ Scenario: [PHOTOS-PEOPLE-001] A member opens "On-device face recognition" from S
 @local
 Scenario: [PHOTOS-PEOPLE-002] A member reads in the panel that faces and names stay on this computer unless the member shares them
   # Intent: unclear Q57
-  # Defect: STA-243. The note says that names are stored locally and never sync, although sharing names publishes them as labels that sync with the photos.
+  # Review: Suspected defect STA-243, not yet observed. The note says that names are stored locally and never sync, although sharing names publishes them as labels that sync with the photos.
   Given the member has the Face recognition panel open on a computer
   When the member reads the note under the panel's title
   Then the note says that faces, identity vectors, and names stay on this computer
@@ -125,7 +125,7 @@ Scenario: [PHOTOS-PEOPLE-009] A member sees which models are installed once the 
 @local
 Scenario: [PHOTOS-PEOPLE-010] A member whose download fails reads why in plain words and can try again
   # Intent: unclear Q58
-  # Defect: STA-244. The panel shows "Download failed: " followed by the raw error, such as a fetch error or a SHA-256 mismatch with both digests.
+  # Review: Suspected defect STA-244, not yet observed. The panel shows "Download failed: " followed by the raw error, such as a fetch error or a SHA-256 mismatch with both digests.
   Given the member's computer loses its network connection while the face model download runs
   When the member looks at the Face recognition panel
   Then the panel says in plain words that the download failed and that the member can try again
@@ -215,7 +215,7 @@ Scenario: [PHOTOS-PEOPLE-016] A member reads how many faces, photos with faces, 
 @local
 Scenario: [PHOTOS-PEOPLE-017] A member whose scan found one face in one photo reads it in the singular
   # Intent: confirmed
-  # Defect: STA-245. The line reads "1 faces in 1 photos · 0 of 1 groups named".
+  # Review: Suspected defect STA-245, not yet observed. The line reads "1 faces in 1 photos · 0 of 1 groups named".
   Given the member scanned a library that holds only "beach.jpg"
   And the member has named no group
   When the member looks at the Scan card
@@ -247,7 +247,7 @@ Scenario: [PHOTOS-PEOPLE-019] A member's later scan reads only the photos no sca
 @local
 Scenario: [PHOTOS-PEOPLE-020] A member who adds photos after a scan finds their faces without pressing "Scan now" again
   # Intent: unclear Q59
-  # Defect: STA-246. A new photo's faces wait for the member's next "Scan now".
+  # Review: Suspected defect STA-246, not yet observed. A new photo's faces wait for the member's next "Scan now".
   Given the member has checked "Detect faces in my photos" and scanned the library
   When the member adds "picnic.jpg", which shows two people, with "Add Photo"
   Then once Photos has made the previews of "picnic.jpg", the viewer shows a "Faces" button on "picnic.jpg"
@@ -281,7 +281,7 @@ Scenario: [PHOTOS-PEOPLE-022] A member whose Photos restarted during a scan read
 @local
 Scenario: [PHOTOS-PEOPLE-023] A member who presses "Scan now" while Photos is still making previews gets the scan once the previews are made
   # Intent: unclear Q61
-  # Defect: STA-247. Photos refuses the scan with "derivation is running — it produces the size this scan reads, so it goes first. …" and offers no control that stops the making of previews.
+  # Review: Suspected defect STA-247, not yet observed. Photos refuses the scan with "derivation is running — it produces the size this scan reads, so it goes first. …" and offers no control that stops the making of previews.
   Given Photos is still making previews for photos the member just added
   And the member has checked "Detect faces in my photos"
   When the member presses "Scan now"
@@ -293,7 +293,7 @@ Scenario: [PHOTOS-PEOPLE-023] A member who presses "Scan now" while Photos is st
 @local
 Scenario: [PHOTOS-PEOPLE-024] A member whose scan yields to new photos' previews sees the scan continue on its own afterwards
   # Intent: unclear Q62
-  # Defect: STA-248. Photos stops the scan, says nothing, and never restarts it, and the button reads "Scan now" again as if the scan had ended.
+  # Review: Suspected defect STA-248, not yet observed. Photos stops the scan, says nothing, and never restarts it, and the button reads "Scan now" again as if the scan had ended.
   Given a scan of the member's library is running
   And new photos reach the computer from the member's phone during the scan
   When the member watches the Scan card
@@ -327,7 +327,7 @@ Scenario: [PHOTOS-PEOPLE-026] A member sees a photo that cannot be read counted 
 @local
 Scenario: [PHOTOS-PEOPLE-027] A member who scans a library with videos sees only the photos counted
   # Intent: unclear Q63
-  # Defect: STA-249. The card shows "3 / 4 processed · 1 failed" on every scan, or "· 1 waiting for a preview on this machine" while the computer holds no copy of the video.
+  # Review: Suspected defect STA-249, not yet observed. The card shows "3 / 4 processed · 1 failed" on every scan, or "· 1 waiting for a preview on this machine" while the computer holds no copy of the video.
   Given the member's library holds "beach.jpg", "party.jpg", and "tree.jpg", and the video "clip.mp4", each with its previews on the computer
   When the member presses "Scan now" and waits for the scan to end
   Then the "Faces" line reads "3 / 3 processed", with no failed and no waiting count
@@ -347,7 +347,7 @@ Scenario: [PHOTOS-PEOPLE-028] A member sees each photo counted once, not once fo
 @local
 Scenario: [PHOTOS-PEOPLE-029] A member who deletes a photo sees its faces leave People at once
   # Intent: unclear Q64
-  # Defect: STA-250. The deleted photo's face stays in People with a tile that cannot load, and keeps counting on the Scan card until the next scan ends.
+  # Review: Suspected defect STA-250, not yet observed. The deleted photo's face stays in People with a tile that cannot load, and keeps counting on the Scan card until the next scan ends.
   Given the member scanned "beach.jpg" and "party.jpg" and named the group of the person in both "Alice"
   And the member has since deleted "beach.jpg"
   When the member opens People
@@ -410,7 +410,7 @@ Scenario: [PHOTOS-PEOPLE-033] A member sees the boxes land on the faces of a pho
 @local
 Scenario: [PHOTOS-PEOPLE-034] A member who steps to the next photo with the boxes showing finds them showing there too
   # Intent: unclear Q65
-  # Defect: STA-251. The viewer hides the boxes on every photo change, so the member presses "Faces" again on each photo.
+  # Review: Suspected defect STA-251, not yet observed. The viewer hides the boxes on every photo change, so the member presses "Faces" again on each photo.
   Given the member has "party.jpg" open in the viewer with its face boxes showing
   And the next photo in the grid is "beach.jpg", which the scan read and found one face in
   When the member presses the right arrow key
@@ -492,7 +492,7 @@ Scenario: [PHOTOS-PEOPLE-039] A member clears a group's name and sees "Add a nam
 @local
 Scenario: [PHOTOS-PEOPLE-040] A member who gives a second group a name already in use is offered to merge the two
   # Intent: unclear Q66
-  # Defect: STA-252. People keeps two separate rows with the same name and offers nothing.
+  # Review: Suspected defect STA-252, not yet observed. People keeps two separate rows with the same name and offers nothing.
   Given the member has People open with a group named "Alice" and an unnamed group that also shows Alice
   When the member types "Alice" into the unnamed group's name box and presses Enter
   Then People offers to merge the two "Alice" groups into one
@@ -555,7 +555,7 @@ Scenario: [PHOTOS-PEOPLE-045] A member splits faces that are not the group's per
 @local
 Scenario: [PHOTOS-PEOPLE-046] A member can pick from every face of a large group when splitting
   # Intent: unclear Q67
-  # Defect: STA-253. The row shows only the 60 clearest faces, so a wrong face among the others cannot be split off.
+  # Review: Suspected defect STA-253, not yet observed. The row shows only the 60 clearest faces, so a wrong face among the others cannot be split off.
   Given the member has People open with a group reading "80 photos"
   When the member presses "Faces" on that row
   Then the row shows all 80 faces to choose from
@@ -585,7 +585,7 @@ Scenario: [PHOTOS-PEOPLE-048] A member rebuilds the groups at the current thresh
 @local
 Scenario: [PHOTOS-PEOPLE-049] A member who rebuilds the groups keeps each name on the new group that holds most of its faces
   # Intent: unclear Q68
-  # Defect: STA-254. After the member confirms, every group reads "Add a name".
+  # Review: Suspected defect STA-254, not yet observed. After the member confirms, every group reads "Add a name".
   Given the member has People open with the groups "Alice" and "Bob"
   When the member presses "Rebuild groups" and confirms
   Then People lists a group named "Alice" holding most of the faces that "Alice" held before
@@ -608,7 +608,7 @@ Scenario: [PHOTOS-PEOPLE-051] A member finds a second computer's People holding 
 @local
 Scenario: [PHOTOS-PEOPLE-052] A member who turns off face detection is asked whether to keep or delete the faces and names found
   # Intent: unclear Q69
-  # Defect: STA-255. Unchecking the box only dims "Scan now", People keeps every group and name, the viewer keeps its "Faces" button, and Photos offers no way to delete the face data.
+  # Review: Suspected defect STA-255, not yet observed. Unchecking the box only dims "Scan now", People keeps every group and name, the viewer keeps its "Faces" button, and Photos offers no way to delete the face data.
   # Note: Choosing to delete them leaves People with "No faces grouped yet. Enable face detection and run a scan from the Face recognition panel."
   Given the member scanned the library and named a group "Alice"
   When the member unchecks "Detect faces in my photos"
@@ -630,7 +630,7 @@ Scenario: [PHOTOS-PEOPLE-053] A member finds the groups and names again after Ph
 @local
 Scenario: [PHOTOS-PEOPLE-054] A local operator who deletes Photos' kept data finds no face groups or names after reinstalling
   # Intent: unclear Q70
-  # Defect: STA-256. The reinstalled Photos shows the old face groups and names again.
+  # Review: Suspected defect STA-256, not yet observed. The reinstalled Photos shows the old face groups and names again.
   Given a member scanned the library on a computer and named a group "Alice"
   And the local operator has since uninstalled Photos and used "Delete data" on its card
   When the local operator installs Photos again and opens People
@@ -713,7 +713,7 @@ Scenario: [PHOTOS-PEOPLE-060] An app developer finds no face labels once the mem
 @local
 Scenario: [PHOTOS-PEOPLE-061] An app developer finds the face labels of a photo scanned after sharing began
   # Intent: confirmed
-  # Defect: STA-257. The photo carries no face label until the member next changes a group in People or toggles sharing again.
+  # Review: Suspected defect STA-257, not yet observed. The photo carries no face label until the member next changes a group in People or toggles sharing again.
   Given the member scanned "beach.jpg" and "party.jpg", named Alice's group "Alice", and shares names and face counts
   And the member has since added "picnic.jpg", which shows Alice, and scanned the library
   And the app developer's app holds a read grant on the member's images
@@ -738,7 +738,7 @@ Scenario: [PHOTOS-PEOPLE-062] An app developer finds at most 32 names on one gro
 @local
 Scenario: [PHOTOS-PEOPLE-063] A member who gives a group a name too long to share is told so
   # Intent: unclear Q71
-  # Defect: STA-258. Photos saves the name, shows it, and leaves it out of the shared labels without a word.
+  # Review: Suspected defect STA-258, not yet observed. Photos saves the name, shows it, and leaves it out of the shared labels without a word.
   Given the member shares names and face counts
   When the member names a group with a name longer than 128 bytes, such as 50 Chinese characters, and presses Enter
   Then People says in plain words that the name is too long to share with other apps
@@ -749,7 +749,7 @@ Scenario: [PHOTOS-PEOPLE-063] A member who gives a group a name too long to shar
 @local
 Scenario: [PHOTOS-PEOPLE-064] A member who turns off face detection while sharing can still stop sharing
   # Intent: unclear Q72
-  # Defect: STA-259. The sharing checkbox stays checked and dimmed and cannot be changed, so the names stay shared.
+  # Review: Suspected defect STA-259, not yet observed. The sharing checkbox stays checked and dimmed and cannot be changed, so the names stay shared.
   Given the member shares names and face counts
   And the member has since unchecked "Detect faces in my photos" and kept the faces found
   When the member unchecks "Share names and face counts with other apps"
@@ -761,7 +761,7 @@ Scenario: [PHOTOS-PEOPLE-064] A member who turns off face detection while sharin
 @local
 Scenario: [PHOTOS-PEOPLE-065] An app developer finds the face labels of a member who turned on sharing while the computer's data server was not answering
   # Intent: unclear Q73
-  # Defect: STA-260. Photos tries once, shows the raw error such as "label publish failed: <status> <body>", keeps the checkbox checked, and shares nothing until the member's next change.
+  # Review: Suspected defect STA-260, not yet observed. Photos tries once, shows the raw error such as "label publish failed: <status> <body>", keeps the checkbox checked, and shares nothing until the member's next change.
   Given the member scanned "beach.jpg" and "party.jpg" and named Alice's group "Alice"
   And the member checked "Share names and face counts with other apps" while the computer's data server did not answer for a moment
   And the data server has answered again since

@@ -137,3 +137,23 @@ describe("listOriginals", () => {
     await expect(listOriginals(failing)).rejects.toThrow(/403/);
   });
 });
+
+describe("a library with videos", () => {
+  // Expected to fail until STA-249 is fixed: the scan set takes the video as
+  // an original, so every scan counts it as failed or waiting.
+  it.fails("leaves the video out of the photos a scan counts (PHOTOS-PEOPLE-027)", async () => {
+    // The listing carries each record's type and MIME type, as the data
+    // server's `/data/records` answers.
+    const photo = (id: string) =>
+      ({ ...original(id), type: "image", mime_type: "image/jpeg" }) as ListedRecord;
+    const video = (id: string) =>
+      ({ ...original(id), type: "video", mime_type: "video/mp4" }) as ListedRecord;
+    const { fetchRecords } = pagingServer([
+      {
+        records: [photo("beach.jpg"), photo("party.jpg"), photo("tree.jpg"), video("clip.mp4")],
+        nextCursor: null,
+      },
+    ]);
+    expect(await listOriginals(fetchRecords)).toEqual(["beach.jpg", "party.jpg", "tree.jpg"]);
+  });
+});

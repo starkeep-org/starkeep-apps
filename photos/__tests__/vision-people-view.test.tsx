@@ -17,8 +17,40 @@ import { FACE_MODEL_ID } from "@/vision/models";
 import { readPeople } from "@/vision/people";
 import { writeFaceSidecar } from "@/vision/sidecars";
 import { FACE_SIDECAR_VERSION } from "@/vision/types";
+import { writeVisionConfig } from "@/vision/config";
+import { GET as facesGet } from "../src/routes/vision/faces";
 import { GET as peopleGet, PUT as peoplePut } from "../src/routes/vision/people";
+import { FaceOverlay } from "../src/photos-ui/components/vision/face-overlay";
 import { PeopleView } from "../src/photos-ui/components/vision/people-view";
+
+/** The labels the computer's data server holds: `recordId` → key → values. */
+const sharedLabels = vi.hoisted(() => new Map<string, Map<string, string[]>>());
+
+vi.mock("@starkeep/app-client", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@starkeep/app-client")>();
+  return {
+    ...actual,
+    loadAppCredentials: async () => ({
+      appId: "photos",
+      hmacSecret: "s",
+      dataServerUrl: "http://data.test",
+    }),
+    signedFetch: async (_creds: unknown, path: string, init?: RequestInit) => {
+      if (path !== "/data/labels/values" || init?.method !== "POST") {
+        return new Response("not found", { status: 404 });
+      }
+      const { labels } = JSON.parse(String(init.body)) as {
+        labels: Array<{ recordId: string; key: string; values: string[] }>;
+      };
+      for (const { recordId, key, values } of labels) {
+        const keys = sharedLabels.get(recordId) ?? new Map<string, string[]>();
+        keys.set(key, values);
+        sharedLabels.set(recordId, keys);
+      }
+      return Response.json({ ok: true });
+    },
+  };
+});
 
 let root: string;
 let previousDir: string | undefined;
@@ -55,9 +87,14 @@ beforeEach(() => {
   root = mkdtempSync(join(tmpdir(), "starkeep-people-view-"));
   previousDir = process.env.STARKEEP_DIR;
   process.env.STARKEEP_DIR = root;
+  sharedLabels.clear();
   vi.stubGlobal(
     "fetch",
     vi.fn(async (url: string, init?: RequestInit) => {
+      const faces = /\/api\/vision\/faces\/([^/?]+)$/.exec(String(url));
+      if (faces) {
+        return facesGet(new Request(`http://localhost${String(url)}`), decodeURIComponent(faces[1]!));
+      }
       if (!String(url).endsWith("/api/vision/people")) {
         return new Response("not found", { status: 404 });
       }
@@ -118,4 +155,40 @@ describe("naming a group with a name already in use", () => {
     ];
     expect(offers, "People offers no merge").not.toEqual([]);
   });
+});
+
+describe("naming a group with a name too long to share", () => {
+  // Expected to fail until STA-258 is fixed: Photos saves and shows the name,
+  // and leaves it out of the shared labels without a word.
+  it.fails(
+    "says the name is too long to share, and keeps showing it in People and the viewer (PHOTOS-PEOPLE-063)",
+    async () => {
+      // 50 Chinese characters: 150 bytes, over the 128 a shared label holds.
+      const longName = "王".repeat(50);
+      seed("beach.jpg", 0);
+      assignUnclusteredFaces(0.45);
+      writeVisionConfig({ faces: { enabled: true, threshold: 0.45, publishLabels: true } });
+
+      render(<PeopleView onClose={() => {}} />);
+      const box = (await screen.findByPlaceholderText("Add a name")) as HTMLInputElement;
+      box.focus();
+      fireEvent.change(box, { target: { value: longName } });
+      fireEvent.keyDown(box, { key: "Enter" });
+      await waitFor(() => expect(readPeople()[0]!.name).toBe(longName));
+      await waitFor(() => expect(sharedLabels.get("beach.jpg")?.get("faces")).toEqual([]));
+      await waitFor(() =>
+        expect((screen.getByPlaceholderText("Add a name") as HTMLInputElement).disabled).toBe(false),
+      );
+
+      expect((screen.getByPlaceholderText("Add a name") as HTMLInputElement).value).toBe(longName);
+      expect(
+        screen.queryByText(/too long/i),
+        `People reads: ${document.body.textContent ?? ""}`,
+      ).not.toBeNull();
+
+      cleanup();
+      render(<FaceOverlay recordId="beach.jpg" visible />);
+      expect(await screen.findByText(longName)).toBeDefined();
+    },
+  );
 });

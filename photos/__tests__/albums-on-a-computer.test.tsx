@@ -1,0 +1,317 @@
+// @vitest-environment jsdom
+/**
+ * Albums and the public-link dialog in Photos on a computer, with the whole
+ * page rendered over Photos' real album, link and library routes and a fake
+ * data plane (`album-fake-plane.tsx`).
+ *
+ * The runtime config is the local page's `{}`, so the page listens on the
+ * local data server's event stream. Every scenario here is `@local`, or
+ * `@local @cloud` with nothing in it that differs in the cloud.
+ */
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { act, cleanup, fireEvent, screen, within } from "@testing-library/react";
+import {
+  announceChange,
+  FakeEventSource,
+  FakePlane,
+  MEASURED,
+  OnScreenObserver,
+  openPhotos,
+  settle,
+  streams,
+  tileIds,
+} from "./album-fake-plane";
+
+const signedFetch = vi.fn();
+
+vi.mock("@starkeep/app-client", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@starkeep/app-client")>();
+  return {
+    ...actual,
+    loadAppCredentials: async () => ({ appId: "photos", hmacSecret: "s", dataServerUrl: "http://data.test" }),
+    signedFetch: (...args: unknown[]) => signedFetch(...args),
+  };
+});
+
+const BEACH = "b".repeat(32);
+const TRIP = "c".repeat(32);
+const EXTRA = "e".repeat(32);
+
+let plane: FakePlane;
+
+beforeEach(() => {
+  plane = new FakePlane();
+  streams.length = 0;
+  window.history.replaceState(null, "", "/");
+  signedFetch.mockReset();
+  signedFetch.mockImplementation((_creds: unknown, path: string, init?: RequestInit) => plane.signed(path, init));
+  vi.stubGlobal("fetch", vi.fn(plane.browserFetch({ runtimeConfig: {} })));
+  vi.stubGlobal("IntersectionObserver", OnScreenObserver);
+  vi.stubGlobal("EventSource", FakeEventSource);
+  vi.stubGlobal("confirm", () => true);
+  vi.spyOn(Element.prototype, "getBoundingClientRect").mockReturnValue(MEASURED);
+  vi.spyOn(console, "log").mockImplementation(() => {});
+  vi.spyOn(console, "warn").mockImplementation(() => {});
+  vi.spyOn(console, "error").mockImplementation(() => {});
+  vi.spyOn(console, "debug").mockImplementation(() => {});
+});
+
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+});
+
+async function click(element: HTMLElement): Promise<void> {
+  await act(async () => {
+    fireEvent.click(element);
+  });
+  await settle();
+}
+
+async function goToAlbums(): Promise<void> {
+  await click(screen.getByRole("button", { name: "Albums" }));
+}
+
+async function openAlbum(title: string): Promise<void> {
+  await goToAlbums();
+  await click(screen.getByRole("button", { name: `Open album ${title}` }));
+}
+
+async function openLinkDialog(title: string): Promise<HTMLElement> {
+  await openPhotos();
+  await openAlbum(title);
+  await click(screen.getByRole("button", { name: "Public link…" }));
+  return screen.getByRole("dialog");
+}
+
+/** Select a photo in the grid with its checkbox, which shows while the mouse is over the tile. */
+async function select(id: string, fileName: string): Promise<void> {
+  const tile = document.querySelector(`[data-record-id="${id}"]`) as HTMLElement;
+  await act(async () => {
+    fireEvent.pointerEnter(tile, { pointerType: "mouse" });
+  });
+  await click(screen.getByRole("checkbox", { name: `Select ${fileName}` }));
+}
+
+/**
+ * Paste `text` into a field. A browser cuts pasted text at the field's
+ * `maxlength`; jsdom leaves that to the page, so this does it.
+ */
+function paste(field: HTMLInputElement, text: string): void {
+  const limit = field.maxLength >= 0 ? field.maxLength : Infinity;
+  fireEvent.change(field, { target: { value: text.slice(0, limit) } });
+}
+
+/** Everything Photos says in an alert, a status line or a dialog. */
+function messages(): string {
+  return [...document.querySelectorAll('[role="alert"], [role="status"], [role="dialog"]')]
+    .map((el) => el.textContent ?? "")
+    .join("\n");
+}
+
+describe("making and naming albums", () => {
+  // Expected to fail until STA-261 is fixed: the "New album" field keeps all
+  // 201 characters, and "Create" stays disabled with no explanation.
+  it.fails("cuts a pasted album name of 201 characters to 200 and saves the album under it (PHOTOS-SHARE-005)", async () => {
+    await openPhotos();
+    await goToAlbums();
+    await click(screen.getByRole("button", { name: "New album" }));
+    const field = screen.getByRole("textbox") as HTMLInputElement;
+    const name = "a".repeat(201);
+    await act(async () => paste(field, name));
+    expect(field.value).toHaveLength(200);
+    await click(screen.getByRole("button", { name: "Create" }));
+    expect([...plane.albums.values()].map((row) => row.title)).toEqual([name.slice(0, 200)]);
+  });
+});
+
+describe("adding photos to albums", () => {
+  // Expected to fail until STA-263 is fixed: the repeated add replaces the
+  // photo on the page with the data server's answer, which carries no labels,
+  // so the photo drops out of every album until a reload.
+  it.fails("keeps a photo in its album after the member adds the same file again (PHOTOS-SHARE-015)", async () => {
+    plane.addAlbum(BEACH, "Beach");
+    const beach = plane.addRecord("beach", [BEACH]);
+    const { container } = await openPhotos();
+    await goToAlbums();
+    const card = () => screen.getByRole("button", { name: "Open album Beach" });
+    expect(card().textContent).toContain("1 photo");
+
+    const chooser = container.querySelector('input[type="file"]') as HTMLInputElement;
+    await act(async () => {
+      fireEvent.change(chooser, { target: { files: [new File([beach.bytes], "beach.jpg", { type: "image/jpeg" })] } });
+    });
+    await settle();
+
+    expect(card().textContent).toContain("1 photo");
+    await click(card());
+    expect(tileIds()).toEqual(["beach"]);
+  });
+
+  // Expected to fail until STA-264 is fixed: the platform refuses the whole
+  // write, so neither photo joins, and the dialog shows the platform's raw
+  // answer.
+  it.fails("adds the photos that have room and says which photo is already in 32 albums (PHOTOS-SHARE-016)", async () => {
+    const full = Array.from({ length: 32 }, (_, i) => i.toString(16).padStart(32, "0"));
+    full.forEach((id, i) => plane.addAlbum(id, `Album ${i}`));
+    plane.addAlbum(EXTRA, "Extra", 2);
+    plane.addRecord("beach", full);
+    plane.addRecord("dune");
+    await openPhotos();
+    await select("beach", "beach.jpg");
+    await select("dune", "dune.jpg");
+    await click(screen.getByRole("button", { name: "Add to album…" }));
+    await click(within(screen.getByRole("dialog")).getByRole("button", { name: "Extra" }));
+
+    const said = messages();
+    expect(said).toContain("beach.jpg");
+    expect(said).toMatch(/32 albums/);
+    expect(plane.records.get("dune")!.albums.has(EXTRA)).toBe(true);
+    expect(plane.records.get("beach")!.albums.has(EXTRA)).toBe(false);
+    await act(async () => {
+      fireEvent.keyDown(document.body, { key: "Escape" });
+    });
+    await openAlbum("Extra");
+    expect(tileIds()).toEqual(["dune"]);
+  });
+});
+
+describe("deleting an album", () => {
+  // Expected to fail until STA-266 is fixed: with the cloud out of reach,
+  // Photos deletes the album and never stops its link, which stays live.
+  it.fails("stops the album's link once the computer reaches the cloud again (PHOTOS-SHARE-021)", async () => {
+    plane.addAlbum(BEACH, "Beach");
+    plane.addRecord("beach", [BEACH]);
+    const link = plane.addAlbumLink(BEACH, "Beach");
+    plane.cloud = "offline";
+    await openPhotos();
+    await openAlbum("Beach");
+    await click(screen.getByRole("button", { name: "Delete album" }));
+    await goToAlbums();
+    expect(screen.queryByRole("button", { name: "Open album Beach" })).toBeNull();
+
+    // The computer reconnects. The page hears about it, and the member also
+    // opens Photos again later.
+    plane.cloud = "online";
+    await act(async () => {
+      window.dispatchEvent(new Event("online"));
+    });
+    await announceChange();
+    await settle();
+    cleanup();
+    await openPhotos();
+    await settle();
+
+    expect(plane.stopped).toEqual([link.id]);
+    expect(plane.linkTo(BEACH)).toBeUndefined();
+  });
+});
+
+describe("albums across devices and reloads", () => {
+  // Expected to fail until STA-267 is fixed: membership is a label, and a
+  // label change on another device moves no record's `updated_at`, so the
+  // library delta the event stream triggers never carries it.
+  it.fails("shows a photo added to the open album on another device without a reload (PHOTOS-SHARE-025)", async () => {
+    plane.addAlbum(TRIP, "Trip");
+    plane.addRecord("a", [TRIP]);
+    plane.addRecord("sunset");
+    await openPhotos();
+    await openAlbum("Trip");
+    expect(tileIds()).toEqual(["a"]);
+
+    // The other device's change arrives through sync, and the local data
+    // server announces it.
+    plane.records.get("sunset")!.albums.add(TRIP);
+    await announceChange();
+    await settle();
+
+    expect(tileIds().sort()).toEqual(["a", "sunset"]);
+  });
+
+  // Expected to fail until STA-268 is fixed: the open album lives in page
+  // state, not in the address, so a reload returns to the library.
+  it.fails("opens the same album again after the member reloads the page (PHOTOS-SHARE-026)", async () => {
+    plane.addAlbum(TRIP, "Trip");
+    plane.addRecord("a", [TRIP]);
+    await openPhotos();
+    await openAlbum("Trip");
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toMatch(/^Trip/);
+
+    // A reload: the page starts again at the address it left in the browser.
+    cleanup();
+    await openPhotos();
+
+    const headings = screen.queryAllByRole("heading").map((h) => h.textContent ?? "");
+    expect(headings.join(" | ")).toMatch(/^Trip/);
+    expect(tileIds()).toEqual(["a"]);
+  });
+});
+
+describe("the public-link dialog", () => {
+  // Expected to fail until STA-269 is fixed: the dialog of an existing link
+  // offers no title field.
+  it.fails("changes the title visitors see on an existing link and keeps its address (PHOTOS-SHARE-041)", async () => {
+    plane.addAlbum(BEACH, "Beach");
+    const link = plane.addAlbumLink(BEACH, "Beach");
+    const token = link.linkToken;
+    const dialog = await openLinkDialog("Beach");
+    const address = (within(dialog).getByRole("textbox", { name: "Public link" }) as HTMLInputElement).value;
+
+    const title = within(dialog).getByLabelText("Title visitors see") as HTMLInputElement;
+    expect(title.value).toBe("Beach");
+    await act(async () => {
+      fireEvent.change(title, { target: { value: "Summer" } });
+    });
+    await click(within(dialog).getByRole("button", { name: /^save/i }));
+
+    expect(plane.linkTo(BEACH)?.title).toBe("Summer");
+    expect(plane.linkTo(BEACH)?.linkToken).toBe(token);
+    expect((within(screen.getByRole("dialog")).getByRole("textbox", { name: "Public link" }) as HTMLInputElement).value).toBe(
+      address,
+    );
+  });
+
+  // Expected to fail until STA-270 is fixed: the dialog shows the data
+  // server's technical line and a "Try again" that can never succeed.
+  it.fails("tells a member whose computer never joined a cloud that links need one, with no Try again (PHOTOS-SHARE-043)", async () => {
+    plane.addAlbum(BEACH, "Beach");
+    plane.cloud = "never-joined";
+    const dialog = await openLinkDialog("Beach");
+    const text = dialog.textContent ?? "";
+    expect(text).not.toMatch(/apiGatewayUrl|STARKEEP_CLOUD_URL/);
+    expect(text).toMatch(/Starkeep cloud/i);
+    expect(text).toMatch(/not connected/i);
+    expect(within(dialog).queryByRole("button", { name: "Try again" })).toBeNull();
+  });
+
+  // Expected to fail until STA-271 is fixed: the dialog tells the member to
+  // reinstall Photos from admin-web, which only a cloud operator can do.
+  it.fails("tells a member whose Photos may not publish links to ask whoever manages the deployment (PHOTOS-SHARE-044)", async () => {
+    plane.addAlbum(BEACH, "Beach");
+    plane.mayPublish = false;
+    const dialog = await openLinkDialog("Beach");
+    const text = dialog.textContent ?? "";
+    expect(text).toMatch(/not (allowed|approved|permitted) to publish|may not publish|cannot publish/i);
+    expect(text).not.toMatch(/admin-web/);
+    expect(text).toMatch(/\bask\b/i);
+    expect(text).toMatch(/reinstall/i);
+    expect(text).toMatch(/approve public links/i);
+  });
+
+  // Expected to fail until STA-272 is fixed: the dialog does not say that
+  // photos added on this computer appear only after they sync.
+  it.fails("says that photos added on this computer appear in the link after they sync (PHOTOS-SHARE-045)", async () => {
+    plane.addAlbum(BEACH, "Beach");
+    const dialog = await openLinkDialog("Beach");
+    expect(dialog.textContent).toContain("Photos added on this computer appear in the link after they sync.");
+  });
+
+  // Expected to fail until STA-273 is fixed: the dialog says only "Anyone
+  // with the link can see this album, including photos you add later."
+  it.fails("says that visitors can save the photos they see (PHOTOS-SHARE-046)", async () => {
+    plane.addAlbum(BEACH, "Beach");
+    const dialog = await openLinkDialog("Beach");
+    expect(dialog.textContent).toMatch(/\bsave\b/i);
+  });
+});

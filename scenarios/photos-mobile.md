@@ -724,7 +724,11 @@ Scenario: [PHOTOS-MOB-056] A member who chooses Cancel returns to Photos still s
 @mobile
 Scenario: [PHOTOS-MOB-057] A member who types the address of a site that is not a Starkeep cloud learns that it is not one
   # Intent: unclear Q45
-  # Review: Suspected defect STA-231, not yet observed. The screen reads "The cloud answered 404 when asked how to sign in".
+  # Test: photos-mobile/__tests__/session.test.ts › "signing in > says that an address that is not a Starkeep cloud is not one, and asks the member to check it (PHOTOS-MOB-057)"
+  # Result: not run yet
+  # Fails with: photos-mobile/__tests__/session.test.ts › "signing in > says that an address that is not a Starkeep cloud is not one, and asks the member to check it (PHOTOS-MOB-057)": expected 'The cloud answered 404 when asked how to sign in' to match /^(?=[^]*\bnot a Starkeep\b)(?=[^]*\bcheck the address\b)/i
+  # Defect: STA-231. The sign-in screen reads "The cloud answered 404 when asked how to sign in".
+  # Coverage: partial. The test checks the refusal the sign-in returns, whose message the sign-in screen shows as it is, and does not render the screen.
   Given the member opened the sign-in screen from Settings
   When the member types "https://example.com" and taps "Sign in"
   Then the sign-in screen says in plain words that the address is not a Starkeep deployment and asks the member to check the address the cloud operator sent
@@ -734,7 +738,11 @@ Scenario: [PHOTOS-MOB-057] A member who types the address of a site that is not 
 @mobile
 Scenario: [PHOTOS-MOB-058] A member who tries to sign in with no network connection learns that the phone is offline
   # Intent: unclear Q46
-  # Review: Suspected defect STA-232, not yet observed. The screen shows the network library's raw error, "Network request failed".
+  # Test: photos-mobile/__tests__/session.test.ts › "signing in > says that the phone has no network connection, and that the member can try again once it does (PHOTOS-MOB-058)"
+  # Result: not run yet
+  # Fails with: photos-mobile/__tests__/session.test.ts › "signing in > says that the phone has no network connection, and that the member can try again once it does (PHOTOS-MOB-058)": expected 'fetch failed: Unable to resolve host "d1.cloudfront.net": No address associated with hostname' to match /^(?=[^]*\bno network connection\b)(?=[^]*\btry again\b)/i
+  # Defect: STA-232. The sign-in screen shows the network library's raw error, such as "fetch failed: Unable to resolve host "d1.cloudfront.net": No address associated with hostname".
+  # Coverage: partial. The test checks the refusal the sign-in returns, whose message the sign-in screen shows as it is, and does not render the screen.
   Given the member opened the sign-in screen from Settings
   And the phone has no network connection
   When the member types the deployment's address and taps "Sign in"
@@ -745,7 +753,11 @@ Scenario: [PHOTOS-MOB-058] A member who tries to sign in with no network connect
 @mobile @cloud
 Scenario: [PHOTOS-MOB-059] A member on a deployment where Photos is not set up for phones learns whom to ask
   # Intent: unclear Q47
-  # Review: Suspected defect STA-233, not yet observed. The sign-in page ends on an error page, and closing it brings the member back with no message.
+  # Test: photos-mobile/__tests__/session.test.ts › "signing in > says that Photos is not set up for phones on a deployment where no operator registered it, and that the operator can set it up (PHOTOS-MOB-059)"
+  # Result: not run yet
+  # Fails with: photos-mobile/__tests__/session.test.ts › "signing in > says that Photos is not set up for phones on a deployment where no operator registered it, and that the operator can set it up (PHOTOS-MOB-059)": expected { shown: false, message: 'Sign-in was cancelled' } to deeply equal { shown: true, message: StringMatching /^(?=[^]*\bnot set up for phones\b)(?=[^]*\boperator\b)/i }
+  # Defect: STA-233. The managed login page ends on its error page, and closing it reads as a cancelled sign-in, so the member returns to the sign-in screen with no message.
+  # Coverage: partial. The test checks the refusal the sign-in returns, whose message the sign-in screen shows as it is, and does not render the screen. A fake sign-in page stands in for the managed login page's error page.
   Given the member's deployment offers phone sign-in, but no cloud operator registered Photos for phones there
   When the member types the deployment's address on the sign-in screen and taps "Sign in"
   Then Photos says that Photos is not set up for phones on this deployment and that the member's cloud operator can set it up
@@ -755,7 +767,11 @@ Scenario: [PHOTOS-MOB-059] A member on a deployment where Photos is not set up f
 @mobile @cloud
 Scenario: [PHOTOS-MOB-060] A member on a deployment that predates phone sign-in learns whom to ask
   # Intent: unclear Q48
-  # Review: Suspected defect STA-234, not yet observed. The screen reads "This cloud does not offer sign-in to mobile apps yet", which names no next step.
+  # Test: photos-mobile/__tests__/session.test.ts › "signing in > says that a deployment that predates phone sign-in does not support it yet, and that the operator can update it (PHOTOS-MOB-060)"
+  # Result: not run yet
+  # Fails with: photos-mobile/__tests__/session.test.ts › "signing in > says that a deployment that predates phone sign-in does not support it yet, and that the operator can update it (PHOTOS-MOB-060)": expected [Function] to throw error matching /^(?=[^]*\bsign-in\b)(?=[^]*\boperator\b)(?=[^]*\bupdate\b)/i but got 'This cloud does not offer sign-in to mobile apps yet'
+  # Defect: STA-234. The screen reads "This cloud does not offer sign-in to mobile apps yet", which names no next step.
+  # Coverage: partial. The test checks the refusal the sign-in returns, whose message the sign-in screen shows as it is, and does not render the screen.
   Given the member's deployment runs a build from before phones could sign in
   When the member types the deployment's address on the sign-in screen and taps "Sign in"
   Then Photos says that this deployment does not support phone sign-in yet and that the member's cloud operator can update it
@@ -776,7 +792,11 @@ Scenario: [PHOTOS-MOB-061] A member whose account has no library reads that a cl
 @mobile @cloud
 Scenario: [PHOTOS-MOB-088] A member whose account has cloud operator rights but sits outside the data group signs the phone in and syncs the member's own library
   # Intent: confirmed
-  # Review: Suspected defect STA-235, not yet observed. The phone refuses the account with "This account has no library to sync. Ask your admin to give it one."
+  # Test: photos-mobile/__tests__/session.test.ts › "signing in > signs in an account with cloud operator rights outside the data group, and keeps its session (PHOTOS-MOB-088)"
+  # Result: not run yet
+  # Fails with: photos-mobile/__tests__/session.test.ts › "signing in > signs in an account with cloud operator rights outside the data group, and keeps its session (PHOTOS-MOB-088)": expected 'This account has no library to sync. Ask your admin to give it one.' to deeply equal { email: 'sam@example.com', userId: 'user-1' }
+  # Defect: STA-235. The phone refuses the account with "This account has no library to sync. Ask your admin to give it one."
+  # Coverage: partial. The test checks the phone's sign-in only. No test asserts the Settings line or that Photos shows the member's own library, and the deployment also refuses such an account's requests today.
   # Note: Every account with cloud operator rights holds a library of its own (ACCESS-004 in starkeep-core's users-and-access.md (https://github.com/starkeep-org/starkeep-core/blob/main/scenarios/users-and-access.md)).
   Given the member's account has cloud operator rights and does not belong to the data group
   When the member signs the phone in to "https://d111111abcdef8.cloudfront.net" with that account
@@ -809,7 +829,10 @@ Scenario: [PHOTOS-MOB-063] A member's first sign-in brings the photos the phone 
 @mobile @cloud
 Scenario: [PHOTOS-MOB-064] A member who signs in as another account on a phone whose library belongs to someone else learns how to go on
   # Intent: unclear Q49
-  # Review: Suspected defect STA-236, not yet observed. The screen tells the member to reset the phone's library first, and Photos offers no way to do that.
+  # Test: photos-mobile/__ui_tests__/account-messages.test.tsx › "a phone whose library belongs to another member › says that the library belongs to another account, and names a step Photos offers to use the phone (PHOTOS-MOB-064)"
+  # Result: not run yet
+  # Fails with: photos-mobile/__ui_tests__/account-messages.test.tsx › "a phone whose library belongs to another member › says that the library belongs to another account, and names a step Photos offers to use the phone (PHOTOS-MOB-064)": Expected: {"message": …, "stepsTheMessageNames": ArrayContaining [Any<String>]}, Received: {"message": …, "stepsTheMessageNames": []}
+  # Defect: STA-236. The screen reads "This phone's library belongs to another account. Sign in as that account, or reset this phone's library first.", and neither the sign-in screen nor Settings offers a way to reset the library.
   Given another member signed this phone in earlier and then signed it out
   When the member signs the phone in with the member's own account
   Then the sign-in screen says that this phone's library belongs to another account
@@ -843,7 +866,10 @@ Scenario: [PHOTOS-MOB-089] A member who taps "Sign out" again is signed out and 
 @mobile @cloud
 Scenario: [PHOTOS-MOB-066] A member who taps "Sign out" while a sync runs signs out
   # Intent: unclear Q50
-  # Review: Suspected defect STA-237, not yet observed. "Sign out" does nothing while a sync runs, and nothing on screen says why.
+  # Test: photos-mobile/__ui_tests__/settings-screen.test.tsx › "a signed-in phone whose sync is running › stops the sync and signs out when the member taps Sign out twice (PHOTOS-MOB-066)"
+  # Result: not run yet
+  # Fails with: photos-mobile/__ui_tests__/settings-screen.test.tsx › "a signed-in phone whose sync is running › stops the sync and signs out when the member taps Sign out twice (PHOTOS-MOB-066)": Expected: {"offersSignIn": true, "signOuts": 1, "syncStopped": true}, Received: {"offersSignIn": false, "signOuts": 0, "syncStopped": false}
+  # Defect: STA-237. "Sign out" does nothing while a sync runs, and nothing on screen says why.
   Given the member's phone is signed in and Settings shows "Syncing…"
   When the member taps "Sign out", and then taps the line again
   Then the sync stops and the phone signs out
@@ -854,7 +880,11 @@ Scenario: [PHOTOS-MOB-066] A member who taps "Sign out" while a sync runs signs 
 @mobile @cloud
 Scenario: [PHOTOS-MOB-067] A member whose sign-in a cloud operator ended reads in plain words why syncing stopped
   # Intent: unclear Q51
-  # Review: Suspected defect STA-238, not yet observed. Settings shows the sign-in service's own error text, and nothing outside Settings says that syncing stopped.
+  # Test: photos-mobile/__ui_tests__/account-messages.test.tsx › "a phone whose sign-in a cloud operator ended › says in Settings that the sign-in ended and that signing in again resumes syncing, with no error text from the sign-in service (PHOTOS-MOB-067)"
+  # Result: not run yet
+  # Fails with: photos-mobile/__ui_tests__/account-messages.test.tsx › "a phone whose sign-in a cloud operator ended › says in Settings that the sign-in ended and that signing in again resumes syncing, with no error text from the sign-in service (PHOTOS-MOB-067)": Expected: {"explains": true, "offersSignIn": true, "serviceText": []}, Received: {"explains": true, "offersSignIn": true, "serviceText": ["Your sign-in ended (Refresh Token has been revoked). Sign in again to keep syncing."]}
+  # Defect: STA-238. Settings reads "Your sign-in ended (Refresh Token has been revoked). Sign in again to keep syncing.", with the sign-in service's own error text.
+  # Coverage: partial. The test asks the token source for a token at once, where the open app's next sync asks for one within fifteen minutes.
   # Note: The sign-out itself is ACCESS-022 in starkeep-core's users-and-access.md (https://github.com/starkeep-org/starkeep-core/blob/main/scenarios/users-and-access.md).
   Given a cloud operator chose "Sign out all devices" for the member
   And the member has kept Photos open on the phone, on Wi-Fi, for 20 minutes since
@@ -941,7 +971,11 @@ Scenario: [PHOTOS-MOB-073] A member on mobile data who taps "Sync now" sends the
 @mobile @cloud
 Scenario: [PHOTOS-MOB-074] A member whose deployment is busy while files upload sees the uploads carry on with no alarm
   # Intent: unclear Q52
-  # Review: Suspected defect STA-239, not yet observed. The line reads "Waiting for the network to upload 3 files (12 MB)", though the phone's network works.
+  # Test: photos-mobile/__tests__/mobile-node-sync.test.ts › "a deployment that is busy for a minute > says the phone is uploading its 3 files while the deployment turns uploads away, and clears once they reach the cloud (PHOTOS-MOB-074)"
+  # Result: not run yet
+  # Fails with: photos-mobile/__tests__/mobile-node-sync.test.ts › "a deployment that is busy for a minute > says the phone is uploading its 3 files while the deployment turns uploads away, and clears once they reach the cloud (PHOTOS-MOB-074)": expected { whileBusy: 'Waiting for the network to upload 3 files (12 MB)', afterwards: null } to deeply equal { whileBusy: 'Uploading 3 files (12 MB)', afterwards: null }
+  # Defect: STA-239. The line reads "Waiting for the network to upload 3 files (12 MB)" while the deployment turns the uploads away, though the phone's network works.
+  # Coverage: partial. The test reads the line from the node's uploader rather than from Settings, and a fake file route stands in for the deployment's presign and upload routes.
   Given the member's phone is signed in and on Wi-Fi, with Photos open
   And 3 of the phone's files, 12 MB in all, wait to upload
   And the member's deployment is busy and turns away the phone's upload requests for a minute
@@ -966,7 +1000,10 @@ Scenario: [PHOTOS-MOB-075] A member reads how many photos the phone can no longe
 @mobile @cloud
 Scenario: [PHOTOS-MOB-076] A member who taps "Sync now" with no network connection learns that the phone is offline
   # Intent: unclear Q53
-  # Review: Suspected defect STA-232, not yet observed. The Sync section shows the network library's raw error, such as "TypeError: Network request failed".
+  # Test: photos-mobile/__ui_tests__/settings-screen.test.tsx › "a signed-in phone with no network connection › says that the phone has no network connection and that syncing resumes once it does (PHOTOS-MOB-076)"
+  # Result: not run yet
+  # Fails with: photos-mobile/__ui_tests__/settings-screen.test.tsx › "a signed-in phone with no network connection › says that the phone has no network connection and that syncing resumes once it does (PHOTOS-MOB-076)": Expected value: StringMatching /^(?=.*\bno network connection\b)(?=.*\bresumes?\b)/i, Received array: ["Settings", "Account", "Signed in to d111111abcdef8.cloudfront.net as member@example.com.", "Sign out", "Sync", "Sync now", "Error: fetch failed: Unable to resolve host \"d111111abcdef8.cloudfront.net\": No address associated with hostname", "Storage"]
+  # Defect: STA-232. The Sync section shows the network library's raw error, such as "Error: fetch failed: Unable to resolve host "d111111abcdef8.cloudfront.net": No address associated with hostname".
   Given the member's phone is signed in
   And the phone has no network connection
   When the member taps "Sync now" in Settings
@@ -977,7 +1014,11 @@ Scenario: [PHOTOS-MOB-076] A member who taps "Sync now" with no network connecti
 @mobile @cloud
 Scenario: [PHOTOS-MOB-077] A member who taps "Sync now" while the deployment is busy sees the sync finish with no error
   # Intent: unclear Q54
-  # Review: Suspected defect STA-240, not yet observed. The sync stops at the first refused request, and the Sync section shows it as raw text with the path "/sync/exchange" and the status code.
+  # Test: photos-mobile/__tests__/mobile-node-sync.test.ts › "a deployment that is busy for a minute > finishes a sync with no error once the deployment answers again (PHOTOS-MOB-077)"
+  # Result: not run yet
+  # Fails with: photos-mobile/__tests__/mobile-node-sync.test.ts › "a deployment that is busy for a minute > finishes a sync with no error once the deployment answers again (PHOTOS-MOB-077)": expected 'SyncError: /sync/exchange failed: 503 Service Unavailable {"message":"Service Unavailable"}' to match object { complete: true }
+  # Defect: STA-240. The sync stops at the first refused request, and the Sync section shows "SyncError: /sync/exchange failed: 503 Service Unavailable" followed by the response's body.
+  # Coverage: partial. The test checks the node's sync, and no test asserts that the button reads "Syncing…" while the phone tries again.
   Given the member's phone is signed in and on Wi-Fi
   And the member's deployment is busy and turns away requests for a minute
   When the member taps "Sync now" in Settings
@@ -1014,7 +1055,10 @@ Scenario: [PHOTOS-MOB-079] A member sees the phone's photo and video ceilings, w
 @mobile
 Scenario: [PHOTOS-MOB-080] A member learns from Settings what a ceiling decides
   # Intent: unclear Q55
-  # Review: Suspected defect STA-241, not yet observed. The section shows "Sync-down ceilings" and the choices with no explanation.
+  # Test: photos-mobile/__ui_tests__/settings-screen.test.tsx › "the Storage section's ceilings › explain in one plain sentence what a ceiling decides (PHOTOS-MOB-080)"
+  # Result: not run yet
+  # Fails with: photos-mobile/__ui_tests__/settings-screen.test.tsx › "the Storage section's ceilings › explain in one plain sentence what a ceiling decides (PHOTOS-MOB-080)": Expected value: StringMatching /^(?=.*\boffline\b)(?=.*\blarger\b)(?=.*\bopens?\b)/i, Received array: ["Settings", "Account", "Sign in with the Starkeep account your admin created to sync this phone’s photos.", "Sign in", "Storage", "0 B held on this device", "Sync-down ceilings", "Photos (default)", "None", "320 px", …]
+  # Defect: STA-241. The Storage section shows "Sync-down ceilings" and the choices with no explanation.
   Given nobody changed the phone's ceilings
   When the member opens Settings
   Then the Storage section explains in one plain sentence that the phone keeps every photo and video up to the chosen size for viewing offline, and fetches larger sizes when the member opens them
@@ -1034,7 +1078,10 @@ Scenario: [PHOTOS-MOB-081] A member chooses another photo ceiling and finds it s
 @mobile
 Scenario: [PHOTOS-MOB-082] A member who lowers the phone's photo ceiling can free the space the larger sizes took
   # Intent: unclear Q56
-  # Review: Suspected defect STA-242, not yet observed. Settings offers no way to free space, so the phone keeps every size it ever downloaded.
+  # Test: photos-mobile/__ui_tests__/settings-screen.test.tsx › "the Storage section's ceilings › offer a way to free the space the larger previews take once the member lowers the photo ceiling (PHOTOS-MOB-082)"
+  # Result: not run yet
+  # Fails with: photos-mobile/__ui_tests__/settings-screen.test.tsx › "the Storage section's ceilings › offer a way to free the space the larger previews take once the member lowers the photo ceiling (PHOTOS-MOB-082)": Expected value: StringMatching /\b(free|remove|delete|clear)\b/i, Received array: ["Sign in", "None", "320 px", "640 px", "1280 px", "2560 px", "4272 px (canonical)", "2000 kbps", "4800 kbps (canonical)"]
+  # Defect: STA-242. After the member chooses "1280 px", Settings offers no way to free space, so the phone keeps the 2560-pixel previews.
   Given the member chose "2560 px" under "Photos" in Settings, and the phone holds 2560-pixel previews of the library's photos
   When the member chooses "1280 px" under "Photos"
   Then Settings offers a way to free the space the 2560-pixel previews take

@@ -259,7 +259,11 @@ Scenario: [PHOTOS-PEOPLE-019] A member's later scan reads only the photos no sca
 @local
 Scenario: [PHOTOS-PEOPLE-020] A member who adds photos after a scan finds their faces without pressing "Scan now" again
   # Intent: unclear Q59
-  # Review: Suspected defect STA-246, not yet observed. A new photo's faces wait for the member's next "Scan now".
+  # Test: photos/__tests__/vision-scan-controller.test.ts › "a scan and the making of previews > scans a new photo once its previews are made, without Scan now (PHOTOS-PEOPLE-020)"
+  # Result: not run yet
+  # Fails with: a scan and the making of previews > scans a new photo once its previews are made, without Scan now (PHOTOS-PEOPLE-020): no scan started after the previews: expected [] to have a length of 1 but got +0
+  # Defect: STA-246. No scan starts once Photos has made the new photo's previews, so its faces wait for the member's next "Scan now".
+  # Coverage: partial. Stand-in workers replace the scan and the making of previews, and the new photo's previews come from the sweep the data server's change signal starts; no test runs the face models on the new photo or opens it in the viewer.
   Given the member has checked "Detect faces in my photos" and scanned the library
   When the member adds "picnic.jpg", which shows two people, with "Add Photo"
   Then once Photos has made the previews of "picnic.jpg", the viewer shows a "Faces" button on "picnic.jpg"
@@ -293,7 +297,11 @@ Scenario: [PHOTOS-PEOPLE-022] A member whose Photos restarted during a scan read
 @local
 Scenario: [PHOTOS-PEOPLE-023] A member who presses "Scan now" while Photos is still making previews gets the scan once the previews are made
   # Intent: unclear Q61
-  # Review: Suspected defect STA-247, not yet observed. Photos refuses the scan with "derivation is running — it produces the size this scan reads, so it goes first. …" and offers no control that stops the making of previews.
+  # Test: photos/__tests__/vision-scan-controller.test.ts › "a scan and the making of previews > takes Scan now while previews are being made, and starts the scan once they are made (PHOTOS-PEOPLE-023)"
+  # Result: not run yet
+  # Fails with: a scan and the making of previews > takes Scan now while previews are being made, and starts the scan once they are made (PHOTOS-PEOPLE-023): derivation is running — it produces the size this scan reads, so it goes first. Stop it first if you want to scan against what is already derived.: expected 409 to be 200
+  # Defect: STA-247. Photos refuses the scan with "derivation is running — it produces the size this scan reads, so it goes first. Stop it first if you want to scan against what is already derived."
+  # Coverage: partial. The test reads the scan route's answer, not the Scan card, and stand-in workers replace the scan and the making of previews.
   Given Photos is still making previews for photos the member just added
   And the member has checked "Detect faces in my photos"
   When the member presses "Scan now"
@@ -305,7 +313,11 @@ Scenario: [PHOTOS-PEOPLE-023] A member who presses "Scan now" while Photos is st
 @local
 Scenario: [PHOTOS-PEOPLE-024] A member whose scan yields to new photos' previews sees the scan continue on its own afterwards
   # Intent: unclear Q62
-  # Review: Suspected defect STA-248, not yet observed. Photos stops the scan, says nothing, and never restarts it, and the button reads "Scan now" again as if the scan had ended.
+  # Test: photos/__tests__/vision-scan-controller.test.ts › "a scan and the making of previews > continues a scan on its own after it yields to new photos' previews (PHOTOS-PEOPLE-024)"
+  # Result: not run yet
+  # Fails with: a scan and the making of previews > continues a scan on its own after it yields to new photos' previews (PHOTOS-PEOPLE-024): the scan did not continue after the previews: expected [ FakeWorker{ …(6), …(2) } ] to have a length of 2 but got 1
+  # Defect: STA-248. Photos stops the scan for the new photos' previews and never starts it again.
+  # Coverage: partial. No test asserts what the Scan card says while the scan waits, and stand-in workers replace the scan and the making of previews.
   Given a scan of the member's library is running
   And new photos reach the computer from the member's phone during the scan
   When the member watches the Scan card

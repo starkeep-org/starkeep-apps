@@ -1,5 +1,13 @@
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { existsSync, mkdirSync, mkdtempSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  renameSync,
+  rmSync,
+  truncateSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { writeVisionConfig } from "@/vision/config";
@@ -14,6 +22,46 @@ import {
   workerBundlePath,
 } from "@/vision/scan-controller";
 import { emptyScanState } from "@/vision/types";
+import { startSweep } from "@/derivation/sweep-controller";
+import { requestIngestSweep } from "@/derivation/ingest-watch";
+import { POST as scanPost } from "../src/routes/vision/scan";
+
+/**
+ * A stand-in for `worker_threads`' Worker, for the tests that need a scan and a
+ * derivation sweep to run side by side. The real workers load the face models
+ * and sharp; these record the commands they get, exit when asked to stop, and
+ * exit on `finish()` as a pass that ran to its end does.
+ */
+const fakeWorkers = vi.hoisted(() => [] as Array<{ path: string; commands: unknown[]; finish: () => void }>);
+
+vi.mock("node:worker_threads", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("node:worker_threads")>();
+  const { EventEmitter } = await import("node:events");
+  class FakeWorker extends EventEmitter {
+    readonly path: string;
+    readonly commands: unknown[] = [];
+    private exited = false;
+    constructor(path: string | URL) {
+      super();
+      this.path = String(path);
+      fakeWorkers.push(this);
+    }
+    postMessage(command: { type: string }): void {
+      this.commands.push(command);
+      if (command.type === "stop") queueMicrotask(() => this.finish());
+    }
+    finish(): void {
+      if (this.exited) return;
+      this.exited = true;
+      this.emit("exit", 0);
+    }
+    terminate(): Promise<number> {
+      this.finish();
+      return Promise.resolve(0);
+    }
+  }
+  return { ...actual, Worker: FakeWorker, default: { ...actual, Worker: FakeWorker } };
+});
 
 /**
  * The scan lifecycle owner.
@@ -39,10 +87,15 @@ function installFakeModels(): void {
   }
 }
 
-/** Resets the controller's cross-module singleton between tests. */
+/** Resets the controllers' cross-module singletons between tests. */
 function resetController(): void {
-  const key = Symbol.for("starkeep.photos.vision.scanController");
-  delete (globalThis as unknown as Record<symbol, unknown>)[key];
+  for (const name of [
+    "starkeep.photos.vision.scanController",
+    "starkeep.photos.derivation.sweepController",
+    "starkeep.photos.derivation.ingestWatch",
+  ]) {
+    delete (globalThis as unknown as Record<symbol, unknown>)[Symbol.for(name)];
+  }
 }
 
 beforeEach(() => {
@@ -177,5 +230,97 @@ describe("workerBundlePath", () => {
     } finally {
       delete process.env.STARKEEP_PHOTOS_VISION_WORKER;
     }
+  });
+});
+
+describe("a scan and the making of previews", () => {
+  // Both workers are build outputs under the app's directory, so the app's
+  // directory here is a temporary one that holds an empty file for each.
+  let appDir: string;
+
+  const scanWorkers = () => fakeWorkers.filter((w) => w.path.endsWith("scan-worker.mjs"));
+  const sweepWorkers = () => fakeWorkers.filter((w) => w.path.endsWith("derive-worker.mjs"));
+
+  beforeEach(() => {
+    fakeWorkers.length = 0;
+    appDir = mkdtempSync(join(tmpdir(), "starkeep-photos-app-"));
+    for (const bundle of [".vision/scan-worker.mjs", ".derivation/derive-worker.mjs"]) {
+      mkdirSync(join(appDir, bundle, ".."), { recursive: true });
+      writeFileSync(join(appDir, bundle), "");
+    }
+    vi.spyOn(process, "cwd").mockReturnValue(appDir);
+    writeVisionConfig({ faces: { enabled: true, threshold: 0.45, publishLabels: false } });
+    // Sparse files of the right size: `faceModelStatus` reads only the size.
+    mkdirSync(modelsDir(), { recursive: true });
+    for (const model of FACE_MODELS) {
+      const path = join(modelsDir(), model.fileName);
+      writeFileSync(path, "");
+      truncateSync(path, model.sizeBytes);
+    }
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+    for (const worker of fakeWorkers) worker.finish();
+    rmSync(appDir, { recursive: true, force: true });
+  });
+
+  // Expected to fail until STA-246 is fixed: nothing starts a scan for new
+  // photos, so their faces wait for the member's next "Scan now".
+  it.fails("scans a new photo once its previews are made, without Scan now (PHOTOS-PEOPLE-020)", async () => {
+    writeScanState({
+      ...emptyScanState(),
+      eligible: 3,
+      processed: { faces: 3 },
+      startedAt: "2026-12-11T09:00:00.000Z",
+      finishedAt: "2026-12-11T09:01:00.000Z",
+    });
+
+    // The new photo lands, and the data server's change kick starts the
+    // sweep that makes its previews.
+    void requestIngestSweep();
+    await vi.waitFor(() => expect(sweepWorkers()).toHaveLength(1));
+    sweepWorkers()[0].finish();
+
+    await vi.waitFor(() => expect(scanWorkers(), "no scan started after the previews").toHaveLength(1));
+    expect(scanWorkers()[0].commands[0]).toMatchObject({ type: "start" });
+  });
+
+  // Expected to fail until STA-247 is fixed: Photos refuses the scan while
+  // previews are being made.
+  it.fails("takes Scan now while previews are being made, and starts the scan once they are made (PHOTOS-PEOPLE-023)", async () => {
+    expect((await startSweep()).ok).toBe(true);
+
+    const res = await scanPost(
+      new Request("http://localhost/api/vision/scan", {
+        method: "POST",
+        body: JSON.stringify({ action: "start" }),
+      }),
+    );
+    const body = (await res.json()) as { error?: string };
+    expect(res.status, body.error).toBe(200);
+    expect(JSON.stringify(body)).not.toMatch(/derivation/i);
+
+    sweepWorkers()[0].finish();
+    await vi.waitFor(() => expect(scanWorkers(), "no scan started after the previews").toHaveLength(1));
+    expect(scanWorkers()[0].commands[0]).toMatchObject({ type: "start" });
+  });
+
+  // Expected to fail until STA-248 is fixed: the scan stops for the previews
+  // and never starts again.
+  it.fails("continues a scan on its own after it yields to new photos' previews (PHOTOS-PEOPLE-024)", async () => {
+    expect((await startScan()).ok).toBe(true);
+    expect(scanWorkers()).toHaveLength(1);
+
+    // New photos reach the computer from the phone during the scan.
+    void requestIngestSweep();
+    await vi.waitFor(() => expect(sweepWorkers()).toHaveLength(1));
+    expect(scanWorkers()[0].commands).toContainEqual({ type: "stop" });
+
+    sweepWorkers()[0].finish();
+    await vi.waitFor(() =>
+      expect(scanWorkers(), "the scan did not continue after the previews").toHaveLength(2),
+    );
+    expect(scanWorkers()[1].commands[0]).toMatchObject({ type: "start" });
   });
 });

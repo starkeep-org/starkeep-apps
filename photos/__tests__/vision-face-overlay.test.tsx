@@ -14,8 +14,14 @@
  * rendered image without measuring it.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { act, cleanup, render, screen } from "@testing-library/react";
+import { useState } from "react";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { FaceOverlay } from "../src/photos-ui/components/vision/face-overlay";
+import { PhotoViewer } from "../src/photos-ui/components/viewer/photo-viewer";
+import { PhotoUrlProvider } from "../src/photos-ui/context/photo-url-context";
+import { RenditionResolutionProvider } from "../src/photos-ui/context/rendition-resolution-context";
+import type { AppImage } from "../src/photos-lib";
+import { resetDerivationRequests } from "../src/lib/on-demand-derivation";
 
 const originalFetch = global.fetch;
 let fetchMock: ReturnType<typeof vi.fn>;
@@ -228,5 +234,96 @@ describe("switching photos", () => {
     expect(screen.queryByTestId("face-overlay")).toBeNull();
     expect(fetchMock).toHaveBeenCalledTimes(2);
     expect(String(fetchMock.mock.calls[1][0])).toContain("rec-2");
+  });
+});
+
+describe("stepping through photos in the viewer", () => {
+  const policies = {
+    still: { kind: "still" as const, version: "still-test", targetLongEdges: [320, 1280] },
+    video: { kind: "video" as const, version: "video-test", targetLongEdges: [640] },
+  };
+
+  function photo(id: string): AppImage {
+    return {
+      id,
+      mimeType: "image/jpeg",
+      objectStorageKey: `shared/image/aa/${id}`,
+      sizeBytes: 100,
+      createdAt: "2026-01-01T00:00:00.000Z",
+      updatedAt: "2026-01-01T00:00:00.000Z",
+      parentId: null,
+      derivedKind: null,
+      variants: {},
+      thumbHash: null,
+      width: 4000,
+      height: 3000,
+      exif: {
+        capturedAt: null,
+        cameraMake: null,
+        cameraModel: null,
+        fNumber: null,
+        exposureTime: null,
+        iso: null,
+        lensModel: null,
+        gpsLat: null,
+        gpsLon: null,
+        present: null,
+        orientation: null,
+      },
+      originalFilename: id,
+      effectiveDateTaken: "2026-01-01T00:00:00.000Z",
+    };
+  }
+
+  /** The grid's part: it owns the order, and the viewer asks for the next photo. */
+  function Browse({ ids }: { ids: string[] }) {
+    const [index, setIndex] = useState(0);
+    return (
+      <RenditionResolutionProvider policies={policies}>
+        <PhotoUrlProvider getThumbnailSrc={() => null} getFullSizeSrc={() => null}>
+          <PhotoViewer
+            image={photo(ids[index])}
+            onClose={() => {}}
+            {...(index + 1 < ids.length ? { onNext: () => setIndex(index + 1) } : {})}
+          />
+        </PhotoUrlProvider>
+      </RenditionResolutionProvider>
+    );
+  }
+
+  const settle = () =>
+    act(async () => {
+      await new Promise((r) => setTimeout(r, 60));
+    });
+
+  // Expected to fail until STA-251 is fixed: the viewer hides the boxes on
+  // every photo change.
+  it.fails("keeps the boxes showing on the next photo (PHOTOS-PEOPLE-034)", async () => {
+    resetDerivationRequests();
+    const facesOf: Record<string, FaceView[]> = {
+      "party.jpg": [face(), face({ index: 1, bbox: [300, 200, 50, 60] })],
+      "beach.jpg": [face()],
+    };
+    fetchMock.mockImplementation(async (url: string) => {
+      const match = /\/api\/vision\/faces\/([^?]+)/.exec(String(url));
+      if (match) {
+        const faces = facesOf[decodeURIComponent(match[1])] ?? [];
+        return Response.json({ processed: true, width: 4000, height: 3000, faces });
+      }
+      return Response.json({ decisions: {} });
+    });
+
+    render(<Browse ids={["party.jpg", "beach.jpg"]} />);
+    await settle();
+    fireEvent.click(screen.getByRole("button", { name: "Faces" }));
+    expect(screen.getByRole("button", { name: "Faces (2)" })).toBeTruthy();
+    expect(boxes()).toHaveLength(2);
+
+    fireEvent.keyDown(window, { key: "ArrowRight" });
+    await settle();
+
+    expect(screen.getByTestId("photo-viewer").getAttribute("data-record-id")).toBe("beach.jpg");
+    expect(boxes()).toHaveLength(1);
+    expect(screen.getByRole("button", { name: "Faces (1)" })).toBeTruthy();
   });
 });

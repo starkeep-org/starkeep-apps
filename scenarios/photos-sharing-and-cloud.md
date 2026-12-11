@@ -618,7 +618,11 @@ Scenario: [PHOTOS-SHARE-050] A visitor sees "N+ items" while more of a large alb
 @cloud
 Scenario: [PHOTOS-SHARE-051] A visitor whose next photos of an album fail to load still gets the rest of the album
   # Intent: unclear Q86
-  # Review: Suspected defect STA-274, not yet observed. The page keeps reading "60+ items" and asks again only when the visitor scrolls away and back, or reloads.
+  # Test: photos/__tests__/public-album-page.test.tsx › "the next photos of an album when the connection drops > loads the rest of the album without a reload once the connection works (PHOTOS-SHARE-051)"
+  # Result: not run yet
+  # Fails with: photos/__tests__/public-album-page.test.tsx › "the next photos of an album when the connection drops › loads the rest of the album without a reload once the connection works (PHOTOS-SHARE-051)": requests to the link server: 2: expected '60+ items' to be '150 items' // Object.is equality
+  # Defect: STA-274. The page asks once for the next photos, keeps reading "60+ items", and does not ask again while the visitor waits.
+  # Coverage: partial. No test asserts the message the page shows when the next photos still fail after a short while.
   Given a visitor has the page of a 150-photo album open, reading "60+ items"
   And the visitor's network connection dropped for a moment as the next photos loaded
   When the visitor waits at the end of the shown photos once the connection works again
@@ -630,7 +634,10 @@ Scenario: [PHOTOS-SHARE-051] A visitor whose next photos of an album fail to loa
 @cloud
 Scenario: [PHOTOS-SHARE-052] A visitor who keeps an album page open past an hour still sees its photos load
   # Intent: unclear Q87
-  # Review: Suspected defect STA-275, not yet observed. Photos the visitor reaches after an hour show as broken images until the visitor reloads the page.
+  # Test: photos/__tests__/public-album-page.test.tsx › "an album page open for more than an hour > still loads every photo the visitor reaches by scrolling or by opening it large (PHOTOS-SHARE-052)"
+  # Result: not run yet
+  # Fails with: photos/__tests__/public-album-page.test.tsx › "an album page open for more than an hour › still loads every photo the visitor reaches by scrolling or by opening it large (PHOTOS-SHARE-052)": photos showing as broken images: expected [ 'a0', 'a1', 'a2', 'a0' ] to deeply equal []
+  # Defect: STA-275. The photos the page listed before the hour show as broken images, in the grid and opened large, until the visitor reloads the page.
   Given a visitor opened an album link's page more than an hour ago and has not scrolled to its end
   When the visitor scrolls down or opens a photo large
   Then every photo the visitor reaches loads
@@ -640,7 +647,10 @@ Scenario: [PHOTOS-SHARE-052] A visitor who keeps an album page open past an hour
 @cloud
 Scenario: [PHOTOS-SHARE-053] A visitor of an album whose photos are all still uploading is told how many are on their way
   # Intent: unclear Q88
-  # Review: Suspected defect STA-284, not yet observed. The page shows the album's title and "0 items" with no explanation.
+  # Test: photos/__tests__/public-album-page.test.tsx › "an album whose photos are all still uploading > says how many photos are on their way, and to try again in a few minutes (PHOTOS-SHARE-053)"
+  # Result: not run yet
+  # Fails with: photos/__tests__/public-album-page.test.tsx › "an album whose photos are all still uploading › says how many photos are on their way, and to try again in a few minutes (PHOTOS-SHARE-053)": expected 'Summer0 items' to match /\b(5|five)\b[^.]*still uploading/i
+  # Defect: STA-284. The page shows the album's title and "0 items" with no explanation.
   # Note: A photo appears once its display-size copies reach the cloud (SHARED-155).
   Given a member added five photos to a new album on a computer and made a public link to it
   And none of the photos' display-size copies has reached the cloud yet
@@ -723,7 +733,11 @@ Scenario: [PHOTOS-SHARE-058] A visitor of a malformed link address is told the l
 @cloud
 Scenario: [PHOTOS-SHARE-059] A visitor whose link page cannot load right now gets it once the connection works
   # Intent: unclear Q90
-  # Review: Suspected defect STA-284, not yet observed. The page asks once, and then says "This album could not be loaded. Try again in a moment." for every link, a photo's link included.
+  # Test: photos/__tests__/public-link-one-photo.test.tsx › "the visitor's page for one photo when the connection drops > tries again on its own and shows the photo once the connection works (PHOTOS-SHARE-059)"
+  # Result: not run yet
+  # Fails with: photos/__tests__/public-link-one-photo.test.tsx › "the visitor's page for one photo when the connection drops › tries again on its own and shows the photo once the connection works (PHOTOS-SHARE-059)": the page reads "This album could not be loaded. Try again in a moment." after 1 request(s): expected undefined to be 'https://cdn.example/shared/u/image/bb…' // Object.is equality
+  # Defect: STA-284. The page asks once, and then says "This album could not be loaded. Try again in a moment." for good, a photo's link included.
+  # Coverage: partial. No test asserts the message the page shows when it still cannot load after a short while.
   # Note: The same holds for an album's link.
   Given a visitor opens a member's public link to one photo
   And the visitor's network connection drops as the page loads
@@ -738,7 +752,7 @@ Scenario: [PHOTOS-SHARE-059] A visitor whose link page cannot load right now get
 @cloud
 Scenario: [PHOTOS-SHARE-061] A member who pastes an album link into a chat sees the album's title in the link preview
   # Intent: unclear Q91
-  # Review: Suspected defect STA-284, not yet observed. Every link's preview reads "Photos" and shows no image.
+  # Review: Suspected defect STA-284, not yet observed. Every link's preview reads "Photos" and shows no image. Not exercisable in the unit tier: every `/p/` address gets the same static `index.html`, titled "Photos", and no server renders a link's page, so only the HTML a deployment serves can decide the row; batch B19 reads it from a tier-3 cloud.
   # Note: A chat app keeps its own copy of the preview image, which outlives "Stop sharing".
   Given the member made a public link titled "Beach" to an album
   When the member pastes the link's address into a chat app that shows link previews

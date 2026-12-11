@@ -43,7 +43,12 @@ Scenario: [PHOTOS-MOBSYNC-002] A member finds no audio recordings from the phone
 @mobile
 Scenario: [PHOTOS-MOBSYNC-003] A member whose phone holds years of photos is offered the photos older than two weeks
   # Intent: unclear Q29
-  # Review: Suspected defect STA-216, not yet observed. Photos brings in only the photos and videos that appeared or changed on the phone in the last 14 days, and offers no way to add older ones.
+  # Test: photos-mobile/__ui_tests__/photos-notices.test.tsx › "a phone that holds years of photos, after its first import › offers a way to add the photos older than two weeks (PHOTOS-MOBSYNC-003)"
+  # Test: photos-mobile/__tests__/import.test.ts › "importing against a watermark > imports the reach on a first look, and nothing older"
+  # Result: not run yet
+  # Fails with: photos-mobile/__ui_tests__/photos-notices.test.tsx › "a phone that holds years of photos, after its first import › offers a way to add the photos older than two weeks (PHOTOS-MOBSYNC-003)": Expected: not {"inSettings": 0, "onTheGrid": 0}
+  # Defect: STA-216. After the first import, neither the grid nor Settings offers a way to add the photos older than two weeks.
+  # Coverage: partial. The screen test runs over a mocked library, and the import test checks the two-week reach apart from the screen.
   Given the member's phone holds photos from the last five years
   And the member chose "Import without signing in" when Photos first ran on the phone, and allowed Photos to read the phone's photos
   When the member opens Photos after the first import finishes
@@ -55,7 +60,11 @@ Scenario: [PHOTOS-MOBSYNC-003] A member whose phone holds years of photos is off
 @mobile
 Scenario: [PHOTOS-MOBSYNC-004] A member whose phone took 300 photos in the last two weeks sees all of them without reopening Photos
   # Intent: unclear Q30
-  # Review: Suspected defect STA-217, not yet observed. One opening imports at most 60 photos, the oldest first, and the rest wait for a pull on the grid, a later return, or a background window of 20.
+  # Test: photos-mobile/__ui_tests__/foreground-work.test.tsx › "a phone that took 300 photos in the last two weeks › shows all 300 photos while the member keeps Photos open for five minutes (PHOTOS-MOBSYNC-004)"
+  # Result: not run yet
+  # Fails with: photos-mobile/__ui_tests__/foreground-work.test.tsx › "a phone that took 300 photos in the last two weeks › shows all 300 photos while the member keeps Photos open for five minutes (PHOTOS-MOBSYNC-004)": Expected: "300 of 300 photos imported", Received: "60 of 300 photos imported"
+  # Defect: STA-217. After five minutes with Photos open, the phone has imported 60 of the 300 photos, and the rest wait for a pull on the grid, a later return or a background window.
+  # Coverage: partial. The test stands in for the library's import pass and counts the photos imported, not the grid's tiles. It starts with the library open, after the dialog and the permission.
   Given the member's phone took 300 photos in the last two weeks
   And the member chose "Import without signing in" when Photos first ran on the phone
   When the member chooses "Import" in the dialog that follows, allows Photos to read the phone's photos when Android asks, and keeps Photos open for five minutes
@@ -77,7 +86,11 @@ Scenario: [PHOTOS-MOBSYNC-005] A member sees a 400 MB video recorded on the phon
 @mobile
 Scenario: [PHOTOS-MOBSYNC-006] A member sees a photo larger than 64 MB from the phone in Photos
   # Intent: confirmed
-  # Review: Suspected defect STA-218, not yet observed. The phone skips the photo, says nothing, and never tries the photo again.
+  # Test: photos-mobile/__tests__/import.test.ts › "assets hashed by the native streaming digest > imports a 70 MB panorama, a still above the in-memory ceiling (PHOTOS-MOBSYNC-006)"
+  # Result: not run yet
+  # Fails with: photos-mobile/__tests__/import.test.ts › "assets hashed by the native streaming digest > imports a 70 MB panorama, a still above the in-memory ceiling (PHOTOS-MOBSYNC-006)": expected [ { assetId: 'content://media/external/images/media/1', filename: 'PXL_20261211_PANO.jpg', reason: '73400320 bytes is larger than this device can hash without streaming (67108864)' } ] to deeply equal []
+  # Defect: STA-218. The import skips the panorama as "larger than this device can hash without streaming", so the grid does not show it.
+  # Coverage: partial. The test checks the record the grid's tile comes from, not the tile.
   Given Photos on the member's phone has imported the camera roll before
   And the member's camera app saved a 70 MB panorama photo
   When the member opens Photos
@@ -110,7 +123,10 @@ Scenario: [PHOTOS-MOBSYNC-008] A member sees a portrait video from the phone in 
 @mobile
 Scenario: [PHOTOS-MOBSYNC-009] A member finds a HEIC photo taken on the phone among the photos taken the same day
   # Intent: confirmed
-  # Review: Suspected defect STA-219, not yet observed. The grid puts the HEIC photo after every dated photo, at the end of the library.
+  # Test: photos-mobile/__tests__/import.test.ts › "where a new HEIC photo sits in the grid > puts a HEIC photo taken a moment ago at the top of the grid, with today's photos (PHOTOS-MOBSYNC-009)"
+  # Result: not run yet
+  # Fails with: photos-mobile/__tests__/import.test.ts › "where a new HEIC photo sits in the grid > puts a HEIC photo taken a moment ago at the top of the grid, with today's photos (PHOTOS-MOBSYNC-009)": expected [ 'PXL_20231114_090000.jpg', 'PXL_20231113_120000.jpg', 'PXL_20231114_222040.HEIC' ] to deeply equal [ 'PXL_20231114_222040.HEIC', 'PXL_20231114_090000.jpg', 'PXL_20231113_120000.jpg' ]
+  # Defect: STA-219. The HEIC photo sits after yesterday's photo, at the end of the library, because the import records no capture time for it.
   Given Photos on the member's phone has imported the camera roll before
   And the member's camera app saves photos as HEIC files
   And the member took a photo a moment ago
@@ -214,7 +230,11 @@ Scenario: [PHOTOS-MOBSYNC-016] A member who reinstalls Photos and signs in first
 @mobile @cloud
 Scenario: [PHOTOS-MOBSYNC-017] A member who reinstalls Photos and imports before the library arrives does not see deleted photos come back
   # Intent: unclear Q32
-  # Review: Suspected defect STA-220, not yet observed. The early import adds the deleted photos again, and they come back on every device.
+  # Test: photos-mobile/__tests__/mobile-import-sync.test.ts › "a phone reinstalled after its member deleted a photo > keeps the deleted photo away after an import that ran before the library arrived (PHOTOS-MOBSYNC-017)"
+  # Result: not run yet
+  # Fails with: photos-mobile/__tests__/mobile-import-sync.test.ts › "a phone reinstalled after its member deleted a photo > keeps the deleted photo away after an import that ran before the library arrived (PHOTOS-MOBSYNC-017)": expected { phone: [ 'ZZSDTG2CZR0Y3Q3Y84VGJ09BVV' ], cloud: [ 'ZZSDTG2CZR0Y3Q3Y84VGJ09BVV' ] } to deeply equal { phone: [], cloud: [] }
+  # Defect: STA-220. Once the library arrives, the deleted photo is a live record again on the phone and in the cloud.
+  # Coverage: partial. The test deletes one photo rather than three, and checks the phone's and the cloud's records rather than the two grids.
   Given the member deleted 3 photos that the phone took last week in Photos on the signed-in phone, and their files stayed in the camera roll
   And the member reinstalled Photos on the phone, signed in, chose "Import without waiting" before the library arrived, and allowed Photos to read the phone's photos
   When the member waits until the library has arrived, and scrolls through last week in the grid
@@ -253,7 +273,7 @@ Scenario: [PHOTOS-MOBSYNC-019] A member who takes 100 photos with Photos closed 
 @mobile @cloud
 Scenario: [PHOTOS-MOBSYNC-020] A member who has not opened Photos for days still sees a new photo on the computer within an hour
   # Intent: unclear Q33
-  # Review: Suspected defect STA-221, not yet observed. The photo can wait until the member next opens Photos or charges the phone.
+  # Review: Suspected defect STA-221, not yet observed. The photo can wait until the member next opens Photos or charges the phone. Android's scheduling over days cannot be observed in any tier; the work request's constraints match the scenario (photos-mobile/modules/starkeep-media-trigger/android/src/test/java/app/starkeep/mediatrigger/MediaTriggerWorkerTest.kt › "the request triggers on images and video, and asks for no network, charging or idle phone (PHOTOS-MOBSYNC-020)").
   Given the member's phone is signed in and on Wi-Fi, with Battery Saver off
   And the member has not opened Photos on the phone for a week
   And Photos runs on the member's computer, signed in to the same deployment
@@ -290,7 +310,10 @@ Scenario: [PHOTOS-MOBSYNC-022] A member whose phone is in Battery Saver finds ph
 @mobile
 Scenario: [PHOTOS-MOBSYNC-023] A member whose phone is in Battery Saver learns that the phone's backup is paused
   # Intent: unclear Q34
-  # Review: Suspected defect STA-222, not yet observed. Nothing in Photos mentions Battery Saver.
+  # Test: photos-mobile/__ui_tests__/photos-notices.test.tsx › "a signed-in phone in Battery Saver › says in Settings that photos taken while Photos is closed wait until Battery Saver is off (PHOTOS-MOBSYNC-023)"
+  # Result: not run yet
+  # Fails with: photos-mobile/__ui_tests__/photos-notices.test.tsx › "a signed-in phone in Battery Saver › says in Settings that photos taken while Photos is closed wait until Battery Saver is off (PHOTOS-MOBSYNC-023)": Unable to find an element with text: /Battery Saver/i
+  # Defect: STA-222. Settings shows its Account, Sync and Storage sections, and nothing about Battery Saver.
   Given the member's phone is signed in, with Battery Saver on
   When the member opens Settings in Photos
   Then Photos says that photos taken while Photos is closed wait until Battery Saver is off
@@ -338,7 +361,11 @@ Scenario: [PHOTOS-MOBSYNC-026] A member whose phone is on mobile data finds a ph
 @mobile @cloud
 Scenario: [PHOTOS-MOBSYNC-027] A member whose phone uses another phone's hotspot finds new photos stay off the computer while on the hotspot
   # Intent: confirmed
-  # Review: Suspected defect STA-223, not yet observed. Photos uploads over a hotspot or over a Wi-Fi network marked as metered.
+  # Test: photos-mobile/__tests__/device-state.test.ts › "network > treats a Wi-Fi network that Android marks metered, such as another phone's hotspot, as metered (PHOTOS-MOBSYNC-027)"
+  # Result: not run yet
+  # Fails with: photos-mobile/__tests__/device-state.test.ts › "network > treats a Wi-Fi network that Android marks metered, such as another phone's hotspot, as metered (PHOTOS-MOBSYNC-027)": expected { isUnmetered: true, uploadsMayRun: true } to deeply equal { isUnmetered: false, uploadsMayRun: false }
+  # Defect: STA-223. The phone counts every Wi-Fi network as unmetered, so the background backup may upload over a hotspot.
+  # Coverage: partial. The test checks the phone's decision to upload, not what the computer shows.
   # Note: The photo can hold an empty place on the computer for a moment before the grid closes the gap (PHOTOS-SHARE-065 in photos-sharing-and-cloud.md).
   # Note: Coverage: E2e (`test:e2e`): `photos/e2e/photos-app.spec.ts` › "a photo whose files have not reached the computer" covers the computer's side, with a record whose bytes are not on the computer. No test drives the phone.
   Given the member's phone is signed in and joined the hotspot of another phone, and the member used Photos on the phone earlier today
@@ -388,7 +415,11 @@ Scenario: [PHOTOS-MOBSYNC-029] A member whose phone is nearly full still sees ne
 @mobile @cloud
 Scenario: [PHOTOS-MOBSYNC-030] A member whose phone is nearly full finds that Photos takes no more space while open
   # Intent: unclear Q36
-  # Review: Suspected defect STA-224, not yet observed. A sync while Photos is open downloads previews whatever the space left.
+  # Test: photos-mobile/__ui_tests__/foreground-work.test.tsx › "a signed-in phone on Wi-Fi with less than a tenth of its storage free › downloads no previews while the member keeps Photos open (PHOTOS-MOBSYNC-030)"
+  # Result: not run yet
+  # Fails with: photos-mobile/__ui_tests__/foreground-work.test.tsx › "a signed-in phone on Wi-Fi with less than a tenth of its storage free › downloads no previews while the member keeps Photos open (PHOTOS-MOBSYNC-030)": Expected: Array [], Received: Array [ "after-import", "after-derive", "timer", "timer", "timer", "timer" ]
+  # Defect: STA-224. Every sync the open app runs, after the import and every 30 seconds, downloads files whatever the space left.
+  # Coverage: partial. The test checks that the open app's syncs download no files. No test measures the space Photos takes, or the sizes the phone makes for its own photos.
   Given the member's phone is signed in and on Wi-Fi, with less than a tenth of its storage free
   And the member added 2,000 photos on the computer, and they show in cloud Photos
   When the member opens Photos on the phone and keeps it open for an hour
@@ -424,7 +455,11 @@ Scenario: [PHOTOS-MOBSYNC-032] A member who opens Photos on Wi-Fi sees a photo t
 @mobile
 Scenario: [PHOTOS-MOBSYNC-033] A member who returns to Photos within a minute sees a photo just taken without pulling down
   # Intent: unclear Q37
-  # Review: Suspected defect STA-225, not yet observed. The photo waits for a background window, a pull on the grid, or the next return.
+  # Test: photos-mobile/__ui_tests__/foreground-work.test.tsx › "a member who returns to Photos within a minute › sees the photo just taken in the grid within a few seconds, without pulling down (PHOTOS-MOBSYNC-033)"
+  # Result: not run yet
+  # Fails with: photos-mobile/__ui_tests__/foreground-work.test.tsx › "a member who returns to Photos within a minute › sees the photo just taken in the grid within a few seconds, without pulling down (PHOTOS-MOBSYNC-033)": Expected: "0 photo(s) not yet in the grid", Received: "1 photo(s) not yet in the grid"
+  # Defect: STA-225. Five seconds after the return, the photo is still not imported, because the open app skips an import within a minute of the last one.
+  # Coverage: partial. The test stands in for the library's import pass and checks the import, not the grid's tile.
   Given the member opened Photos on the phone a moment ago
   When the member switches to the phone's camera app, takes a photo, and returns to Photos within 30 seconds
   Then the new photo appears at the top of the grid within a few seconds

@@ -305,6 +305,8 @@ describe("stepping through photos in the viewer", () => {
       "beach.jpg": [face()],
     };
     fetchMock.mockImplementation(async (url: string) => {
+      // The scenario is @local: the local runtime config names no gateway.
+      if (String(url).includes("starkeep-runtime-config")) return Response.json({});
       const match = /\/api\/vision\/faces\/([^?]+)/.exec(String(url));
       if (match) {
         const faces = facesOf[decodeURIComponent(match[1])] ?? [];

@@ -131,10 +131,10 @@ describe("making and naming albums", () => {
 });
 
 describe("adding photos to albums", () => {
-  // Expected to fail until STA-263 is fixed: the repeated add replaces the
-  // photo on the page with the data server's answer, which carries no labels,
-  // so the photo drops out of every album until a reload.
-  it.fails("keeps a photo in its album after the member adds the same file again (PHOTOS-SHARE-015)", async () => {
+  // The data server's answer to a repeated add carries no labels. The refresh
+  // after the add brings the photo back with its labels, because the add also
+  // writes the photo's metadata.
+  it("keeps a photo in its album after the member adds the same file again (PHOTOS-SHARE-015)", async () => {
     plane.addAlbum(BEACH, "Beach");
     const beach = plane.addRecord("beach", [BEACH]);
     const { container } = await openPhotos();

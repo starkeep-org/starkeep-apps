@@ -164,7 +164,7 @@ describe("date sections", () => {
     // The no-capture record's own heading is PHOTOS-LIB-014's subject, asserted
     // below; here only its place matters: last, not hoisted by a key sort.
     expect(headings.slice(0, 2)).toEqual(["September 10, 2026", "September 9, 2026"]);
-    expect(sectionHeadings().at(-1)).toBe(headingOf("c"));
+    expect(sectionHeadings()).toEqual(["September 10, 2026", "September 9, 2026", headingOf("c")]);
     expect(headingOf("c")).not.toBe(headingOf("a"));
     expect(headingOf("c")).not.toBe(headingOf("b"));
   });

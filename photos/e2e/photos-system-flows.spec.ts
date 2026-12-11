@@ -16,6 +16,8 @@ import { expect, test, type Locator, type Page } from "@playwright/test";
 import { existsSync } from "node:fs";
 import {
   copyFile,
+  cp,
+  lstat,
   mkdir,
   mkdtemp,
   readdir,
@@ -45,6 +47,7 @@ const adminUrl = () => process.env.E2E_ADMIN_URL!;
 const ldsUrl = () => process.env.E2E_LDS_URL!;
 const driveUrl = () => process.env.E2E_DRIVE_URL!;
 const adminDataDir = () => process.env.E2E_ADMIN_DATA_DIR!;
+const ldsDir = () => process.env.E2E_LDS_DIR!;
 
 /** Install Photos anew and start it; returns the URL it serves on. */
 async function freshPhotos(): Promise<string> {
@@ -57,6 +60,30 @@ async function freshPhotos(): Promise<string> {
   await installAppViaAdmin(adminUrl(), "photos");
   const { url } = await startAppDaemonViaAdmin(adminUrl(), "photos");
   return url;
+}
+
+/**
+ * Give admin-web (and so Photos) the data server's `app-local/` folder. On a
+ * real machine admin-web, the data server and Photos share one `STARKEEP_DIR`,
+ * but the harness gives the data server a folder of its own. Without the link,
+ * a "Delete data" that the data server carries out would miss Photos'
+ * on-device folder; with it, the test passes whichever server does the
+ * removal. Both folders are the stack's throwaway folders.
+ */
+async function shareAppLocalWithDataServer(): Promise<void> {
+  const adminSide = join(adminDataDir(), "app-local");
+  if ((await lstat(adminSide).catch(() => null))?.isSymbolicLink()) return;
+  await stopAppDaemonViaAdmin(adminUrl(), "photos").catch(() => {
+    /* not running */
+  });
+  const shared = join(ldsDir(), "app-local");
+  await mkdir(shared, { recursive: true });
+  // Keep what earlier tests left there.
+  if (await lstat(adminSide).catch(() => null)) {
+    await cp(adminSide, shared, { recursive: true });
+    await rm(adminSide, { recursive: true, force: true });
+  }
+  await symlink(shared, adminSide);
 }
 
 /** A fixture folder of its own under the system's temporary folder. */
@@ -230,6 +257,7 @@ test.describe("Delete data before a reinstall", () => {
     const path = join(dir, name);
     await writeFile(path, solidPng([30, 160, 90], 10));
 
+    await shareAppLocalWithDataServer();
     let photosUrl = await freshPhotos();
     await addPhoto(page, photosUrl, path, name);
     const recordId = (await page

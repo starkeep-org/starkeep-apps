@@ -351,7 +351,11 @@ Scenario: [PHOTOS-PEOPLE-026] A member sees a photo that cannot be read counted 
 @local
 Scenario: [PHOTOS-PEOPLE-027] A member who scans a library with videos sees only the photos counted
   # Intent: unclear Q63
-  # Review: Suspected defect STA-249, not yet observed. The card shows "3 / 4 processed · 1 failed" on every scan, or "· 1 waiting for a preview on this machine" while the computer holds no copy of the video.
+  # Test: photos/__tests__/vision-scan-set.test.ts › "a library with videos > leaves the video out of the photos a scan counts (PHOTOS-PEOPLE-027)"
+  # Result: not run yet
+  # Fails with: a library with videos > leaves the video out of the photos a scan counts (PHOTOS-PEOPLE-027): expected [ 'beach.jpg', 'party.jpg', …(2) ] to deeply equal [ Array(3) ]
+  # Defect: STA-249. The scan takes "clip.mp4" as a fourth photo to read, so the "Faces" line counts four photos.
+  # Coverage: partial. The test checks the list of photos a scan reads; no test runs a scan and reads the "Faces" line.
   Given the member's library holds "beach.jpg", "party.jpg", and "tree.jpg", and the video "clip.mp4", each with its previews on the computer
   When the member presses "Scan now" and waits for the scan to end
   Then the "Faces" line reads "3 / 3 processed", with no failed and no waiting count

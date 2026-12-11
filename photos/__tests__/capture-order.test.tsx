@@ -8,8 +8,16 @@
  * comparator would pass while the route asked for something else, so the
  * parameter and the comparator are pinned together here.
  */
-import { describe, it, expect, afterEach, beforeAll } from "vitest";
+import { describe, it, expect, afterEach, beforeAll, vi } from "vitest";
 import { render, screen, cleanup } from "@testing-library/react";
+import {
+  emptyExif,
+  exifColumnFacts,
+  parseExifDate,
+  parseExifOffsetMinutes,
+} from "../src/photos-lib/metadata/exif-generator";
+import { photoRecordToAppImage } from "../src/lib/photoRecordToAppImage";
+import type { PhotoMetadataRow, PhotoRecord } from "../src/lib/data-server-client";
 import {
   captureKey,
   compareCaptureOrder,
@@ -131,10 +139,13 @@ describe("the library's order", () => {
 });
 
 describe("date sections", () => {
+  afterEach(() => vi.restoreAllMocks());
+
   // The failure this replaced: the grid sorted its day keys, so a page ordered
   // by the server was re-ordered on arrival and a later page could open a
   // section belonging above one already on screen.
   it("follows the order the page arrived in rather than sorting the days", () => {
+    withMeasuredWidth();
     render(
       <PhotoGrid
         images={[
@@ -150,12 +161,135 @@ describe("date sections", () => {
       />,
     );
     const headings = screen.getAllByText(/2026/).map((el) => el.textContent);
-    expect(headings).toEqual([
-      "September 10, 2026",
-      "September 9, 2026",
-      // The no-capture record, last, under the day it arrived — not hoisted to
-      // the top by a key sort.
-      "September 11, 2026",
-    ]);
+    // The no-capture record's own heading is PHOTOS-LIB-014's subject, asserted
+    // below; here only its place matters: last, not hoisted by a key sort.
+    expect(headings.slice(0, 2)).toEqual(["September 10, 2026", "September 9, 2026"]);
+    expect(sectionHeadings().at(-1)).toBe(headingOf("c"));
+    expect(headingOf("c")).not.toBe(headingOf("a"));
+    expect(headingOf("c")).not.toBe(headingOf("b"));
+  });
+});
+
+// The grid lays out its rows only once it has measured a width, and jsdom
+// measures every element as zero wide.
+function withMeasuredWidth(): void {
+  vi.spyOn(Element.prototype, "getBoundingClientRect").mockReturnValue({
+    width: 1200,
+    height: 800,
+    top: 0,
+    left: 0,
+    right: 1200,
+    bottom: 800,
+    x: 0,
+    y: 0,
+    toJSON: () => ({}),
+  } as DOMRect);
+}
+
+/** The headings in the order the grid shows them, one per date section. */
+function sectionHeadings(): string[] {
+  const seen: string[] = [];
+  for (const tile of document.querySelectorAll("[data-record-id]")) {
+    const text = headingOf(tile.getAttribute("data-record-id")!);
+    if (seen.at(-1) !== text) seen.push(text);
+  }
+  return seen;
+}
+
+/**
+ * The text of the heading that the tile for `id` sits under: a date section is
+ * a text-only heading followed by the section's rows.
+ */
+function headingOf(id: string): string {
+  let node = document.querySelector(`[data-record-id="${id}"]`);
+  if (!node) throw new Error(`no tile for ${id}`);
+  while (node) {
+    const before: Element | null = node.previousElementSibling;
+    if (before && before.childElementCount === 0 && before.textContent) return before.textContent;
+    node = node.parentElement;
+  }
+  throw new Error(`no heading above ${id}`);
+}
+
+function record(id: string, createdAt: string): PhotoRecord {
+  return {
+    id,
+    type: "image",
+    mime_type: "image/jpeg",
+    size_bytes: 1,
+    created_at: createdAt,
+    updated_at: createdAt,
+    sync_status: "synced",
+    content_hash: id,
+    object_storage_key: `shared/image/${id}`,
+    original_filename: `${id}.jpg`,
+    parent_id: null,
+  };
+}
+
+/**
+ * A library photo from a file whose EXIF records a capture time and its offset,
+ * read the way `extractExif` reads the two tags. exifr finds no tags under
+ * jsdom, so the raw tag values stand in for the file's bytes.
+ */
+function photoFromFile(id: string, dateTimeOriginal: string, offsetTimeOriginal: string): AppImage {
+  const offset = parseExifOffsetMinutes(offsetTimeOriginal);
+  if (offset === null) throw new Error(`bad offset ${offsetTimeOriginal}`);
+  const exif = { ...emptyExif(), dateTakenRaw: parseExifDate(dateTimeOriginal, offset) };
+  const metadata = { recordId: id, width: 100, height: 100, ...exifColumnFacts(exif) } as PhotoMetadataRow;
+  return photoRecordToAppImage(record(id, "2026-12-01T10:00:00.000Z"), metadata);
+}
+
+/** Renders the grid with "Date headings" on, in a browser that runs on `zone`. */
+function renderGridIn(zone: string, images: AppImage[]): void {
+  vi.stubEnv("TZ", zone);
+  withMeasuredWidth();
+  render(
+    <PhotoGrid
+      images={images}
+      loading={false}
+      hasMore={false}
+      onSelect={() => {}}
+      onLoadMore={() => {}}
+      groupByDate
+    />,
+  );
+}
+
+describe("the day a photo sits under", () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    vi.restoreAllMocks();
+  });
+
+  // STA-208: the grid takes the day from the UTC instant, so 21:30 in New York
+  // in winter lands on the next day.
+  it.fails("puts an evening photo under the day it was taken where the member lives (PHOTOS-LIB-012)", () => {
+    const evening = photoFromFile("evening", "2026:11:23 21:30:00", "-05:00");
+    renderGridIn("America/New_York", [evening]);
+    expect(headingOf("evening")).toBe("November 23, 2026");
+  });
+
+  // STA-208: the offset the file records is dropped on the way to the grid, so
+  // the heading cannot follow the place the photo was taken.
+  it.fails("puts a photo under the day it was taken where it was taken, viewed from another zone (PHOTOS-LIB-013)", () => {
+    const tokyo = photoFromFile("tokyo", "2026:03:04 08:00:00", "+09:00");
+    renderGridIn("America/New_York", [tokyo]);
+    expect(headingOf("tokyo")).toBe("March 4, 2026");
+  });
+
+  // STA-199: a photo with no date taken falls back to the day it was added, so
+  // that day's heading opens a second time at the end of the library.
+  it.fails("puts photos with no date taken under their own heading at the end (PHOTOS-LIB-014)", () => {
+    const taken = photoFromFile("taken", "2026:11:24 12:00:00", "+00:00");
+    const screenshot = photoRecordToAppImage(record("screenshot", "2026-11-24T15:00:00.000Z"), {
+      recordId: "screenshot",
+      width: 100,
+      height: 100,
+    } as PhotoMetadataRow);
+    renderGridIn("UTC", [taken, screenshot]);
+    expect(headingOf("screenshot")).toMatch(/unknown/i);
+    expect(screen.getAllByText("November 24, 2026")).toHaveLength(1);
+    expect(sectionHeadings()).toEqual(["November 24, 2026", headingOf("screenshot")]);
   });
 });

@@ -1,6 +1,6 @@
 # Photos on the phone: imports, background backup, and the phone's own previews
 
-This file specifies what Photos on an Android phone brings in from the phone's camera roll, how the phone backs photos up while Photos is closed and while it is open, which network, battery, and storage conditions hold that work back, and the previews the phone makes and keeps for its own photos. Every scenario has the member as its actor. Photos on the phone needs no sign-in for the photos the phone holds, and signing in buys sync with the member's deployment.
+This file specifies what Photos on an Android phone brings in from the phone's camera roll, how the phone backs photos up while Photos is closed and while it is open, which network, battery, and storage conditions hold that work back, the previews the phone makes and keeps for its own photos, and what an update of Photos or of the cloud does to the phone's library and its syncs. Every scenario has the member as its actor. Photos on the phone needs no sign-in for the photos the phone holds, and signing in buys sync with the member's deployment.
 
 The scenario conventions live in [README.md](README.md).
 
@@ -555,4 +555,122 @@ Scenario: [PHOTOS-MOBSYNC-039] A member finds that Photos takes far less space t
   Given the camera roll on the member's phone holds 20 GB of photos and videos, and Photos imported all of them
   When the member opens Photos' storage details in Android's app settings
   Then the storage details show Photos using a small fraction of 20 GB
+```
+
+## After an update
+
+### The phone's library
+
+```gherkin
+@mobile @local @cloud
+Scenario: [PHOTOS-MOBSYNC-050] A member keeps every photo on the phone after the Photos update that records upgrades
+  # Intent: confirmed
+  # Result: no test yet
+  # Note: The first launch of the new version marks the phone's database with the upgrades it already holds. It changes no photo.
+  Given a member's phone runs a version of Photos from before upgrade records, with photos not yet synced
+  When the member updates Photos and opens it
+  Then Photos shows every photo it showed before
+  And the photos not yet synced reach the member's computer after the phone and then the computer sync
+```
+
+```gherkin
+@mobile @local @cloud
+Scenario: [PHOTOS-MOBSYNC-051] A member who opens Photos after an update that changes its stored data finds every photo
+  # Intent: confirmed
+  # Result: no test yet
+  # Note: Photos copies the phone's database before an upgrade that renames or moves stored data. The copy stays until a later launch shows the library.
+  Given the new version of Photos holds an upgrade that changes the phone's stored data
+  When the member opens Photos for the first time after the update
+  Then Photos shows every photo it showed before the update
+  And photos taken on the phone after the update reach the member's computer
+```
+
+```gherkin
+@mobile
+Scenario: [PHOTOS-MOBSYNC-052] A member whose phone closed Photos during an upgrade finds every photo once at the next launch
+  # Intent: confirmed
+  # Result: no test yet
+  Given the phone closed Photos while Photos was upgrading its data
+  When the member opens Photos again
+  Then Photos shows every photo it showed before the update, once
+```
+
+```gherkin
+@mobile
+Scenario: [PHOTOS-MOBSYNC-057] A member whose phone is too full for an upgrade opens the library after freeing space
+  # Intent: unclear F100
+  # Result: no test yet
+  # Note: Photos copies its database before an upgrade that renames or moves stored data, and the copy and the upgrade each need about the database's size. The photos in the camera roll stay untouched.
+  Given the new version of Photos holds an upgrade that changes the phone's stored data
+  And the phone has too little free space for a copy of Photos' database
+  When the member opens Photos for the first time after the update
+  Then Photos shows "Free up space on this phone." and a "Try again" button
+  When the member frees space and presses "Try again"
+  Then Photos shows every photo it showed before the update
+```
+
+### Sync versions
+
+The phone and the cloud sync only when both run the same sync version. Photos shows "Update required" while they differ, and the phone's own photos stay available.
+
+```gherkin
+@mobile @cloud
+Scenario: [PHOTOS-MOBSYNC-053] A member whose phone runs a newer sync version than the cloud sees "Update required" in Photos, naming the cloud
+  # Intent: confirmed
+  # Result: no test yet
+  # Note: Photos learns the cloud's sync version from the cloud, so a phone with no network connection shows no banner.
+  Given the cloud runs sync version 1
+  And the member updated Photos on the phone to a version with sync version 2
+  When the member opens Photos with a network connection
+  Then Photos shows a banner "Update required" that says "The cloud needs an update."
+  And Photos still shows every photo on the phone and takes in new ones from the camera roll
+```
+
+```gherkin
+@mobile @cloud
+Scenario: [PHOTOS-MOBSYNC-054] A member whose phone runs an older sync version than the cloud sees "Update required" in Photos, naming Photos
+  # Intent: confirmed
+  # Result: no test yet
+  Given the cloud runs sync version 2
+  And the member's phone runs a version of Photos with sync version 1
+  When the member opens Photos with a network connection
+  Then Photos shows a banner "Update required" that says "Update Photos."
+  And Photos still shows every photo on the phone and takes in new ones from the camera roll
+```
+
+```gherkin
+@mobile @local @cloud
+Scenario: [PHOTOS-MOBSYNC-055] A member's photos taken while the phone waited for an update reach the member's computer once the versions match
+  # Intent: confirmed
+  # Result: no test yet
+  # Note: When the cloud was the side to update, the banner leaves an open Photos within two minutes, without a restart.
+  Given Photos on the member's phone shows "Update required"
+  And the member took photos with the phone since
+  When the side the banner named updates
+  Then the banner goes away
+  And Photos on the member's computer shows the new photos after the phone and then the computer sync
+```
+
+```gherkin
+@mobile @cloud
+Scenario: [PHOTOS-MOBSYNC-056] A member's phone keeps working while the cloud upgrades, and catches up afterwards without a restart
+  # Intent: confirmed
+  # Result: no test yet
+  # Note: SYNC-086 in starkeep-core's sync.md (https://github.com/starkeep-org/starkeep-core/blob/main/scenarios/sync.md) states the same for the member's computer.
+  Given the cloud operator's update set the cloud to upgrading for an upgrade that keeps the sync version
+  And the member has Photos open on the phone
+  When the member takes a photo with the phone
+  Then Photos shows the photo and no "Update required"
+  And the photo reaches the member's other devices after the upgrade ends, without a restart of Photos
+```
+
+```gherkin
+@mobile @cloud
+Scenario: [PHOTOS-MOBSYNC-058] A member who opens Settings while the sync versions differ reads there what needs an update
+  # Intent: confirmed
+  # Result: no test yet
+  Given Photos on the member's phone shows "Update required" with "The cloud needs an update."
+  When the member opens Settings and taps "Sync now"
+  Then the Sync section says "The cloud needs an update."
+  And the button reads "Sync now" again
 ```

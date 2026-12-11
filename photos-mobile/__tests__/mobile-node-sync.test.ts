@@ -11,17 +11,18 @@
  * asymmetry: the thing under test is the phone's side, and using a real cloud
  * would test AWS.
  */
-import { describe, it, expect, beforeEach, afterEach } from "vitest";
+import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { DatabaseSync } from "node:sqlite";
 import { createHash } from "node:crypto";
 import { createHLCClock } from "@starkeep/protocol-primitives";
 import { MockDatabaseAdapter, MockObjectStorageAdapter } from "@starkeep/storage-adapter";
-import { createInProcessSyncTransport } from "@starkeep/sync-engine";
+import { createHttpSyncTransport, createInProcessSyncTransport } from "@starkeep/sync-engine";
 import { createMobileNode, MOBILE_MAX_BYTES, MOBILE_MAX_ITEMS, type MobileNode } from "../src/node";
 import { createOpSqliteDriver, type OpSqliteConnection } from "../src/db/op-sqlite-driver";
 import { ExpoObjectStorageAdapter } from "../src/storage/expo-object-storage";
 import { fakeExpoFs } from "./helpers/fake-expo-fs";
 import type { DataRecord } from "@starkeep/protocol-primitives";
+import { describeUploads } from "../src/ui/upload-text";
 
 /** op-sqlite's shape over a real SQLite engine — see op-sqlite-driver.test.ts. */
 function fakeOpSqlite() {
@@ -398,4 +399,184 @@ describe("durability across a restart", () => {
     await phone.exchange();
     expect((await phone.databaseAdapter.query({})).records).toHaveLength(2);
   });
+});
+
+/**
+ * A deployment that is busy for a minute: it turns the phone's requests away
+ * with 503, as API Gateway does while the data server's Lambda functions are at
+ * their concurrency limit, and answers again after that.
+ *
+ * Runs on fake timers, so a phone that waits before it tries again waits in
+ * virtual time. The node is opened before the timers are faked.
+ */
+describe("a deployment that is busy for a minute", () => {
+  const BUSY_MS = 60_000;
+  const MB = 1024 * 1024;
+  let busyPhone: MobileNode | null = null;
+  /** The requests the deployment turned away. */
+  let turnedAway = 0;
+
+  /** The phone, over a cloud whose sync route and file routes the test supplies. */
+  async function phoneOver(cloud: { transport?: ReturnType<typeof createHttpSyncTransport>; remote?: unknown }) {
+    const harness = fakeExpoFs();
+    busyPhone = await createMobileNode({
+      nodeId: "phone-b",
+      databasePath: "/data/starkeep/local.sqlite",
+      sqliteDriver: createOpSqliteDriver(fakeOpSqlite()),
+      localObjectStorage: new ExpoObjectStorageAdapter({ fs: harness.fs, basePath: "/docs/objects" }),
+      cloud: {
+        remoteObjectStorage: (cloud.remote ?? cloudStorage) as MockObjectStorageAdapter,
+        transport:
+          cloud.transport ??
+          createInProcessSyncTransport({
+            databaseAdapter: cloudDb,
+            clock: createHLCClock({ nodeId: "cloud" }),
+            objectStorage: cloudStorage,
+          }),
+        readSyncUser: async () => ({ userId: "8f1c2d3e-0000-4000-8000-0000000000aa" }),
+        readDeploymentSettings: async () => null,
+      },
+    });
+    return busyPhone;
+  }
+
+  /** Let virtual time pass, a second at a time, until `done` holds or `limitMs` runs out. */
+  async function passTime(done: () => boolean, limitMs: number): Promise<void> {
+    for (let waited = 0; waited < limitMs && !done(); waited += 1_000) {
+      await vi.advanceTimersByTimeAsync(1_000);
+    }
+  }
+
+  beforeEach(() => {
+    turnedAway = 0;
+  });
+
+  afterEach(async () => {
+    vi.useRealTimers();
+    await busyPhone?.close();
+    busyPhone = null;
+  });
+
+  // STA-240: the sync stops at the first refused request, and the Sync section
+  // shows the transport's raw text with the path and the status code.
+  it.fails("finishes a sync with no error once the deployment answers again (PHOTOS-MOB-077)", async () => {
+    const seeded = await seedCloud(3);
+    // The Drive channel's sync route, over HTTP as the phone sends it, in front
+    // of an in-process responder.
+    const responder = createInProcessSyncTransport({
+      databaseAdapter: cloudDb,
+      clock: createHLCClock({ nodeId: "cloud" }),
+      objectStorage: cloudStorage,
+    });
+    let busyUntil = 0;
+    const channel = "https://d1.cloudfront.net/apps/starkeep-drive";
+    const busyFetch = (async (input: Parameters<typeof fetch>[0], init?: RequestInit) => {
+      if (String(input) !== `${channel}/sync/exchange`) return new Response("not found", { status: 404 });
+      if (Date.now() < busyUntil) {
+        turnedAway += 1;
+        return new Response(JSON.stringify({ message: "Service Unavailable" }), {
+          status: 503,
+          statusText: "Service Unavailable",
+        });
+      }
+      const answer = await responder.exchange(JSON.parse(String(init?.body)));
+      return new Response(JSON.stringify(answer));
+    }) as typeof fetch;
+    const phone = await phoneOver({ transport: createHttpSyncTransport({ baseUrl: channel, fetch: busyFetch }) });
+
+    vi.useFakeTimers();
+    busyUntil = Date.now() + BUSY_MS;
+    let outcome: unknown = "still syncing";
+    void phone.sync({ trigger: "button" }).then(
+      (result) => (outcome = result),
+      (err: unknown) => (outcome = String(err)),
+    );
+    await passTime(() => outcome !== "still syncing", 5 * 60_000);
+
+    expect(turnedAway).toBeGreaterThan(0);
+    expect(outcome).toMatchObject({ complete: true });
+    for (const r of seeded) expect(await phone.databaseAdapter.get(r.id)).not.toBeNull();
+  });
+
+  // STA-239: the uploader takes the refused presign for a lost network, and
+  // the line reads "Waiting for the network to upload 3 files (12 MB)".
+  it.fails(
+    "says the phone is uploading its 3 files while the deployment turns uploads away, and clears once they reach the cloud (PHOTOS-MOB-074)",
+    async () => {
+      let busyUntil = 0;
+      let presigns = 0;
+      // The file routes as the phone's HTTP adapter meets them: one presign
+      // request per batch, then a PUT per file. The presign answers 503 while
+      // the deployment is busy, with the adapter's own error text.
+      const remote = new Proxy(cloudStorage, {
+        get(target, prop, receiver) {
+          if (prop === "presignUploads") {
+            return async (items: { key: string }[]) => {
+              presigns += 1;
+              if (Date.now() < busyUntil) {
+                turnedAway += 1;
+                throw new Error(`presign batch of ${items.length} failed: 503 Service Unavailable`);
+              }
+              return Promise.all(
+                items.map(async (item) =>
+                  (await target.has(item.key))
+                    ? { key: item.key, status: "present" }
+                    : { key: item.key, status: "signed", url: `https://s3.example/${item.key}` },
+                ),
+              );
+            };
+          }
+          if (prop === "uploadPresigned") {
+            return async (key: string, _signed: unknown, source: { getStream(key: string): Promise<ReadableStream<Uint8Array> | null> }) => {
+              const stream = await source.getStream(key);
+              if (!stream) throw new Error(`${key} could not be read from this node`);
+              const bytes = new Uint8Array(await new Response(stream).arrayBuffer());
+              await target.put(key, bytes);
+            };
+          }
+          if (prop === "sendsInParts") return () => false;
+          const value = Reflect.get(target, prop, receiver) as unknown;
+          return typeof value === "function" ? (value as (...args: unknown[]) => unknown).bind(target) : value;
+        },
+      });
+      const phone = await phoneOver({ remote });
+      const keys: string[] = [];
+
+      // Three photos taken on the phone, 4 MB each.
+      for (let i = 0; i < 3; i += 1) {
+        const bytes = new Uint8Array(4 * MB).fill(i + 1);
+        const hash = hashOf(bytes);
+        const own = record({
+          contentHash: hash,
+          sizeBytes: bytes.length,
+          objectStorageKey: `shared/image/${hash.slice(0, 2)}/${hash}`,
+          createdAt: { wallTime: Date.UTC(2026, 0, 2), counter: i + 1, nodeId: "phone-b" },
+          updatedAt: { wallTime: Date.UTC(2026, 0, 2), counter: i + 1, nodeId: "phone-b" },
+        });
+        await phone.databaseAdapter.put(own);
+        await phone.objectStorage.put(own.objectStorageKey!, bytes);
+        keys.push(own.objectStorageKey!);
+      }
+      await phone.exchange();
+
+      vi.useFakeTimers();
+      busyUntil = Date.now() + BUSY_MS;
+      await phone.uploads!.start();
+      await passTime(() => turnedAway > 0, 10_000);
+      // The refused batch settles before Settings reads the line.
+      await vi.advanceTimersByTimeAsync(0);
+      const whileBusy = describeUploads(phone.uploads!.stats());
+
+      await passTime(() => describeUploads(phone.uploads!.stats()) === null, 5 * 60_000);
+      const afterwards = describeUploads(phone.uploads!.stats());
+      phone.uploads!.stop();
+
+      expect(presigns).toBeGreaterThan(1);
+      expect({ whileBusy, afterwards }).toEqual({ whileBusy: "Uploading 3 files (12 MB)", afterwards: null });
+      // The keys the phone held under its user once bound.
+      const { records } = await phone.databaseAdapter.query({});
+      for (const r of records) expect(await cloudStorage.has(r.objectStorageKey!)).toBe(true);
+      expect(records).toHaveLength(keys.length);
+    },
+  );
 });

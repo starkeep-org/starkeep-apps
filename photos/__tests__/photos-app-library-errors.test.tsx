@@ -36,9 +36,27 @@ vi.mock("../src/lib/use-albums", () => ({
   }),
 }));
 
-const { PhotosAppInner } = await import("../app");
-const { PhotoProvider, usePhotoContext, RenditionResolutionProvider } = await import("../src/photos-ui");
-const { CoverImageProvider } = await import("../src/lib/CoverImage");
+/**
+ * The page's modules, loaded afresh for each test. Photos reads the runtime
+ * config once per page load and keeps it in module state, so with one load for
+ * the whole file, a test of the cloud page would leave the tests after it on
+ * the cloud page, with no live stream.
+ */
+async function loadPage() {
+  vi.resetModules();
+  const { PhotosAppInner } = await import("../app");
+  const { PhotoProvider, usePhotoContext, RenditionResolutionProvider } = await import(
+    "../src/photos-ui"
+  );
+  const { CoverImageProvider } = await import("../src/lib/CoverImage");
+  return {
+    PhotosAppInner,
+    PhotoProvider,
+    usePhotoContext,
+    RenditionResolutionProvider,
+    CoverImageProvider,
+  };
+}
 
 /** Every observed element counts as on screen at once. */
 class OnScreenObserver {
@@ -131,17 +149,6 @@ function libraryPage(records: PhotoRecord[]): () => Response {
   return () => new Response(JSON.stringify({ records, policies: POLICIES, hasMore: false }));
 }
 
-function Shell() {
-  const { state } = usePhotoContext();
-  return (
-    <RenditionResolutionProvider policies={state.policies}>
-      <CoverImageProvider>
-        <PhotosAppInner />
-      </CoverImageProvider>
-    </RenditionResolutionProvider>
-  );
-}
-
 async function settle() {
   for (let i = 0; i < 6; i++) {
     await act(async () => {
@@ -151,6 +158,23 @@ async function settle() {
 }
 
 async function renderShell() {
+  const {
+    PhotosAppInner,
+    PhotoProvider,
+    usePhotoContext,
+    RenditionResolutionProvider,
+    CoverImageProvider,
+  } = await loadPage();
+  function Shell() {
+    const { state } = usePhotoContext();
+    return (
+      <RenditionResolutionProvider policies={state.policies}>
+        <CoverImageProvider>
+          <PhotosAppInner />
+        </CoverImageProvider>
+      </RenditionResolutionProvider>
+    );
+  }
   render(
     <PhotoProvider>
       <Shell />

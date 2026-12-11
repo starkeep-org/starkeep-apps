@@ -268,18 +268,28 @@ describe("split", () => {
 });
 
 describe("reclusterAll", () => {
-  it("rebuilds from scratch under a new threshold, losing the old names", () => {
-    // Names cannot survive: the clusters they named no longer exist. The route
-    // makes this an explicit, confirmed action for exactly that reason.
-    seed("a", [face(vectorAt(0))]);
-    seed("b", [face(vectorAt(0.6))]);
+  // Expected to fail until STA-254 is fixed: a rebuild discards every name.
+  it.fails("rebuilds under a new threshold, keeping each name on the new group that holds most of its faces (PHOTOS-PEOPLE-049)", () => {
+    seed("alice-1", [face(vectorAt(0))]);
+    seed("alice-2", [face(vectorAt(0.05))]);
+    seed("alice-3", [face(vectorAt(0.6))]);
+    seed("bob-1", [face(vectorAt(Math.PI / 2))]);
+    seed("bob-2", [face(vectorAt(Math.PI / 2 + 0.05))]);
     assignUnclusteredFaces(0.45);
-    expect(readPeople()).toHaveLength(1);
-    renamePerson(readPeople()[0].id, "Alice");
+    expect(readPeople()).toHaveLength(2);
+    for (const [personId, faces] of facesByPerson()) {
+      renamePerson(personId, faces[0].recordId.startsWith("alice") ? "Alice" : "Bob");
+    }
 
-    const { people } = reclusterAll(0.9);
-    expect(people).toHaveLength(2);
-    expect(people.every((p) => p.name === "")).toBe(true);
+    reclusterAll(0.9);
+    const groups = [...facesByPerson()].map(([personId, faces]) => ({
+      name: readPeople().find((p) => p.id === personId)!.name,
+      records: faces.map((f) => f.recordId).sort(),
+    }));
+    expect(groups).toHaveLength(3);
+    expect(groups).toContainEqual({ name: "Alice", records: ["alice-1", "alice-2"] });
+    expect(groups).toContainEqual({ name: "Bob", records: ["bob-1", "bob-2"] });
+    expect(groups).toContainEqual({ name: "", records: ["alice-3"] });
   });
 });
 

@@ -66,6 +66,12 @@ interface FakeCloudOptions {
   refuseKey?: string;
   /** What the sign-in page does: answer for the attempt, cancel, or answer for another attempt. */
   page?: "sign-in" | "cancel" | "wrong-state" | "error";
+  /**
+   * False when no cloud operator registered Photos for phones: the mobile-apps
+   * client lists no callback for Photos, so the managed login page sends the
+   * browser to its error page, and the member can only close it.
+   */
+  photosForPhones?: boolean;
 }
 
 /**
@@ -93,6 +99,17 @@ function fakeCloud(options: FakeCloudOptions = {}) {
     const url = String(input);
     if (url === `${CLOUD}/auth/config`) {
       return new Response(JSON.stringify({ ...auth, deviceClientId: "deviceclient1" }));
+    }
+    if (url.startsWith(`https://${domain}/oauth2/authorize?`)) {
+      // The managed login page checks the callback against the client's list
+      // before it shows anything.
+      if (options.photosForPhones === false) {
+        return new Response(null, {
+          status: 302,
+          headers: { Location: `https://${domain}/error?error=redirect_mismatch&client_id=${auth.mobileClientId}` },
+        });
+      }
+      return new Response("<html><body>Sign in</body></html>", { headers: { "Content-Type": "text/html" } });
     }
     if (url === `https://${domain}/oauth2/token`) {
       const form = new URLSearchParams(String(init?.body));
@@ -135,7 +152,8 @@ function fakeCloud(options: FakeCloudOptions = {}) {
       const q = query(url);
       authorizeRequests.push(q);
       expect(redirectUrl).toBe(CALLBACK_URL);
-      if (options.page === "cancel") return { type: "cancel" };
+      // On the error page the member's only way on is to close it.
+      if (options.page === "cancel" || options.photosForPhones === false) return { type: "cancel" };
       const state = options.page === "wrong-state" ? "someone-elses" : q.get("state")!;
       if (options.page === "error") {
         return { type: "success", url: `${CALLBACK_URL}?error=access_denied&error_description=Locked&state=${state}` };
@@ -216,13 +234,30 @@ describe("signing in", () => {
   });
 
   it("refuses an account with no data library, ends its sign-in, and keeps nothing", async () => {
+    // An account with no cloud operator rights and outside the data group
+    // (PHOTOS-MOB-061). An account with cloud operator rights holds a library
+    // of its own (PHOTOS-MOB-088).
     const { store, items } = fakeSecureStore();
-    const cloud = fakeCloud({ groups: ["starkeep-admins"] });
+    const cloud = fakeCloud({ groups: [] });
     await expect(signInPhone(store, { baseUrl: CLOUD }, cloud.deps)).rejects.toThrow(NoDataLibraryError);
     expect(cloud.revoked).toEqual(["refresh-1"]);
     expect(cloud.keyRegistrations).toEqual([]);
     expect(items.size).toBe(0);
   });
+
+  // STA-235: the phone refuses the account as one with no library to sync.
+  it.fails(
+    "signs in an account with cloud operator rights outside the data group, and keeps its session (PHOTOS-MOB-088)",
+    async () => {
+      const { store } = fakeSecureStore();
+      const cloud = fakeCloud({ groups: ["starkeep-admins"] });
+
+      const outcome = await signInPhone(store, { baseUrl: CLOUD }, cloud.deps).catch((err: Error) => err.message);
+
+      expect(outcome).toEqual({ email: "sam@example.com", userId: "user-1" });
+      expect(await loadSignedIn(store)).toEqual({ cloud: { baseUrl: CLOUD, auth: cloud.auth }, email: "sam@example.com" });
+    },
+  );
 
   it("refuses a phone the cloud cannot attest, ends the sign-in, and keeps nothing", async () => {
     const { store, items } = fakeSecureStore();
@@ -262,22 +297,79 @@ describe("signing in", () => {
     expect(cloud.revoked).toEqual(["refresh-1"]);
   });
 
-  it("refuses an address that is not a Starkeep cloud", async () => {
-    const { store } = fakeSecureStore();
-    await expect(signInPhone(store, { baseUrl: "https://example.com" }, fakeCloud().deps)).rejects.toThrow(/404/);
-  });
+  // STA-231: the sign-in screen shows the discovery route's status code, "The
+  // cloud answered 404 when asked how to sign in".
+  it.fails(
+    "says that an address that is not a Starkeep cloud is not one, and asks the member to check it (PHOTOS-MOB-057)",
+    async () => {
+      const { store } = fakeSecureStore();
+      // The site answers 404 to the discovery route, as most sites do.
+      const message = await signInPhone(store, { baseUrl: "https://example.com" }, fakeCloud().deps).then(
+        () => "signed in",
+        (err: Error) => err.message,
+      );
 
-  it("refuses a cloud that offers no mobile sign-in yet", async () => {
-    const { store } = fakeSecureStore();
-    const cloud = fakeCloud();
-    const older = (async (input: Parameters<typeof fetch>[0], init?: RequestInit) =>
-      String(input) === `${CLOUD}/auth/config`
-        ? new Response(JSON.stringify({ region: "us-east-2", userPoolId: "us-east-2_Pool1", deviceClientId: "d" }))
-        : cloud.impl(input, init)) as typeof fetch;
-    await expect(signInPhone(store, { baseUrl: CLOUD }, { ...cloud.deps, fetch: older })).rejects.toThrow(
-      /does not offer sign-in to mobile apps/,
-    );
-  });
+      expect(message).toMatch(/^(?=[^]*\bnot a Starkeep\b)(?=[^]*\bcheck the address\b)/i);
+    },
+  );
+
+  // STA-232: the sign-in screen shows the network library's own error.
+  it.fails(
+    "says that the phone has no network connection, and that the member can try again once it does (PHOTOS-MOB-058)",
+    async () => {
+      const { store } = fakeSecureStore();
+      const cloud = fakeCloud();
+      // What `expo/fetch` throws on a phone with no network: OkHttp's message,
+      // after its own prefix.
+      const offline = (async () => {
+        throw new Error('fetch failed: Unable to resolve host "d1.cloudfront.net": No address associated with hostname');
+      }) as typeof fetch;
+
+      const message = await signInPhone(store, { baseUrl: CLOUD }, { ...cloud.deps, fetch: offline }).then(
+        () => "signed in",
+        (err: Error) => err.message,
+      );
+
+      expect(message).toMatch(/^(?=[^]*\bno network connection\b)(?=[^]*\btry again\b)/i);
+    },
+  );
+
+  // STA-233: the managed login page ends on its error page, and closing it
+  // reads as a change of mind, which the sign-in screen shows no message for.
+  it.fails(
+    "says that Photos is not set up for phones on a deployment where no operator registered it, and that the operator can set it up (PHOTOS-MOB-059)",
+    async () => {
+      const { store } = fakeSecureStore();
+      const cloud = fakeCloud({ photosForPhones: false });
+
+      const outcome = await signInPhone(store, { baseUrl: CLOUD }, cloud.deps).then(
+        () => ({ shown: true, message: "signed in" }),
+        (err: Error) => ({ shown: !(err instanceof SignInCancelledError), message: err.message }),
+      );
+
+      expect(outcome).toEqual({
+        shown: true,
+        message: expect.stringMatching(/^(?=[^]*\bnot set up for phones\b)(?=[^]*\boperator\b)/i),
+      });
+    },
+  );
+
+  // STA-234: the screen reads "This cloud does not offer sign-in to mobile
+  // apps yet", which names no next step.
+  it.fails(
+    "says that a deployment that predates phone sign-in does not support it yet, and that the operator can update it (PHOTOS-MOB-060)",
+    async () => {
+      const { store } = fakeSecureStore();
+      const cloud = fakeCloud();
+      const older = (async (input: Parameters<typeof fetch>[0], init?: RequestInit) =>
+        String(input) === `${CLOUD}/auth/config`
+          ? new Response(JSON.stringify({ region: "us-east-2", userPoolId: "us-east-2_Pool1", deviceClientId: "d" }))
+          : cloud.impl(input, init)) as typeof fetch;
+      await expect(signInPhone(store, { baseUrl: CLOUD }, { ...cloud.deps, fetch: older })).rejects.toThrow(
+        /^(?=[^]*\bsign-in\b)(?=[^]*\boperator\b)(?=[^]*\bupdate\b)/i,
+      );
+    },
+  );
 });
 
 describe("signing out", () => {

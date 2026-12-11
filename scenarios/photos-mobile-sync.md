@@ -43,7 +43,7 @@ Scenario: [PHOTOS-MOBSYNC-002] A member finds no audio recordings from the phone
 @mobile
 Scenario: [PHOTOS-MOBSYNC-003] A member whose phone holds years of photos is offered the photos older than two weeks
   # Intent: unclear Q29
-  # Defect: STA-216. Photos brings in only the photos and videos that appeared or changed on the phone in the last 14 days, and offers no way to add older ones.
+  # Review: Suspected defect STA-216, not yet observed. Photos brings in only the photos and videos that appeared or changed on the phone in the last 14 days, and offers no way to add older ones.
   Given the member's phone holds photos from the last five years
   And the member chose "Import without signing in" when Photos first ran on the phone, and allowed Photos to read the phone's photos
   When the member opens Photos after the first import finishes
@@ -55,7 +55,7 @@ Scenario: [PHOTOS-MOBSYNC-003] A member whose phone holds years of photos is off
 @mobile
 Scenario: [PHOTOS-MOBSYNC-004] A member whose phone took 300 photos in the last two weeks sees all of them without reopening Photos
   # Intent: unclear Q30
-  # Defect: STA-217. One opening imports at most 60 photos, the oldest first, and the rest wait for a pull on the grid, a later return, or a background window of 20.
+  # Review: Suspected defect STA-217, not yet observed. One opening imports at most 60 photos, the oldest first, and the rest wait for a pull on the grid, a later return, or a background window of 20.
   Given the member's phone took 300 photos in the last two weeks
   And the member chose "Import without signing in" when Photos first ran on the phone
   When the member chooses "Import" in the dialog that follows, allows Photos to read the phone's photos when Android asks, and keeps Photos open for five minutes
@@ -77,7 +77,7 @@ Scenario: [PHOTOS-MOBSYNC-005] A member sees a 400 MB video recorded on the phon
 @mobile
 Scenario: [PHOTOS-MOBSYNC-006] A member sees a photo larger than 64 MB from the phone in Photos
   # Intent: confirmed
-  # Defect: STA-218. The phone skips the photo, says nothing, and never tries the photo again.
+  # Review: Suspected defect STA-218, not yet observed. The phone skips the photo, says nothing, and never tries the photo again.
   Given Photos on the member's phone has imported the camera roll before
   And the member's camera app saved a 70 MB panorama photo
   When the member opens Photos
@@ -110,7 +110,7 @@ Scenario: [PHOTOS-MOBSYNC-008] A member sees a portrait video from the phone in 
 @mobile
 Scenario: [PHOTOS-MOBSYNC-009] A member finds a HEIC photo taken on the phone among the photos taken the same day
   # Intent: confirmed
-  # Defect: STA-219. The grid puts the HEIC photo after every dated photo, at the end of the library.
+  # Review: Suspected defect STA-219, not yet observed. The grid puts the HEIC photo after every dated photo, at the end of the library.
   Given Photos on the member's phone has imported the camera roll before
   And the member's camera app saves photos as HEIC files
   And the member took a photo a moment ago
@@ -214,7 +214,7 @@ Scenario: [PHOTOS-MOBSYNC-016] A member who reinstalls Photos and signs in first
 @mobile @cloud
 Scenario: [PHOTOS-MOBSYNC-017] A member who reinstalls Photos and imports before the library arrives does not see deleted photos come back
   # Intent: unclear Q32
-  # Defect: STA-220. The early import adds the deleted photos again, and they come back on every device.
+  # Review: Suspected defect STA-220, not yet observed. The early import adds the deleted photos again, and they come back on every device.
   Given the member deleted 3 photos that the phone took last week in Photos on the signed-in phone, and their files stayed in the camera roll
   And the member reinstalled Photos on the phone, signed in, chose "Import without waiting" before the library arrived, and allowed Photos to read the phone's photos
   When the member waits until the library has arrived, and scrolls through last week in the grid
@@ -253,7 +253,7 @@ Scenario: [PHOTOS-MOBSYNC-019] A member who takes 100 photos with Photos closed 
 @mobile @cloud
 Scenario: [PHOTOS-MOBSYNC-020] A member who has not opened Photos for days still sees a new photo on the computer within an hour
   # Intent: unclear Q33
-  # Defect: STA-221. The photo can wait until the member next opens Photos or charges the phone.
+  # Review: Suspected defect STA-221, not yet observed. The photo can wait until the member next opens Photos or charges the phone.
   Given the member's phone is signed in and on Wi-Fi, with Battery Saver off
   And the member has not opened Photos on the phone for a week
   And Photos runs on the member's computer, signed in to the same deployment
@@ -290,7 +290,7 @@ Scenario: [PHOTOS-MOBSYNC-022] A member whose phone is in Battery Saver finds ph
 @mobile
 Scenario: [PHOTOS-MOBSYNC-023] A member whose phone is in Battery Saver learns that the phone's backup is paused
   # Intent: unclear Q34
-  # Defect: STA-222. Nothing in Photos mentions Battery Saver.
+  # Review: Suspected defect STA-222, not yet observed. Nothing in Photos mentions Battery Saver.
   Given the member's phone is signed in, with Battery Saver on
   When the member opens Settings in Photos
   Then Photos says that photos taken while Photos is closed wait until Battery Saver is off
@@ -338,7 +338,7 @@ Scenario: [PHOTOS-MOBSYNC-026] A member whose phone is on mobile data finds a ph
 @mobile @cloud
 Scenario: [PHOTOS-MOBSYNC-027] A member whose phone uses another phone's hotspot finds new photos stay off the computer while on the hotspot
   # Intent: confirmed
-  # Defect: STA-223. Photos uploads over a hotspot or over a Wi-Fi network marked as metered.
+  # Review: Suspected defect STA-223, not yet observed. Photos uploads over a hotspot or over a Wi-Fi network marked as metered.
   # Note: The photo can hold an empty place on the computer for a moment before the grid closes the gap (PHOTOS-SHARE-065 in photos-sharing-and-cloud.md).
   # Note: Coverage: E2e (`test:e2e`): `photos/e2e/photos-app.spec.ts` › "a photo whose files have not reached the computer" covers the computer's side, with a record whose bytes are not on the computer. No test drives the phone.
   Given the member's phone is signed in and joined the hotspot of another phone, and the member used Photos on the phone earlier today
@@ -388,7 +388,7 @@ Scenario: [PHOTOS-MOBSYNC-029] A member whose phone is nearly full still sees ne
 @mobile @cloud
 Scenario: [PHOTOS-MOBSYNC-030] A member whose phone is nearly full finds that Photos takes no more space while open
   # Intent: unclear Q36
-  # Defect: STA-224. A sync while Photos is open downloads previews whatever the space left.
+  # Review: Suspected defect STA-224, not yet observed. A sync while Photos is open downloads previews whatever the space left.
   Given the member's phone is signed in and on Wi-Fi, with less than a tenth of its storage free
   And the member added 2,000 photos on the computer, and they show in cloud Photos
   When the member opens Photos on the phone and keeps it open for an hour
@@ -424,7 +424,7 @@ Scenario: [PHOTOS-MOBSYNC-032] A member who opens Photos on Wi-Fi sees a photo t
 @mobile
 Scenario: [PHOTOS-MOBSYNC-033] A member who returns to Photos within a minute sees a photo just taken without pulling down
   # Intent: unclear Q37
-  # Defect: STA-225. The photo waits for a background window, a pull on the grid, or the next return.
+  # Review: Suspected defect STA-225, not yet observed. The photo waits for a background window, a pull on the grid, or the next return.
   Given the member opened Photos on the phone a moment ago
   When the member switches to the phone's camera app, takes a photo, and returns to Photos within 30 seconds
   Then the new photo appears at the top of the grid within a few seconds

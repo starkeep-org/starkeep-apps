@@ -14,7 +14,7 @@
  * edge `innerHeight` minus the 120 px chrome allowance.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { act, cleanup, render } from "@testing-library/react";
+import { act, cleanup, render, screen } from "@testing-library/react";
 import type { AppImage } from "../src/photos-lib";
 import { PhotoViewer } from "../src/photos-ui/components/viewer/photo-viewer";
 import { PhotoUrlProvider } from "../src/photos-ui/context/photo-url-context";
@@ -212,5 +212,71 @@ describe("viewer measured resolution", () => {
     expect(requestsFrom(fetchMock)).toEqual([
       expect.objectContaining({ requiredLongEdge: 400, targetLongEdge: 400 }),
     ]);
+  });
+});
+
+/**
+ * A computer's Photos that has made the small previews of a new photo and not
+ * its larger sizes: the background pass is busy with the rest of a large
+ * import. The data side makes a size at once when anything asks for it through
+ * Photos' own derivation route, and its renditions answer says so from then on.
+ */
+function stubLibraryWithOnlySmallPreviews(runtimeConfig: Record<string, unknown>) {
+  const made = new Set<number>([128, 400]);
+  const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
+    const path = String(url);
+    if (path.includes("starkeep-runtime-config")) return new Response(JSON.stringify(runtimeConfig));
+    if (path.includes("/api/resize")) {
+      made.add(JSON.parse(String(init?.body)).targetLongEdge as number);
+      return new Response(JSON.stringify({ ok: true }), { status: 200 });
+    }
+    if (!path.includes("/api/photos/renditions")) return new Response("{}", { status: 404 });
+    const requests = JSON.parse(String(init?.body)).requests as Array<{
+      recordId: string;
+      targetLongEdge: number;
+    }>;
+    const entry = (longEdge: number) => ({
+      id: `${"orig-1"}-${longEdge}`,
+      available: true,
+      longEdge,
+      width: Math.round(longEdge * 0.75),
+      height: longEdge,
+      url: `https://example.test/${longEdge}`,
+    });
+    return new Response(
+      JSON.stringify({
+        policies,
+        results: requests.map((request) => ({
+          recordId: request.recordId,
+          status: "resolved",
+          mediaKind: "still",
+          policyVersion: policies.still.version,
+          canonicalTargetLongEdge: request.targetLongEdge,
+          decision: made.has(request.targetLongEdge)
+            ? { ideal: entry(request.targetLongEdge) }
+            : {
+                ideal: { longEdge: request.targetLongEdge, available: false, state: "pending" },
+                fallback: entry(400),
+              },
+        })),
+      }),
+      { status: 200 },
+    );
+  });
+  vi.stubGlobal("fetch", fetchMock);
+  return fetchMock;
+}
+
+describe("a new photo whose larger sizes are not made yet", () => {
+  // STA-211: on the computer the viewer leaves the larger sizes to the
+  // background pass, so it shows the 400 px preview scaled up until the pass
+  // reaches this photo.
+  it.fails("shows the photo sharp at the viewer's size within a few seconds on the computer (PHOTOS-LIB-052)", async () => {
+    stubLibraryWithOnlySmallPreviews({});
+    renderViewer();
+    await settle();
+    await act(async () => vi.advanceTimersByTimeAsync(5_000));
+    await settle();
+    expect((screen.getByRole("img") as HTMLImageElement).src).toBe("https://example.test/1280");
   });
 });

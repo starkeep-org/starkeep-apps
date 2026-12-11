@@ -602,7 +602,11 @@ Scenario: [PHOTOS-LIB-050] A member whose photo failed to load in the viewer see
 @local
 Scenario: [PHOTOS-LIB-052] A member who opens a newly added large photo on the computer sees it sharp within seconds
   # Intent: unclear Q20
-  # Review: Suspected defect STA-211, not yet observed. The viewer shows the small grid picture, scaled up and blurry, until Photos' background pass reaches the larger sizes, which can take as long as the whole import.
+  # Test: photos/__tests__/photo-viewer-measured-resolution.test.tsx › "a new photo whose larger sizes are not made yet > shows the photo sharp at the viewer's size within a few seconds on the computer (PHOTOS-LIB-052)"
+  # Result: not run yet
+  # Fails with: a new photo whose larger sizes are not made yet > shows the photo sharp at the viewer's size within a few seconds on the computer (PHOTOS-LIB-052): expected 'https://example.test/400' to be 'https://example.test/1280'
+  # Defect: STA-211. The viewer shows the 400-pixel preview, scaled up and blurry, until Photos' background pass reaches the larger sizes, which can take as long as the whole import.
+  # Coverage: partial. The test stands a stubbed renditions route and derivation route in for the computer's Photos server; no test runs a 2,000-photo import.
   Given the member just copied 2,000 large photos into a watched folder
   And Photos on the computer has made the smallest previews for them, but not the larger ones yet
   When the member opens one of the new photos in the viewer

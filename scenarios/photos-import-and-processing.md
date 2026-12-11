@@ -600,7 +600,7 @@ Scenario: [PHOTOS-IMPORT-043] A member with no computer running Photos learns wh
 @local
 Scenario: [PHOTOS-IMPORT-044] A member whose computer lacks the video tools learns why videos get no previews there
   # Intent: unclear Q12
-  # Review: Suspected defect STA-205, not yet observed. Each video tile keeps its play mark and a spinner with no poster, and nothing tells the member why. Not exercisable in the unit tier without a test seam: the derivation worker builds its video tools inside, so no test can run a pass without ffmpeg, and no surface yet carries the missing tool to the member.
+  # Review: Suspected defect STA-205, not yet observed. Each video tile keeps its play mark and a spinner with no poster, and nothing tells the member why. Not exercisable in the unit tier without a test seam: the derivation worker builds its video tools inside, so no unit test can run a pass without ffmpeg, and no surface yet carries the missing tool to the member.
   Given Photos is running on a computer that has no ffmpeg installed
   When the member copies videos into a watched folder
   And the member opens Photos

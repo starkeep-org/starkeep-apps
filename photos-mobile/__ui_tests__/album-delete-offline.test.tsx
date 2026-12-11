@@ -6,8 +6,8 @@
  * `useAlbums` and `useLinks`, over an album store in memory and a fake cloud
  * that answers the link calls `photos/public-links.ts` makes.
  */
-import { act, fireEvent, render, screen } from "@testing-library/react-native";
-import { Alert, type AlertButton } from "react-native";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react-native";
+import { Alert, AppState, type AlertButton, type AppStateStatus } from "react-native";
 import { ALBUM_LABEL_KEY } from "@starkeep/photos-albums";
 import { HomeScreen } from "../src/ui/HomeScreen";
 import type { AlbumStore, AlbumSummary } from "../src/photos/albums";
@@ -45,6 +45,47 @@ async function mockCloudFetch(url: string, init?: { method?: string }): Promise<
     return answer(200, {});
   }
   return answer(404, { error: "Not found" });
+}
+
+/** The phone's network as `expo-network` reports it, from `mockCloud.reachable`. */
+function mockNetworkState() {
+  return mockCloud.reachable
+    ? { type: "WIFI", isConnected: true, isInternetReachable: true }
+    : { type: "NONE", isConnected: false, isInternetReachable: false };
+}
+
+/** Whatever in Photos listens for the network to change. */
+const mockNetworkListeners = new Set<(state: ReturnType<typeof mockNetworkState>) => void>();
+
+jest.mock("expo-network/build/ExpoNetwork", () => ({
+  __esModule: true,
+  default: {
+    getNetworkStateAsync: async () => mockNetworkState(),
+    addListener: (
+      _event: string,
+      listener: (state: ReturnType<typeof mockNetworkState>) => void,
+    ) => {
+      mockNetworkListeners.add(listener);
+      return { remove: () => mockNetworkListeners.delete(listener) };
+    },
+    removeAllListeners: () => mockNetworkListeners.clear(),
+  },
+}));
+
+/** Whatever in Photos listens for the app to come back to the foreground. */
+let appStateListeners: ((state: AppStateStatus) => void)[] = [];
+
+/** The phone reaches the cloud again: the network says so, and Photos comes back to the foreground. */
+async function reconnect() {
+  mockCloud.reachable = true;
+  await act(async () => {
+    for (const listener of [...mockNetworkListeners]) listener(mockNetworkState());
+  });
+  await act(async () => {
+    for (const listener of [...appStateListeners]) listener("background");
+    for (const listener of [...appStateListeners]) listener("active");
+  });
+  await settle();
 }
 
 jest.mock("../src/platform", () => ({
@@ -138,6 +179,17 @@ beforeEach(() => {
     lastModifiedMs: 0,
   });
   mockCloud.reachable = true;
+  mockNetworkListeners.clear();
+  appStateListeners = [];
+  jest.spyOn(AppState, "addEventListener").mockImplementation((type, listener) => {
+    const onChange = listener as (state: AppStateStatus) => void;
+    if (type === "change") appStateListeners.push(onChange);
+    return {
+      remove: () => {
+        appStateListeners = appStateListeners.filter((l) => l !== onChange);
+      },
+    } as ReturnType<typeof AppState.addEventListener>;
+  });
   mockCloud.shares = [
     {
       id: "0b6f2a4e-1c3d-4e5f-8a9b-0c1d2e3f4a5b",
@@ -176,13 +228,13 @@ describe("a shared album deleted on a phone with no network connection", () => {
       expect(screen.getByLabelText("Albums")).toBeTruthy();
       expect(screen.queryByText("Beach")).toBeNull();
 
-      // The phone reaches the cloud again, and the member opens Photos.
-      mockCloud.reachable = true;
+      // The phone reaches the cloud again, and later the member opens Photos
+      // afresh. A fix may stop the link at either moment.
+      await reconnect();
       first.unmount();
       render(<HomeScreen onConnect={jest.fn()} />);
-      await settle();
 
-      expect(mockCloud.shares.map((share) => share.source.value)).toEqual([]);
+      await waitFor(() => expect(mockCloud.shares.map((share) => share.source.value)).toEqual([]));
     },
   );
 });

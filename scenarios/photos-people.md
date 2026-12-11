@@ -375,7 +375,11 @@ Scenario: [PHOTOS-PEOPLE-028] A member sees each photo counted once, not once fo
 @local
 Scenario: [PHOTOS-PEOPLE-029] A member who deletes a photo sees its faces leave People at once
   # Intent: unclear Q64
-  # Review: Suspected defect STA-250, not yet observed. The deleted photo's face stays in People with a tile that cannot load, and keeps counting on the Scan card until the next scan ends.
+  # Test: photos/__tests__/vision-routes.test.ts › "People after a photo is deleted > drops the deleted photo's face from its group and from the counts at once (PHOTOS-PEOPLE-029)"
+  # Result: not run yet
+  # Fails with: People after a photo is deleted > drops the deleted photo's face from its group and from the counts at once (PHOTOS-PEOPLE-029): expected [ 'beach.jpg', 'party.jpg' ] to deeply equal [ 'party.jpg' ]
+  # Defect: STA-250. After the delete, the "Alice" group still holds the face from "beach.jpg" and reads "2 photos", and the Scan card still counts that face.
+  # Coverage: partial. The test deletes through Photos' delete route with a stubbed data server and reads the People route; no test opens People in a browser.
   Given the member scanned "beach.jpg" and "party.jpg" and named the group of the person in both "Alice"
   And the member has since deleted "beach.jpg"
   When the member opens People
@@ -583,7 +587,11 @@ Scenario: [PHOTOS-PEOPLE-045] A member splits faces that are not the group's per
 @local
 Scenario: [PHOTOS-PEOPLE-046] A member can pick from every face of a large group when splitting
   # Intent: unclear Q67
-  # Review: Suspected defect STA-253, not yet observed. The row shows only the 60 clearest faces, so a wrong face among the others cannot be split off.
+  # Test: photos/__tests__/vision-routes.test.ts › "a large group's faces > lists every face of an 80-photo group to choose from (PHOTOS-PEOPLE-046)"
+  # Result: not run yet
+  # Fails with: a large group's faces > lists every face of an 80-photo group to choose from (PHOTOS-PEOPLE-046): expected [ Array(60) ] to have a length of 80 but got 60
+  # Defect: STA-253. People lists only the 60 clearest of the group's 80 faces, so a wrong face among the others cannot be split off.
+  # Coverage: partial. The test reads the People route; no test presses "Faces" on the row.
   Given the member has People open with a group reading "80 photos"
   When the member presses "Faces" on that row
   Then the row shows all 80 faces to choose from
@@ -613,7 +621,13 @@ Scenario: [PHOTOS-PEOPLE-048] A member rebuilds the groups at the current thresh
 @local
 Scenario: [PHOTOS-PEOPLE-049] A member who rebuilds the groups keeps each name on the new group that holds most of its faces
   # Intent: unclear Q68
-  # Review: Suspected defect STA-254, not yet observed. After the member confirms, every group reads "Add a name".
+  # Test: photos/__tests__/vision-clustering.test.ts › "reclusterAll > rebuilds under a new threshold, keeping each name on the new group that holds most of its faces (PHOTOS-PEOPLE-049)"
+  # Test: photos/__tests__/vision-routes.test.ts › "GET|PUT /api/vision/people > rebuilds every cluster, keeping each name on the new group that holds most of its faces (PHOTOS-PEOPLE-049)"
+  # Result: not run yet
+  # Fails with: reclusterAll > rebuilds under a new threshold, keeping each name on the new group that holds most of its faces (PHOTOS-PEOPLE-049): expected [ …(3) ] to deep equally contain { name: 'Alice', …(1) }
+  # Fails with: GET|PUT /api/vision/people > rebuilds every cluster, keeping each name on the new group that holds most of its faces (PHOTOS-PEOPLE-049): expected [ { name: '', …(1) }, …(1) ] to deep equally contain { Object (name, records) }
+  # Defect: STA-254. After the rebuild, every group reads "Add a name".
+  # Coverage: partial. The tests rebuild through the clustering code and the People route; no test presses "Rebuild groups" and confirms.
   Given the member has People open with the groups "Alice" and "Bob"
   When the member presses "Rebuild groups" and confirms
   Then People lists a group named "Alice" holding most of the faces that "Alice" held before

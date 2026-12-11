@@ -43,6 +43,7 @@ import { GET as facesGet } from "../src/routes/vision/faces";
 import { GET as peopleGet, PUT as peoplePut } from "../src/routes/vision/people";
 import { POST as scanPost } from "../src/routes/vision/scan";
 import { GET as faceCropGet } from "../src/routes/vision/face-crop";
+import { DELETE as photoDelete } from "../src/routes/photos/by-id";
 
 let root: string;
 const savedEnv: Record<string, string | undefined> = {};
@@ -413,19 +414,28 @@ describe("GET|PUT /api/vision/people", () => {
     expect(readPeople()).toHaveLength(2);
   });
 
-  it("rebuilds every cluster, discarding names", async () => {
+  // Expected to fail until STA-254 is fixed: a rebuild discards every name.
+  it.fails("rebuilds every cluster, keeping each name on the new group that holds most of its faces (PHOTOS-PEOPLE-049)", async () => {
     seed("a", [0]);
-    seed("b", [0.6]);
-    writeVisionConfig({ faces: { enabled: true, threshold: 0.9, publishLabels: false } });
+    seed("b", [0.05]);
+    seed("c", [0.6]);
     assignUnclusteredFaces(0.45);
     const [person] = readPeople();
     person.name = "Alice";
     writePeople([person]);
+    writeVisionConfig({ faces: { enabled: true, threshold: 0.9, publishLabels: false } });
 
     const res = await peoplePut(jsonRequest({ action: "recluster" }));
-    const body = (await res.json()) as { people: Array<{ name: string }> };
-    expect(body.people).toHaveLength(2);
-    expect(body.people.every((p) => p.name === "")).toBe(true);
+    const body = (await res.json()) as {
+      people: Array<{ name: string; faces: Array<{ recordId: string }> }>;
+    };
+    const groups = body.people.map((p) => ({
+      name: p.name,
+      records: p.faces.map((f) => f.recordId).sort(),
+    }));
+    expect(groups).toHaveLength(2);
+    expect(groups).toContainEqual({ name: "Alice", records: ["a", "b"] });
+    expect(groups).toContainEqual({ name: "", records: ["c"] });
   });
 
   it("republishes labels after an edit when publishing is on", async () => {
@@ -483,6 +493,50 @@ describe("GET|PUT /api/vision/people", () => {
         )
       ).status,
     ).toBe(404);
+  });
+});
+
+describe("People after a photo is deleted", () => {
+  // Expected to fail until STA-250 is fixed: the deleted photo's face stays in
+  // People and on the Scan card until the next scan ends.
+  it.fails("drops the deleted photo's face from its group and from the counts at once (PHOTOS-PEOPLE-029)", async () => {
+    seed("beach.jpg", [0]);
+    seed("party.jpg", [0.05]);
+    assignUnclusteredFaces(0.45);
+    const [person] = readPeople();
+    person.name = "Alice";
+    writePeople([person]);
+
+    const deleted = await photoDelete(
+      new Request("http://localhost/api/photos/beach.jpg", { method: "DELETE" }),
+      "beach.jpg",
+    );
+    expect(deleted.status).toBe(200);
+
+    const { people } = (await (await peopleGet()).json()) as {
+      people: Array<{ name: string; faceCount: number; faces: Array<{ recordId: string }> }>;
+    };
+    const alice = people.find((p) => p.name === "Alice")!;
+    expect(alice.faces.map((f) => f.recordId)).toEqual(["party.jpg"]);
+    expect(alice.faceCount).toBe(1);
+    const status = (await (await statusGet()).json()) as { store: { facesFound: number } };
+    expect(status.store.facesFound).toBe(1);
+  });
+});
+
+describe("a large group's faces", () => {
+  // Expected to fail until STA-253 is fixed: People lists only the 60 clearest
+  // faces of a group.
+  it.fails("lists every face of an 80-photo group to choose from (PHOTOS-PEOPLE-046)", async () => {
+    for (let i = 0; i < 80; i++) seed(`photo-${i}`, [0]);
+    assignUnclusteredFaces(0.45);
+
+    const { people } = (await (await peopleGet()).json()) as {
+      people: Array<{ faceCount: number; faces: unknown[] }>;
+    };
+    expect(people).toHaveLength(1);
+    expect(people[0].faceCount).toBe(80);
+    expect(people[0].faces).toHaveLength(80);
   });
 });
 

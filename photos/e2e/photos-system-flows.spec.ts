@@ -127,8 +127,14 @@ test.describe("a photo restored from Drive's Trash", () => {
     await page.goto(photosUrl);
     await page.getByAltText(name).first().click({ timeout: 120_000 });
 
-    // Then "Grandma's 90th" shows under the photo.
-    await expect(page.getByTestId("photo-viewer").getByText(caption, { exact: true })).toBeVisible();
+    // Then "Grandma's 90th" shows under the photo. The Info panel stays open
+    // from the Given, so its caption box holds the same text once the caption
+    // is back; the check skips that box.
+    const underPhoto = page
+      .getByTestId("photo-viewer")
+      .getByText(caption, { exact: true })
+      .and(page.locator(":not(textarea)"));
+    await expect(underPhoto).toBeVisible();
 
     await rm(dir, { recursive: true, force: true });
   });

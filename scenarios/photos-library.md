@@ -797,7 +797,7 @@ Scenario: [PHOTOS-LIB-068] A member who restores a deleted photo finds its capti
   # Intent: unclear Q25
   # Test: photos/e2e/photos-system-flows.spec.ts › "a photo restored from Drive's Trash › shows its caption under the photo again (PHOTOS-LIB-068)"
   # Result: not run yet
-  # Fails with: photos/e2e/photos-system-flows.spec.ts › "a photo restored from Drive's Trash › shows its caption under the photo again (PHOTOS-LIB-068)": expect(locator).toBeVisible() failed; Locator: getByTestId('photo-viewer').getByText('Grandma\'s 90th', { exact: true }); Error: element(s) not found
+  # Fails with: photos/e2e/photos-system-flows.spec.ts › "a photo restored from Drive's Trash › shows its caption under the photo again (PHOTOS-LIB-068)": expect(locator).toBeVisible() failed; Locator: getByTestId('photo-viewer').getByText('Grandma\'s 90th', { exact: true }).and(locator(':not(textarea)')); Error: element(s) not found
   # Defect: STA-214. The restored photo opens with no caption under it, and its caption box reads "Add a caption…".
   Given the member's photo has the caption "Grandma's 90th"
   And the member deleted the photo in Photos and restored it from Drive's Trash

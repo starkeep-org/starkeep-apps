@@ -222,7 +222,7 @@ describe("a phone whose library belongs to another member", () => {
         uploads: null,
         libraryOwner: () => "user-earlier",
       } as unknown as MobileNode;
-      render(
+      const settings = render(
         <SettingsScreen
           node={{
             status: "ready",
@@ -246,11 +246,29 @@ describe("a phone whose library belongs to another member", () => {
         />,
       );
       offered.push(...controlLabels());
+      settings.unmount();
+
+      // The grid's menu, signed out.
+      mockSignedIn = false;
+      render(<HomeScreen onConnect={() => undefined} />);
+      fireEvent.press(screen.getByLabelText("Menu"));
+      offered.push(...controlLabels());
 
       // "Sign in" names signing in as the other member, which this member
-      // cannot do, and "Cancel" leaves the phone as it is.
-      const steps = offered.filter((label) => label !== "Sign in" && label !== "Cancel");
-      const named = steps.filter((label) => message.toLowerCase().includes(label.toLowerCase()));
+      // cannot do, "Cancel" leaves the phone as it is, and the grid's tabs and
+      // its "Settings" item only lead elsewhere. The message names a step when
+      // it holds every word of the step's label.
+      const notSteps = new Set(["Sign in", "Cancel", "Photos", "Albums", "Settings"]);
+      const steps = offered.filter((label) => !notSteps.has(label));
+      const words = (text: string) =>
+        text
+          .toLowerCase()
+          .replace(/\u2019/g, "'")
+          .match(/[\p{L}\p{N}']+/gu) ?? [];
+      const said = new Set(words(message));
+      const named = steps.filter(
+        (label) => words(label).length > 0 && words(label).every((word) => said.has(word)),
+      );
       expect({ message, stepsTheMessageNames: named }).toEqual({
         message,
         stepsTheMessageNames: expect.arrayContaining([expect.any(String)]),

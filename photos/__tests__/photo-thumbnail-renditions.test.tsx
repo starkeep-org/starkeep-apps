@@ -356,12 +356,106 @@ describe("nothing here can derive it", () => {
     expect(fetchMock.mock.calls.some(([u]) => String(u).includes("/api/resize"))).toBe(false);
   });
 
-  it("explains that the photo is intact and this fixes itself", async () => {
-    await show(undecodable(), undecodableDecision);
+  // Expected to fail until STA-202 is fixed: the explanation says that opening
+  // Photos on the machine that holds the photo, or on the phone, will fix it.
+  it.fails("explains on this computer why the photo cannot be shown, and promises no fix this computer will not make (PHOTOS-IMPORT-035)", async () => {
+    const examples = [
+      { mimeType: "image/heic", reason: /this computer cannot read HEIC photos/i },
+      { mimeType: "image/nef", reason: /holds no picture that Photos can show/i },
+    ];
+    for (const { mimeType, reason } of examples) {
+      await show(appImage({ mimeType }), undecodableDecision);
+      fireEvent.click(screen.getByLabelText("Why can this photo not be displayed?"));
+      const text = screen.getByRole("dialog").textContent ?? "";
+      expect(text, mimeType).not.toMatch(/fix this automatically|machine that holds it|mobile app/i);
+      expect(text, mimeType).toMatch(reason);
+      expect(text, mimeType).toMatch(/photo itself is safe/i);
+      cleanup();
+      FakeIntersectionObserver.instances = [];
+    }
+  });
+});
+
+describe("nothing in cloud Photos can derive it", () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    vi.resetModules();
+  });
+
+  // Expected to fail until STA-202 is fixed: the explanation says that opening
+  // Photos on the machine that holds the photo, or on the phone, will fix it,
+  // although no machine holds a photo uploaded through cloud Photos.
+  it.fails("explains that cloud Photos cannot read HEIC photos, and promises no fix that no device will make (PHOTOS-IMPORT-036)", async () => {
+    vi.resetModules();
+    vi.stubEnv("STARKEEP_FORCE_REMOTE", "true");
+    const { PhotoThumbnail: CloudThumbnail } = await import("../src/photos-ui/components/grid/photo-thumbnail");
+    const { PhotoUrlProvider: CloudUrls } = await import("../src/photos-ui/context/photo-url-context");
+    const { RenditionResolutionProvider: CloudResolution } = await import(
+      "../src/photos-ui/context/rendition-resolution-context"
+    );
+    decision = { ideal: { longEdge: 1280, available: false, state: "undecodable-here" } };
+    render(
+      <CloudResolution policies={POLICIES}>
+        <CloudUrls getThumbnailSrc={() => null} getFullSizeSrc={getFullSizeSrc}>
+          <CloudThumbnail image={appImage({ mimeType: "image/heic", originalFilename: "IMG_0042.HEIC" })} onSelect={() => {}} />
+        </CloudUrls>
+      </CloudResolution>,
+    );
+    act(() => FakeIntersectionObserver.instances[0]!.intersect(true));
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 30));
+    });
+    expect(screen.getByText("Cannot be displayed")).toBeTruthy();
     fireEvent.click(screen.getByLabelText("Why can this photo not be displayed?"));
-    const dialog = screen.getByRole("dialog");
-    expect(dialog.textContent).toMatch(/safe and unmodified/);
-    expect(dialog.textContent).toMatch(/automatically/);
+    const text = screen.getByRole("dialog").textContent ?? "";
+    expect(text).not.toMatch(/fix this automatically|machine that holds it|mobile app/i);
+    expect(text).toMatch(/cloud Photos cannot read HEIC photos/i);
+    expect(text).toMatch(/photo itself is safe/i);
+  });
+});
+
+describe("a preview the busy cloud could not make at first", () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  // Expected to fail until STA-201 is fixed: the tile keeps its spinner until
+  // the member reloads the page.
+  it.fails("fills in once the deployment has room, without a reload (PHOTOS-IMPORT-032)", async () => {
+    const ready: RenditionChoice = {
+      ideal: {
+        longEdge: 1280,
+        available: true,
+        url: "https://renditions.invalid/1280",
+        width: 1280,
+        height: 960,
+      },
+    };
+    let resizes = 0;
+    fetchMock.mockImplementation(async (url: string) => {
+      if (url.includes("starkeep-runtime-config")) {
+        return new Response(JSON.stringify({ apiGatewayUrl: "https://gw.invalid", lambdaConcurrency: 10 }));
+      }
+      if (url.includes("/api/resize")) {
+        resizes++;
+        // The first request finds the deployment busy; every later one has room
+        // and makes the preview.
+        if (resizes === 1) return new Response(JSON.stringify({ message: "Service Unavailable" }), { status: 503 });
+        decision = ready;
+        return new Response(JSON.stringify({ ok: true }));
+      }
+      if (url.includes("/api/photos/renditions")) {
+        return new Response(JSON.stringify(resolutionResponse()));
+      }
+      return new Response(JSON.stringify({ ok: true }));
+    });
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    await show(appImage(), { ideal: { longEdge: 1280, available: false, state: "pending" } });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(5 * 60_000);
+    });
+    expect(resizes, "the preview was asked for only once").toBeGreaterThan(1);
+    expect((screen.getByRole("img") as HTMLImageElement).src).toBe("https://renditions.invalid/1280");
   });
 });
 

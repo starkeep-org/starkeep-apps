@@ -174,3 +174,75 @@ describe("in the local build", () => {
     expect(signInButton(container)).toBeTruthy();
   });
 });
+
+describe("a signed-out member who follows a link to a photo", () => {
+  /**
+   * The browser's address bar: where the member is, and every navigation the
+   * page makes, which moves the address as a browser would.
+   */
+  function addressAt(start: string): { current: () => URL; visits: string[] } {
+    let url = new URL(start, "https://photos.test");
+    const visits: string[] = [];
+    const go = (next: string) => {
+      url = new URL(next, url);
+      visits.push(url.pathname + url.search + url.hash);
+    };
+    Object.defineProperty(window, "location", {
+      configurable: true,
+      value: {
+        get href() { return url.href; },
+        get origin() { return url.origin; },
+        get pathname() { return url.pathname; },
+        get search() { return url.search; },
+        get hash() { return url.hash; },
+        replace: go,
+        assign: go,
+      },
+    });
+    return { current: () => url, visits };
+  }
+
+  // STA-207: the gate sends the member to the sign-in page without the photo's
+  // address, and the sign-in returns to the app root, so the member lands on
+  // the grid.
+  it.fails("opens that photo after signing in (PHOTOS-LIB-002)", async () => {
+    vi.resetModules();
+    vi.stubEnv("STARKEEP_FORCE_REMOTE", "true");
+    vi.stubEnv("STARKEEP_APP_BASE_PATH", "/apps/photos");
+    const { photoPath } = await import("../src/lib/photo-route");
+    const { AuthGate } = await import("../src/lib/AuthGate");
+    const { SignInPage } = await import("../src/SignInPage");
+    const saved = photoPath("beach");
+    const address = addressAt(saved);
+    // No session: the session probe and the refresh both say so.
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string) =>
+        String(url).endsWith("/api/session/refresh")
+          ? new Response(JSON.stringify({ error: "Not authenticated" }), { status: 401 })
+          : new Response(JSON.stringify({ signedIn: false }), { status: 200 }),
+      ),
+    );
+
+    // The saved address loads Photos, which finds no session.
+    const gate = document.createElement("div");
+    document.body.appendChild(gate);
+    await act(async () => {
+      createRoot(gate).render(<AuthGate><div>library</div></AuthGate>);
+    });
+    expect(address.current().pathname).toBe("/apps/photos/sign-in");
+
+    // "Sign in to Photos", then "Sign in".
+    document.body.innerHTML = "";
+    const container = await mount(SignInPage);
+    expect(container.textContent).toContain("Sign in to Photos");
+    await act(async () => signInButton(container)!.click());
+
+    // The platform's sign-in, faked: the managed login page signs the member
+    // in, and the platform's callback returns the browser to `return`.
+    const start = address.current();
+    expect(start.pathname).toBe("/auth/start");
+    const back = start.searchParams.get("return");
+    expect(back).toBe(saved);
+  });
+});

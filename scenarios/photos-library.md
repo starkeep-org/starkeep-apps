@@ -34,7 +34,11 @@ Scenario: [PHOTOS-LIB-001] A member opens Photos on a computer and sees the libr
 @cloud
 Scenario: [PHOTOS-LIB-002] A member who follows a link to a photo while signed out sees that photo after signing in
   # Intent: confirmed
-  # Review: Suspected defect STA-207, not yet observed. The member lands on the grid after signing in and must find the photo again.
+  # Test: photos/__tests__/sign-in-session-restore.test.tsx › "a signed-out member who follows a link to a photo > opens that photo after signing in (PHOTOS-LIB-002)"
+  # Result: not run yet
+  # Fails with: a signed-out member who follows a link to a photo > opens that photo after signing in (PHOTOS-LIB-002): expected '/apps/photos/' to be '/apps/photos/photo/beach'
+  # Defect: STA-207. The sign-in returns the member to "/apps/photos/", the grid, and the member must find the photo again.
+  # Coverage: partial. A fake round trip stands in for the platform's sign-in and the managed login page; the test checks the address the sign-in returns to, not the viewer that address opens.
   Given the member holds no session for cloud Photos
   And the member saved the address of one of the member's photos while signed in earlier
   When the member opens the saved address, chooses "Sign in" on "Sign in to Photos", and signs in on the managed login page

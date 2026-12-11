@@ -95,3 +95,42 @@ describe("the visitor's page for one photo", () => {
     expect(screen.getByText("1 item")).toBeDefined();
   });
 });
+
+describe("the visitor's page for one photo when the connection drops", () => {
+  // Expected to fail until STA-284 is fixed: the page asks once, and then says
+  // "This album could not be loaded. Try again in a moment." for good.
+  it.fails(
+    "tries again on its own and shows the photo once the connection works (PHOTOS-SHARE-059)",
+    async () => {
+      let requests = 0;
+      vi.stubGlobal(
+        "fetch",
+        vi.fn(async () => {
+          requests++;
+          // The connection drops as the page loads, and works again after.
+          if (requests === 1) throw new TypeError("Failed to fetch");
+          return Response.json({
+            title: "Beach",
+            source: "record",
+            items: [item],
+            nextCursor: null,
+            truncated: false,
+            pending: 0,
+          });
+        }),
+      );
+      render(<PublicAlbumPage linkToken={TOKEN} />);
+
+      await waitFor(
+        () =>
+          expect(
+            screen.queryByRole("main", { name: "Beach" })?.querySelector("img")?.getAttribute("src"),
+            `the page reads "${document.body.textContent ?? ""}" after ${requests} request(s)`,
+          ).toBe(item.sizes[0]!.url),
+        { timeout: 5000 },
+      );
+      expect(screen.queryByText(/could not be loaded/i)).toBeNull();
+    },
+    10_000,
+  );
+});

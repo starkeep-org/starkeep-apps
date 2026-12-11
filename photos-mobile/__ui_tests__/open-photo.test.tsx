@@ -13,6 +13,24 @@ import { LibraryRow, useLibraryViewer, type ViewerHost } from "../src/ui/Library
 import type { LibraryItem } from "../src/library";
 import { libraryItem, photoRecord } from "./fixtures";
 
+/**
+ * The phone's network, as `expo-network` reports it to anything in Photos that
+ * asks. Named `mock…` so the hoisted factory may read it.
+ */
+const mockNetwork = { connected: true };
+
+jest.mock("expo-network/build/ExpoNetwork", () => ({
+  __esModule: true,
+  default: {
+    getNetworkStateAsync: async () =>
+      mockNetwork.connected
+        ? { type: "WIFI", isConnected: true, isInternetReachable: true }
+        : { type: "NONE", isConnected: false, isInternetReachable: false },
+    addListener: () => ({ remove: () => undefined }),
+    removeAllListeners: () => undefined,
+  },
+}));
+
 let openItem: (item: LibraryItem) => void = () => undefined;
 
 function Harness({ host, items }: { host: ViewerHost; items: readonly LibraryItem[] }) {
@@ -60,7 +78,10 @@ async function advance(ms: number) {
   });
 }
 
-beforeEach(() => jest.useFakeTimers());
+beforeEach(() => {
+  jest.useFakeTimers();
+  mockNetwork.connected = true;
+});
 afterEach(() => jest.useRealTimers());
 
 describe("opening a photograph", () => {
@@ -118,7 +139,11 @@ describe("opening a photograph", () => {
   });
 });
 
-/** A host on a phone with no network connection: every download fails. */
+/**
+ * A host on a phone with no network connection: every download fails. The
+ * test also sets `mockNetwork`, so a viewer that asks the phone's network
+ * learns the same.
+ */
 function offlineHost(): ViewerHost {
   return {
     onFetch: jest.fn(async () => false),
@@ -169,6 +194,17 @@ function said(): string[] {
   return [...texts, ...spoken].filter((text) => text.trim() !== "");
 }
 
+/**
+ * Let time pass, a quarter second at a time, until the screen says something
+ * `wanted` matches or `limitMs` runs out, so a fix that takes another route to
+ * the message still reaches it.
+ */
+async function untilSaid(wanted: (text: string) => boolean, limitMs = 30_000) {
+  for (let waited = 0; waited < limitMs && !said().some(wanted); waited += 250) {
+    await advance(250);
+  }
+}
+
 describe("a photo from the member's computer with nothing on the phone", () => {
   it.failing(
     "carries a cloud mark on its tile that says it opens with a network connection (PHOTOS-MOB-018)",
@@ -189,14 +225,14 @@ describe("a photo from the member's computer with nothing on the phone", () => {
     "says the photo is not on the phone and to connect to a network, when the phone has no network connection (PHOTOS-MOB-030)",
     async () => {
       // Fails as expected, STA-227: the viewer names neither the photo nor the remedy.
+      const sentence = "This photo is not on this phone. Connect to a network to view it.";
+      mockNetwork.connected = false;
       const photo = notOnThePhone();
-      const host = offlineHost();
-      render(<Harness host={host} items={[photo]} />);
+      render(<Harness host={offlineHost()} items={[photo]} />);
 
       act(() => openItem(photo));
-      await advance(5000);
-      expect(host.onFetchRendition).toHaveBeenCalled();
-      expect(said()).toContain("This photo is not on this phone. Connect to a network to view it.");
+      await untilSaid((text) => text === sentence);
+      expect(said()).toContain(sentence);
     },
   );
 });
@@ -209,19 +245,17 @@ describe("a video from the member's computer whose copies are not on the phone",
       const record = { ...photoRecord(), type: "video/mp4", mimeType: "video/mp4" } as DataRecord;
       // The poster is on the phone; the copies that play are not.
       const video = { ...notOnThePhone(record), uri: `file:///poster/${record.id}.avif` };
-      const host = offlineHost();
-      render(<Harness host={host} items={[video]} />);
+      mockNetwork.connected = false;
+      render(<Harness host={offlineHost()} items={[video]} />);
 
       act(() => openItem(video));
       const [poster] = screen.UNSAFE_queryAllByType(Image);
       act(() => (poster!.props as ImageProps).onDisplay!());
       await advance(100);
       fireEvent.press(screen.getByLabelText("Play"));
-      await advance(5000);
-      expect(host.onFetchRendition).toHaveBeenCalled();
-      expect(said()).toContainEqual(
-        expect.stringMatching(/\b(network|connection|online|offline|internet)\b/i),
-      );
+      const aboutTheNetwork = /\b(network|connection|online|offline|internet)\b/i;
+      await untilSaid((text) => aboutTheNetwork.test(text));
+      expect(said()).toContainEqual(expect.stringMatching(aboutTheNetwork));
     },
   );
 });

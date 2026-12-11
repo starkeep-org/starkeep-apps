@@ -36,6 +36,7 @@ import type {
 import { fakeExpoFs } from "./helpers/fake-expo-fs";
 import { LibraryBoundElsewhereError, type SqliteDatabaseAdapter } from "@starkeep/storage-sqlite";
 import { bindPhoneLibrary } from "../src/library-binding";
+import { deleteLibraryRecord } from "../src/photos/delete-record";
 
 function fakeOpSqlite() {
   const db = new DatabaseSync(":memory:");
@@ -215,5 +216,97 @@ describe("an imported photo syncs", () => {
     await phone.exchange();
 
     expect([...harness.files.keys()]).toEqual([PHOTO_URI]);
+  });
+});
+
+describe("a phone reinstalled after its member deleted a photo", () => {
+  // STA-220: the early import adds the deleted photos again, and they come back
+  // on every device.
+  it.fails("keeps the deleted photo away after an import that ran before the library arrived (PHOTOS-MOBSYNC-017)", async () => {
+    // The member deleted the photo in Photos on the signed-in phone. Its file
+    // stays in the camera roll.
+    const { records } = await importThePhoto();
+    const original = records[0]!;
+    await phone.exchange();
+    await phone.uploads!.drain();
+    const bound = (await phone.databaseAdapter.get(original.id))!;
+    const deleted = await deleteLibraryRecord(
+      {
+        database: phone.databaseAdapter,
+        clock: createHLCClock({ nodeId: "phone-a" }),
+        aliases: phone.mediaAliases,
+        assetExists: () => true,
+      },
+      bound.id,
+    );
+    expect(deleted.deleted).toBe(true);
+    await phone.exchange();
+    expect((await cloudDb.get(bound.id))?.deletedAt).not.toBeNull();
+
+    // Photos, reinstalled: a fresh library on the same camera roll, signed in
+    // to the same cloud.
+    const reinstalled = await createMobileNode({
+      nodeId: "phone-a-reinstalled",
+      databasePath: "/data/starkeep/local.sqlite",
+      sqliteDriver: createOpSqliteDriver(fakeOpSqlite()),
+      localObjectStorage: new ExpoObjectStorageAdapter({ fs: harness.fs, basePath: "/docs/objects-reinstalled" }),
+      cloud: {
+        remoteObjectStorage: cloudStorage,
+        readSyncUser: async () => ({ userId: PHONE_USER }),
+        readDeploymentSettings: async () => null,
+        transport: createInProcessSyncTransport({
+          databaseAdapter: cloudDb,
+          clock: createHLCClock({ nodeId: "cloud" }),
+          objectStorage: cloudStorage,
+        }),
+      },
+      deviceMedia: { fs: harness.fs },
+    });
+    try {
+      expect(reinstalled.importGate()).toBe("first-pull");
+      // "Import without waiting", before the library arrives.
+      reinstalled.importWithoutPull();
+      await importDeviceMedia(
+        {
+          mayImport: () => reinstalled.importGate() === "open",
+          media: fakeMedia([
+            {
+              id: PHOTO_URI,
+              filename: "IMG_0001.jpg",
+              mediaType: "image",
+              width: 4032,
+              height: 3024,
+              duration: null,
+              creationTime: 1_700_000_000_000,
+              modificationTime: 1_700_000_000_000,
+            },
+          ]),
+          aliases: reinstalled.mediaAliases!,
+          database: reinstalled.databaseAdapter,
+          clock: createHLCClock({ nodeId: "phone-a-reinstalled" }),
+          fs: harness.fs,
+          hash: nodeHash,
+          userId: () => reinstalled.userId(),
+          yieldToUi: () => Promise.resolve(),
+        },
+        { limit: 10 },
+      );
+
+      // The member waits until the library has arrived.
+      const result = await reinstalled.sync();
+      expect(result?.complete).toBe(true);
+      await reinstalled.uploads?.drain();
+
+      const shown = async (database: { query: MobileNode["databaseAdapter"]["query"] }) =>
+        (await database.query({ limit: 100 })).records
+          .filter((record) => record.deletedAt === null && record.contentHash === original.contentHash)
+          .map((record) => record.id);
+      expect({ phone: await shown(reinstalled.databaseAdapter), cloud: await shown(cloudDb) }).toEqual({
+        phone: [],
+        cloud: [],
+      });
+    } finally {
+      await reinstalled.close();
+    }
   });
 });

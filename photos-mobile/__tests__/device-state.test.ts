@@ -8,6 +8,7 @@
  */
 import { describe, it, expect } from "vitest";
 import { readDeviceState, STORAGE_LOW_FRACTION } from "../src/work/device-state";
+import { canRun, jobSpec } from "../src/work/job-graph";
 
 const power = { getPowerState: async () => ({ batteryLevel: 0.8, batteryState: 1, lowPowerMode: false }) };
 const fullDisk = { readDisk: () => ({ availableBytes: 50_000, totalBytes: 100_000 }) };
@@ -24,6 +25,21 @@ describe("network", () => {
   it("treats Wi-Fi and Ethernet as unmetered", async () => {
     expect((await read("WIFI")).isUnmetered).toBe(true);
     expect((await read("ETHERNET")).isUnmetered).toBe(true);
+  });
+
+  // STA-223: Photos uploads over a hotspot or over a Wi-Fi network marked as
+  // metered. `expo-network` reports no metering, so the network below carries
+  // Android's answer (`ConnectivityManager.isActiveNetworkMetered()`) beside
+  // the type. A fix that reads it through another port moves it there.
+  it.fails("treats a Wi-Fi network that Android marks metered, such as another phone's hotspot, as metered (PHOTOS-MOBSYNC-027)", async () => {
+    const hotspot = { type: "WIFI", isConnected: true, isInternetReachable: true, isMetered: true };
+    const state = await readDeviceState({ network: { getNetworkState: async () => hotspot }, disk: fullDisk, power });
+
+    expect(state.hasNetwork).toBe(true);
+    expect({ isUnmetered: state.isUnmetered, uploadsMayRun: canRun(jobSpec("push-blobs"), state) }).toEqual({
+      isUnmetered: false,
+      uploadsMayRun: false,
+    });
   });
 
   it("treats cellular as metered, which is what stops originals going over a data plan", async () => {

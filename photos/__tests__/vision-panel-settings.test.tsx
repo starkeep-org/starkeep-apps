@@ -106,15 +106,6 @@ function scannedLibraryWithAlice(): void {
   renamePerson(readPeople()[0]!.id, "Alice");
 }
 
-/**
- * A member's click. A browser ignores a click on a disabled control, but
- * jsdom still fires React's change handler for it, so a disabled box is left
- * alone here.
- */
-function clickAsMember(element: HTMLInputElement): void {
-  if (!element.disabled) fireEvent.click(element);
-}
-
 function checkbox(label: string): HTMLInputElement {
   const span = screen.getByText(label);
   return span.closest("label")!.querySelector("input")!;
@@ -171,7 +162,7 @@ describe("turning off face detection", () => {
         expect(box.disabled).toBe(false);
         return box;
       });
-      clickAsMember(detect);
+      fireEvent.click(detect);
       await waitFor(() => expect(checkbox("Detect faces in my photos").disabled).toBe(false));
 
       const asks = [
@@ -216,15 +207,14 @@ describe("turning off sharing after face detection", () => {
         expect(box.checked).toBe(true);
         return box;
       });
-      clickAsMember(share);
+      // Under jsdom a click on a disabled box still fires React's change
+      // handler, which a browser never does, so the test asserts that the
+      // member can change the box before it clicks.
+      expect(share.disabled, "the sharing checkbox is disabled").toBe(false);
+      fireEvent.click(share);
 
-      await waitFor(
-        () =>
-          expect(
-            checkbox("Share names and face counts with other apps").checked,
-            `the checkbox reads checked (disabled: ${checkbox("Share names and face counts with other apps").disabled})`,
-          ).toBe(false),
-        { timeout: 2000 },
+      await waitFor(() =>
+        expect(checkbox("Share names and face counts with other apps").checked).toBe(false),
       );
       expect(screen.queryByText(/fail|error|could not/i)).toBeNull();
     },

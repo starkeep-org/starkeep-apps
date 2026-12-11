@@ -808,7 +808,7 @@ Scenario: [PHOTOS-PEOPLE-064] A member who turns off face detection while sharin
   # Intent: unclear Q72
   # Test: photos/__tests__/vision-panel-settings.test.tsx › "turning off sharing after face detection > lets the member stop sharing names and face counts, and shows no error (PHOTOS-PEOPLE-064)"
   # Result: not run yet
-  # Fails with: photos/__tests__/vision-panel-settings.test.tsx › "turning off sharing after face detection › lets the member stop sharing names and face counts, and shows no error (PHOTOS-PEOPLE-064)": the checkbox reads checked (disabled: true): expected true to be false // Object.is equality
+  # Fails with: photos/__tests__/vision-panel-settings.test.tsx › "turning off sharing after face detection › lets the member stop sharing names and face counts, and shows no error (PHOTOS-PEOPLE-064)": the sharing checkbox is disabled: expected true to be false // Object.is equality
   # Defect: STA-259. The sharing checkbox stays checked and disabled, so the member cannot stop sharing and the names stay shared.
   Given the member shares names and face counts
   And the member has since unchecked "Detect faces in my photos" and kept the faces found

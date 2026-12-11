@@ -12,6 +12,11 @@ android {
     versionCode 1
     versionName '0.1.0'
   }
+  // The expectFailure helper that `pnpm scenario-marks android` recognises, shared by
+  // every module's JVM tests.
+  sourceSets {
+    test.java.srcDirs += '../../../android-test-support/src'
+  }
   // Robolectric reads the merged manifest and resources to build a Context.
   testOptions {
     unitTests {

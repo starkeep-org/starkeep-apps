@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -17,6 +17,43 @@ import { writeFaceSidecar } from "@/vision/sidecars";
 import { FACE_MODEL_ID } from "@/vision/models";
 import { FACE_SIDECAR_VERSION, type DetectedFace } from "@/vision/types";
 import { LABEL_VALUES_PER_KEY_MAX } from "@/photos-lib";
+import { writeVisionConfig } from "@/vision/config";
+import { PUT as configPut } from "../src/routes/vision/config";
+
+/**
+ * The computer's data server, for the config route: it holds the labels the
+ * set-valued write leaves, and answers nothing while `downUntil` is ahead.
+ */
+const dataServer = vi.hoisted(() => ({
+  labels: new Map<string, Map<string, string[]>>(),
+  downUntil: 0,
+}));
+
+vi.mock("@starkeep/app-client", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@starkeep/app-client")>();
+  return {
+    ...actual,
+    loadAppCredentials: async () => ({
+      appId: "photos",
+      hmacSecret: "s",
+      dataServerUrl: "http://data.test",
+    }),
+    signedFetch: async (_creds: unknown, path: string, init?: RequestInit) => {
+      // What fetch throws when nothing listens on the data server's port.
+      if (Date.now() < dataServer.downUntil) throw new TypeError("fetch failed");
+      if (path !== "/data/labels/values" || init?.method !== "POST") {
+        return new Response("not found", { status: 404 });
+      }
+      const { labels } = JSON.parse(String(init.body)) as { labels: LabelValueWrite[] };
+      for (const { recordId, key, values } of labels) {
+        const keys = dataServer.labels.get(recordId) ?? new Map<string, string[]>();
+        keys.set(key, values);
+        dataServer.labels.set(recordId, keys);
+      }
+      return Response.json({ ok: true });
+    },
+  };
+});
 
 let root: string;
 let previousDir: string | undefined;
@@ -307,4 +344,44 @@ describe("retractFaceLabels", () => {
     expect(all.every((w) => w.values.length === 0)).toBe(true);
     expect(new Set(all.map((w) => w.key))).toEqual(new Set(["faces", "face-count"]));
   });
+});
+
+describe("turning on sharing while the data server does not answer", () => {
+  afterEach(() => {
+    vi.useRealTimers();
+    dataServer.labels.clear();
+    dataServer.downUntil = 0;
+  });
+
+  // Expected to fail until STA-260 is fixed: Photos tries once, keeps the
+  // checkbox checked, and shares nothing until the member's next change.
+  it.fails(
+    "shares the names once the data server answers again (PHOTOS-PEOPLE-065)",
+    async () => {
+      seed("beach.jpg", [0]);
+      seed("party.jpg", [0.05]);
+      assignUnclusteredFaces(0.45);
+      renamePerson(readPeople()[0]!.id, "Alice");
+      writeVisionConfig({ faces: { enabled: true, threshold: 0.45, publishLabels: false } });
+
+      vi.useFakeTimers({ shouldAdvanceTime: true });
+      // The data server does not answer for a moment, then answers again.
+      dataServer.downUntil = Date.now() + 2_000;
+      const put = configPut(
+        new Request("http://localhost/api/vision/config", {
+          method: "PUT",
+          body: JSON.stringify({ faces: { publishLabels: true } }),
+        }),
+      );
+      await vi.advanceTimersByTimeAsync(5 * 60_000);
+      const answer = JSON.stringify(await (await put).json());
+      await vi.advanceTimersByTimeAsync(5 * 60_000);
+
+      const labelledAlice = [...dataServer.labels]
+        .filter(([, keys]) => keys.get("faces")?.includes("Alice"))
+        .map(([recordId]) => recordId)
+        .sort();
+      expect(labelledAlice, `Photos answered ${answer}`).toEqual(["beach.jpg", "party.jpg"]);
+    },
+  );
 });

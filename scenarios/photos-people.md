@@ -656,7 +656,10 @@ Scenario: [PHOTOS-PEOPLE-051] A member finds a second computer's People holding 
 @local
 Scenario: [PHOTOS-PEOPLE-052] A member who turns off face detection is asked whether to keep or delete the faces and names found
   # Intent: unclear Q69
-  # Review: Suspected defect STA-255, not yet observed. Unchecking the box only dims "Scan now", People keeps every group and name, the viewer keeps its "Faces" button, and Photos offers no way to delete the face data.
+  # Test: photos/__tests__/vision-panel-settings.test.tsx › "turning off face detection > asks whether to keep or delete the faces, groups and names found so far (PHOTOS-PEOPLE-052)"
+  # Result: not run yet
+  # Fails with: photos/__tests__/vision-panel-settings.test.tsx › "turning off face detection › asks whether to keep or delete the faces, groups and names found so far (PHOTOS-PEOPLE-052)": Photos asks nothing about the faces and names it keeps: expected [] to not deeply equal []
+  # Defect: STA-255. Photos unchecks the box and asks nothing about the faces, groups, and names found so far.
   # Note: Choosing to delete them leaves People with "No faces grouped yet. Enable face detection and run a scan from the Face recognition panel."
   Given the member scanned the library and named a group "Alice"
   When the member unchecks "Detect faces in my photos"
@@ -761,7 +764,10 @@ Scenario: [PHOTOS-PEOPLE-060] An app developer finds no face labels once the mem
 @local
 Scenario: [PHOTOS-PEOPLE-061] An app developer finds the face labels of a photo scanned after sharing began
   # Intent: confirmed
-  # Review: Suspected defect STA-257, not yet observed. The photo carries no face label until the member next changes a group in People or toggles sharing again.
+  # Test: photos/__tests__/vision-scan-publish.test.ts › "a photo scanned after sharing began > carries the face label of the person it shows (PHOTOS-PEOPLE-061)"
+  # Result: not run yet
+  # Fails with: photos/__tests__/vision-scan-publish.test.ts › "a photo scanned after sharing began › carries the face label of the person it shows (PHOTOS-PEOPLE-061)": expected [ 'beach.jpg', 'party.jpg' ] to deeply equal [ 'beach.jpg', 'party.jpg', …(1) ]
+  # Defect: STA-257. The scan puts the face in "picnic.jpg" into Alice's group, and Photos shares no face label for "picnic.jpg".
   Given the member scanned "beach.jpg" and "party.jpg", named Alice's group "Alice", and shares names and face counts
   And the member has since added "picnic.jpg", which shows Alice, and scanned the library
   And the app developer's app holds a read grant on the member's images
@@ -786,7 +792,10 @@ Scenario: [PHOTOS-PEOPLE-062] An app developer finds at most 32 names on one gro
 @local
 Scenario: [PHOTOS-PEOPLE-063] A member who gives a group a name too long to share is told so
   # Intent: unclear Q71
-  # Review: Suspected defect STA-258, not yet observed. Photos saves the name, shows it, and leaves it out of the shared labels without a word.
+  # Test: photos/__tests__/vision-people-view.test.tsx › "naming a group with a name too long to share > says the name is too long to share, and keeps showing it in People and the viewer (PHOTOS-PEOPLE-063)"
+  # Result: not run yet
+  # Fails with: photos/__tests__/vision-people-view.test.tsx › "naming a group with a name too long to share › says the name is too long to share, and keeps showing it in People and the viewer (PHOTOS-PEOPLE-063)": People reads: PeopleRebuild groups×1 photoMergeFaces: expected null not to be null
+  # Defect: STA-258. Photos saves the name, shows it, and leaves it out of the shared labels without a word.
   Given the member shares names and face counts
   When the member names a group with a name longer than 128 bytes, such as 50 Chinese characters, and presses Enter
   Then People says in plain words that the name is too long to share with other apps
@@ -797,7 +806,10 @@ Scenario: [PHOTOS-PEOPLE-063] A member who gives a group a name too long to shar
 @local
 Scenario: [PHOTOS-PEOPLE-064] A member who turns off face detection while sharing can still stop sharing
   # Intent: unclear Q72
-  # Review: Suspected defect STA-259, not yet observed. The sharing checkbox stays checked and dimmed and cannot be changed, so the names stay shared.
+  # Test: photos/__tests__/vision-panel-settings.test.tsx › "turning off sharing after face detection > lets the member stop sharing names and face counts, and shows no error (PHOTOS-PEOPLE-064)"
+  # Result: not run yet
+  # Fails with: photos/__tests__/vision-panel-settings.test.tsx › "turning off sharing after face detection › lets the member stop sharing names and face counts, and shows no error (PHOTOS-PEOPLE-064)": the checkbox reads checked (disabled: true): expected true to be false // Object.is equality
+  # Defect: STA-259. The sharing checkbox stays checked and disabled, so the member cannot stop sharing and the names stay shared.
   Given the member shares names and face counts
   And the member has since unchecked "Detect faces in my photos" and kept the faces found
   When the member unchecks "Share names and face counts with other apps"
@@ -809,7 +821,10 @@ Scenario: [PHOTOS-PEOPLE-064] A member who turns off face detection while sharin
 @local
 Scenario: [PHOTOS-PEOPLE-065] An app developer finds the face labels of a member who turned on sharing while the computer's data server was not answering
   # Intent: unclear Q73
-  # Review: Suspected defect STA-260, not yet observed. Photos tries once, shows the raw error such as "label publish failed: <status> <body>", keeps the checkbox checked, and shares nothing until the member's next change.
+  # Test: photos/__tests__/vision-label-publish.test.ts › "turning on sharing while the data server does not answer > shares the names once the data server answers again (PHOTOS-PEOPLE-065)"
+  # Result: not run yet
+  # Fails with: photos/__tests__/vision-label-publish.test.ts › "turning on sharing while the data server does not answer › shares the names once the data server answers again (PHOTOS-PEOPLE-065)": Photos answered {"config":{"faces":{"enabled":true,"threshold":0.45,"publishLabels":true}},"warning":"fetch failed"}: expected [] to deeply equal [ 'beach.jpg', 'party.jpg' ]
+  # Defect: STA-260. Photos tries once, keeps the checkbox checked, answers with the raw warning "fetch failed", and shares nothing, also after the data server answers again.
   Given the member scanned "beach.jpg" and "party.jpg" and named Alice's group "Alice"
   And the member checked "Share names and face counts with other apps" while the computer's data server did not answer for a moment
   And the data server has answered again since

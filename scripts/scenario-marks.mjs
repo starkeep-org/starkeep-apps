@@ -38,9 +38,10 @@
 // A test that runs as an expected failure, such as Vitest's `it.fails` or Playwright's
 // `test.fail()`, and fails gets the mark "fails as expected, <defect>", with the defect from
 // the scenario's first "# Defect:" line. Vitest reports such a test as passed with no flag,
-// so the tool reads the marker from the test's source at the reported location, or by the
-// test's title when a saved report has no location. An expected failure that passes fails
-// the run, and gets a plain failing mark, so a fixed defect shows.
+// so the tool adds vitest-marker-reporter.mjs to its runs, which writes the marker into the
+// report. For a Jest report, and for a report of a hand run, the tool reads the marker from
+// the test file's source, at the reported location or else by the test's title. An expected
+// failure that passes fails the run, and gets a plain failing mark, so a fixed defect shows.
 //
 // Each tier runs one package script in every package that has it, or in the packages the
 // tier names, one "&&" part at a time: Vitest, Jest and Playwright parts with a JSON report,
@@ -143,9 +144,12 @@ function workerArgs(runner, args) {
 // lock. So the tool passes none, and names the report file in PLAYWRIGHT_JSON_OUTPUT_FILE
 // instead; every Playwright config adds the JSON reporter while that variable is set.
 const PLAYWRIGHT_REPORTER = [];
-// Vitest's JSON report gives each test's location only with --includeTaskLocation, and the
-// tool reads an expected-failure marker there.
-const VITEST_REPORTER = ["--reporter=default", "--reporter=json", "--includeTaskLocation"];
+// Vitest's JSON report names no expected-failure marker, so the second reporter adds it.
+const VITEST_REPORTER = [
+  "--reporter=default",
+  `--reporter=${fileURLToPath(new URL("./vitest-marker-reporter.mjs", import.meta.url))}`,
+  "--reporter=json",
+];
 // Jest's JSON report gives each test's location only with --testLocationInResults.
 const JEST_REPORTER = ["--json", "--testLocationInResults"];
 // Gradle stops at the first failing task unless told to go on, which would leave the other
@@ -383,11 +387,15 @@ function writeRecord(tier, record) {
 
 // Whether a Vitest or Jest test that the report shows as passed runs as an expected failure
 // (`it.fails` in Vitest, `it.failing` in Jest), which both report as passed with no flag.
-// With a location, the call there names the marker last, as in `it.fails(` or
-// `test.failing(`; without one, a `.fails(` or `.failing(` call in the file takes the test's
-// title as a string literal. A location that names neither such a call nor a plain test of
-// that title comes from an older version of the file, so it throws.
+// The tool's own Vitest runs carry the marker in `meta`. In a Jest report and in a hand
+// run's report, the test file's source shows it, so a marker in another file that defines
+// the test stays unseen. With a location, the call there names the marker last, as in
+// `it.fails(` or `test.failing(`; without one, a `.fails(` or `.failing(` call in the file
+// takes the test's title as a string literal. A location that names neither such a call nor
+// a plain test of that title comes from an older version of the file, so it throws.
 function expectsFailure(file, result, sources, marker = "fails") {
+  const recorded = result.meta?.expectedFailure;
+  if (recorded !== undefined) return recorded;
   if (!sources.has(file))
     sources.set(file, existsSync(file) ? readFileSync(file, "utf8").split("\n") : []);
   const lines = sources.get(file);

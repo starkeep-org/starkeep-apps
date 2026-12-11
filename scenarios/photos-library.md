@@ -613,7 +613,10 @@ Scenario: [PHOTOS-LIB-052] A member who opens a newly added large photo on the c
 @local @cloud
 Scenario: [PHOTOS-LIB-053] A member who opens a photo that cannot be displayed reads why in the viewer
   # Intent: unclear Q21
-  # Review: Suspected defect STA-212, not yet observed. The viewer shows its pulsing box for as long as it stays open.
+  # Test: photos/__tests__/photo-viewer-skeleton.test.tsx › "PhotoViewer with a photo nothing here can read > says it cannot be displayed and offers the grid's explanation (PHOTOS-LIB-053)"
+  # Result: not run yet
+  # Fails with: PhotoViewer with a photo nothing here can read > says it cannot be displayed and offers the grid's explanation (PHOTOS-LIB-053): expected <div aria-hidden="true" …(2)></div> to be null
+  # Defect: STA-212. The viewer shows its pulsing box, the skeleton, for as long as it stays open.
   Given the member's grid shows "Cannot be displayed" on a photo that Photos cannot read here, such as a HEIC photo on a computer that is not a Mac
   When the member opens the photo
   Then the viewer shows "Cannot be displayed" and the same explanation the grid offers

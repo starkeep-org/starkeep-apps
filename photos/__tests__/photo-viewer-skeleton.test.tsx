@@ -262,3 +262,41 @@ describe("PhotoViewer with a pending rendition", () => {
     expect(screen.getByTestId("photo-skeleton")).toBeTruthy();
   });
 });
+
+describe("PhotoViewer with a photo nothing here can read", () => {
+  // STA-212: the viewer keeps its pulsing skeleton for as long as it stays
+  // open, while the grid tile says "Cannot be displayed".
+  it.fails("says it cannot be displayed and offers the grid's explanation (PHOTOS-LIB-053)", async () => {
+    vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => {
+      if (String(url).includes("/api/photos/renditions")) {
+        const { requests } = JSON.parse(String(init?.body ?? "{}")) as {
+          requests?: Array<{ recordId: string; targetLongEdge: number }>;
+        };
+        return new Response(JSON.stringify({
+          policies,
+          results: (requests ?? []).map((request) => ({
+            recordId: request.recordId,
+            status: "resolved",
+            mediaKind: "still",
+            policyVersion: policies.still.version,
+            canonicalTargetLongEdge: request.targetLongEdge,
+            decision: {
+              ideal: { longEdge: request.targetLongEdge, available: false, state: "undecodable-here" },
+            },
+          })),
+        }));
+      }
+      return new Response(JSON.stringify({ image: null }), { status: 404 });
+    }));
+    await open(appImage({ mimeType: "image/heic", originalFilename: "IMG_0001.HEIC" }), null);
+    await settle();
+    // The answer that says nothing here can read it has reached the viewer.
+    expect(
+      vi.mocked(fetch).mock.calls.some(([u]) => String(u).includes("/api/photos/renditions")),
+    ).toBe(true);
+    expect(screen.queryByTestId("photo-skeleton")).toBeNull();
+    expect(screen.getByText("Cannot be displayed")).toBeTruthy();
+    fireEvent.click(screen.getByLabelText("Why can this photo not be displayed?"));
+    expect(screen.getByRole("dialog").textContent).toMatch(/safe and unmodified/);
+  });
+});

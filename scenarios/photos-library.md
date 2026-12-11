@@ -707,7 +707,10 @@ Scenario: [PHOTOS-LIB-060] A member finds no Photos caption in Drive
 @local @cloud
 Scenario: [PHOTOS-LIB-061] A member who types a caption longer than 2,000 characters learns that it was not saved
   # Intent: unclear Q22
-  # Review: Suspected defect STA-213, not yet observed. The text shows under the photo as if saved, and is gone the next time the member opens the panel.
+  # Test: photos/__tests__/photo-info-panel-caption.test.tsx › "the caption box > says a caption over 2,000 characters was not saved, and keeps the text (PHOTOS-LIB-061)"
+  # Result: not run yet
+  # Fails with: the caption box > says a caption over 2,000 characters was not saved, and keeps the text (PHOTOS-LIB-061): lengths of the captions shown under the photo: expected [ null, 2500 ] to not include 2500
+  # Defect: STA-213. The text shows under the photo as if saved, though Photos refused it.
   Given the member has the info panel open on a photo
   When the member pastes 2,500 characters into the caption box and clicks outside the box
   Then the panel says that a caption holds at most 2,000 characters and that this one was not saved

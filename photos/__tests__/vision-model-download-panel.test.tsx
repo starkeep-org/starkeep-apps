@@ -15,6 +15,10 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { modelDownloadState, startModelDownload } from "@/vision/model-download";
 import { VisionPanel } from "../src/photos-ui/components/vision/vision-panel";
 import type { VisionModelDownload, VisionStatus } from "../src/lib/vision-client";
 
@@ -240,12 +244,40 @@ describe("after a failed download", () => {
       }),
     });
 
-  it("reports the failure and offers a retry", async () => {
-    serve(failed());
-    render(<VisionPanel onClose={() => {}} onOpenPeople={() => {}} />);
+  // Expected to fail until STA-244 is fixed: the panel shows "Download failed: "
+  // followed by the downloader's raw error.
+  it.fails("says in plain words that the download failed and that the member can try again (PHOTOS-PEOPLE-010)", async () => {
+    // The real downloader, fed a connection that drops, records the error the
+    // panel then shows. Node's fetch rejects a lost connection with
+    // `TypeError: fetch failed`.
+    const root = mkdtempSync(join(tmpdir(), "starkeep-panel-download-"));
+    const previousDir = process.env.STARKEEP_DIR;
+    process.env.STARKEEP_DIR = root;
+    delete (globalThis as unknown as Record<symbol, unknown>)[
+      Symbol.for("starkeep.photos.vision.modelDownload")
+    ];
+    try {
+      startModelDownload({
+        fetchImpl: (async () => {
+          throw new TypeError("fetch failed");
+        }) as unknown as typeof fetch,
+      });
+      await waitFor(() => expect(modelDownloadState().running).toBe(false));
+      serve(status({ download: modelDownloadState() }));
+      render(<VisionPanel onClose={() => {}} onOpenPeople={() => {}} />);
 
-    expect(await screen.findByText(/SHA-256 mismatch/)).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Try again" })).toBeTruthy();
+      const retry = await screen.findByRole("button", { name: "Try again" });
+      const prompt = retry.parentElement!.textContent ?? "";
+      expect(prompt).toMatch(/download/i);
+      expect(prompt).toMatch(/try again/i);
+      expect(prompt).not.toMatch(/fetch failed|TypeError|SHA-256|Download failed:/);
+      const detect = screen.getByRole("checkbox", { name: "Detect faces in my photos" });
+      expect((detect as HTMLInputElement).disabled).toBe(true);
+    } finally {
+      if (previousDir === undefined) delete process.env.STARKEEP_DIR;
+      else process.env.STARKEEP_DIR = previousDir;
+      rmSync(root, { recursive: true, force: true });
+    }
   });
 
   it("retries through the same accepting request", async () => {
@@ -255,6 +287,43 @@ describe("after a failed download", () => {
 
     await waitFor(() => expect(posts()).toHaveLength(1));
     expect(posts()[0].body).toEqual({ action: "download", acceptLicence: true });
+  });
+});
+
+describe("the note under the title", () => {
+  // Expected to fail until STA-243 is fixed: the note says that names are
+  // stored locally and never sync, although sharing publishes them.
+  it.fails("says that faces stay on this computer and that shared names and face counts leave it (PHOTOS-PEOPLE-002)", async () => {
+    serve(status({ installed: true, missing: [], missingBytes: 0 }));
+    render(<VisionPanel onClose={() => {}} onOpenPeople={() => {}} />);
+
+    const title = await screen.findByText("Face recognition");
+    const note = title.parentElement!.nextElementSibling!.textContent ?? "";
+    expect(note).toMatch(/this (computer|device)/i);
+    expect(note).not.toMatch(/never sync/i);
+    expect(note).toMatch(/shar/i);
+  });
+});
+
+describe("the Scan card's Found line", () => {
+  // Expected to fail until STA-245 is fixed: the line keeps the plural forms.
+  it.fails("reads in the singular for one face in one photo (PHOTOS-PEOPLE-017)", async () => {
+    const body = status({ installed: true, missing: [], missingBytes: 0 });
+    body.config.faces.enabled = true;
+    body.scan = { ...body.scan, eligible: 1, processed: { faces: 1 }, finishedAt: new Date().toISOString() };
+    body.store = {
+      processed: 1,
+      sidecarsOnDisk: 1,
+      imagesWithFaces: 1,
+      facesFound: 1,
+      people: 1,
+      namedPeople: 0,
+    };
+    serve(body);
+    render(<VisionPanel onClose={() => {}} onOpenPeople={() => {}} />);
+
+    const label = await screen.findByText("Found");
+    expect(label.nextElementSibling!.textContent).toBe("1 face in 1 photo · 0 of 1 group named");
   });
 });
 

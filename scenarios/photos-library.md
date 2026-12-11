@@ -149,7 +149,10 @@ Scenario: [PHOTOS-LIB-011] A member sees no date headings until turning on "Date
 @local @cloud
 Scenario: [PHOTOS-LIB-012] A member sees an evening photo under the heading of the day it was taken, not the next day
   # Intent: confirmed
-  # Review: Suspected defect STA-208, not yet observed. The photo sits under the next day's heading, as does every photo taken in New York after 19:00 in winter.
+  # Test: photos/__tests__/capture-order.test.tsx › "the day a photo sits under > puts an evening photo under the day it was taken where the member lives (PHOTOS-LIB-012)"
+  # Result: not run yet
+  # Fails with: the day a photo sits under > puts an evening photo under the day it was taken where the member lives (PHOTOS-LIB-012): expected 'November 24, 2026' to be 'November 23, 2026'
+  # Defect: STA-208. The photo sits under the next day's heading, "November 24, 2026".
   Given the member lives in New York and the browser runs on New York time
   And the member took a photo at 21:30 on 23 November 2026 in New York, and the photo's file records that time and its offset
   And "Date headings" is on
@@ -161,7 +164,10 @@ Scenario: [PHOTOS-LIB-012] A member sees an evening photo under the heading of t
 @local @cloud
 Scenario: [PHOTOS-LIB-013] A member who views the library in another time zone sees a photo under the day it was taken where it was taken
   # Intent: unclear Q15
-  # Review: Suspected defect STA-208, not yet observed. The photo sits under the heading of the day in UTC, not the day where it was taken.
+  # Test: photos/__tests__/capture-order.test.tsx › "the day a photo sits under > puts a photo under the day it was taken where it was taken, viewed from another zone (PHOTOS-LIB-013)"
+  # Result: not run yet
+  # Fails with: the day a photo sits under > puts a photo under the day it was taken where it was taken, viewed from another zone (PHOTOS-LIB-013): expected 'March 3, 2026' to be 'March 4, 2026'
+  # Defect: STA-208. The photo sits under the heading of the day in UTC, "March 3, 2026", not the day where it was taken.
   Given the member took a photo at 08:00 on 4 March 2026 in Tokyo, and the photo's file records that time and its offset
   And the member now opens Photos in a browser that runs on New York time, where that moment was 18:00 on 3 March
   And "Date headings" is on
@@ -173,7 +179,10 @@ Scenario: [PHOTOS-LIB-013] A member who views the library in another time zone s
 @local @cloud
 Scenario: [PHOTOS-LIB-014] A member sees photos with no date taken under a heading of their own at the end of the library
   # Intent: unclear Q16
-  # Review: Suspected defect STA-199, not yet observed. The photo sits under a second heading at the end of the library, named for the day it was added in UTC.
+  # Test: photos/__tests__/capture-order.test.tsx › "the day a photo sits under > puts photos with no date taken under their own heading at the end (PHOTOS-LIB-014)"
+  # Result: not run yet
+  # Fails with: the day a photo sits under > puts photos with no date taken under their own heading at the end (PHOTOS-LIB-014): expected 'November 24, 2026' to match /unknown/i
+  # Defect: STA-199. The screenshot sits under a second "November 24, 2026" heading at the end of the library, named for the day it was added in UTC.
   Given the member's library holds photos taken on 24 November 2026
   And the member added a screenshot with no date taken on 24 November 2026
   And "Date headings" is on

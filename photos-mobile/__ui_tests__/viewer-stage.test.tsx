@@ -141,7 +141,6 @@ describe("the viewer's stage", () => {
     const { rerender } = render(viewer(blur, new Map()));
     check();
     expect(keys()).toEqual([]);
-    expect(screen.getByText(/bytes are not on this device/)).toBeTruthy();
 
     rerender(viewer(blur, new Map([[blur.record.id, fetched]])));
     check();

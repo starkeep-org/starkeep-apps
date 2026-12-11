@@ -6,8 +6,10 @@
  * a layer above. See `open` in `useLibraryViewer`.
  */
 import { act, fireEvent, render, screen } from "@testing-library/react-native";
+import { Text } from "react-native";
 import { Image, type ImageProps } from "expo-image";
-import { useLibraryViewer, type ViewerHost } from "../src/ui/LibraryGrid";
+import type { DataRecord, StarkeepId } from "@starkeep/protocol-primitives";
+import { LibraryRow, useLibraryViewer, type ViewerHost } from "../src/ui/LibraryGrid";
 import type { LibraryItem } from "../src/library";
 import { libraryItem, photoRecord } from "./fixtures";
 
@@ -28,10 +30,7 @@ function hostResolvingAfter(delays: ReadonlyMap<string, number>) {
     onOpenForViewer: jest.fn(
       (item: LibraryItem) =>
         new Promise<LibraryItem>((resolve) =>
-          setTimeout(
-            () => resolve(sharp(item)),
-            delays.get(item.record.id) ?? 25,
-          ),
+          setTimeout(() => resolve(sharp(item)), delays.get(item.record.id) ?? 25),
         ),
     ),
     // Never answers: the Motion Photo probe is not what these tests are about.
@@ -67,7 +66,9 @@ afterEach(() => jest.useRealTimers());
 describe("opening a photograph", () => {
   it("opens on the tap, on the tile's rung, before any resolve lands", async () => {
     const photo = libraryItem(photoRecord());
-    render(<Harness host={hostResolvingAfter(new Map([[photo.record.id, 400]]))} items={[photo]} />);
+    render(
+      <Harness host={hostResolvingAfter(new Map([[photo.record.id, 400]]))} items={[photo]} />,
+    );
 
     act(() => openItem(photo));
     expect(shownUris()).toEqual([photo.uri]);
@@ -115,4 +116,112 @@ describe("opening a photograph", () => {
     fireEvent.press(screen.getByLabelText("Photo info"));
     expect(host.onReadInfo).toHaveBeenLastCalledWith(second.record);
   });
+});
+
+/** A host on a phone with no network connection: every download fails. */
+function offlineHost(): ViewerHost {
+  return {
+    onFetch: jest.fn(async () => false),
+    onFetchRendition: jest.fn(async () => false),
+    onDeriveNow: jest.fn(async () => false),
+    // Nothing new on this phone to resolve to.
+    onOpenForViewer: jest.fn(async (item: LibraryItem) => item),
+    onOpenMotion: jest.fn(async () => null),
+    onReadInfo: jest.fn(async () => null),
+    onDelete: jest.fn(async () => undefined),
+    onLoadMore: jest.fn(),
+  };
+}
+
+/** A photo from the member's computer, with nothing of it on this phone. */
+function notOnThePhone(record: DataRecord = photoRecord()): LibraryItem {
+  return libraryItem(record, {
+    uri: null,
+    bytesHere: false,
+    missingRendition: `${record.id.slice(0, -1)}R` as StarkeepId,
+  });
+}
+
+/** A text node's words, joined. */
+function wordsOf(children: unknown): string {
+  if (typeof children === "string" || typeof children === "number") return String(children);
+  if (Array.isArray(children)) return children.map(wordsOf).join("");
+  return "";
+}
+
+/** A rendered element, as the test renderer has it. */
+interface Host {
+  readonly type: unknown;
+  readonly props: Record<string, unknown>;
+}
+
+/** What the screen says: every text, and every label and hint a screen reader reads. */
+function said(): string[] {
+  const texts = screen.UNSAFE_queryAllByType(Text).map((node) => wordsOf(node.props.children));
+  const hosts: Host[] = screen.UNSAFE_root.findAll((node: Host) => typeof node.type === "string");
+  const spoken = hosts
+    .flatMap((node) => [
+      node.props["accessibilityLabel"],
+      node.props["accessibilityHint"],
+      node.props["aria-label"],
+    ])
+    .filter((value): value is string => typeof value === "string");
+  return [...texts, ...spoken].filter((text) => text.trim() !== "");
+}
+
+describe("a photo from the member's computer with nothing on the phone", () => {
+  it.failing(
+    "carries a cloud mark on its tile that says it opens with a network connection (PHOTOS-MOB-018)",
+    () => {
+      // Fails as expected, STA-226: the tile carries a bare mark with no explanation.
+      const photo = notOnThePhone();
+      render(<LibraryRow row={{ items: [photo], tileSize: 180 }} onOpen={jest.fn()} />);
+      expect(said()).toEqual(
+        expect.arrayContaining([
+          expect.stringMatching(/\bcloud\b/i),
+          expect.stringMatching(/\b(network|connection|online)\b/i),
+        ]),
+      );
+    },
+  );
+
+  it.failing(
+    "says the photo is not on the phone and to connect to a network, when the phone has no network connection (PHOTOS-MOB-030)",
+    async () => {
+      // Fails as expected, STA-227: the viewer names neither the photo nor the remedy.
+      const photo = notOnThePhone();
+      const host = offlineHost();
+      render(<Harness host={host} items={[photo]} />);
+
+      act(() => openItem(photo));
+      await advance(5000);
+      expect(host.onFetchRendition).toHaveBeenCalled();
+      expect(said()).toContain("This photo is not on this phone. Connect to a network to view it.");
+    },
+  );
+});
+
+describe("a video from the member's computer whose copies are not on the phone", () => {
+  it.failing(
+    "says the video needs a network connection to play, when the phone has no network connection (PHOTOS-MOB-034)",
+    async () => {
+      // Fails as expected, STA-228: the play button shows "Loading…" and then the play button again.
+      const record = { ...photoRecord(), type: "video/mp4", mimeType: "video/mp4" } as DataRecord;
+      // The poster is on the phone; the copies that play are not.
+      const video = { ...notOnThePhone(record), uri: `file:///poster/${record.id}.avif` };
+      const host = offlineHost();
+      render(<Harness host={host} items={[video]} />);
+
+      act(() => openItem(video));
+      const [poster] = screen.UNSAFE_queryAllByType(Image);
+      act(() => (poster!.props as ImageProps).onDisplay!());
+      await advance(100);
+      fireEvent.press(screen.getByLabelText("Play"));
+      await advance(5000);
+      expect(host.onFetchRendition).toHaveBeenCalled();
+      expect(said()).toContainEqual(
+        expect.stringMatching(/\b(network|connection|online|offline|internet)\b/i),
+      );
+    },
+  );
 });

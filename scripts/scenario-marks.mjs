@@ -385,16 +385,28 @@ function writeRecord(tier, record) {
 // (`it.fails` in Vitest, `it.failing` in Jest), which both report as passed with no flag.
 // With a location, the call there names the marker last, as in `it.fails(` or
 // `test.failing(`; without one, a `.fails(` or `.failing(` call in the file takes the test's
-// title as a string literal.
+// title as a string literal. A location that names neither such a call nor a plain test of
+// that title comes from an older version of the file, so it throws.
 function expectsFailure(file, result, sources, marker = "fails") {
   if (!sources.has(file))
     sources.set(file, existsSync(file) ? readFileSync(file, "utf8").split("\n") : []);
   const lines = sources.get(file);
   if (!lines.some((l) => new RegExp(`\\.${marker}\\b`).test(l))) return false;
-  const at = result.location;
-  if (at) return (lines[at.line - 1] ?? "").slice(at.column - 1).startsWith(marker);
   const title = result.title.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  return new RegExp(`\\.${marker}\\s*\\(\\s*(["'\`])${title}\\1`).test(lines.join("\n"));
+  const call = (name) => `${name}\\s*\\(\\s*(["'\`])${title}\\1`;
+  const marked = new RegExp(`\\.${call(marker)}`).test(lines.join("\n"));
+  const at = result.location;
+  if (!at) return marked;
+  const here = lines
+    .slice(at.line - 1)
+    .join("\n")
+    .slice(at.column - 1);
+  if (here.startsWith(marker)) return true;
+  if (marked && !new RegExp(`^${call("\\w+")}`).test(here))
+    throw new Error(
+      `${relative(ROOT, file)} changed since the run, so "${result.title}" is no longer where the report places it. Run the tier again.`,
+    );
+  return false;
 }
 
 // The line that the `expectFailure { ... }` helper of photos-mobile/android-test-support/
@@ -475,7 +487,9 @@ export function readReports(paths) {
     const before = results.get(key);
     // A test reported twice (two projects, a retry) fails if any report fails it.
     if (before && (before.status === "fail" || status === "skip")) return;
-    results.set(key, { status, expected: status === "pass" && expected, message });
+    // An expected failure in one report outranks a pass in another.
+    const failsAsMarked = status === "pass" && (expected || before?.expected === true);
+    results.set(key, { status, expected: failsAsMarked, message });
   };
   for (const p of paths) {
     if (p.endsWith(".xml")) {
@@ -522,7 +536,7 @@ export function readReports(paths) {
           // A `test.fail()` test that fails reports `expected`; one that passes reports
           // `unexpected` with no error, so the tool gives Playwright's own words.
           const failsAsMarked = runs.some(
-            (t) => t.expectedStatus === "failed" && t.status === "expected",
+            (t) => t.expectedStatus === "failed" && ["expected", "flaky"].includes(t.status),
           );
           const passedUnmarked = runs.some(
             (t) => t.expectedStatus === "failed" && t.status === "unexpected",

@@ -841,7 +841,7 @@ describe("scenario-marks logs the command that ran", () => {
     expect(calls()).toEqual([]);
   });
 
-  it("logs a run as inconclusive when a part wrote no report", () => {
+  it("logs a run as inconclusive, and changes no mark, when a part wrote no report", () => {
     // Jest stops at its config with exit 1, the code it also uses for failing tests.
     const result = tool(
       ["unit", "--filter", "@starkeep/photos-mobile"],
@@ -851,9 +851,12 @@ describe("scenario-marks logs the command that ran", () => {
     expect(lastRow()).toContain(
       "| no: pnpm --filter @starkeep/photos-mobile exec jest wrote no report | 1/0/0 |",
     );
+    // Not even the part that reported gets a mark or a state.
+    expect(area()).toContain("# Result: not run yet");
+    expect(existsSync(join(root, "scenarios", "test-states.json"))).toBe(false);
   });
 
-  it("logs a run as inconclusive when an earlier part broke and a later part passed", () => {
+  it("logs a run as inconclusive, and changes no mark, when an earlier part broke and a later part passed", () => {
     const result = tool(
       ["unit", "--filter", "@starkeep/photos-mobile"],
       fakeEnv({
@@ -864,6 +867,9 @@ describe("scenario-marks logs the command that ran", () => {
     );
     expect(result.status, result.stderr).toBe(0);
     expect(lastRow()).toContain("| no: the command exited 2 |");
+    // Not even the part that reported gets a mark or a state.
+    expect(area()).toContain("# Result: not run yet");
+    expect(existsSync(join(root, "scenarios", "test-states.json"))).toBe(false);
   });
 });
 

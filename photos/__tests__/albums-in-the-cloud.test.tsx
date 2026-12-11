@@ -118,7 +118,11 @@ describe("albums when cloud Photos is too busy to answer", () => {
     });
 
     busy = /^POST \/api\/albums$/;
-    await collectUnhandledRejections(() => click(screen.getByRole("button", { name: "Create" })));
+    // Under jsdom a click on a disabled button still reaches React, so the
+    // enabled state is asserted rather than left to the click.
+    const create = screen.getByRole("button", { name: "Create" }) as HTMLButtonElement;
+    expect(create.disabled).toBe(false);
+    await collectUnhandledRejections(() => click(create));
 
     expect((screen.getByRole("textbox") as HTMLInputElement).value).toBe("Summer 2026");
     const said = messages();

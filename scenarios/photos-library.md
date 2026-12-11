@@ -218,7 +218,11 @@ Scenario: [PHOTOS-LIB-016] A member with an empty library reads "No photos yet. 
 @cloud
 Scenario: [PHOTOS-LIB-017] A member opens cloud Photos while the deployment is busy and sees the library with no error
   # Intent: confirmed
-  # Review: Suspected defect STA-209, not yet observed. A busy moment shows a red error with a status code, because Photos retries only requests for file links.
+  # Test: photos/__tests__/photos-app-library-errors.test.tsx › "the library list when it does not come back > shows the library and no error after the deployment turns the list away for a moment (PHOTOS-LIB-017)"
+  # Result: not run yet
+  # Fails with: the library list when it does not come back > shows the library and no error after the deployment turns the list away for a moment (PHOTOS-LIB-017): expected '/api/photos/library failed: 503 {"message":"Service Unavailable"}' to be null
+  # Defect: STA-209. The page shows the red error "/api/photos/library failed: 503 {"message":"Service Unavailable"}" and no photos, because Photos retries only requests for file links.
+  # Coverage: partial. The test answers the library list with one 503 in a browser page with stubbed requests; no cloud run shows a busy deployment.
   Given the member's deployment is busy enough that it turns some requests away for a moment
   When the member opens cloud Photos
   Then the grid shows the member's photos, perhaps a moment later than usual
@@ -229,7 +233,10 @@ Scenario: [PHOTOS-LIB-017] A member opens cloud Photos while the deployment is b
 @local @cloud
 Scenario: [PHOTOS-LIB-018] A member whose library failed to load once sees the error go away once the library loads
   # Intent: confirmed
-  # Review: Suspected defect STA-210, not yet observed. The error stays on the page until the member adds a photo or reloads.
+  # Test: photos/__tests__/photos-app-library-errors.test.tsx › "the library list when it does not come back > drops the error once a new photo reaches the library after a brief network failure (PHOTOS-LIB-018)"
+  # Result: not run yet
+  # Fails with: the library list when it does not come back > drops the error once a new photo reaches the library after a brief network failure (PHOTOS-LIB-018): expected 'Failed to fetch' to be null
+  # Defect: STA-210. The grid shows the new photo, but the error "Failed to fetch" stays on the page until the member adds a photo or reloads.
   Given the member's Photos page showed an error after a brief network failure
   And the network works again
   When the member keeps the page open while a new photo reaches the library
@@ -241,7 +248,11 @@ Scenario: [PHOTOS-LIB-018] A member whose library failed to load once sees the e
 @local
 Scenario: [PHOTOS-LIB-019] A member whose library cannot load reads what went wrong in plain words
   # Intent: unclear Q18
-  # Review: Suspected defect STA-196, not yet observed. The error repeats the failed request, in the form "<request path> failed: <status> <response body>".
+  # Test: photos/__tests__/photos-app-library-errors.test.tsx › "the library list when it does not come back > says in plain words that the library cannot be reached, with no path or status code (PHOTOS-LIB-019)"
+  # Result: not run yet
+  # Fails with: the library list when it does not come back > says in plain words that the library cannot be reached, with no path or status code (PHOTOS-LIB-019): expected '/api/photos/library failed: 500 Internal Server Error' not to match /\/api\//
+  # Defect: STA-196. The page shows "/api/photos/library failed: 500 Internal Server Error".
+  # Coverage: partial. The test stands a 500 from Photos' library route in for the stopped data server, and checks only that the message names the library; no test asserts its wording.
   Given the data server on the member's computer has stopped while Photos stayed open
   When the member reloads the Photos page
   Then the page says in plain words that Photos cannot reach the member's library right now

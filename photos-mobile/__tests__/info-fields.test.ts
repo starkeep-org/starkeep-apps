@@ -13,7 +13,10 @@ import {
   type DataRecord,
   type MetadataRow,
 } from "@starkeep/protocol-primitives";
+import { photoInfoRows } from "@starkeep/photos-info";
 import { deletePrompt, infoFields } from "../src/ui/info-fields";
+import { readImageExif } from "../src/media/exif";
+import { jpegWithExif } from "./helpers/jpeg-exif";
 
 const clock = createHLCClock({ nodeId: "phone" });
 const record = createDataRecord(
@@ -114,6 +117,29 @@ describe("infoFields", () => {
       width: null,
       dateTaken: null,
     });
+  });
+});
+
+describe("the info sheet's date taken", () => {
+  // Expected to fail until STA-198 is fixed: the sheet prints the moment in UTC,
+  // "2026-04-04 16:29:21".
+  it.fails("shows the date taken as the camera's clock showed it, at the offset the file records (PHOTOS-IMPORT-016)", () => {
+    // A phone in a zone neither UTC nor the photo's own, so neither the stored
+    // instant nor the phone's clock can pass for the camera's.
+    const previousTz = process.env.TZ;
+    process.env.TZ = "Asia/Tokyo";
+    try {
+      // The row as the phone's import writes it from the photo's own header.
+      const exif = readImageExif(
+        jpegWithExif({ dateTimeOriginal: "2026:04:04 10:29:21", offsetTimeOriginal: "-06:00" }),
+      );
+      const row = { recordId: record.id, captured_at: exif.capturedAt } as MetadataRow;
+      const dateTaken = photoInfoRows(infoFields(record, row)).find((r) => r.label === "Date taken");
+      expect(dateTaken?.value).toBe("2026-04-04 10:29:21");
+    } finally {
+      if (previousTz === undefined) delete process.env.TZ;
+      else process.env.TZ = previousTz;
+    }
   });
 });
 

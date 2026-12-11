@@ -193,8 +193,6 @@ Scenario: [PHOTOS-SHARE-015] A member who adds a photo already in the library st
   # Intent: confirmed
   # Test: photos/__tests__/albums-on-a-computer.test.tsx › "adding photos to albums > keeps a photo in its album after the member adds the same file again (PHOTOS-SHARE-015)"
   # Result: not run yet
-  # Fails with: photos/__tests__/albums-on-a-computer.test.tsx › "adding photos to albums > keeps a photo in its album after the member adds the same file again (PHOTOS-SHARE-015)": expected 'Beach0 photos' to contain '1 photo'
-  # Defect: STA-263. After the repeated add, "Beach" reads "0 photos" and no longer shows "beach.jpg" until the member reloads the page.
   # Coverage: partial. The test adds the file with "Add Photo" on a computer; no test adds it with "Upload Photo" in cloud Photos.
   # Note: Photos also says that nothing was added (PHOTOS-IMPORT-003 in photos-import-and-processing.md).
   Given the member's album "Beach" holds "beach.jpg"

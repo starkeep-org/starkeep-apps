@@ -19,6 +19,9 @@
  *   cloud, and 502 "cloud request failed …" while the cloud cannot be reached.
  * - Registering bytes that are already in the library answers the existing
  *   record, without its labels, and `deduped: true`.
+ * - A metadata write moves the record's `updated_at`, so the page's next
+ *   refresh returns the record again with its labels. "Add Photo" writes
+ *   metadata after every registration, a repeated one included.
  */
 import { createHash } from "node:crypto";
 import React from "react";
@@ -224,6 +227,13 @@ export class FakePlane {
       const existing = [...this.records.values()].find((r) => sha256(r.bytes) === body.contentHash);
       if (existing) return Response.json({ record: this.render(existing, false), deduped: true });
       return Response.json({ error: "this fake registers no new photos" }, { status: 500 });
+    }
+    const metadata = /\/data\/records\/([^/]+)\/metadata$/.exec(path);
+    if (metadata && method === "POST") {
+      const record = this.records.get(decodeURIComponent(metadata[1]!));
+      if (!record) return Response.json({ error: "Record not found" }, { status: 404 });
+      record.updatedAt = new Date().toISOString();
+      return Response.json({ ok: true });
     }
     return Response.json({});
   }

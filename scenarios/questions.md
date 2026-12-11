@@ -80,7 +80,7 @@ Recommendation: Say that the computer needs ffmpeg, with no endless spinner.
 
 Scenarios: [PHOTOS-IMPORT-045] in [photos-import-and-processing.md](photos-import-and-processing.md)
 
-Recommendation: The original leaves once the playable copy is made.
+Recommendation: The original leaves once the playable copy is made. The answer to starkeep-core Q66 settles this question too.
 
 ### Q14. Where in the grid should photos with no date taken appear?
 

@@ -667,7 +667,7 @@ Scenario: [PHOTOS-SHARE-051] A visitor whose next photos of an album fail to loa
   # Intent: unclear Q86
   # Test: photos/__tests__/public-album-page.test.tsx › "the next photos of an album when the connection drops > loads the rest of the album without a reload once the connection works (PHOTOS-SHARE-051)"
   # Result: not run yet
-  # Fails with: photos/__tests__/public-album-page.test.tsx › "the next photos of an album when the connection drops › loads the rest of the album without a reload once the connection works (PHOTOS-SHARE-051)": requests to the link server: 2: expected '60+ items' to be '150 items' // Object.is equality
+  # Fails with: photos/__tests__/public-album-page.test.tsx › "the next photos of an album when the connection drops > loads the rest of the album without a reload once the connection works (PHOTOS-SHARE-051)": requests to the link server: 2: expected '60+ items' to be '150 items' // Object.is equality
   # Defect: STA-274. The page asks once for the next photos, keeps reading "60+ items", and does not ask again while the visitor waits.
   # Coverage: partial. No test asserts the message the page shows when the next photos still fail after a short while.
   Given a visitor has the page of a 150-photo album open, reading "60+ items"
@@ -683,7 +683,7 @@ Scenario: [PHOTOS-SHARE-052] A visitor who keeps an album page open past an hour
   # Intent: unclear Q87
   # Test: photos/__tests__/public-album-page.test.tsx › "an album page open for more than an hour > still loads every photo the visitor reaches by scrolling or by opening it large (PHOTOS-SHARE-052)"
   # Result: not run yet
-  # Fails with: photos/__tests__/public-album-page.test.tsx › "an album page open for more than an hour › still loads every photo the visitor reaches by scrolling or by opening it large (PHOTOS-SHARE-052)": photos showing as broken images: expected [ 'a0', 'a1', 'a2', 'a0' ] to deeply equal []
+  # Fails with: photos/__tests__/public-album-page.test.tsx › "an album page open for more than an hour > still loads every photo the visitor reaches by scrolling or by opening it large (PHOTOS-SHARE-052)": photos showing as broken images: expected [ 'a0', 'a1', 'a2', 'a0' ] to deeply equal []
   # Defect: STA-275. The photos the page listed before the hour show as broken images, in the grid and opened large, until the visitor reloads the page.
   Given a visitor opened an album link's page more than an hour ago and has not scrolled to its end
   When the visitor scrolls down or opens a photo large
@@ -696,7 +696,7 @@ Scenario: [PHOTOS-SHARE-053] A visitor of an album whose photos are all still up
   # Intent: unclear Q88
   # Test: photos/__tests__/public-album-page.test.tsx › "an album whose photos are all still uploading > says how many photos are on their way, and to try again in a few minutes (PHOTOS-SHARE-053)"
   # Result: not run yet
-  # Fails with: photos/__tests__/public-album-page.test.tsx › "an album whose photos are all still uploading › says how many photos are on their way, and to try again in a few minutes (PHOTOS-SHARE-053)": expected 'Summer0 items' to match /\b(5|five)\b[^.]*still uploading/i
+  # Fails with: photos/__tests__/public-album-page.test.tsx › "an album whose photos are all still uploading > says how many photos are on their way, and to try again in a few minutes (PHOTOS-SHARE-053)": expected 'Summer0 items' to match /\b(5|five)\b[^.]*still uploading/i
   # Defect: STA-284. The page shows the album's title and "0 items" with no explanation.
   # Note: A photo appears once its display-size copies reach the cloud (SHARED-155).
   Given a member added five photos to a new album on a computer and made a public link to it
@@ -782,7 +782,7 @@ Scenario: [PHOTOS-SHARE-059] A visitor whose link page cannot load right now get
   # Intent: unclear Q90
   # Test: photos/__tests__/public-link-one-photo.test.tsx › "the visitor's page for one photo when the connection drops > tries again on its own and shows the photo once the connection works (PHOTOS-SHARE-059)"
   # Result: not run yet
-  # Fails with: photos/__tests__/public-link-one-photo.test.tsx › "the visitor's page for one photo when the connection drops › tries again on its own and shows the photo once the connection works (PHOTOS-SHARE-059)": the page reads "This album could not be loaded. Try again in a moment." after 1 request(s): expected undefined to be 'https://cdn.example/shared/u/image/bb…' // Object.is equality
+  # Fails with: photos/__tests__/public-link-one-photo.test.tsx › "the visitor's page for one photo when the connection drops > tries again on its own and shows the photo once the connection works (PHOTOS-SHARE-059)": the page reads "This album could not be loaded. Try again in a moment." after 1 request(s): expected undefined to be 'https://cdn.example/shared/u/image/bb…' // Object.is equality
   # Defect: STA-284. The page asks once, and then says "This album could not be loaded. Try again in a moment." for good, a photo's link included.
   # Coverage: partial. No test asserts the message the page shows when it still cannot load after a short while.
   # Note: The same holds for an album's link.

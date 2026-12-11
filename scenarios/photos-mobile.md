@@ -270,7 +270,10 @@ Scenario: [PHOTOS-MOB-017] A member opens a photo whose files are not on the pho
 @mobile
 Scenario: [PHOTOS-MOB-018] A member learns what the mark on a tile with nothing on the phone means
   # Intent: unclear Q39
-  # Review: Suspected defect STA-226, not yet observed. The tile carries a bare "◇" with no explanation anywhere in Photos.
+  # Test: photos-mobile/__ui_tests__/open-photo.test.tsx › "a photo from the member's computer with nothing on the phone › carries a cloud mark on its tile that says it opens with a network connection (PHOTOS-MOB-018)"
+  # Result: not run yet
+  # Fails with: photos-mobile/__ui_tests__/open-photo.test.tsx › "a photo from the member's computer with nothing on the phone › carries a cloud mark on its tile that says it opens with a network connection (PHOTOS-MOB-018)": Expected: ArrayContaining [StringMatching /\bcloud\b/i, StringMatching /\b(network|connection|online)\b/i], Received: ["◇"]
+  # Defect: STA-226. The tile carries a bare "◇", and neither its text nor its label names the cloud or a network connection.
   Given the member set the phone's photo ceiling to "None" in Settings
   And a photo from the member's computer reached the phone's library after that
   When the member scrolls the photo into view in the grid
@@ -409,7 +412,10 @@ Scenario: [PHOTOS-MOB-029] A member whose photo does not draw within two seconds
 @mobile
 Scenario: [PHOTOS-MOB-030] A member who opens a photo with nothing on the phone and no network connection learns why it does not show
   # Intent: unclear Q40
-  # Review: Suspected defect STA-227, not yet observed. The viewer reads "This record's bytes are not on this device.", which names neither the photo nor the remedy.
+  # Test: photos-mobile/__ui_tests__/open-photo.test.tsx › "a photo from the member's computer with nothing on the phone › says the photo is not on the phone and to connect to a network, when the phone has no network connection (PHOTOS-MOB-030)"
+  # Result: not run yet
+  # Fails with: photos-mobile/__ui_tests__/open-photo.test.tsx › "a photo from the member's computer with nothing on the phone › says the photo is not on the phone and to connect to a network, when the phone has no network connection (PHOTOS-MOB-030)": Expected value: "This photo is not on this phone. Connect to a network to view it.", Received array: ["This record’s bytes are not on this device.", "Back", "Photo info"]
+  # Defect: STA-227. The viewer reads "This record’s bytes are not on this device.", which names neither the photo nor the remedy.
   Given the member set the phone's photo ceiling to "None" in Settings
   And a photo from the member's computer reached the phone's library after that
   And the phone has no network connection
@@ -455,7 +461,10 @@ Scenario: [PHOTOS-MOB-033] A member plays a video whose files are not on the pho
 @mobile
 Scenario: [PHOTOS-MOB-034] A member who taps play on a video not on the phone with no network connection learns why it does not play
   # Intent: unclear Q41
-  # Review: Suspected defect STA-228, not yet observed. The play button shows "Loading…" and then the play button again, with no message.
+  # Test: photos-mobile/__ui_tests__/open-photo.test.tsx › "a video from the member's computer whose copies are not on the phone › says the video needs a network connection to play, when the phone has no network connection (PHOTOS-MOB-034)"
+  # Result: not run yet
+  # Fails with: photos-mobile/__ui_tests__/open-photo.test.tsx › "a video from the member's computer whose copies are not on the phone › says the video needs a network connection to play, when the phone has no network connection (PHOTOS-MOB-034)": Expected value: StringMatching /\b(network|connection|online|offline|internet)\b/i, Received array: ["Back", "Play", "Photo info"]
+  # Defect: STA-228. The play button shows again after the failed download, and the viewer says nothing about the network.
   Given the member's library holds a video from the member's computer whose copies are not on the phone
   And the phone has no network connection
   When the member opens the video and taps the play button
@@ -552,7 +561,10 @@ Scenario: [PHOTOS-MOB-041] A member who saves an empty caption sees the caption 
 @mobile
 Scenario: [PHOTOS-MOB-042] A member typing a caption on the phone sees how close the caption is to 2,000 characters
   # Intent: unclear Q42
-  # Review: Suspected defect STA-229, not yet observed. The field stops at 2,000 characters with no counter.
+  # Test: photos-mobile/__ui_tests__/viewer-caption.test.tsx › "a caption on a phone that is signed in and has synced captions › holds the first 2,000 characters of a longer paste and shows that none remain (PHOTOS-MOB-042)"
+  # Result: not run yet
+  # Fails with: photos-mobile/__ui_tests__/viewer-caption.test.tsx › "a caption on a phone that is signed in and has synced captions › holds the first 2,000 characters of a longer paste and shows that none remain (PHOTOS-MOB-042)": Expected value: StringMatching /\b0\b\D*\b(left|remain|remaining|remains)\b|\b2,?000\s*\/\s*2,?000\b/i, Received array: ["Photo info", "Cancel", "Save", "Filename", "PXL_6.jpg", "MIME type", "image/jpeg", "File size", "2.3 MB", "Type", …]
+  # Defect: STA-229. The field stops at 2,000 characters, and no counter shows under it.
   Given the member's phone is signed in and has synced captions since signing in
   And the member tapped "Edit caption" in a photo's info sheet
   When the member pastes 2,500 characters into the caption field
@@ -575,7 +587,10 @@ Scenario: [PHOTOS-MOB-043] A member whose phone has not yet synced captions read
 @mobile
 Scenario: [PHOTOS-MOB-044] A member on a phone that is not signed in captions a photo
   # Intent: unclear Q43
-  # Review: Suspected defect STA-230, not yet observed. "Edit caption" is greyed out, and the sheet reads "Sign in to edit captions."
+  # Test: photos-mobile/__ui_tests__/viewer-caption.test.tsx › "a caption on a phone that never signed in › shows a caption the member saved over the photo (PHOTOS-MOB-044)"
+  # Result: not run yet
+  # Fails with: photos-mobile/__ui_tests__/viewer-caption.test.tsx › "a caption on a phone that never signed in › shows a caption the member saved over the photo (PHOTOS-MOB-044)": Received element is not enabled: <View accessibilityLabel="Edit caption" accessibilityRole="button" accessibilityState={{"disabled": true}} accessible={true} />
+  # Defect: STA-230. "Edit caption" is greyed out, and the sheet reads "Sign in to edit captions."
   Given the member chose "Import without signing in" when Photos first ran on the phone
   And the phone has never signed in to a deployment
   When the member opens a photo's info sheet, taps "Edit caption", types "Lunch at the lake", and taps "Save"
@@ -1371,7 +1386,11 @@ Scenario: [PHOTOS-MOB-111] A member who deletes a shared album on the phone is w
 @mobile @cloud
 Scenario: [PHOTOS-MOB-112] A member who deletes a shared album on a phone with no network connection does not leave the link showing to visitors
   # Intent: unclear Q78
-  # Review: Suspected defect STA-266, not yet observed. Photos deletes the album and leaves the link live, exactly as web Photos does (PHOTOS-SHARE-021).
+  # Test: photos-mobile/__ui_tests__/album-delete-offline.test.tsx › "a shared album deleted on a phone with no network connection › stops the album's link once the phone reaches the cloud again (PHOTOS-MOB-112)"
+  # Result: not run yet
+  # Fails with: photos-mobile/__ui_tests__/album-delete-offline.test.tsx › "a shared album deleted on a phone with no network connection › stops the album's link once the phone reaches the cloud again (PHOTOS-MOB-112)": Expected: [], Received: ["4de58a3c4d2a33014de58a3c4d2a3301"]
+  # Defect: STA-266. Photos deletes the album and never stops its link, so the link stays live after the phone reaches the cloud again.
+  # Coverage: partial. A fake cloud records whether Photos stops the link; no test opens the link's address after the phone reconnects.
   # Note: The phone and the web keep the same behavior on purpose, and a change to one changes both.
   Given the member's album "Beach" has a public link
   And the phone has no network connection

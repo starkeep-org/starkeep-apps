@@ -35,7 +35,7 @@ Scenario: [PHOTOS-LIB-001] A member opens Photos on a computer and sees the libr
 Scenario: [PHOTOS-LIB-002] A member who follows a link to a photo while signed out sees that photo after signing in
   # Intent: confirmed
   # Test: photos/__tests__/sign-in-session-restore.test.tsx › "a signed-out member who follows a link to a photo > opens that photo after signing in (PHOTOS-LIB-002)"
-  # Result: not run yet
+  # Result: failing since 2026-12-11 (unit, df32e8b): fails as expected, STA-207
   # Fails with: a signed-out member who follows a link to a photo > opens that photo after signing in (PHOTOS-LIB-002): expected '/apps/photos/' to be '/apps/photos/photo/beach'
   # Defect: STA-207. The sign-in returns the member to "/apps/photos/", the grid, and the member must find the photo again.
   # Coverage: partial. A fake round trip stands in for the platform's sign-in and the managed login page; the test checks the address the sign-in returns to, not the viewer that address opens.
@@ -154,7 +154,7 @@ Scenario: [PHOTOS-LIB-011] A member sees no date headings until turning on "Date
 Scenario: [PHOTOS-LIB-012] A member sees an evening photo under the heading of the day it was taken, not the next day
   # Intent: confirmed
   # Test: photos/__tests__/capture-order.test.tsx › "the day a photo sits under > puts an evening photo under the day it was taken where the member lives (PHOTOS-LIB-012)"
-  # Result: not run yet
+  # Result: failing since 2026-12-11 (unit, df32e8b): fails as expected, STA-208
   # Fails with: the day a photo sits under > puts an evening photo under the day it was taken where the member lives (PHOTOS-LIB-012): expected 'November 24, 2026' to be 'November 23, 2026'
   # Defect: STA-208. The photo sits under the next day's heading, "November 24, 2026".
   Given the member lives in New York and the browser runs on New York time
@@ -169,7 +169,7 @@ Scenario: [PHOTOS-LIB-012] A member sees an evening photo under the heading of t
 Scenario: [PHOTOS-LIB-013] A member who views the library in another time zone sees a photo under the day it was taken where it was taken
   # Intent: unclear Q15
   # Test: photos/__tests__/capture-order.test.tsx › "the day a photo sits under > puts a photo under the day it was taken where it was taken, viewed from another zone (PHOTOS-LIB-013)"
-  # Result: not run yet
+  # Result: failing since 2026-12-11 (unit, df32e8b): fails as expected, STA-208
   # Fails with: the day a photo sits under > puts a photo under the day it was taken where it was taken, viewed from another zone (PHOTOS-LIB-013): expected 'March 3, 2026' to be 'March 4, 2026'
   # Defect: STA-208. The photo sits under the heading of the day in UTC, "March 3, 2026", not the day where it was taken.
   Given the member took a photo at 08:00 on 4 March 2026 in Tokyo, and the photo's file records that time and its offset
@@ -184,7 +184,7 @@ Scenario: [PHOTOS-LIB-013] A member who views the library in another time zone s
 Scenario: [PHOTOS-LIB-014] A member sees photos with no date taken under a heading of their own at the end of the library
   # Intent: unclear Q16
   # Test: photos/__tests__/capture-order.test.tsx › "the day a photo sits under > puts photos with no date taken under their own heading at the end (PHOTOS-LIB-014)"
-  # Result: not run yet
+  # Result: failing since 2026-12-11 (unit, df32e8b): fails as expected, STA-199
   # Fails with: the day a photo sits under > puts photos with no date taken under their own heading at the end (PHOTOS-LIB-014): expected 'November 24, 2026' to match /unknown/i
   # Defect: STA-199. The screenshot sits under a second "November 24, 2026" heading at the end of the library, named for the day it was added in UTC.
   # Note: The test asserts this scenario as written. Q16 recommends instead that the photo follows the answer to Q14, which recommends a place by the date added, among the dated photos; an answer that picks it rewrites this scenario, its test and the `# Defect:` text in one commit.
@@ -224,7 +224,7 @@ Scenario: [PHOTOS-LIB-016] A member with an empty library reads "No photos yet. 
 Scenario: [PHOTOS-LIB-017] A member opens cloud Photos while the deployment is busy and sees the library with no error
   # Intent: confirmed
   # Test: photos/__tests__/photos-app-library-errors.test.tsx › "the library list when it does not come back > shows the library and no error after the deployment turns the list away for a moment (PHOTOS-LIB-017)"
-  # Result: not run yet
+  # Result: failing since 2026-12-11 (unit, df32e8b): fails as expected, STA-209
   # Fails with: the library list when it does not come back > shows the library and no error after the deployment turns the list away for a moment (PHOTOS-LIB-017): expected '/api/photos/library failed: 503 {"message":"Service Unavailable"}' to be null
   # Defect: STA-209. The page shows the red error "/api/photos/library failed: 503 {"message":"Service Unavailable"}" and no photos, because Photos retries only requests for file links.
   # Coverage: partial. The test answers the library list with one 503 in a browser page with stubbed requests; no cloud run shows a busy deployment.
@@ -239,7 +239,7 @@ Scenario: [PHOTOS-LIB-017] A member opens cloud Photos while the deployment is b
 Scenario: [PHOTOS-LIB-018] A member whose library failed to load once sees the error go away once the library loads
   # Intent: confirmed
   # Test: photos/__tests__/photos-app-library-errors.test.tsx › "the library list when it does not come back > drops the error once a new photo reaches the library after a brief network failure (PHOTOS-LIB-018)"
-  # Result: not run yet
+  # Result: failing since 2026-12-11 (unit, df32e8b): fails as expected, STA-210
   # Fails with: the library list when it does not come back > drops the error once a new photo reaches the library after a brief network failure (PHOTOS-LIB-018): expected 'Failed to fetch' to be null
   # Defect: STA-210. The grid shows the new photo, but the error "Failed to fetch" stays on the page until the member adds a photo or reloads.
   Given the member's Photos page showed an error after a brief network failure
@@ -254,7 +254,7 @@ Scenario: [PHOTOS-LIB-018] A member whose library failed to load once sees the e
 Scenario: [PHOTOS-LIB-019] A member whose library cannot load reads what went wrong in plain words
   # Intent: unclear Q18
   # Test: photos/__tests__/photos-app-library-errors.test.tsx › "the library list when it does not come back > says in plain words that the library cannot be reached, with no path or status code (PHOTOS-LIB-019)"
-  # Result: not run yet
+  # Result: failing since 2026-12-11 (unit, df32e8b): fails as expected, STA-196
   # Fails with: the library list when it does not come back > says in plain words that the library cannot be reached, with no path or status code (PHOTOS-LIB-019): expected '/api/photos/library failed: 500 Internal Server Error' not to match /\/api\//
   # Defect: STA-196. The page shows "/api/photos/library failed: 500 Internal Server Error".
   # Coverage: partial. The test stands a 500 from Photos' library route in for the stopped data server, and checks only that the message names the library; no test asserts its wording.
@@ -608,7 +608,7 @@ Scenario: [PHOTOS-LIB-050] A member whose photo failed to load in the viewer see
 Scenario: [PHOTOS-LIB-052] A member who opens a newly added large photo on the computer sees it sharp within seconds
   # Intent: unclear Q20
   # Test: photos/__tests__/photo-viewer-measured-resolution.test.tsx › "a new photo whose larger sizes are not made yet > shows the photo sharp at the viewer's size within a few seconds on the computer (PHOTOS-LIB-052)"
-  # Result: not run yet
+  # Result: failing since 2026-12-11 (unit, df32e8b): fails as expected, STA-211
   # Fails with: a new photo whose larger sizes are not made yet > shows the photo sharp at the viewer's size within a few seconds on the computer (PHOTOS-LIB-052): expected 'https://example.test/400' to be 'https://example.test/1280'
   # Defect: STA-211. The viewer shows the 400-pixel preview, scaled up and blurry, until Photos' background pass reaches the larger sizes, which can take as long as the whole import.
   # Coverage: partial. The test stands a stubbed renditions route and derivation route in for the computer's Photos server; no test runs a 2,000-photo import.
@@ -623,7 +623,7 @@ Scenario: [PHOTOS-LIB-052] A member who opens a newly added large photo on the c
 Scenario: [PHOTOS-LIB-053] A member who opens a photo that cannot be displayed reads why in the viewer
   # Intent: unclear Q21
   # Test: photos/__tests__/photo-viewer-skeleton.test.tsx › "PhotoViewer with a photo nothing here can read > says it cannot be displayed and offers the grid's explanation (PHOTOS-LIB-053)"
-  # Result: not run yet
+  # Result: failing since 2026-12-11 (unit, df32e8b): fails as expected, STA-212
   # Fails with: PhotoViewer with a photo nothing here can read > says it cannot be displayed and offers the grid's explanation (PHOTOS-LIB-053): expected <div aria-hidden="true" …(2)></div> to be null
   # Defect: STA-212. The viewer shows its pulsing box, the skeleton, for as long as it stays open.
   Given the member's grid shows "Cannot be displayed" on a photo that Photos cannot read here, such as a HEIC photo on a computer that is not a Mac
@@ -713,7 +713,7 @@ Scenario: [PHOTOS-LIB-060] A member finds no Photos caption in Drive
 Scenario: [PHOTOS-LIB-061] A member who types a caption longer than 2,000 characters learns that it was not saved
   # Intent: unclear Q22
   # Test: photos/__tests__/photo-info-panel-caption.test.tsx › "the caption box > says a caption over 2,000 characters was not saved, and keeps the text (PHOTOS-LIB-061)"
-  # Result: not run yet
+  # Result: failing since 2026-12-11 (unit, df32e8b): fails as expected, STA-213
   # Fails with: the caption box > says a caption over 2,000 characters was not saved, and keeps the text (PHOTOS-LIB-061): lengths of the captions shown under the photo: expected [ null, 2500 ] to not include 2500
   # Defect: STA-213. The text shows under the photo as if saved, though Photos refused it.
   # Note: The test asserts this scenario as written. Q22 recommends instead that the box stops at 2,000 characters with a counter, as on the phone; an answer that picks it rewrites this scenario, its test and the `# Defect:` text in one commit.
@@ -772,7 +772,7 @@ Scenario: [PHOTOS-LIB-065] A member who deletes a photo in cloud Photos learns w
 Scenario: [PHOTOS-LIB-066] A member whose delete fails stays in the viewer and reads why in plain words
   # Intent: unclear Q24
   # Test: photos/__tests__/photos-app-library-errors.test.tsx › "a delete that fails > keeps the viewer open and says in plain words that the photo was not deleted (PHOTOS-LIB-066)"
-  # Result: not run yet
+  # Result: failing since 2026-12-11 (unit, df32e8b): fails as expected, STA-196
   # Fails with: a delete that fails > keeps the viewer open and says in plain words that the photo was not deleted (PHOTOS-LIB-066): expected '/api/photos/beach failed: 500 Internal Server Error' to match /could not delete/i
   # Defect: STA-196. The viewer stays open and the photo stays in the grid, but the message reads "/api/photos/beach failed: 500 Internal Server Error".
   # Coverage: partial. The test stands a 500 from Photos' delete route in for the stopped data server, and checks only that the message says the photo could not be deleted; no test asserts that it says why.

@@ -527,7 +527,10 @@ Scenario: [PHOTOS-PEOPLE-039] A member clears a group's name and sees "Add a nam
 @local
 Scenario: [PHOTOS-PEOPLE-040] A member who gives a second group a name already in use is offered to merge the two
   # Intent: unclear Q66
-  # Review: Suspected defect STA-252, not yet observed. People keeps two separate rows with the same name and offers nothing.
+  # Test: photos/__tests__/vision-people-view.test.tsx › "naming a group with a name already in use > offers to merge the two groups of that name (PHOTOS-PEOPLE-040)"
+  # Result: not run yet
+  # Fails with: naming a group with a name already in use > offers to merge the two groups of that name (PHOTOS-PEOPLE-040): People offers no merge: expected [] to not deeply equal []
+  # Defect: STA-252. People saves the second "Alice", keeps two separate rows with the same name, and offers nothing.
   Given the member has People open with a group named "Alice" and an unnamed group that also shows Alice
   When the member types "Alice" into the unnamed group's name box and presses Enter
   Then People offers to merge the two "Alice" groups into one

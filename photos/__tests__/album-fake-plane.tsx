@@ -67,6 +67,8 @@ export class FakePlane {
   readonly shares: FakeShare[] = [];
   /** Shares stopped through the platform, by id. */
   readonly stopped: string[] = [];
+  /** Records whose bytes "Add Photo" registered again, by id. */
+  readonly repeatedAdds: string[] = [];
   cloud: CloudState = "online";
   mayPublish = true;
 
@@ -225,7 +227,10 @@ export class FakePlane {
     if (path.endsWith("/data/records") && method === "POST") {
       const body = JSON.parse(String(init!.body)) as { contentHash: string; fileName: string };
       const existing = [...this.records.values()].find((r) => sha256(r.bytes) === body.contentHash);
-      if (existing) return Response.json({ record: this.render(existing, false), deduped: true });
+      if (existing) {
+        this.repeatedAdds.push(existing.id);
+        return Response.json({ record: this.render(existing, false), deduped: true });
+      }
       return Response.json({ error: "this fake registers no new photos" }, { status: 500 });
     }
     const metadata = /\/data\/records\/([^/]+)\/metadata$/.exec(path);

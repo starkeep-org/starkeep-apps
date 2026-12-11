@@ -148,6 +148,7 @@ describe("adding photos to albums", () => {
     });
     await settle();
 
+    expect(plane.repeatedAdds).toEqual(["beach"]);
     expect(card().textContent).toContain("1 photo");
     await click(card());
     expect(tileIds()).toEqual(["beach"]);

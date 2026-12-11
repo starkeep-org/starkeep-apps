@@ -297,6 +297,8 @@ describe("PhotoViewer with a photo nothing here can read", () => {
     expect(screen.queryByTestId("photo-skeleton")).toBeNull();
     expect(screen.getByText("Cannot be displayed")).toBeTruthy();
     fireEvent.click(screen.getByLabelText("Why can this photo not be displayed?"));
-    expect(screen.getByRole("dialog").textContent).toMatch(/safe and unmodified/);
+    // The wording the grid's explanation and PHOTOS-IMPORT-035 share, so the
+    // check survives STA-202's change to the rest of the text.
+    expect(screen.getByRole("dialog").textContent).toMatch(/photo itself is safe/i);
   });
 });

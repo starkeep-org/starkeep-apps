@@ -15,7 +15,12 @@ import { describe, it, expect, beforeEach } from "vitest";
 import { DatabaseSync } from "node:sqlite";
 import { createHash } from "node:crypto";
 import { createHLCClock, dataRecordObjectKey, type StarkeepId, LOCAL_USER_SEGMENT } from "@starkeep/protocol-primitives";
-import { MockDatabaseAdapter, MockObjectStorageAdapter, type RawDatabase } from "@starkeep/storage-adapter";
+import {
+  MockDatabaseAdapter,
+  MockObjectStorageAdapter,
+  type ObjectStorageAdapter,
+  type RawDatabase,
+} from "@starkeep/storage-adapter";
 import { createSqliteMediaAliasStore, type MediaAliasStore } from "../src/media/media-alias";
 import {
   backfillImageExif,
@@ -44,6 +49,7 @@ import type {
   DeviceMediaModule,
   MediaQuery,
 } from "../src/media/device-library";
+import { listLibrary, type LibraryDeps } from "../src/library";
 import { fakeExpoFs } from "./helpers/fake-expo-fs";
 import { jpegWithExif } from "./helpers/jpeg-exif";
 
@@ -248,6 +254,46 @@ describe("importDeviceMedia", () => {
     const d = { ...deps(), media: fakeMedia([asset({ id: URI_1, filename: "IMG_0002.HEIC" })]) };
     const outcome = await importDeviceMedia(d, { limit: 10 });
     expect(outcome.records[0]!.type).toBe("image/heic");
+  });
+});
+
+describe("where a new HEIC photo sits in the grid", () => {
+  const HEIC_URI = "content://media/external/images/media/3";
+  const MORNING_URI = "content://media/external/images/media/2";
+  const YESTERDAY_URI = "content://media/external/images/media/4";
+
+  // STA-219: the grid puts the HEIC photo after every dated photo, at the end
+  // of the library.
+  it.fails("puts a HEIC photo taken a moment ago at the top of the grid, with today's photos (PHOTOS-MOBSYNC-009)", async () => {
+    // Today, before the HEIC, and yesterday, each with the capture time in its header.
+    putAsset(MORNING_URI, jpegWithExif({ dateTimeOriginal: "2023:11:14 09:00:00", offsetTimeOriginal: "+00:00" }));
+    putAsset(YESTERDAY_URI, jpegWithExif({ dateTimeOriginal: "2023:11:13 12:00:00", offsetTimeOriginal: "+00:00" }));
+    // A minute before `now`, as the media store dates the camera's new file.
+    const takenAt = 1_700_000_440_000;
+    putAsset(HEIC_URI, PHOTO);
+    const rows = [
+      asset({ id: YESTERDAY_URI, filename: "PXL_20231113_120000.jpg", creationTime: 1_699_876_800_000, modificationTime: 1_699_876_800_000 }),
+      asset({ id: MORNING_URI, filename: "PXL_20231114_090000.jpg", creationTime: 1_699_952_400_000, modificationTime: 1_699_952_400_000 }),
+      asset({ id: HEIC_URI, filename: "PXL_20231114_222040.HEIC", creationTime: takenAt, modificationTime: takenAt }),
+    ];
+    const outcome = await importDeviceMedia(deps(rows), { limit: 10 });
+    expect(outcome.imported).toBe(3);
+
+    const page = await listLibrary(
+      {
+        database,
+        objectStorage: { localFileUriFor: (key: string) => `file:///objects/${key}` } as unknown as ObjectStorageAdapter,
+        aliases: null,
+        motionIndex: { withMotion: () => new Set<string>() } as unknown as LibraryDeps["motionIndex"],
+      },
+      { limit: 10 },
+    );
+
+    expect(page.items.map((item) => item.record.originalFilename)).toEqual([
+      "PXL_20231114_222040.HEIC",
+      "PXL_20231114_090000.jpg",
+      "PXL_20231113_120000.jpg",
+    ]);
   });
 });
 
@@ -633,13 +679,21 @@ describe("assets hashed by the native streaming digest", () => {
     expect(fs.state.wholeReads).toEqual([URI_1]);
   });
 
-  it("still defers a still above the ceiling", async () => {
-    const d = { ...deps(), fs: oversized(), hashUri: fakeHashUri };
+  // STA-218: the phone skips a still above the in-memory ceiling, says
+  // nothing, and never tries the photo again.
+  it.fails("imports a 70 MB panorama, a still above the in-memory ceiling (PHOTOS-MOBSYNC-006)", async () => {
+    const panorama = asset({ id: URI_1, filename: "PXL_20261211_PANO.jpg", width: 24000, height: 6000 });
+    const d = {
+      ...deps([panorama]),
+      fs: { ...fs.fs, file: (p: string) => ({ ...fs.fs.file(p), size: 70 * 1024 * 1024 }) },
+      hashUri: fakeHashUri,
+    };
 
     const outcome = await importDeviceMedia(d, { limit: 10 });
 
-    expect(outcome.imported).toBe(0);
-    expect(outcome.failures[0]!.reason).toMatch(/larger than this device can hash/);
+    expect(outcome.failures).toEqual([]);
+    expect(outcome.imported).toBe(1);
+    expect(await database.get(outcome.records[0]!.id)).not.toBeNull();
   });
 
   it("defers a large video when the binary has no native digest", async () => {

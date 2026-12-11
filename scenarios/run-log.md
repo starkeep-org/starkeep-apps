@@ -4,3 +4,6 @@ One line per test run, newest last. A run that changed no mark still gets a line
 
 | Date | Commit | Tier | Command | Conclusive | Result |
 | --- | --- | --- | --- | --- | --- |
+| 2026-12-11 | df32e8b | unit | `pnpm --filter photos-web exec vitest run --project unit --maxWorkers=2; pnpm --filter @starkeep/photos-mobile exec vitest run --maxWorkers=2; pnpm --filter @starkeep/photos-mobile exec jest --maxWorkers=2; pnpm --filter @starkeep/photos-albums exec vitest run --maxWorkers=2; pnpm --filter @starkeep/photos-info exec vitest run --maxWorkers=2; pnpm --filter @starkeep/photos-ladder exec vitest run --maxWorkers=2` | yes | 2306/0/5 |
+| 2026-12-11 | df32e8b | integration | `pnpm --filter photos-web exec vitest run --project integration --maxWorkers=2` | yes | 74/0/15 |
+| 2026-12-11 | df32e8b | android | `cd photos-mobile/android && ./gradlew :starkeep-media-trigger:testDebugUnitTest :starkeep-media-hash:testDebugUnitTest :starkeep-share:testDebugUnitTest --continue` | yes | 41/0/0 |

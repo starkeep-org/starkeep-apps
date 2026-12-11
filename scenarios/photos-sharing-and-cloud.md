@@ -76,7 +76,7 @@ Scenario Outline: [PHOTOS-SHARE-004] A member cannot save a blank album name
 Scenario: [PHOTOS-SHARE-005] A member who pastes an album name longer than 200 characters gets it cut to 200 and can save it
   # Intent: unclear Q74
   # Test: photos/__tests__/albums-on-a-computer.test.tsx › "making and naming albums > cuts a pasted album name of 201 characters to 200 and saves the album under it (PHOTOS-SHARE-005)"
-  # Result: not run yet
+  # Result: failing since 2026-12-11 (unit, df32e8b): fails as expected, STA-261
   # Fails with: photos/__tests__/albums-on-a-computer.test.tsx › "making and naming albums > cuts a pasted album name of 201 characters to 200 and saves the album under it (PHOTOS-SHARE-005)": expected 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa…' to have a length of 200 but got 201
   # Defect: STA-261. The "New album" field keeps all 201 characters, and "Create" stays disabled with no explanation.
   # Coverage: partial. No test runs the scenario in cloud Photos; the test runs Photos on a computer.
@@ -102,7 +102,7 @@ Scenario: [PHOTOS-SHARE-006] A member renames an album and sees the new name in 
 Scenario: [PHOTOS-SHARE-007] A member whose new album cannot be saved reads why, and keeps the typed name
   # Intent: unclear Q75
   # Test: photos/__tests__/albums-in-the-cloud.test.tsx › "albums when cloud Photos is too busy to answer > keeps the typed name in the form and says the album could not be saved (PHOTOS-SHARE-007)"
-  # Result: not run yet
+  # Result: failing since 2026-12-11 (unit, df32e8b): fails as expected, STA-262
   # Fails with: photos/__tests__/albums-in-the-cloud.test.tsx › "albums when cloud Photos is too busy to answer > keeps the typed name in the form and says the album could not be saved (PHOTOS-SHARE-007)": expected '' to match /could ?n[o']t be saved|was ?n[o']t s…/i
   # Defect: STA-262. The form keeps "Summer 2026" but shows no message, so nothing tells the member that no album was made.
   Given the member has cloud Photos open on the Albums tab
@@ -192,7 +192,7 @@ Scenario: [PHOTOS-SHARE-014] A member who opens an empty album is told how to fi
 Scenario: [PHOTOS-SHARE-015] A member who adds a photo already in the library still finds it in its albums
   # Intent: confirmed
   # Test: photos/__tests__/albums-on-a-computer.test.tsx › "adding photos to albums > keeps a photo in its album after the member adds the same file again (PHOTOS-SHARE-015)"
-  # Result: not run yet
+  # Result: passing since 2026-12-11 (unit, df32e8b)
   # Coverage: partial. The test adds the file with "Add Photo" on a computer; no test adds it with "Upload Photo" in cloud Photos.
   # Note: Photos also says that nothing was added (PHOTOS-IMPORT-003 in photos-import-and-processing.md).
   Given the member's album "Beach" holds "beach.jpg"
@@ -205,7 +205,7 @@ Scenario: [PHOTOS-SHARE-015] A member who adds a photo already in the library st
 Scenario: [PHOTOS-SHARE-016] A member whose photo is already in 32 albums learns why it cannot join another
   # Intent: unclear Q76
   # Test: photos/__tests__/albums-on-a-computer.test.tsx › "adding photos to albums > adds the photos that have room and says which photo is already in 32 albums (PHOTOS-SHARE-016)"
-  # Result: not run yet
+  # Result: failing since 2026-12-11 (unit, df32e8b): fails as expected, STA-264
   # Fails with: photos/__tests__/albums-on-a-computer.test.tsx › "adding photos to albums > adds the photos that have room and says which photo is already in 32 albums (PHOTOS-SHARE-016)": expected 'Add 2 photos to an albumExtraAlbum 0A…' to contain 'beach.jpg'
   # Defect: STA-264. Neither photo joins "Extra", and the dialog shows the platform's raw answer, `Failed to change the album: {"error":"InvalidLabelWrite","detail":"more than 32 values for key \"album\" on record …"}`.
   # Coverage: partial. No test runs the scenario in cloud Photos; the test runs Photos on a computer.
@@ -222,7 +222,7 @@ Scenario: [PHOTOS-SHARE-016] A member whose photo is already in 32 albums learns
 Scenario: [PHOTOS-SHARE-017] A member whose removal from an album fails is told so
   # Intent: unclear Q77
   # Test: photos/__tests__/albums-in-the-cloud.test.tsx › "albums when cloud Photos is too busy to answer > says the photo could not be removed, and keeps it in the album (PHOTOS-SHARE-017)"
-  # Result: not run yet
+  # Result: failing since 2026-12-11 (unit, df32e8b): fails as expected, STA-265
   # Fails with: photos/__tests__/albums-in-the-cloud.test.tsx › "albums when cloud Photos is too busy to answer > says the photo could not be removed, and keeps it in the album (PHOTOS-SHARE-017)": expected '' to match /could ?n[o']t be removed|was ?n[o']t…/i
   # Defect: STA-265. A failed "Remove from album" shows no message, so the member cannot tell that nothing changed.
   Given the member has cloud Photos open on the album "Beach", which holds "a.jpg"
@@ -275,7 +275,7 @@ Scenario: [PHOTOS-SHARE-020] A member who deletes a shared album is warned that 
 Scenario: [PHOTOS-SHARE-021] A member who deletes a shared album on a computer that cannot reach the cloud does not leave the link showing to visitors
   # Intent: unclear Q78
   # Test: photos/__tests__/albums-on-a-computer.test.tsx › "deleting an album > stops the album's link once the computer reaches the cloud again (PHOTOS-SHARE-021)"
-  # Result: not run yet
+  # Result: failing since 2026-12-11 (unit, df32e8b): fails as expected, STA-266
   # Fails with: photos/__tests__/albums-on-a-computer.test.tsx › "deleting an album > stops the album's link once the computer reaches the cloud again (PHOTOS-SHARE-021)": expected [] to deeply equal [ Array(1) ]
   # Defect: STA-266. Photos deletes the album and never stops its link, so the link stays live after the computer reaches the cloud again.
   # Coverage: partial. A fake cloud records whether Photos stops the link; no test opens the link's address after the computer reconnects.
@@ -326,7 +326,7 @@ Scenario: [PHOTOS-SHARE-024] A member finds an album deleted on one device gone 
 Scenario: [PHOTOS-SHARE-025] A member with Photos open sees an album change made on another device without reloading
   # Intent: unclear Q79
   # Test: photos/__tests__/albums-on-a-computer.test.tsx › "albums across devices and reloads > shows a photo added to the open album on another device without a reload (PHOTOS-SHARE-025)"
-  # Result: not run yet
+  # Result: failing since 2026-12-11 (unit, df32e8b): fails as expected, STA-267
   # Fails with: photos/__tests__/albums-on-a-computer.test.tsx › "albums across devices and reloads > shows a photo added to the open album on another device without a reload (PHOTOS-SHARE-025)": expected [ 'a' ] to deeply equal [ 'a', 'sunset' ]
   # Defect: STA-267. "sunset.jpg" appears in "Trip" only after the member reloads the page.
   # Coverage: partial. No test runs the scenario in cloud Photos; the test runs Photos on a computer. The test stands in for the sync with the local data server's change event.
@@ -342,7 +342,7 @@ Scenario: [PHOTOS-SHARE-025] A member with Photos open sees an album change made
 Scenario: [PHOTOS-SHARE-026] A member who reloads the page inside an album comes back to the same album
   # Intent: unclear Q80
   # Test: photos/__tests__/albums-on-a-computer.test.tsx › "albums across devices and reloads > opens the same album again after the member reloads the page (PHOTOS-SHARE-026)"
-  # Result: not run yet
+  # Result: failing since 2026-12-11 (unit, df32e8b): fails as expected, STA-268
   # Fails with: photos/__tests__/albums-on-a-computer.test.tsx › "albums across devices and reloads > opens the same album again after the member reloads the page (PHOTOS-SHARE-026)": expected '' to match /^Trip/
   # Defect: STA-268. A reload returns to the library.
   # Coverage: partial. No test runs the scenario in cloud Photos; the test runs Photos on a computer.
@@ -526,7 +526,7 @@ Scenario: [PHOTOS-SHARE-040] A member who renames a shared album keeps the link 
 Scenario: [PHOTOS-SHARE-041] A member changes the title visitors see on an existing link
   # Intent: unclear Q81
   # Test: photos/__tests__/albums-on-a-computer.test.tsx › "the public-link dialog > changes the title visitors see on an existing link and keeps its address (PHOTOS-SHARE-041)"
-  # Result: not run yet
+  # Result: failing since 2026-12-11 (unit, df32e8b): fails as expected, STA-269
   # Fails with: photos/__tests__/albums-on-a-computer.test.tsx › "the public-link dialog > changes the title visitors see on an existing link and keeps its address (PHOTOS-SHARE-041)": Unable to find a label with the text of: Title visitors see
   # Defect: STA-269. The dialog of an existing link offers no "Title visitors see" field.
   # Coverage: partial. No test runs the scenario in cloud Photos; the test runs Photos on a computer. A fake cloud records the link's title; no test opens the link's address.
@@ -554,7 +554,7 @@ Scenario: [PHOTOS-SHARE-042] A member on a computer that is not signed in is tol
 Scenario: [PHOTOS-SHARE-043] A member on a computer with no cloud is told plainly that public links need one
   # Intent: unclear Q82
   # Test: photos/__tests__/albums-on-a-computer.test.tsx › "the public-link dialog > tells a member whose computer never joined a cloud that links need one, with no Try again (PHOTOS-SHARE-043)"
-  # Result: not run yet
+  # Result: failing since 2026-12-11 (unit, df32e8b): fails as expected, STA-270
   # Fails with: photos/__tests__/albums-on-a-computer.test.tsx › "the public-link dialog > tells a member whose computer never joined a cloud that links need one, with no Try again (PHOTOS-SHARE-043)": expected 'Public link: BeachPublic links need t…' to match /Starkeep cloud/i
   # Defect: STA-270. The dialog shows the technical line "Cloud is not configured (no apiGatewayUrl / STARKEEP_CLOUD_URL)" and offers "Try again", which can never succeed.
   Given the member's computer has never joined a cloud
@@ -568,7 +568,7 @@ Scenario: [PHOTOS-SHARE-043] A member on a computer with no cloud is told plainl
 Scenario: [PHOTOS-SHARE-044] A member whose Photos was never approved to publish is told whom to ask
   # Intent: unclear Q83
   # Test: photos/__tests__/albums-on-a-computer.test.tsx › "the public-link dialog > tells a member whose Photos may not publish links to ask whoever manages the deployment (PHOTOS-SHARE-044)"
-  # Result: not run yet
+  # Result: failing since 2026-12-11 (unit, df32e8b): fails as expected, STA-271
   # Fails with: photos/__tests__/albums-on-a-computer.test.tsx › "the public-link dialog > tells a member whose Photos may not publish links to ask whoever manages the deployment (PHOTOS-SHARE-044)": expected 'Public link: BeachPhotos was not appr…' to match /\bask\b/i
   # Defect: STA-271. The dialog says "Photos was not approved to publish public links when it was installed. Reinstall it from admin-web and approve public links to turn this on."
   # Note: A cloud operator who redeploys the current Photos to the cloud approves public links at that install. An album or photo that already has a link still shows it, so the member can stop it.
@@ -586,7 +586,7 @@ Scenario: [PHOTOS-SHARE-044] A member whose Photos was never approved to publish
 Scenario: [PHOTOS-SHARE-045] A member making a link on a computer is told that photos added there appear after they sync
   # Intent: unclear Q84
   # Test: photos/__tests__/albums-on-a-computer.test.tsx › "the public-link dialog > says that photos added on this computer appear in the link after they sync (PHOTOS-SHARE-045)"
-  # Result: not run yet
+  # Result: failing since 2026-12-11 (unit, df32e8b): fails as expected, STA-272
   # Fails with: photos/__tests__/albums-on-a-computer.test.tsx › "the public-link dialog > says that photos added on this computer appear in the link after they sync (PHOTOS-SHARE-045)": expected 'Public link: BeachAnyone with the lin…' to contain 'Photos added on this computer appear …'
   # Defect: STA-272. The dialog has no such line.
   # Note: A visitor sees a photo only once its display-size copies have reached the cloud (SHARED-155).
@@ -600,7 +600,7 @@ Scenario: [PHOTOS-SHARE-045] A member making a link on a computer is told that p
 Scenario: [PHOTOS-SHARE-046] A member making a link is told that visitors can save the photos they see
   # Intent: unclear Q85
   # Test: photos/__tests__/albums-on-a-computer.test.tsx › "the public-link dialog > says that visitors can save the photos they see (PHOTOS-SHARE-046)"
-  # Result: not run yet
+  # Result: failing since 2026-12-11 (unit, df32e8b): fails as expected, STA-273
   # Fails with: photos/__tests__/albums-on-a-computer.test.tsx › "the public-link dialog > says that visitors can save the photos they see (PHOTOS-SHARE-046)": expected 'Public link: BeachAnyone with the lin…' to match /\bsave\b/i
   # Defect: STA-273. The dialog says only "Anyone with the link can see this album, including photos you add later."
   # Coverage: partial. No test runs the scenario in cloud Photos; the test runs Photos on a computer.
@@ -664,7 +664,7 @@ Scenario: [PHOTOS-SHARE-050] A visitor sees "N+ items" while more of a large alb
 Scenario: [PHOTOS-SHARE-051] A visitor whose next photos of an album fail to load still gets the rest of the album
   # Intent: unclear Q86
   # Test: photos/__tests__/public-album-page.test.tsx › "the next photos of an album when the connection drops > loads the rest of the album without a reload once the connection works (PHOTOS-SHARE-051)"
-  # Result: not run yet
+  # Result: failing since 2026-12-11 (unit, df32e8b): fails as expected, STA-274
   # Fails with: photos/__tests__/public-album-page.test.tsx › "the next photos of an album when the connection drops > loads the rest of the album without a reload once the connection works (PHOTOS-SHARE-051)": requests to the link server: 2: expected '60+ items' to be '150 items' // Object.is equality
   # Defect: STA-274. The page asks once for the next photos, keeps reading "60+ items", and does not ask again while the visitor waits.
   # Coverage: partial. No test asserts the message the page shows when the next photos still fail after a short while.
@@ -680,7 +680,7 @@ Scenario: [PHOTOS-SHARE-051] A visitor whose next photos of an album fail to loa
 Scenario: [PHOTOS-SHARE-052] A visitor who keeps an album page open past an hour still sees its photos load
   # Intent: unclear Q87
   # Test: photos/__tests__/public-album-page.test.tsx › "an album page open for more than an hour > still loads every photo the visitor reaches by scrolling or by opening it large (PHOTOS-SHARE-052)"
-  # Result: not run yet
+  # Result: failing since 2026-12-11 (unit, df32e8b): fails as expected, STA-275
   # Fails with: photos/__tests__/public-album-page.test.tsx › "an album page open for more than an hour > still loads every photo the visitor reaches by scrolling or by opening it large (PHOTOS-SHARE-052)": photos showing as broken images: expected [ 'a0', 'a1', 'a2', 'a0' ] to deeply equal []
   # Defect: STA-275. The photos the page listed before the hour show as broken images, in the grid and opened large, until the visitor reloads the page.
   Given a visitor opened an album link's page more than an hour ago and has not scrolled to its end
@@ -693,7 +693,7 @@ Scenario: [PHOTOS-SHARE-052] A visitor who keeps an album page open past an hour
 Scenario: [PHOTOS-SHARE-053] A visitor of an album whose photos are all still uploading is told how many are on their way
   # Intent: unclear Q88
   # Test: photos/__tests__/public-album-page.test.tsx › "an album whose photos are all still uploading > says how many photos are on their way, and to try again in a few minutes (PHOTOS-SHARE-053)"
-  # Result: not run yet
+  # Result: failing since 2026-12-11 (unit, df32e8b): fails as expected, STA-284
   # Fails with: photos/__tests__/public-album-page.test.tsx › "an album whose photos are all still uploading > says how many photos are on their way, and to try again in a few minutes (PHOTOS-SHARE-053)": expected 'Summer0 items' to match /\b(5|five)\b[^.]*still uploading/i
   # Defect: STA-284. The page shows the album's title and "0 items" with no explanation.
   # Note: A photo appears once its display-size copies reach the cloud (SHARED-155).
@@ -779,7 +779,7 @@ Scenario: [PHOTOS-SHARE-058] A visitor of a malformed link address is told the l
 Scenario: [PHOTOS-SHARE-059] A visitor whose link page cannot load right now gets it once the connection works
   # Intent: unclear Q90
   # Test: photos/__tests__/public-link-one-photo.test.tsx › "the visitor's page for one photo when the connection drops > tries again on its own and shows the photo once the connection works (PHOTOS-SHARE-059)"
-  # Result: not run yet
+  # Result: failing since 2026-12-11 (unit, df32e8b): fails as expected, STA-284
   # Fails with: photos/__tests__/public-link-one-photo.test.tsx › "the visitor's page for one photo when the connection drops > tries again on its own and shows the photo once the connection works (PHOTOS-SHARE-059)": the page reads "This album could not be loaded. Try again in a moment." after 1 request(s): expected undefined to be 'https://cdn.example/shared/u/image/bb…' // Object.is equality
   # Defect: STA-284. The page asks once, and then says "This album could not be loaded. Try again in a moment." for good, a photo's link included.
   # Coverage: partial. No test asserts the message the page shows when it still cannot load after a short while.

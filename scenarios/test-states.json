@@ -1,1 +1,602 @@
-{}
+{
+  "photos-mobile/__tests__/device-state.test.ts › network > treats a Wi-Fi network that Android marks metered, such as another phone's hotspot, as metered (PHOTOS-MOBSYNC-027)": {
+    "status": "failing",
+    "expected": true,
+    "tier": "unit",
+    "commit": "df32e8b",
+    "date": "2026-12-11"
+  },
+  "photos-mobile/__tests__/import.test.ts › assets hashed by the native streaming digest > imports a 70 MB panorama, a still above the in-memory ceiling (PHOTOS-MOBSYNC-006)": {
+    "status": "failing",
+    "expected": true,
+    "tier": "unit",
+    "commit": "df32e8b",
+    "date": "2026-12-11"
+  },
+  "photos-mobile/__tests__/import.test.ts › importing against a watermark > imports the reach on a first look, and nothing older": {
+    "status": "passing",
+    "tier": "unit",
+    "commit": "df32e8b",
+    "date": "2026-12-11"
+  },
+  "photos-mobile/__tests__/import.test.ts › where a new HEIC photo sits in the grid > puts a HEIC photo taken a moment ago at the top of the grid, with today's photos (PHOTOS-MOBSYNC-009)": {
+    "status": "failing",
+    "expected": true,
+    "tier": "unit",
+    "commit": "df32e8b",
+    "date": "2026-12-11"
+  },
+  "photos-mobile/__tests__/info-fields.test.ts › the info sheet's date taken > shows the date taken as the camera's clock showed it, at the offset the file records (PHOTOS-IMPORT-016)": {
+    "status": "failing",
+    "expected": true,
+    "tier": "unit",
+    "commit": "df32e8b",
+    "date": "2026-12-11"
+  },
+  "photos-mobile/__tests__/mobile-import-sync.test.ts › a phone reinstalled after its member deleted a photo > keeps the deleted photo away after an import that ran before the library arrived (PHOTOS-MOBSYNC-017)": {
+    "status": "failing",
+    "expected": true,
+    "tier": "unit",
+    "commit": "df32e8b",
+    "date": "2026-12-11"
+  },
+  "photos-mobile/__tests__/mobile-node-sync.test.ts › a deployment that is busy for a minute > finishes a sync with no error once the deployment answers again (PHOTOS-MOB-077)": {
+    "status": "failing",
+    "expected": true,
+    "tier": "unit",
+    "commit": "df32e8b",
+    "date": "2026-12-11"
+  },
+  "photos-mobile/__tests__/mobile-node-sync.test.ts › a deployment that is busy for a minute > says the phone is uploading its 3 files while the deployment turns uploads away, and clears once they reach the cloud (PHOTOS-MOB-074)": {
+    "status": "failing",
+    "expected": true,
+    "tier": "unit",
+    "commit": "df32e8b",
+    "date": "2026-12-11"
+  },
+  "photos-mobile/__tests__/session.test.ts › signing in > says that Photos is not set up for phones on a deployment where no operator registered it, and that the operator can set it up (PHOTOS-MOB-059)": {
+    "status": "failing",
+    "expected": true,
+    "tier": "unit",
+    "commit": "df32e8b",
+    "date": "2026-12-11"
+  },
+  "photos-mobile/__tests__/session.test.ts › signing in > says that a deployment that predates phone sign-in does not support it yet, and that the operator can update it (PHOTOS-MOB-060)": {
+    "status": "failing",
+    "expected": true,
+    "tier": "unit",
+    "commit": "df32e8b",
+    "date": "2026-12-11"
+  },
+  "photos-mobile/__tests__/session.test.ts › signing in > says that an address that is not a Starkeep cloud is not one, and asks the member to check it (PHOTOS-MOB-057)": {
+    "status": "failing",
+    "expected": true,
+    "tier": "unit",
+    "commit": "df32e8b",
+    "date": "2026-12-11"
+  },
+  "photos-mobile/__tests__/session.test.ts › signing in > says that the phone has no network connection, and that the member can try again once it does (PHOTOS-MOB-058)": {
+    "status": "failing",
+    "expected": true,
+    "tier": "unit",
+    "commit": "df32e8b",
+    "date": "2026-12-11"
+  },
+  "photos-mobile/__tests__/session.test.ts › signing in > signs in an account with cloud operator rights outside the data group, and keeps its session (PHOTOS-MOB-088)": {
+    "status": "failing",
+    "expected": true,
+    "tier": "unit",
+    "commit": "df32e8b",
+    "date": "2026-12-11"
+  },
+  "photos-mobile/__ui_tests__/account-messages.test.tsx › a phone whose library belongs to another member › says that the library belongs to another account, and names a step Photos offers to use the phone (PHOTOS-MOB-064)": {
+    "status": "failing",
+    "expected": true,
+    "tier": "unit",
+    "commit": "df32e8b",
+    "date": "2026-12-11"
+  },
+  "photos-mobile/__ui_tests__/account-messages.test.tsx › a phone whose sign-in a cloud operator ended › says in Settings that the sign-in ended and that signing in again resumes syncing, with no error text from the sign-in service (PHOTOS-MOB-067)": {
+    "status": "failing",
+    "expected": true,
+    "tier": "unit",
+    "commit": "df32e8b",
+    "date": "2026-12-11"
+  },
+  "photos-mobile/__ui_tests__/album-delete-offline.test.tsx › a shared album deleted on a phone with no network connection › stops the album's link once the phone reaches the cloud again (PHOTOS-MOB-112)": {
+    "status": "failing",
+    "expected": true,
+    "tier": "unit",
+    "commit": "df32e8b",
+    "date": "2026-12-11"
+  },
+  "photos-mobile/__ui_tests__/foreground-work.test.tsx › a member who returns to Photos within a minute › sees the photo just taken in the grid within a few seconds, without pulling down (PHOTOS-MOBSYNC-033)": {
+    "status": "failing",
+    "expected": true,
+    "tier": "unit",
+    "commit": "df32e8b",
+    "date": "2026-12-11"
+  },
+  "photos-mobile/__ui_tests__/foreground-work.test.tsx › a phone that took 300 photos in the last two weeks › shows all 300 photos while the member keeps Photos open for five minutes (PHOTOS-MOBSYNC-004)": {
+    "status": "failing",
+    "expected": true,
+    "tier": "unit",
+    "commit": "df32e8b",
+    "date": "2026-12-11"
+  },
+  "photos-mobile/__ui_tests__/foreground-work.test.tsx › a signed-in phone on Wi-Fi with less than a tenth of its storage free › downloads no previews while the member keeps Photos open (PHOTOS-MOBSYNC-030)": {
+    "status": "failing",
+    "expected": true,
+    "tier": "unit",
+    "commit": "df32e8b",
+    "date": "2026-12-11"
+  },
+  "photos-mobile/__ui_tests__/open-photo.test.tsx › a photo from the member's computer with nothing on the phone › carries a cloud mark on its tile that says it opens with a network connection (PHOTOS-MOB-018)": {
+    "status": "failing",
+    "expected": true,
+    "tier": "unit",
+    "commit": "df32e8b",
+    "date": "2026-12-11"
+  },
+  "photos-mobile/__ui_tests__/open-photo.test.tsx › a photo from the member's computer with nothing on the phone › says the photo is not on the phone and to connect to a network, when the phone has no network connection (PHOTOS-MOB-030)": {
+    "status": "failing",
+    "expected": true,
+    "tier": "unit",
+    "commit": "df32e8b",
+    "date": "2026-12-11"
+  },
+  "photos-mobile/__ui_tests__/open-photo.test.tsx › a video from the member's computer whose copies are not on the phone › says the video needs a network connection to play, when the phone has no network connection (PHOTOS-MOB-034)": {
+    "status": "failing",
+    "expected": true,
+    "tier": "unit",
+    "commit": "df32e8b",
+    "date": "2026-12-11"
+  },
+  "photos-mobile/__ui_tests__/photos-notices.test.tsx › a phone that holds years of photos, after its first import › offers a way to add the photos older than two weeks (PHOTOS-MOBSYNC-003)": {
+    "status": "failing",
+    "expected": true,
+    "tier": "unit",
+    "commit": "df32e8b",
+    "date": "2026-12-11"
+  },
+  "photos-mobile/__ui_tests__/photos-notices.test.tsx › a signed-in phone in Battery Saver › says in Settings that photos taken while Photos is closed wait until Battery Saver is off (PHOTOS-MOBSYNC-023)": {
+    "status": "failing",
+    "expected": true,
+    "tier": "unit",
+    "commit": "df32e8b",
+    "date": "2026-12-11"
+  },
+  "photos-mobile/__ui_tests__/settings-screen.test.tsx › a signed-in phone whose sync is running › stops the sync and signs out when the member taps Sign out twice (PHOTOS-MOB-066)": {
+    "status": "failing",
+    "expected": true,
+    "tier": "unit",
+    "commit": "df32e8b",
+    "date": "2026-12-11"
+  },
+  "photos-mobile/__ui_tests__/settings-screen.test.tsx › a signed-in phone with no network connection › says that the phone has no network connection and that syncing resumes once it does (PHOTOS-MOB-076)": {
+    "status": "failing",
+    "expected": true,
+    "tier": "unit",
+    "commit": "df32e8b",
+    "date": "2026-12-11"
+  },
+  "photos-mobile/__ui_tests__/settings-screen.test.tsx › the Storage section's ceilings › explain in one plain sentence what a ceiling decides (PHOTOS-MOB-080)": {
+    "status": "failing",
+    "expected": true,
+    "tier": "unit",
+    "commit": "df32e8b",
+    "date": "2026-12-11"
+  },
+  "photos-mobile/__ui_tests__/settings-screen.test.tsx › the Storage section's ceilings › offer a way to free the space the larger previews take once the member lowers the photo ceiling (PHOTOS-MOB-082)": {
+    "status": "failing",
+    "expected": true,
+    "tier": "unit",
+    "commit": "df32e8b",
+    "date": "2026-12-11"
+  },
+  "photos-mobile/__ui_tests__/viewer-caption.test.tsx › a caption on a phone that is signed in and has synced captions › holds the first 2,000 characters of a longer paste and shows that none remain (PHOTOS-MOB-042)": {
+    "status": "failing",
+    "expected": true,
+    "tier": "unit",
+    "commit": "df32e8b",
+    "date": "2026-12-11"
+  },
+  "photos-mobile/__ui_tests__/viewer-caption.test.tsx › a caption on a phone that never signed in › shows a caption the member saved over the photo (PHOTOS-MOB-044)": {
+    "status": "failing",
+    "expected": true,
+    "tier": "unit",
+    "commit": "df32e8b",
+    "date": "2026-12-11"
+  },
+  "photos/__tests__/add-photo.test.tsx › adding a file with Add Photo > offers videos, camera raw and BMP files, and adds a picked video as a video (PHOTOS-IMPORT-004)": {
+    "status": "failing",
+    "expected": true,
+    "tier": "unit",
+    "commit": "df32e8b",
+    "date": "2026-12-11"
+  },
+  "photos/__tests__/add-photo.test.tsx › adding a file with Add Photo > says in plain words that the file could not be added and can be tried again (PHOTOS-IMPORT-005)": {
+    "status": "failing",
+    "expected": true,
+    "tier": "unit",
+    "commit": "df32e8b",
+    "date": "2026-12-11"
+  },
+  "photos/__tests__/albums-in-the-cloud.test.tsx › albums when cloud Photos is too busy to answer > keeps the typed name in the form and says the album could not be saved (PHOTOS-SHARE-007)": {
+    "status": "failing",
+    "expected": true,
+    "tier": "unit",
+    "commit": "df32e8b",
+    "date": "2026-12-11"
+  },
+  "photos/__tests__/albums-in-the-cloud.test.tsx › albums when cloud Photos is too busy to answer > says the photo could not be removed, and keeps it in the album (PHOTOS-SHARE-017)": {
+    "status": "failing",
+    "expected": true,
+    "tier": "unit",
+    "commit": "df32e8b",
+    "date": "2026-12-11"
+  },
+  "photos/__tests__/albums-on-a-computer.test.tsx › adding photos to albums > adds the photos that have room and says which photo is already in 32 albums (PHOTOS-SHARE-016)": {
+    "status": "failing",
+    "expected": true,
+    "tier": "unit",
+    "commit": "df32e8b",
+    "date": "2026-12-11"
+  },
+  "photos/__tests__/albums-on-a-computer.test.tsx › adding photos to albums > keeps a photo in its album after the member adds the same file again (PHOTOS-SHARE-015)": {
+    "status": "passing",
+    "tier": "unit",
+    "commit": "df32e8b",
+    "date": "2026-12-11"
+  },
+  "photos/__tests__/albums-on-a-computer.test.tsx › albums across devices and reloads > opens the same album again after the member reloads the page (PHOTOS-SHARE-026)": {
+    "status": "failing",
+    "expected": true,
+    "tier": "unit",
+    "commit": "df32e8b",
+    "date": "2026-12-11"
+  },
+  "photos/__tests__/albums-on-a-computer.test.tsx › albums across devices and reloads > shows a photo added to the open album on another device without a reload (PHOTOS-SHARE-025)": {
+    "status": "failing",
+    "expected": true,
+    "tier": "unit",
+    "commit": "df32e8b",
+    "date": "2026-12-11"
+  },
+  "photos/__tests__/albums-on-a-computer.test.tsx › deleting an album > stops the album's link once the computer reaches the cloud again (PHOTOS-SHARE-021)": {
+    "status": "failing",
+    "expected": true,
+    "tier": "unit",
+    "commit": "df32e8b",
+    "date": "2026-12-11"
+  },
+  "photos/__tests__/albums-on-a-computer.test.tsx › making and naming albums > cuts a pasted album name of 201 characters to 200 and saves the album under it (PHOTOS-SHARE-005)": {
+    "status": "failing",
+    "expected": true,
+    "tier": "unit",
+    "commit": "df32e8b",
+    "date": "2026-12-11"
+  },
+  "photos/__tests__/albums-on-a-computer.test.tsx › the public-link dialog > changes the title visitors see on an existing link and keeps its address (PHOTOS-SHARE-041)": {
+    "status": "failing",
+    "expected": true,
+    "tier": "unit",
+    "commit": "df32e8b",
+    "date": "2026-12-11"
+  },
+  "photos/__tests__/albums-on-a-computer.test.tsx › the public-link dialog > says that photos added on this computer appear in the link after they sync (PHOTOS-SHARE-045)": {
+    "status": "failing",
+    "expected": true,
+    "tier": "unit",
+    "commit": "df32e8b",
+    "date": "2026-12-11"
+  },
+  "photos/__tests__/albums-on-a-computer.test.tsx › the public-link dialog > says that visitors can save the photos they see (PHOTOS-SHARE-046)": {
+    "status": "failing",
+    "expected": true,
+    "tier": "unit",
+    "commit": "df32e8b",
+    "date": "2026-12-11"
+  },
+  "photos/__tests__/albums-on-a-computer.test.tsx › the public-link dialog > tells a member whose Photos may not publish links to ask whoever manages the deployment (PHOTOS-SHARE-044)": {
+    "status": "failing",
+    "expected": true,
+    "tier": "unit",
+    "commit": "df32e8b",
+    "date": "2026-12-11"
+  },
+  "photos/__tests__/albums-on-a-computer.test.tsx › the public-link dialog > tells a member whose computer never joined a cloud that links need one, with no Try again (PHOTOS-SHARE-043)": {
+    "status": "failing",
+    "expected": true,
+    "tier": "unit",
+    "commit": "df32e8b",
+    "date": "2026-12-11"
+  },
+  "photos/__tests__/capture-order.test.tsx › the day a photo sits under > puts a photo under the day it was taken where it was taken, viewed from another zone (PHOTOS-LIB-013)": {
+    "status": "failing",
+    "expected": true,
+    "tier": "unit",
+    "commit": "df32e8b",
+    "date": "2026-12-11"
+  },
+  "photos/__tests__/capture-order.test.tsx › the day a photo sits under > puts an evening photo under the day it was taken where the member lives (PHOTOS-LIB-012)": {
+    "status": "failing",
+    "expected": true,
+    "tier": "unit",
+    "commit": "df32e8b",
+    "date": "2026-12-11"
+  },
+  "photos/__tests__/capture-order.test.tsx › the day a photo sits under > puts photos with no date taken under their own heading at the end (PHOTOS-LIB-014)": {
+    "status": "failing",
+    "expected": true,
+    "tier": "unit",
+    "commit": "df32e8b",
+    "date": "2026-12-11"
+  },
+  "photos/__tests__/photo-info-panel-caption.test.tsx › the caption box > says a caption over 2,000 characters was not saved, and keeps the text (PHOTOS-LIB-061)": {
+    "status": "failing",
+    "expected": true,
+    "tier": "unit",
+    "commit": "df32e8b",
+    "date": "2026-12-11"
+  },
+  "photos/__tests__/photo-info-panel.test.tsx › the web info panel > shows the date taken as the camera's clock showed it, at the offset the file records (PHOTOS-IMPORT-016)": {
+    "status": "failing",
+    "expected": true,
+    "tier": "unit",
+    "commit": "df32e8b",
+    "date": "2026-12-11"
+  },
+  "photos/__tests__/photo-info-panel.test.tsx › the web info panel > shows the date taken row with no value for a screenshot whose file states no time taken (PHOTOS-IMPORT-017)": {
+    "status": "failing",
+    "expected": true,
+    "tier": "unit",
+    "commit": "df32e8b",
+    "date": "2026-12-11"
+  },
+  "photos/__tests__/photo-info-panel.test.tsx › the web info panel > shows the dimensions row with no value and no megapixels row for a photo whose size nobody read (PHOTOS-IMPORT-023)": {
+    "status": "failing",
+    "expected": true,
+    "tier": "unit",
+    "commit": "df32e8b",
+    "date": "2026-12-11"
+  },
+  "photos/__tests__/photo-thumbnail-renditions.test.tsx › a preview the busy cloud could not make at first > fills in once the deployment has room, without a reload (PHOTOS-IMPORT-032)": {
+    "status": "failing",
+    "expected": true,
+    "tier": "unit",
+    "commit": "df32e8b",
+    "date": "2026-12-11"
+  },
+  "photos/__tests__/photo-thumbnail-renditions.test.tsx › nothing here can derive it > explains on this computer why the photo cannot be shown, and promises no fix this computer will not make (PHOTOS-IMPORT-035)": {
+    "status": "failing",
+    "expected": true,
+    "tier": "unit",
+    "commit": "df32e8b",
+    "date": "2026-12-11"
+  },
+  "photos/__tests__/photo-thumbnail-renditions.test.tsx › nothing in cloud Photos can derive it > explains that cloud Photos cannot read HEIC photos, and promises no fix that no device will make (PHOTOS-IMPORT-036)": {
+    "status": "failing",
+    "expected": true,
+    "tier": "unit",
+    "commit": "df32e8b",
+    "date": "2026-12-11"
+  },
+  "photos/__tests__/photo-viewer-measured-resolution.test.tsx › a new photo whose larger sizes are not made yet > shows the photo sharp at the viewer's size within a few seconds on the computer (PHOTOS-LIB-052)": {
+    "status": "failing",
+    "expected": true,
+    "tier": "unit",
+    "commit": "df32e8b",
+    "date": "2026-12-11"
+  },
+  "photos/__tests__/photo-viewer-skeleton.test.tsx › PhotoViewer with a photo nothing here can read > says it cannot be displayed and offers the grid's explanation (PHOTOS-LIB-053)": {
+    "status": "failing",
+    "expected": true,
+    "tier": "unit",
+    "commit": "df32e8b",
+    "date": "2026-12-11"
+  },
+  "photos/__tests__/photos-app-library-errors.test.tsx › a delete that fails > keeps the viewer open and says in plain words that the photo was not deleted (PHOTOS-LIB-066)": {
+    "status": "failing",
+    "expected": true,
+    "tier": "unit",
+    "commit": "df32e8b",
+    "date": "2026-12-11"
+  },
+  "photos/__tests__/photos-app-library-errors.test.tsx › the library list when it does not come back > drops the error once a new photo reaches the library after a brief network failure (PHOTOS-LIB-018)": {
+    "status": "failing",
+    "expected": true,
+    "tier": "unit",
+    "commit": "df32e8b",
+    "date": "2026-12-11"
+  },
+  "photos/__tests__/photos-app-library-errors.test.tsx › the library list when it does not come back > says in plain words that the library cannot be reached, with no path or status code (PHOTOS-LIB-019)": {
+    "status": "failing",
+    "expected": true,
+    "tier": "unit",
+    "commit": "df32e8b",
+    "date": "2026-12-11"
+  },
+  "photos/__tests__/photos-app-library-errors.test.tsx › the library list when it does not come back > shows the library and no error after the deployment turns the list away for a moment (PHOTOS-LIB-017)": {
+    "status": "failing",
+    "expected": true,
+    "tier": "unit",
+    "commit": "df32e8b",
+    "date": "2026-12-11"
+  },
+  "photos/__tests__/public-album-page.test.tsx › an album page open for more than an hour > still loads every photo the visitor reaches by scrolling or by opening it large (PHOTOS-SHARE-052)": {
+    "status": "failing",
+    "expected": true,
+    "tier": "unit",
+    "commit": "df32e8b",
+    "date": "2026-12-11"
+  },
+  "photos/__tests__/public-album-page.test.tsx › an album whose photos are all still uploading > says how many photos are on their way, and to try again in a few minutes (PHOTOS-SHARE-053)": {
+    "status": "failing",
+    "expected": true,
+    "tier": "unit",
+    "commit": "df32e8b",
+    "date": "2026-12-11"
+  },
+  "photos/__tests__/public-album-page.test.tsx › the next photos of an album when the connection drops > loads the rest of the album without a reload once the connection works (PHOTOS-SHARE-051)": {
+    "status": "failing",
+    "expected": true,
+    "tier": "unit",
+    "commit": "df32e8b",
+    "date": "2026-12-11"
+  },
+  "photos/__tests__/public-link-one-photo.test.tsx › the visitor's page for one photo when the connection drops > tries again on its own and shows the photo once the connection works (PHOTOS-SHARE-059)": {
+    "status": "failing",
+    "expected": true,
+    "tier": "unit",
+    "commit": "df32e8b",
+    "date": "2026-12-11"
+  },
+  "photos/__tests__/sign-in-session-restore.test.tsx › a signed-out member who follows a link to a photo > opens that photo after signing in (PHOTOS-LIB-002)": {
+    "status": "failing",
+    "expected": true,
+    "tier": "unit",
+    "commit": "df32e8b",
+    "date": "2026-12-11"
+  },
+  "photos/__tests__/video-player.test.tsx › VideoPlayer > says the video plays once Photos has made a copy this browser can play, then plays the copy (PHOTOS-IMPORT-041)": {
+    "status": "failing",
+    "expected": true,
+    "tier": "unit",
+    "commit": "df32e8b",
+    "date": "2026-12-11"
+  },
+  "photos/__tests__/video-player.test.tsx › VideoPlayer in cloud Photos > says a phone video becomes playable once Photos runs on one of the member's computers (PHOTOS-IMPORT-043)": {
+    "status": "failing",
+    "expected": true,
+    "tier": "unit",
+    "commit": "df32e8b",
+    "date": "2026-12-11"
+  },
+  "photos/__tests__/vision-clustering.test.ts › reclusterAll > rebuilds under a new threshold, keeping each name on the new group that holds most of its faces (PHOTOS-PEOPLE-049)": {
+    "status": "failing",
+    "expected": true,
+    "tier": "unit",
+    "commit": "df32e8b",
+    "date": "2026-12-11"
+  },
+  "photos/__tests__/vision-face-overlay.test.tsx › stepping through photos in the viewer > keeps the boxes showing on the next photo (PHOTOS-PEOPLE-034)": {
+    "status": "failing",
+    "expected": true,
+    "tier": "unit",
+    "commit": "df32e8b",
+    "date": "2026-12-11"
+  },
+  "photos/__tests__/vision-label-publish.test.ts › turning on sharing while the data server does not answer > shares the names once the data server answers again (PHOTOS-PEOPLE-065)": {
+    "status": "failing",
+    "expected": true,
+    "tier": "unit",
+    "commit": "df32e8b",
+    "date": "2026-12-11"
+  },
+  "photos/__tests__/vision-model-download-panel.test.tsx › after a failed download > says in plain words that the download failed and that the member can try again (PHOTOS-PEOPLE-010)": {
+    "status": "failing",
+    "expected": true,
+    "tier": "unit",
+    "commit": "df32e8b",
+    "date": "2026-12-11"
+  },
+  "photos/__tests__/vision-model-download-panel.test.tsx › the Scan card's Found line > reads in the singular for one face in one photo (PHOTOS-PEOPLE-017)": {
+    "status": "failing",
+    "expected": true,
+    "tier": "unit",
+    "commit": "df32e8b",
+    "date": "2026-12-11"
+  },
+  "photos/__tests__/vision-model-download-panel.test.tsx › the note under the title > says that faces stay on this computer and that shared names and face counts leave it (PHOTOS-PEOPLE-002)": {
+    "status": "failing",
+    "expected": true,
+    "tier": "unit",
+    "commit": "df32e8b",
+    "date": "2026-12-11"
+  },
+  "photos/__tests__/vision-panel-settings.test.tsx › turning off face detection > asks whether to keep or delete the faces, groups and names found so far (PHOTOS-PEOPLE-052)": {
+    "status": "failing",
+    "expected": true,
+    "tier": "unit",
+    "commit": "df32e8b",
+    "date": "2026-12-11"
+  },
+  "photos/__tests__/vision-panel-settings.test.tsx › turning off sharing after face detection > lets the member stop sharing names and face counts, and shows no error (PHOTOS-PEOPLE-064)": {
+    "status": "failing",
+    "expected": true,
+    "tier": "unit",
+    "commit": "df32e8b",
+    "date": "2026-12-11"
+  },
+  "photos/__tests__/vision-people-view.test.tsx › naming a group with a name already in use > offers to merge the two groups of that name (PHOTOS-PEOPLE-040)": {
+    "status": "failing",
+    "expected": true,
+    "tier": "unit",
+    "commit": "df32e8b",
+    "date": "2026-12-11"
+  },
+  "photos/__tests__/vision-people-view.test.tsx › naming a group with a name too long to share > says the name is too long to share, and keeps showing it in People and the viewer (PHOTOS-PEOPLE-063)": {
+    "status": "failing",
+    "expected": true,
+    "tier": "unit",
+    "commit": "df32e8b",
+    "date": "2026-12-11"
+  },
+  "photos/__tests__/vision-routes.test.ts › GET|PUT /api/vision/people > rebuilds every cluster, keeping each name on the new group that holds most of its faces (PHOTOS-PEOPLE-049)": {
+    "status": "failing",
+    "expected": true,
+    "tier": "unit",
+    "commit": "df32e8b",
+    "date": "2026-12-11"
+  },
+  "photos/__tests__/vision-routes.test.ts › People after a photo is deleted > drops the deleted photo's face from its group and from the counts at once (PHOTOS-PEOPLE-029)": {
+    "status": "failing",
+    "expected": true,
+    "tier": "unit",
+    "commit": "df32e8b",
+    "date": "2026-12-11"
+  },
+  "photos/__tests__/vision-routes.test.ts › a large group's faces > lists every face of an 80-photo group to choose from (PHOTOS-PEOPLE-046)": {
+    "status": "failing",
+    "expected": true,
+    "tier": "unit",
+    "commit": "df32e8b",
+    "date": "2026-12-11"
+  },
+  "photos/__tests__/vision-scan-controller.test.ts › a scan and the making of previews > continues a scan on its own after it yields to new photos' previews (PHOTOS-PEOPLE-024)": {
+    "status": "failing",
+    "expected": true,
+    "tier": "unit",
+    "commit": "df32e8b",
+    "date": "2026-12-11"
+  },
+  "photos/__tests__/vision-scan-controller.test.ts › a scan and the making of previews > scans a new photo once its previews are made, without Scan now (PHOTOS-PEOPLE-020)": {
+    "status": "failing",
+    "expected": true,
+    "tier": "unit",
+    "commit": "df32e8b",
+    "date": "2026-12-11"
+  },
+  "photos/__tests__/vision-scan-controller.test.ts › a scan and the making of previews > takes Scan now while previews are being made, and starts the scan once they are made (PHOTOS-PEOPLE-023)": {
+    "status": "failing",
+    "expected": true,
+    "tier": "unit",
+    "commit": "df32e8b",
+    "date": "2026-12-11"
+  },
+  "photos/__tests__/vision-scan-publish.test.ts › a photo scanned after sharing began > carries the face label of the person it shows (PHOTOS-PEOPLE-061)": {
+    "status": "failing",
+    "expected": true,
+    "tier": "unit",
+    "commit": "df32e8b",
+    "date": "2026-12-11"
+  },
+  "photos/__tests__/vision-scan-set.test.ts › a library with videos > leaves the video out of the photos a scan counts (PHOTOS-PEOPLE-027)": {
+    "status": "failing",
+    "expected": true,
+    "tier": "unit",
+    "commit": "df32e8b",
+    "date": "2026-12-11"
+  }
+}

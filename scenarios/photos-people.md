@@ -32,7 +32,7 @@ Scenario: [PHOTOS-PEOPLE-001] A member opens "On-device face recognition" from S
 Scenario: [PHOTOS-PEOPLE-002] A member reads in the panel that faces and names stay on this computer unless the member shares them
   # Intent: unclear Q57
   # Test: photos/__tests__/vision-model-download-panel.test.tsx › "the note under the title > says that faces stay on this computer and that shared names and face counts leave it (PHOTOS-PEOPLE-002)"
-  # Result: not run yet
+  # Result: failing since 2026-12-11 (unit, df32e8b): fails as expected, STA-243
   # Fails with: photos/__tests__/vision-model-download-panel.test.tsx › "the note under the title > says that faces stay on this computer and that shared names and face counts leave it (PHOTOS-PEOPLE-002)": expected 'Runs entirely on this device. Faces, …' not to match /never sync/i
   # Defect: STA-243. The note reads "Runs entirely on this device. Faces, identity vectors, and names are stored locally and never sync.", although sharing names publishes them as labels that sync with the photos.
   # Coverage: partial. The test serves the panel a fixed status answer; no test shares names and then reads the note.
@@ -130,7 +130,7 @@ Scenario: [PHOTOS-PEOPLE-009] A member sees which models are installed once the 
 Scenario: [PHOTOS-PEOPLE-010] A member whose download fails reads why in plain words and can try again
   # Intent: unclear Q58
   # Test: photos/__tests__/vision-model-download-panel.test.tsx › "after a failed download > says in plain words that the download failed and that the member can try again (PHOTOS-PEOPLE-010)"
-  # Result: not run yet
+  # Result: failing since 2026-12-11 (unit, df32e8b): fails as expected, STA-244
   # Fails with: photos/__tests__/vision-model-download-panel.test.tsx › "after a failed download > says in plain words that the download failed and that the member can try again (PHOTOS-PEOPLE-010)": expected 'Download failed: fetch failedInsightF…' not to match /fetch failed|TypeError|SHA-256|Downlo…/
   # Defect: STA-244. The panel shows "Download failed: fetch failed", the raw error of the lost connection, above the "Try again" button.
   # Coverage: partial. The test drops the connection inside the downloader's injected fetch; no test cuts a real network.
@@ -224,7 +224,7 @@ Scenario: [PHOTOS-PEOPLE-016] A member reads how many faces, photos with faces, 
 Scenario: [PHOTOS-PEOPLE-017] A member whose scan found one face in one photo reads it in the singular
   # Intent: confirmed
   # Test: photos/__tests__/vision-model-download-panel.test.tsx › "the Scan card's Found line > reads in the singular for one face in one photo (PHOTOS-PEOPLE-017)"
-  # Result: not run yet
+  # Result: failing since 2026-12-11 (unit, df32e8b): fails as expected, STA-245
   # Fails with: photos/__tests__/vision-model-download-panel.test.tsx › "the Scan card's Found line > reads in the singular for one face in one photo (PHOTOS-PEOPLE-017)": expected '1 faces in 1 photos · 0 of 1 groups n…' to be '1 face in 1 photo · 0 of 1 group named'
   # Defect: STA-245. The line reads "1 faces in 1 photos · 0 of 1 groups named".
   # Coverage: partial. The test serves the panel a fixed status answer; no test scans a one-photo library.
@@ -260,7 +260,7 @@ Scenario: [PHOTOS-PEOPLE-019] A member's later scan reads only the photos no sca
 Scenario: [PHOTOS-PEOPLE-020] A member who adds photos after a scan finds their faces without pressing "Scan now" again
   # Intent: unclear Q59
   # Test: photos/__tests__/vision-scan-controller.test.ts › "a scan and the making of previews > scans a new photo once its previews are made, without Scan now (PHOTOS-PEOPLE-020)"
-  # Result: not run yet
+  # Result: failing since 2026-12-11 (unit, df32e8b): fails as expected, STA-246
   # Fails with: photos/__tests__/vision-scan-controller.test.ts › "a scan and the making of previews > scans a new photo once its previews are made, without Scan now (PHOTOS-PEOPLE-020)": no scan started after the previews: expected [] to have a length of 1 but got +0
   # Defect: STA-246. No scan starts once Photos has made the new photo's previews, so its faces wait for the member's next "Scan now".
   # Coverage: partial. Stand-in workers replace the scan and the making of previews, and the new photo's previews come from the sweep the data server's change signal starts; no test runs the face models on the new photo or opens it in the viewer.
@@ -298,7 +298,7 @@ Scenario: [PHOTOS-PEOPLE-022] A member whose Photos restarted during a scan read
 Scenario: [PHOTOS-PEOPLE-023] A member who presses "Scan now" while Photos is still making previews gets the scan once the previews are made
   # Intent: unclear Q61
   # Test: photos/__tests__/vision-scan-controller.test.ts › "a scan and the making of previews > takes Scan now while previews are being made, and starts the scan once they are made (PHOTOS-PEOPLE-023)"
-  # Result: not run yet
+  # Result: failing since 2026-12-11 (unit, df32e8b): fails as expected, STA-247
   # Fails with: photos/__tests__/vision-scan-controller.test.ts › "a scan and the making of previews > takes Scan now while previews are being made, and starts the scan once they are made (PHOTOS-PEOPLE-023)": derivation is running — it produces the size this scan reads, so it goes first. Stop it first if you want to scan against what is already derived.: expected 409 to be 200
   # Defect: STA-247. Photos refuses the scan with "derivation is running — it produces the size this scan reads, so it goes first. Stop it first if you want to scan against what is already derived."
   # Coverage: partial. The test reads the scan route's answer, not the Scan card, and stand-in workers replace the scan and the making of previews.
@@ -314,7 +314,7 @@ Scenario: [PHOTOS-PEOPLE-023] A member who presses "Scan now" while Photos is st
 Scenario: [PHOTOS-PEOPLE-024] A member whose scan yields to new photos' previews sees the scan continue on its own afterwards
   # Intent: unclear Q62
   # Test: photos/__tests__/vision-scan-controller.test.ts › "a scan and the making of previews > continues a scan on its own after it yields to new photos' previews (PHOTOS-PEOPLE-024)"
-  # Result: not run yet
+  # Result: failing since 2026-12-11 (unit, df32e8b): fails as expected, STA-248
   # Fails with: photos/__tests__/vision-scan-controller.test.ts › "a scan and the making of previews > continues a scan on its own after it yields to new photos' previews (PHOTOS-PEOPLE-024)": the scan did not continue after the previews: expected [ FakeWorker{ …(6), …(2) } ] to have a length of 2 but got 1
   # Defect: STA-248. Photos stops the scan for the new photos' previews and never starts it again.
   # Coverage: partial. No test asserts what the Scan card says while the scan waits, and stand-in workers replace the scan and the making of previews.
@@ -352,7 +352,7 @@ Scenario: [PHOTOS-PEOPLE-026] A member sees a photo that cannot be read counted 
 Scenario: [PHOTOS-PEOPLE-027] A member who scans a library with videos sees only the photos counted
   # Intent: unclear Q63
   # Test: photos/__tests__/vision-scan-set.test.ts › "a library with videos > leaves the video out of the photos a scan counts (PHOTOS-PEOPLE-027)"
-  # Result: not run yet
+  # Result: failing since 2026-12-11 (unit, df32e8b): fails as expected, STA-249
   # Fails with: photos/__tests__/vision-scan-set.test.ts › "a library with videos > leaves the video out of the photos a scan counts (PHOTOS-PEOPLE-027)": expected [ 'beach.jpg', 'party.jpg', …(2) ] to deeply equal [ Array(3) ]
   # Defect: STA-249. The scan takes "clip.mp4" as a fourth photo to read, so the "Faces" line counts four photos.
   # Coverage: partial. The test checks the list of photos a scan reads; no test runs a scan and reads the "Faces" line.
@@ -376,7 +376,7 @@ Scenario: [PHOTOS-PEOPLE-028] A member sees each photo counted once, not once fo
 Scenario: [PHOTOS-PEOPLE-029] A member who deletes a photo sees its faces leave People at once
   # Intent: unclear Q64
   # Test: photos/__tests__/vision-routes.test.ts › "People after a photo is deleted > drops the deleted photo's face from its group and from the counts at once (PHOTOS-PEOPLE-029)"
-  # Result: not run yet
+  # Result: failing since 2026-12-11 (unit, df32e8b): fails as expected, STA-250
   # Fails with: photos/__tests__/vision-routes.test.ts › "People after a photo is deleted > drops the deleted photo's face from its group and from the counts at once (PHOTOS-PEOPLE-029)": expected [ 'beach.jpg', 'party.jpg' ] to deeply equal [ 'party.jpg' ]
   # Defect: STA-250. After the delete, the "Alice" group still holds the face from "beach.jpg".
   # Coverage: partial. The test deletes through Photos' delete route with a stubbed data server and reads the People route; no test opens People in a browser.
@@ -443,7 +443,7 @@ Scenario: [PHOTOS-PEOPLE-033] A member sees the boxes land on the faces of a pho
 Scenario: [PHOTOS-PEOPLE-034] A member who steps to the next photo with the boxes showing finds them showing there too
   # Intent: unclear Q65
   # Test: photos/__tests__/vision-face-overlay.test.tsx › "stepping through photos in the viewer > keeps the boxes showing on the next photo (PHOTOS-PEOPLE-034)"
-  # Result: not run yet
+  # Result: failing since 2026-12-11 (unit, df32e8b): fails as expected, STA-251
   # Fails with: photos/__tests__/vision-face-overlay.test.tsx › "stepping through photos in the viewer > keeps the boxes showing on the next photo (PHOTOS-PEOPLE-034)": expected [] to have a length of 1 but got +0
   # Defect: STA-251. "beach.jpg" opens with its face box hidden, so the member presses "Faces" again on each photo.
   Given the member has "party.jpg" open in the viewer with its face boxes showing
@@ -528,7 +528,7 @@ Scenario: [PHOTOS-PEOPLE-039] A member clears a group's name and sees "Add a nam
 Scenario: [PHOTOS-PEOPLE-040] A member who gives a second group a name already in use is offered to merge the two
   # Intent: unclear Q66
   # Test: photos/__tests__/vision-people-view.test.tsx › "naming a group with a name already in use > offers to merge the two groups of that name (PHOTOS-PEOPLE-040)"
-  # Result: not run yet
+  # Result: failing since 2026-12-11 (unit, df32e8b): fails as expected, STA-252
   # Fails with: photos/__tests__/vision-people-view.test.tsx › "naming a group with a name already in use > offers to merge the two groups of that name (PHOTOS-PEOPLE-040)": People offers no merge: expected [] to not deeply equal []
   # Defect: STA-252. People saves the second "Alice", keeps two separate rows with the same name, and offers nothing.
   Given the member has People open with a group named "Alice" and an unnamed group that also shows Alice
@@ -594,7 +594,7 @@ Scenario: [PHOTOS-PEOPLE-045] A member splits faces that are not the group's per
 Scenario: [PHOTOS-PEOPLE-046] A member can pick from every face of a large group when splitting
   # Intent: unclear Q67
   # Test: photos/__tests__/vision-routes.test.ts › "a large group's faces > lists every face of an 80-photo group to choose from (PHOTOS-PEOPLE-046)"
-  # Result: not run yet
+  # Result: failing since 2026-12-11 (unit, df32e8b): fails as expected, STA-253
   # Fails with: photos/__tests__/vision-routes.test.ts › "a large group's faces > lists every face of an 80-photo group to choose from (PHOTOS-PEOPLE-046)": expected [ Array(60) ] to have a length of 80 but got 60
   # Defect: STA-253. People lists only the 60 clearest of the group's 80 faces, so a wrong face among the others cannot be split off.
   # Coverage: partial. The test reads the People route; no test presses "Faces" on the row.
@@ -629,7 +629,7 @@ Scenario: [PHOTOS-PEOPLE-049] A member who rebuilds the groups keeps each name o
   # Intent: unclear Q68
   # Test: photos/__tests__/vision-clustering.test.ts › "reclusterAll > rebuilds under a new threshold, keeping each name on the new group that holds most of its faces (PHOTOS-PEOPLE-049)"
   # Test: photos/__tests__/vision-routes.test.ts › "GET|PUT /api/vision/people > rebuilds every cluster, keeping each name on the new group that holds most of its faces (PHOTOS-PEOPLE-049)"
-  # Result: not run yet
+  # Result: failing since 2026-12-11 (unit, df32e8b): fails as expected, STA-254
   # Fails with: photos/__tests__/vision-clustering.test.ts › "reclusterAll > rebuilds under a new threshold, keeping each name on the new group that holds most of its faces (PHOTOS-PEOPLE-049)": expected [ …(3) ] to deep equally contain { name: 'Alice', …(1) }
   # Fails with: photos/__tests__/vision-routes.test.ts › "GET|PUT /api/vision/people > rebuilds every cluster, keeping each name on the new group that holds most of its faces (PHOTOS-PEOPLE-049)": expected [ { name: '', …(1) }, …(1) ] to deep equally contain { Object (name, records) }
   # Defect: STA-254. After the rebuild, every group reads "Add a name".
@@ -657,7 +657,7 @@ Scenario: [PHOTOS-PEOPLE-051] A member finds a second computer's People holding 
 Scenario: [PHOTOS-PEOPLE-052] A member who turns off face detection is asked whether to keep or delete the faces and names found
   # Intent: unclear Q69
   # Test: photos/__tests__/vision-panel-settings.test.tsx › "turning off face detection > asks whether to keep or delete the faces, groups and names found so far (PHOTOS-PEOPLE-052)"
-  # Result: not run yet
+  # Result: failing since 2026-12-11 (unit, df32e8b): fails as expected, STA-255
   # Fails with: photos/__tests__/vision-panel-settings.test.tsx › "turning off face detection > asks whether to keep or delete the faces, groups and names found so far (PHOTOS-PEOPLE-052)": Photos asks nothing about the faces and names it keeps: expected [] to not deeply equal []
   # Defect: STA-255. Photos unchecks the box and asks nothing about the faces, groups, and names found so far.
   # Note: Choosing to delete them leaves People with "No faces grouped yet. Enable face detection and run a scan from the Face recognition panel."
@@ -769,7 +769,7 @@ Scenario: [PHOTOS-PEOPLE-060] An app developer finds no face labels once the mem
 Scenario: [PHOTOS-PEOPLE-061] An app developer finds the face labels of a photo scanned after sharing began
   # Intent: confirmed
   # Test: photos/__tests__/vision-scan-publish.test.ts › "a photo scanned after sharing began > carries the face label of the person it shows (PHOTOS-PEOPLE-061)"
-  # Result: not run yet
+  # Result: failing since 2026-12-11 (unit, df32e8b): fails as expected, STA-257
   # Fails with: photos/__tests__/vision-scan-publish.test.ts › "a photo scanned after sharing began > carries the face label of the person it shows (PHOTOS-PEOPLE-061)": expected [ 'beach.jpg', 'party.jpg' ] to deeply equal [ 'beach.jpg', 'party.jpg', …(1) ]
   # Defect: STA-257. The scan puts the face in "picnic.jpg" into Alice's group, and Photos shares no face label for "picnic.jpg".
   Given the member scanned "beach.jpg" and "party.jpg", named Alice's group "Alice", and shares names and face counts
@@ -797,7 +797,7 @@ Scenario: [PHOTOS-PEOPLE-062] An app developer finds at most 32 names on one gro
 Scenario: [PHOTOS-PEOPLE-063] A member who gives a group a name too long to share is told so
   # Intent: unclear Q71
   # Test: photos/__tests__/vision-people-view.test.tsx › "naming a group with a name too long to share > says the name is too long to share, and keeps showing it in People and the viewer (PHOTOS-PEOPLE-063)"
-  # Result: not run yet
+  # Result: failing since 2026-12-11 (unit, df32e8b): fails as expected, STA-258
   # Fails with: photos/__tests__/vision-people-view.test.tsx › "naming a group with a name too long to share > says the name is too long to share, and keeps showing it in People and the viewer (PHOTOS-PEOPLE-063)": People reads: PeopleRebuild groups×1 photoMergeFaces: expected null not to be null
   # Defect: STA-258. Photos saves the name, shows it, and leaves it out of the shared labels without a word.
   Given the member shares names and face counts
@@ -811,7 +811,7 @@ Scenario: [PHOTOS-PEOPLE-063] A member who gives a group a name too long to shar
 Scenario: [PHOTOS-PEOPLE-064] A member who turns off face detection while sharing can still stop sharing
   # Intent: unclear Q72
   # Test: photos/__tests__/vision-panel-settings.test.tsx › "turning off sharing after face detection > lets the member stop sharing names and face counts, and shows no error (PHOTOS-PEOPLE-064)"
-  # Result: not run yet
+  # Result: failing since 2026-12-11 (unit, df32e8b): fails as expected, STA-259
   # Fails with: photos/__tests__/vision-panel-settings.test.tsx › "turning off sharing after face detection > lets the member stop sharing names and face counts, and shows no error (PHOTOS-PEOPLE-064)": the sharing checkbox is disabled: expected true to be false // Object.is equality
   # Defect: STA-259. The sharing checkbox stays checked and disabled, so the member cannot stop sharing and the names stay shared.
   Given the member shares names and face counts
@@ -826,7 +826,7 @@ Scenario: [PHOTOS-PEOPLE-064] A member who turns off face detection while sharin
 Scenario: [PHOTOS-PEOPLE-065] An app developer finds the face labels of a member who turned on sharing while the computer's data server was not answering
   # Intent: unclear Q73
   # Test: photos/__tests__/vision-label-publish.test.ts › "turning on sharing while the data server does not answer > shares the names once the data server answers again (PHOTOS-PEOPLE-065)"
-  # Result: not run yet
+  # Result: failing since 2026-12-11 (unit, df32e8b): fails as expected, STA-260
   # Fails with: photos/__tests__/vision-label-publish.test.ts › "turning on sharing while the data server does not answer > shares the names once the data server answers again (PHOTOS-PEOPLE-065)": Photos answered {"config":{"faces":{"enabled":true,"threshold":0.45,"publishLabels":true}},"warning":"fetch failed"}: expected [] to deeply equal [ 'beach.jpg', 'party.jpg' ]
   # Defect: STA-260. Photos tries once, keeps the checkbox checked, answers with the raw warning "fetch failed", and shares nothing, also after the data server answers again.
   Given the member scanned "beach.jpg" and "party.jpg" and named Alice's group "Alice"

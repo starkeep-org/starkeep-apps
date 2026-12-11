@@ -442,7 +442,10 @@ Scenario: [PHOTOS-PEOPLE-033] A member sees the boxes land on the faces of a pho
 @local
 Scenario: [PHOTOS-PEOPLE-034] A member who steps to the next photo with the boxes showing finds them showing there too
   # Intent: unclear Q65
-  # Review: Suspected defect STA-251, not yet observed. The viewer hides the boxes on every photo change, so the member presses "Faces" again on each photo.
+  # Test: photos/__tests__/vision-face-overlay.test.tsx › "stepping through photos in the viewer > keeps the boxes showing on the next photo (PHOTOS-PEOPLE-034)"
+  # Result: not run yet
+  # Fails with: stepping through photos in the viewer > keeps the boxes showing on the next photo (PHOTOS-PEOPLE-034): expected [] to have a length of 1 but got +0
+  # Defect: STA-251. "beach.jpg" opens with its face box hidden, so the member presses "Faces" again on each photo.
   Given the member has "party.jpg" open in the viewer with its face boxes showing
   And the next photo in the grid is "beach.jpg", which the scan read and found one face in
   When the member presses the right arrow key

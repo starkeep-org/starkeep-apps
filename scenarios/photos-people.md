@@ -31,7 +31,11 @@ Scenario: [PHOTOS-PEOPLE-001] A member opens "On-device face recognition" from S
 @local
 Scenario: [PHOTOS-PEOPLE-002] A member reads in the panel that faces and names stay on this computer unless the member shares them
   # Intent: unclear Q57
-  # Review: Suspected defect STA-243, not yet observed. The note says that names are stored locally and never sync, although sharing names publishes them as labels that sync with the photos.
+  # Test: photos/__tests__/vision-model-download-panel.test.tsx › "the note under the title > says that faces stay on this computer and that shared names and face counts leave it (PHOTOS-PEOPLE-002)"
+  # Result: not run yet
+  # Fails with: the note under the title > says that faces stay on this computer and that shared names and face counts leave it (PHOTOS-PEOPLE-002): expected 'Runs entirely on this device. Faces, …' not to match /never sync/i
+  # Defect: STA-243. The note reads "Runs entirely on this device. Faces, identity vectors, and names are stored locally and never sync.", although sharing names publishes them as labels that sync with the photos.
+  # Coverage: partial. The test serves the panel a fixed status answer; no test shares names and then reads the note.
   Given the member has the Face recognition panel open on a computer
   When the member reads the note under the panel's title
   Then the note says that faces, identity vectors, and names stay on this computer
@@ -125,7 +129,11 @@ Scenario: [PHOTOS-PEOPLE-009] A member sees which models are installed once the 
 @local
 Scenario: [PHOTOS-PEOPLE-010] A member whose download fails reads why in plain words and can try again
   # Intent: unclear Q58
-  # Review: Suspected defect STA-244, not yet observed. The panel shows "Download failed: " followed by the raw error, such as a fetch error or a SHA-256 mismatch with both digests.
+  # Test: photos/__tests__/vision-model-download-panel.test.tsx › "after a failed download > says in plain words that the download failed and that the member can try again (PHOTOS-PEOPLE-010)"
+  # Result: not run yet
+  # Fails with: after a failed download > says in plain words that the download failed and that the member can try again (PHOTOS-PEOPLE-010): expected 'Download failed: fetch failedInsightF…' not to match /fetch failed|TypeError|SHA-256|Downlo…/
+  # Defect: STA-244. The panel shows "Download failed: fetch failed", the raw error of the lost connection, above the "Try again" button.
+  # Coverage: partial. The test drops the connection inside the downloader's injected fetch; no test cuts a real network.
   Given the member's computer loses its network connection while the face model download runs
   When the member looks at the Face recognition panel
   Then the panel says in plain words that the download failed and that the member can try again
@@ -215,7 +223,11 @@ Scenario: [PHOTOS-PEOPLE-016] A member reads how many faces, photos with faces, 
 @local
 Scenario: [PHOTOS-PEOPLE-017] A member whose scan found one face in one photo reads it in the singular
   # Intent: confirmed
-  # Review: Suspected defect STA-245, not yet observed. The line reads "1 faces in 1 photos · 0 of 1 groups named".
+  # Test: photos/__tests__/vision-model-download-panel.test.tsx › "the Scan card's Found line > reads in the singular for one face in one photo (PHOTOS-PEOPLE-017)"
+  # Result: not run yet
+  # Fails with: the Scan card's Found line > reads in the singular for one face in one photo (PHOTOS-PEOPLE-017): expected '1 faces in 1 photos · 0 of 1 groups n…' to be '1 face in 1 photo · 0 of 1 group named'
+  # Defect: STA-245. The line reads "1 faces in 1 photos · 0 of 1 groups named".
+  # Coverage: partial. The test serves the panel a fixed status answer; no test scans a one-photo library.
   Given the member scanned a library that holds only "beach.jpg"
   And the member has named no group
   When the member looks at the Scan card

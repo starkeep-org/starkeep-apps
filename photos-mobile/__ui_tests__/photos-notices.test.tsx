@@ -124,9 +124,9 @@ describe("a phone that holds years of photos, after its first import", () => {
   it.failing("offers a way to add the photos older than two weeks (PHOTOS-MOBSYNC-003)", () => {
     mockItems = [libraryItem(photoRecord()), libraryItem(photoRecord())];
     render(<HomeScreen onConnect={jest.fn()} />);
-    const onTheGrid = screen.queryAllByText(/older|earlier/i).length;
+    const onTheGrid = screen.queryAllByText(/\b(older|earlier)\b/i).length;
     openSettings();
-    const inSettings = screen.queryAllByText(/older|earlier/i).length;
+    const inSettings = screen.queryAllByText(/\b(older|earlier)\b/i).length;
 
     expect({ onTheGrid, inSettings }).not.toEqual({ onTheGrid: 0, inSettings: 0 });
   });

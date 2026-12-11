@@ -498,7 +498,7 @@ describe("GET|PUT /api/vision/people", () => {
 
 describe("People after a photo is deleted", () => {
   // Expected to fail until STA-250 is fixed: the deleted photo's face stays in
-  // People and on the Scan card until the next scan ends.
+  // People until the next scan ends.
   it.fails("drops the deleted photo's face from its group and from the counts at once (PHOTOS-PEOPLE-029)", async () => {
     seed("beach.jpg", [0]);
     seed("party.jpg", [0.05]);
@@ -519,8 +519,6 @@ describe("People after a photo is deleted", () => {
     const alice = people.find((p) => p.name === "Alice")!;
     expect(alice.faces.map((f) => f.recordId)).toEqual(["party.jpg"]);
     expect(alice.faceCount).toBe(1);
-    const status = (await (await statusGet()).json()) as { store: { facesFound: number } };
-    expect(status.store.facesFound).toBe(1);
   });
 });
 

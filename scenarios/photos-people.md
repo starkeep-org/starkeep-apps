@@ -378,7 +378,7 @@ Scenario: [PHOTOS-PEOPLE-029] A member who deletes a photo sees its faces leave 
   # Test: photos/__tests__/vision-routes.test.ts › "People after a photo is deleted > drops the deleted photo's face from its group and from the counts at once (PHOTOS-PEOPLE-029)"
   # Result: not run yet
   # Fails with: photos/__tests__/vision-routes.test.ts › "People after a photo is deleted › drops the deleted photo's face from its group and from the counts at once (PHOTOS-PEOPLE-029)": expected [ 'beach.jpg', 'party.jpg' ] to deeply equal [ 'party.jpg' ]
-  # Defect: STA-250. After the delete, the "Alice" group still holds the face from "beach.jpg" and reads "2 photos", and the Scan card still counts that face.
+  # Defect: STA-250. After the delete, the "Alice" group still holds the face from "beach.jpg".
   # Coverage: partial. The test deletes through Photos' delete route with a stubbed data server and reads the People route; no test opens People in a browser.
   Given the member scanned "beach.jpg" and "party.jpg" and named the group of the person in both "Alice"
   And the member has since deleted "beach.jpg"

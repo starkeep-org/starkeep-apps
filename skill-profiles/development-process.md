@@ -11,7 +11,7 @@ This profile holds Starkeep's values for the `development-process` skill and the
 - `<duplicate search>`: no; file a ticket directly
 - `<prose style>`: complete sentences, active voice, no teaser phrases, few pronouns and relative clauses
 - `<operator channel>`: flag the step to the owner in chat; the owner picks the channel
-- `<skills version>`: amkoller/skills PR #29.
+- `<skills version>`: amkoller/skills PRs #52, #53 and #54.
 - `<pipeline folder>`: `starkeep-core:feature-pipeline/`. starkeep-core holds the pipeline folder for every run across the Starkeep repositories, a run that changes starkeep-apps included.
 - `<worktree setup>`: `pnpm install --frozen-lockfile`; copy `.env.local` from the main worktree, because git ignores the file; install the Playwright browser for tier 2 with `pnpm --filter photos-web exec playwright install chromium`.
 

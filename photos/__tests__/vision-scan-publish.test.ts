@@ -9,7 +9,7 @@
  * the library, serves each photo's preview and holds the labels.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { existsSync, mkdirSync, mkdtempSync, rmSync, truncateSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, truncateSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 
@@ -158,9 +158,8 @@ import { FACE_SIDECAR_VERSION } from "@/vision/types";
 import { signedFetch } from "@starkeep/app-client";
 
 let root: string;
+let appDir: string;
 let previousDir: string | undefined;
-let madeBundle = false;
-let madeBundleDir = false;
 
 /** One face per photo, `angle` radians around the first two axes of a 4-d space. */
 function seed(recordId: string, angle: number): void {
@@ -230,22 +229,20 @@ beforeEach(() => {
     "fetch",
     vi.fn(async () => new Response(new Uint8Array([1, 2, 3]))),
   );
-  // The controller refuses to start without the built worker. The stand-in
-  // above never reads it, so an empty file is enough; a real build is left alone.
-  const bundle = workerBundlePath();
-  madeBundle = !existsSync(bundle);
-  madeBundleDir = !existsSync(dirname(bundle));
-  if (madeBundle) {
-    mkdirSync(dirname(bundle), { recursive: true });
-    writeFileSync(bundle, "");
-  }
+  // The controller refuses to start without the built worker, which sits
+  // under the app's directory. The stand-in above never reads it, so the
+  // app's directory here is a temporary one that holds an empty file.
+  appDir = mkdtempSync(join(tmpdir(), "starkeep-photos-app-"));
+  vi.spyOn(process, "cwd").mockReturnValue(appDir);
+  mkdirSync(dirname(workerBundlePath()), { recursive: true });
+  writeFileSync(workerBundlePath(), "");
 });
 
 afterEach(() => {
-  if (madeBundleDir) rmSync(dirname(workerBundlePath()), { recursive: true, force: true });
-  else if (madeBundle) rmSync(workerBundlePath(), { force: true });
   resetController();
+  vi.restoreAllMocks();
   vi.unstubAllGlobals();
+  rmSync(appDir, { recursive: true, force: true });
   if (previousDir === undefined) delete process.env.STARKEEP_DIR;
   else process.env.STARKEEP_DIR = previousDir;
   rmSync(root, { recursive: true, force: true });

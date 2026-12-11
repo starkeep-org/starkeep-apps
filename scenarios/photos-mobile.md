@@ -1097,6 +1097,7 @@ Scenario: [PHOTOS-MOB-082] A member who lowers the phone's photo ceiling can fre
   # Result: not run yet
   # Fails with: photos-mobile/__ui_tests__/settings-screen.test.tsx › "the Storage section's ceilings › offer a way to free the space the larger previews take once the member lowers the photo ceiling (PHOTOS-MOB-082)": Expected value: StringMatching /\b(free|remove|delete|clear)\b/i, Received array: ["Sign in", "None", "320 px", "640 px", "1280 px", "2560 px", "4272 px (canonical)", "2000 kbps", "4800 kbps (canonical)"]
   # Defect: STA-242. After the member chooses "1280 px", Settings offers no way to free space, so the phone keeps the 2560-pixel previews.
+  # Note: The test asserts this scenario as written. Q56 recommends instead that the phone frees the space on its own; an answer that picks it rewrites this scenario, its test and the `# Defect:` text in one commit.
   Given the member chose "2560 px" under "Photos" in Settings, and the phone holds 2560-pixel previews of the library's photos
   When the member chooses "1280 px" under "Photos"
   Then Settings offers a way to free the space the 2560-pixel previews take

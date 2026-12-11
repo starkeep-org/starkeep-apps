@@ -187,6 +187,7 @@ Scenario: [PHOTOS-LIB-014] A member sees photos with no date taken under a headi
   # Result: not run yet
   # Fails with: the day a photo sits under > puts photos with no date taken under their own heading at the end (PHOTOS-LIB-014): expected 'November 24, 2026' to match /unknown/i
   # Defect: STA-199. The screenshot sits under a second "November 24, 2026" heading at the end of the library, named for the day it was added in UTC.
+  # Note: The test asserts this scenario as written. Q16 recommends instead that the photo follows the answer to Q14, which recommends a place by the date added, among the dated photos; an answer that picks it rewrites this scenario, its test and the `# Defect:` text in one commit.
   Given the member's library holds photos taken on 24 November 2026
   And the member added a screenshot with no date taken on 24 November 2026
   And "Date headings" is on
@@ -715,6 +716,7 @@ Scenario: [PHOTOS-LIB-061] A member who types a caption longer than 2,000 charac
   # Result: not run yet
   # Fails with: the caption box > says a caption over 2,000 characters was not saved, and keeps the text (PHOTOS-LIB-061): lengths of the captions shown under the photo: expected [ null, 2500 ] to not include 2500
   # Defect: STA-213. The text shows under the photo as if saved, though Photos refused it.
+  # Note: The test asserts this scenario as written. Q22 recommends instead that the box stops at 2,000 characters with a counter, as on the phone; an answer that picks it rewrites this scenario, its test and the `# Defect:` text in one commit.
   Given the member has the info panel open on a photo
   When the member pastes 2,500 characters into the caption box and clicks outside the box
   Then the panel says that a caption holds at most 2,000 characters and that this one was not saved

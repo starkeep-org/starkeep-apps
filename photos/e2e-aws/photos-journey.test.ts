@@ -27,6 +27,7 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { spawnSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
+import { crc32, deflateSync } from "node:zlib";
 import {
   chromium,
   defineCloudJourney,
@@ -1052,6 +1053,185 @@ function photosSteps(ctx: JourneyContext): void {
     await uploadFile(ctx.localApp(), heldOriginal);
     await uploadFile(ctx.localApp(), heldStandIn);
   });
+
+  // Fails as expected: STA-215. The cover's bytes reach Photos' own route in
+  // one request, which the hosting platform refuses above its request limit.
+  it.fails("a member sets a 10 MB cover in cloud Photos and sees it above the library (PHOTOS-LIB-076)", async () => {
+    const config = ctx.config();
+    const appUrl = `${config.publicBaseUrl}/apps/photos/`;
+    // A picture of at least 10 MB whatever compresses it: random pixels in a
+    // PNG stored without compression. Its width tells this cover from any
+    // other the library held before.
+    const width = 1872 + (randomBytes(1)[0]! % 16);
+    const picture = noisePng(width, 1869);
+    expect(picture.length).toBeGreaterThanOrEqual(10 * 1024 * 1024);
+
+    const browser = await chromium.launch();
+    let problemReport: () => string = () => "";
+    try {
+      const page = await browser.newPage();
+      problemReport = watchPageProblems(page);
+      const admin = ctx.adminCredentials();
+      await signInWithBrowser({
+        page,
+        appUrl,
+        email: admin.email,
+        password: admin.password,
+        signedInControl: "Upload Photo",
+        problemReport,
+      });
+
+      const settings = page.getByRole("button", { name: "Settings" });
+      const menu = page.getByRole("menu", { name: "Settings" });
+      const openMenu = async () => {
+        if (!(await menu.isVisible())) await settings.click();
+      };
+      await openMenu();
+      // A cover left by an earlier run comes off first, so the member starts
+      // from "Set cover".
+      const remove = menu.getByRole("button", { name: /\bremove\b/i });
+      if (await remove.isVisible()) {
+        await remove.click();
+        await menu.getByRole("button", { name: /\bset cover\b/i }).waitFor({ timeout: 60_000 });
+      }
+
+      const chooser = page.waitForEvent("filechooser");
+      await menu.getByRole("button", { name: /\bset cover\b/i }).click();
+      await (await chooser).setFiles({ name: "cover.png", mimeType: "image/png", buffer: picture });
+
+      // The banner paints this picture, not an older cover and not a broken
+      // image.
+      const banner = page.getByAltText("App cover");
+      const shownWidth = async (): Promise<number> =>
+        (await banner.count()) === 0
+          ? 0
+          : banner.first().evaluate((img) => (img as HTMLImageElement).naturalWidth);
+      const deadline = Date.now() + 180_000;
+      while ((await shownWidth()) !== width && Date.now() < deadline) {
+        await new Promise((r) => setTimeout(r, 2_000));
+      }
+      // The section keeps its message while the menu is closed.
+      await openMenu();
+      const section = (await menu.innerText()).replace(/\s+/g, " ");
+      expect(
+        await shownWidth(),
+        `the banner never showed the ${picture.length}-byte picture; the Settings menu reads: ${section}`,
+      ).toBe(width);
+
+      // Leave the library as the next run expects it.
+      await menu.getByRole("button", { name: /\bremove\b/i }).click();
+    } catch (err) {
+      throw new Error(`${err instanceof Error ? err.message : String(err)}${problemReport()}`, {
+        cause: err,
+      });
+    } finally {
+      await browser.close();
+    }
+  });
+
+  // Fails as expected: STA-284. Every /p/ address serves the same static
+  // index.html, titled "Photos", with no preview tags.
+  it.fails("a link preview of an album's public link names its title and shows one of its photos (PHOTOS-SHARE-061)", async () => {
+    expect(ladderRecordId, "the ladder steps must have run first").toBeTruthy();
+    const config = ctx.config();
+    const appUrl = `${config.publicBaseUrl}/apps/photos/`;
+    const cookie = await ctx.signInToApp("photos");
+    async function call<T>(method: string, path: string, json?: unknown): Promise<T> {
+      const res = await fetch(`${appUrl}${path}`, {
+        method,
+        headers: {
+          cookie,
+          ...(json !== undefined ? { "Content-Type": "application/json" } : {}),
+        },
+        ...(json !== undefined ? { body: JSON.stringify(json) } : {}),
+      });
+      const text = await res.text();
+      if (!res.ok) throw new Error(`${method} ${path} answered ${res.status}: ${text.slice(0, 300)}`);
+      return (text ? JSON.parse(text) : {}) as T;
+    }
+
+    const { album } = await call<{ album: { id: string } }>("POST", "api/albums", {
+      title: `Beach ${randomBytes(4).toString("hex")}`,
+    });
+    let linkId: string | undefined;
+    try {
+      await call("POST", `api/albums/${album.id}/members`, { add: [ladderRecordId] });
+      const { link } = await call<{ link: { id: string; linkToken: string } }>(
+        "POST",
+        "api/public-links",
+        { albumId: album.id, title: "Beach", lifetime: "1d" },
+      );
+      linkId = link.id;
+
+      // What a chat app's preview reads: the page at the link's address,
+      // fetched signed out, as a link-preview robot fetches it.
+      const page = await fetch(`${appUrl}p/${link.linkToken}`, {
+        headers: { "User-Agent": "Slackbot-LinkExpanding 1.0 (+https://api.slack.com/robots)" },
+      });
+      const html = await page.text();
+      const head = (/<head[^>]*>([\s\S]*?)<\/head>/i.exec(html)?.[1] ?? html).replace(/\s+/g, " ");
+      const seen = `${page.status} from ${page.url}, <head>: ${head.slice(0, 400)}`;
+      expect(page.status, seen).toBe(200);
+
+      const title =
+        metaContent(html, "og:title") ??
+        metaContent(html, "twitter:title") ??
+        /<title[^>]*>([^<]*)<\/title>/i.exec(html)?.[1];
+      expect(title ?? "", `the preview's title; ${seen}`).toMatch(/\bBeach\b/);
+
+      const image = metaContent(html, "og:image") ?? metaContent(html, "twitter:image");
+      expect(image, `the preview names no image; ${seen}`).toBeTruthy();
+      const picture = await fetch(new URL(image!, page.url));
+      expect(picture.status, `the preview's image ${image}`).toBe(200);
+      expect(picture.headers.get("content-type") ?? "").toMatch(/^image\//);
+    } finally {
+      if (linkId) await call("DELETE", `api/public-links/${linkId}`).catch(() => undefined);
+      await call("DELETE", `api/albums/${album.id}`).catch(() => undefined);
+    }
+  });
+}
+
+/** A `<meta property|name="…" content="…">` tag's content, in either attribute order. */
+function metaContent(html: string, name: string): string | undefined {
+  for (const tag of html.match(/<meta\b[^>]*>/gi) ?? []) {
+    const key = /\b(?:property|name)\s*=\s*["']([^"']*)["']/i.exec(tag)?.[1];
+    if (key?.toLowerCase() !== name) continue;
+    const content = /\bcontent\s*=\s*["']([^"']*)["']/i.exec(tag)?.[1];
+    if (content) return content;
+  }
+  return undefined;
+}
+
+/**
+ * A PNG of random pixels, stored without compression, so its size is about
+ * `width * height * 3` bytes whatever later compresses it.
+ */
+function noisePng(width: number, height: number): Buffer {
+  const chunk = (type: string, data: Buffer): Buffer => {
+    const head = Buffer.alloc(8);
+    head.writeUInt32BE(data.length, 0);
+    head.write(type, 4, "ascii");
+    const crc = Buffer.alloc(4);
+    crc.writeUInt32BE(crc32(Buffer.concat([head.subarray(4), data])), 0);
+    return Buffer.concat([head, data, crc]);
+  };
+  const header = Buffer.alloc(13);
+  header.writeUInt32BE(width, 0);
+  header.writeUInt32BE(height, 4);
+  header[8] = 8; // bit depth
+  header[9] = 2; // RGB
+  const rows = Buffer.alloc(height * (1 + width * 3));
+  for (let y = 0; y < height; y++) {
+    const start = y * (1 + width * 3);
+    rows[start] = 0; // no filter
+    randomBytes(width * 3).copy(rows, start + 1);
+  }
+  return Buffer.concat([
+    Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+    chunk("IHDR", header),
+    chunk("IDAT", deflateSync(rows, { level: 0 })),
+    chunk("IEND", Buffer.alloc(0)),
+  ]);
 }
 
 const photosApp: JourneyApp = {

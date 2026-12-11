@@ -598,5 +598,33 @@
     "tier": "unit",
     "commit": "df32e8b",
     "date": "2026-12-11"
+  },
+  "photos/e2e/photos-system-flows.spec.ts › Delete data before a reinstall › leaves People with no face groups or names (PHOTOS-PEOPLE-054)": {
+    "status": "failing",
+    "expected": true,
+    "tier": "e2e",
+    "commit": "d97b16d",
+    "date": "2026-12-11"
+  },
+  "photos/e2e/photos-system-flows.spec.ts › a Live Photo copied into a watched folder › shows as one photo, with no separate tile for its clip (PHOTOS-IMPORT-009)": {
+    "status": "failing",
+    "expected": true,
+    "tier": "e2e",
+    "commit": "d97b16d",
+    "date": "2026-12-11"
+  },
+  "photos/e2e/photos-system-flows.spec.ts › a computer without ffmpeg › says the computer needs ffmpeg, and shows video tiles with their play mark and no spinner (PHOTOS-IMPORT-044)": {
+    "status": "failing",
+    "expected": true,
+    "tier": "e2e",
+    "commit": "d97b16d",
+    "date": "2026-12-11"
+  },
+  "photos/e2e/photos-system-flows.spec.ts › a photo restored from Drive's Trash › shows its caption under the photo again (PHOTOS-LIB-068)": {
+    "status": "failing",
+    "expected": true,
+    "tier": "e2e",
+    "commit": "d97b16d",
+    "date": "2026-12-11"
   }
 }

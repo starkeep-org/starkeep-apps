@@ -682,7 +682,7 @@ Scenario: [PHOTOS-PEOPLE-053] A member finds the groups and names again after Ph
 Scenario: [PHOTOS-PEOPLE-054] A local operator who deletes Photos' kept data finds no face groups or names after reinstalling
   # Intent: unclear Q70
   # Test: photos/e2e/photos-system-flows.spec.ts › "Delete data before a reinstall › leaves People with no face groups or names (PHOTOS-PEOPLE-054)"
-  # Result: not run yet
+  # Result: failing since 2026-12-11 (e2e, d97b16d): fails as expected, STA-256
   # Fails with: photos/e2e/photos-system-flows.spec.ts › "Delete data before a reinstall › leaves People with no face groups or names (PHOTOS-PEOPLE-054)": expect(locator).toBeVisible() failed; Locator: getByText('No faces grouped yet. Enable face detection and run a scan from the Face recognition panel.'); Error: element(s) not found (People shows the textbox "Add a name" holding "Alice", and "1 photo")
   # Defect: STA-256. The reinstalled Photos' People lists the old group, named "Alice", with its 1 photo.
   # Coverage: partial. The test writes the face results and the named group that a scan and a rename leave, because the local stack has no face models; no test runs a real scan before "Delete data".

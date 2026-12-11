@@ -142,7 +142,7 @@ Scenario: [PHOTOS-IMPORT-046] A member who adds many photos and videos at once s
 Scenario: [PHOTOS-IMPORT-009] A member sees a Live Photo added to a watched folder as one photo, not a photo and a separate clip
   # Intent: unclear Q4
   # Test: photos/e2e/photos-system-flows.spec.ts › "a Live Photo copied into a watched folder › shows as one photo, with no separate tile for its clip (PHOTOS-IMPORT-009)"
-  # Result: not run yet
+  # Result: failing since 2026-12-11 (e2e, d97b16d): fails as expected, STA-197
   # Fails with: photos/e2e/photos-system-flows.spec.ts › "a Live Photo copied into a watched folder › shows as one photo, with no separate tile for its clip (PHOTOS-IMPORT-009)": expect(locator).toHaveCount(expected) failed; the clip's tile, locator('[data-testid="photo-tile"][data-record-id="<the clip's record>"]'); Expected: 0; Received: 1
   # Defect: STA-197. Photos shows "IMG_0042.MOV" as a tile of its own beside the tile for "IMG_0042.HEIC".
   # Coverage: partial. The test copies stand-in bytes named "IMG_0042.HEIC" and "IMG_0042.MOV"; no test copies a real Live Photo's files.
@@ -607,7 +607,7 @@ Scenario: [PHOTOS-IMPORT-043] A member with no computer running Photos learns wh
 Scenario: [PHOTOS-IMPORT-044] A member whose computer lacks the video tools learns why videos get no previews there
   # Intent: unclear Q12
   # Test: photos/e2e/photos-system-flows.spec.ts › "a computer without ffmpeg › says the computer needs ffmpeg, and shows video tiles with their play mark and no spinner (PHOTOS-IMPORT-044)"
-  # Result: not run yet
+  # Result: failing since 2026-12-11 (e2e, d97b16d): fails as expected, STA-205
   # Fails with: photos/e2e/photos-system-flows.spec.ts › "a computer without ffmpeg › says the computer needs ffmpeg, and shows video tiles with their play mark and no spinner (PHOTOS-IMPORT-044)": expect(locator).toContainText(expected) failed; locator('body'); Expected pattern: /\bffmpeg\b/i; Received string: "PhotosAlbumsAdd Photo⚙"; and for each video tile, getByTestId('tile-loading-spinner'): Expected: 0; Received: 1
   # Defect: STA-205. Photos says nothing about ffmpeg, and each video tile keeps its play mark and a spinner with no poster.
   Given Photos is running on a computer that has no ffmpeg installed

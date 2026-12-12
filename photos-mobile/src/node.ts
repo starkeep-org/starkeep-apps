@@ -38,7 +38,7 @@ import {
   type LocalMigrateOptions,
   type SqliteDriver,
 } from "@starkeep/storage-sqlite";
-import { createAppSpecificFactory } from "@starkeep/shared-space-api";
+import { createAppSpecificFactory } from "@starkeep/common-data-api";
 import { PHOTOS_APP_ID, photosSyncableSchema } from "@starkeep/photos-info";
 import {
   createLibrarySettings,
@@ -83,6 +83,7 @@ import {
 } from "./media/import-cursor";
 import { DeviceMediaObjectStorage } from "./storage/device-media-storage";
 import { bindPhoneLibrary, type MovableObjectStorage } from "./library-binding";
+import { moveFilesLeftBehind, PHONE_MIGRATIONS } from "./db/phone-migrations";
 import { ceilingsOf, createDeviceSettingsStore, type DeviceSettings } from "./device-settings";
 import type { ExpoFileSystem } from "./storage/expo-object-storage";
 import {
@@ -156,14 +157,15 @@ export interface MobileNodeOptions {
   /**
    * How opening the database brings it up to what this build reads. The app
    * passes its build, which the database records beside each upgrade, and
-   * where to copy the database before an upgrade that changes stored data.
+   * the copies of the database before an upgrade that changes stored data.
    * Tests inject upgrades that no release holds yet.
    */
-  readonly migrate?: Pick<LocalMigrateOptions, "build" | "backupPath" | "migrations" | "appMigrations">;
+  readonly migrate?: Pick<LocalMigrateOptions, "build" | "copies" | "migrations" | "appMigrations">;
   /**
    * This node's own files. One that can move a key prefix lets binding rename
-   * the `local` user segment on disk; one that cannot holds nothing binding
-   * needs to move.
+   * the `local` user segment on disk, and lets an upgrade rename the folder of
+   * common data. One that cannot holds nothing binding needs to move, and
+   * opens no library from before that upgrade.
    */
   readonly localObjectStorage: ObjectStorageAdapter & Partial<MovableObjectStorage>;
   /**
@@ -588,10 +590,13 @@ function candidateOf(record: DataRecord): BlobCandidate {
  * kind of thing nobody finds out about until a device is in hand.
  */
 export async function createMobileNode(options: MobileNodeOptions): Promise<MobileNode> {
+  const files = movableStorage(options);
   const databaseAdapter = new SqliteDatabaseAdapter({
     path: options.databasePath,
     driver: options.sqliteDriver,
     migrate: {
+      appMigrations: PHONE_MIGRATIONS,
+      ...(files ? { objects: files } : {}),
       ...options.migrate,
       store: { subject: "The phone's library", prefix: "local.sqlite" },
       // The device log is the only place that says what an update did.
@@ -602,6 +607,7 @@ export async function createMobileNode(options: MobileNodeOptions): Promise<Mobi
     },
   });
   await databaseAdapter.init();
+  if (files) moveFilesLeftBehind(files);
   try {
     return await assembleNode(options, databaseAdapter);
   } catch (err) {
@@ -609,6 +615,11 @@ export async function createMobileNode(options: MobileNodeOptions): Promise<Mobi
     await databaseAdapter.close();
     throw err;
   }
+}
+
+/** The node's files as something that can move a key prefix, or null. */
+function movableStorage({ localObjectStorage }: MobileNodeOptions): MovableObjectStorage | null {
+  return localObjectStorage.movePrefix ? (localObjectStorage as MovableObjectStorage) : null;
 }
 
 async function assembleNode(
@@ -760,7 +771,7 @@ async function assembleNode(
       })
     : null;
 
-  // Photos' own channel: its private rows, and none of the shared records,
+  // Photos' own channel: its private rows, and none of the common records,
   // which travel on the Drive channel alone. Scoped to Photos' namespace, as
   // the desktop scopes each of its per-app engines.
   const photosNamespaces = new SqliteAppSyncableNamespaceStore(databaseAdapter.getRawDatabase());
@@ -784,7 +795,7 @@ async function assembleNode(
         transport: photosChannel.transport,
         clock,
         syncState: photosSyncState,
-        syncSharedRecords: false,
+        syncCommonRecords: false,
         maxBytes: MOBILE_MAX_BYTES,
         maxItems: MOBILE_MAX_ITEMS,
         transferConcurrency: MOBILE_TRANSFER_CONCURRENCY,
@@ -852,8 +863,7 @@ async function assembleNode(
     binding ??= (async () => {
       const { userId } = await cloud.readSyncUser();
       if (!userId) throw new Error("The cloud named no user for this phone. Sign in again.");
-      const storage = options.localObjectStorage.movePrefix ? (options.localObjectStorage as MovableObjectStorage) : null;
-      const report = bindPhoneLibrary(databaseAdapter.getRawDatabase(), storage, userId);
+      const report = bindPhoneLibrary(databaseAdapter.getRawDatabase(), movableStorage(options), userId);
       if (userSegment !== userId || report.movedFiles > 0 || report.rewrittenKeys > 0) {
         console.log(
           `[starkeep:binding] bound this library to user ${userId}: ` +

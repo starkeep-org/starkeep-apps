@@ -1,4 +1,6 @@
 import { describe, expect, it } from "vitest";
+import { MULTIPART_PART_BYTES } from "@starkeep/storage-adapter";
+import { HttpObjectStorageAdapter } from "@starkeep/sync-engine";
 import { createFileMultipartSessions, type SessionFile } from "../src/storage/multipart-sessions";
 
 function memoryFile(initial: string | null = null): SessionFile & { contents: string | null } {
@@ -40,5 +42,69 @@ describe("createFileMultipartSessions", () => {
 
   it("reads a missing file as empty", async () => {
     expect(await createFileMultipartSessions(memoryFile(null)).get("k")).toBeNull();
+  });
+});
+
+describe("an upload that was partly sent before the update to the common data layout", () => {
+  const HASH = "ab".repeat(32);
+  const OLD_KEY = `shared/u1/video/ab/${HASH}`;
+  const NEW_KEY = `common-data/u1/video/ab/${HASH}`;
+  const PARTS = 5;
+
+  it("forgets the parts sent under the old name", async () => {
+    const file = memoryFile(JSON.stringify({ [OLD_KEY]: session, [NEW_KEY]: session }));
+    const store = createFileMultipartSessions(file);
+    expect(await store.get(OLD_KEY)).toBeNull();
+    expect(await store.get(NEW_KEY)).toEqual(session);
+    await store.set("common-data/u1/video/cd/other", session);
+    expect(Object.keys(JSON.parse(file.contents!))).toEqual([NEW_KEY, "common-data/u1/video/cd/other"]);
+  });
+
+  it("sends the whole video under its new name (PHOTOS-MOBSYNC-062)", async () => {
+    const file = memoryFile(JSON.stringify({ [OLD_KEY]: session }));
+    const sent: string[] = [];
+    let completed: { key: string; uploadId: string; parts: unknown[] } | null = null;
+    const cloud = async (url: Parameters<typeof fetch>[0], init?: RequestInit) => {
+      const body = JSON.parse(String(init?.body));
+      if (String(url).endsWith("/complete")) {
+        completed = body;
+        return Response.json({ key: body.key });
+      }
+      const uploadId = body.uploadId ?? "UP-2";
+      return Response.json({
+        key: body.key,
+        uploadId,
+        parts: body.parts.map(({ partNumber }: { partNumber: number }) => ({
+          partNumber,
+          url: `https://s3.example/${uploadId}/${partNumber}`,
+        })),
+      });
+    };
+    const storage = new HttpObjectStorageAdapter({
+      baseUrl: "https://d1.cloudfront.net/apps/starkeep-drive/files",
+      fetch: cloud as typeof fetch,
+      uploadFile: async () => {
+        throw new Error("a large video goes up in parts");
+      },
+      hashFileParts: async () => ({
+        sha256Hex: HASH,
+        partSha256Hex: Array.from({ length: PARTS }, (_, i) => String(i).repeat(64)),
+        sizeBytes: PARTS * MULTIPART_PART_BYTES,
+      }),
+      uploadFileRange: async (_uri, _range, url) => {
+        sent.push(new URL(url).pathname);
+        return { status: 200, body: "", etag: `"${sent.length}"` };
+      },
+      multipartSessions: createFileMultipartSessions(file),
+    });
+    await storage.putFromFileUri!(NEW_KEY, "content://media/external/video/media/42", {
+      contentType: "video/mp4",
+      sizeBytes: PARTS * MULTIPART_PART_BYTES,
+      expectedSha256Hex: HASH,
+    });
+    expect(sent).toEqual([1, 2, 3, 4, 5].map((n) => `/UP-2/${n}`));
+    expect(completed).toMatchObject({ key: NEW_KEY, uploadId: "UP-2" });
+    expect(completed!.parts).toHaveLength(PARTS);
+    expect(file.contents).toBe("{}");
   });
 });

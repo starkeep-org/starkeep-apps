@@ -59,7 +59,9 @@ export function createFileMultipartSessions(file: SessionFile): MultipartSession
       return {};
     }
     if (typeof parsed !== "object" || parsed === null) return {};
-    const entries = Object.entries(parsed);
+    // The upgrade to the common data layout renamed every file, so nothing
+    // asks for these again. Their uploads start over under the new key.
+    const entries = Object.entries(parsed).filter(([key]) => !key.startsWith("shared/"));
     const kept = entries.filter(([, s]) => isSession(s));
     if (kept.length < entries.length) {
       console.warn(`[multipart] dropped ${entries.length - kept.length} malformed session(s) from the session file`);

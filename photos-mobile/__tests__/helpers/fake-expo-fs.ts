@@ -28,6 +28,8 @@ export function fakeExpoFs() {
      * rename it, one line after streaming it to disk to avoid exactly that.
      */
     moves: [] as Array<{ from: string; to: string }>,
+    /** Every directory that took another name in one step. */
+    renames: [] as Array<{ from: string; to: string }>,
     /**
      * Every whole-file read. A `content://` asset can only be read this way, so
      * each entry is the full object in the JS heap — the allocation that has to
@@ -166,6 +168,26 @@ export function fakeExpoFs() {
     },
     create() {
       dirs.add(path);
+    },
+    // Refuses a name that is taken, as `java.nio.file.Files.move` does.
+    rename(newName: string) {
+      const to = `${path.slice(0, path.lastIndexOf("/"))}/${newName}`;
+      if (!directory(path).exists) throw new Error(`no such directory: ${path}`);
+      if (files.has(to) || directory(to).exists) throw new Error(`already exists: ${to}`);
+      const renamed = (key: string) => (key === path || key.startsWith(`${path}/`) ? to + key.slice(path.length) : null);
+      for (const [key, bytes] of [...files]) {
+        const target = renamed(key);
+        if (target === null) continue;
+        files.delete(key);
+        files.set(target, bytes);
+      }
+      for (const key of [...dirs]) {
+        const target = renamed(key);
+        if (target === null) continue;
+        dirs.delete(key);
+        dirs.add(target);
+      }
+      state.renames.push({ from: path, to });
     },
     delete() {
       dirs.delete(path);

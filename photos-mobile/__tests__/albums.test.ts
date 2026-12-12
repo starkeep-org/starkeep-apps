@@ -72,7 +72,7 @@ function original(type = "image/jpeg", overrides: Partial<Parameters<typeof crea
       type,
       originAppId: "photos",
       contentHash: String(seq).padStart(64, "0"),
-      objectStorageKey: `shared/${USER}/image/${seq}`,
+      objectStorageKey: `common-data/${USER}/image/${seq}`,
       sizeBytes: 1_000,
       originalFilename: `p-${seq}.jpg`,
       ...overrides,
@@ -254,7 +254,7 @@ describe("albums across devices", () => {
         databaseAdapter: new MockDatabaseAdapter(),
         clock: createHLCClock({ nodeId: "desktop" }),
         objectStorage: storage,
-        syncSharedRecords: false,
+        syncCommonRecords: false,
         appSyncableSource: { namespaces, applier },
       }),
     };

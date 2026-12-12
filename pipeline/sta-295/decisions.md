@@ -131,3 +131,48 @@ Author: coordinator, 2026-12-12.
 - Review exemption: 357228a3c079 — the rebase removed the reviewed head from the branch; no code changed by hand
 - Review exemption: 339b5d3e0698 — a time limit of the component tests, no code of the app
 - Review exemption: 00329d5ac2a6 — records of a device session, no code
+
+### STA-295 · step 4 · 2026-12-12 09:20 — The phone renames the folder of files instead of moving each file
+
+- Question: Core calls the phone's mover inside the open transaction. How does the phone move a library of thousands of files there?
+- Alternatives: the merge walk that binding uses, one move per file; one rename of the folder, with the walk behind it.
+- Choice: one rename when the new name is free, and the walk otherwise. A rename cannot stop halfway, and its time does not grow with the library.
+- The walk also serves a rename that throws or that leaves the old folder in place.
+- Difference from the plan: `plan-release-2.md` lets the mover run before the transaction, and core's code runs it inside. A rollback leaves the files moved, and the next launch goes on from there.
+- Cost to reverse: low, one method.
+- Tags: storage, device
+
+### STA-295 · step 4 · 2026-12-12 09:20 — Every launch looks once for files under the old folder
+
+- Question: Android writes the folder's new name and the database's commit to the disk apart. A power cut can keep the commit and lose the name, and the upgrade never runs again. Who moves the files then?
+- Alternatives: accept the gap, because the photos are in the camera roll and the previews can be built again; flush the folder before the commit, which `expo-file-system` cannot do; look for the old folder at each launch.
+- Choice: look at each launch. It costs one check of a folder that does not exist. A failure logs a warning and opens the library.
+- Cost to reverse: low, one function.
+- Tags: storage, device
+
+### STA-295 · step 4 · 2026-12-12 09:20 — The phone's own migration also rewrites the three sweep positions
+
+- Question: The plan names the alias table and the motion photo table for `photos-mobile/0001`. `acquisition_scan_cursor`, `rendition_derivation_cursor` and `full_derivation_cursor` hold file keys too. What happens to them?
+- Alternatives: leave them, so that each sweep compares new keys with an old one; clear them, so that each sweep starts over; rewrite them.
+- Choice: rewrite them. `common-data/` sorts before `shared/`, so an old position would hide every file from the sweep until it starts over.
+- Cost to reverse: none after the release, because a released migration never changes.
+- Tags: storage
+
+### STA-295 · step 4 · 2026-12-12 09:20 — One safety copy for an upgrade, and its room counts as free at the next try
+
+- Question: Core's `copies` interface replaced `backupPath`, and it asks before each migration that changes names. Which migrations copy, and what does the space check count?
+- Alternatives for the copies: one for each migration; one for each launch, where `photos-mobile/0001` uses the platform's.
+- Alternatives for the check: the free space alone; the free space and what an earlier try of the same upgrade holds.
+- Choice: one copy, and both amounts. With the free space alone, a phone with just enough room copies, stops, and then refuses every later launch for the room that its own copy took.
+- `photos-mobile/0001` also finds the copy of an earlier launch, for a phone that stopped between the two migrations.
+- The copy has no flush of its own, because neither `expo-file-system` nor op-sqlite offers one. The copy guards against a wrong upgrade, and a power cut leaves the database itself whole.
+- Cost to reverse: low, one module.
+- Tags: storage, device
+
+### STA-295 · step 4 · 2026-12-12 09:20 — The fixtures of release 1 come from release 1's own packages
+
+- Question: What do the upgrade tests start from?
+- Alternatives: rows written by hand; libraries that release 1's code wrote.
+- Choice: a script ran release 1's node (c8d3772, with its packages from npm) over a fake camera roll, and dumped two libraries: one signed in, and one that never signed in. The fixtures hold generated pictures only.
+- Cost to reverse: low.
+- Tags: tests

@@ -55,7 +55,7 @@ async function library() {
             type: "image/jpeg",
             originAppId: "photos",
             contentHash: String(seq).padStart(64, "0"),
-            objectStorageKey: `shared/image/${seq}`,
+            objectStorageKey: `common-data/image/${seq}`,
             sizeBytes: 1,
             originalFilename: `${seq}.jpg`,
           },

@@ -42,7 +42,7 @@ async function put(fields: { type: string; parentId?: string }): Promise<DataRec
       type: fields.type,
       originAppId: "photos",
       contentHash: String(seq).padStart(64, "0"),
-      objectStorageKey: `shared/${fields.type.split("/")[0]}/${seq}`,
+      objectStorageKey: `common-data/${fields.type.split("/")[0]}/${seq}`,
       sizeBytes: 1024,
       originalFilename: `file-${seq}`,
       ...(fields.parentId ? { parentId: fields.parentId as DataRecord["id"] } : {}),

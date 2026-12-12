@@ -34,7 +34,7 @@ async function add(count: number, options: { readonly files: boolean }): Promise
         type: "image/jpeg",
         originAppId: "photos",
         contentHash: String(seq).padStart(64, "0"),
-        objectStorageKey: `shared/image/${seq}`,
+        objectStorageKey: `common-data/image/${seq}`,
         sizeBytes: 1024,
         originalFilename: `file-${seq}`,
       },

@@ -8,7 +8,7 @@
  */
 import { DatabaseSync } from "node:sqlite";
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { createHLCClock, SYNC_PROTOCOL_VERSION } from "@starkeep/protocol-primitives";
@@ -68,7 +68,7 @@ export const fileOpSqlite: OpSqliteModule = {
  * `statement`: the statement and everything after it never run, and SQLite
  * finds the file as the stop left it.
  */
-export function stoppingAt(statement: RegExp): OpSqliteModule {
+export function stoppingAt(statement: Pick<RegExp, "test">): OpSqliteModule {
   return {
     open(options) {
       const connection = fileOpSqlite.open(options);
@@ -83,6 +83,12 @@ export function stoppingAt(statement: RegExp): OpSqliteModule {
       };
     },
   };
+}
+
+/** {@link fileOpSqlite} on a phone that stops after `count` statements that write. */
+export function stoppingAfter(count: number): OpSqliteModule {
+  let left = count;
+  return stoppingAt({ test: (statement) => !/^\s*(select|pragma)\b/i.test(statement) && left-- <= 0 });
 }
 
 /** A folder for one phone's database. `uri` is what `expo-file-system` names it. */
@@ -109,6 +115,7 @@ export const diskExpoFs = {
         return existsSync(path) ? statSync(path).size : null;
       },
       delete: () => rmSync(path),
+      moveSync: (to: ExpoFile) => renameSync(path, to.uri.replace(/^file:\/\//, "")),
     } as ExpoFile;
   },
   directory(uri: string) {
@@ -198,7 +205,7 @@ export function fakeCloud() {
       databaseAdapter: new MockDatabaseAdapter(),
       clock,
       objectStorage: storage,
-      syncSharedRecords: false,
+      syncCommonRecords: false,
       appSyncableSource: { namespaces, applier: new SqliteAppSyncableApplier(photosDb, namespaces) },
     });
   /** What the cloud does now. A test changes it while a node runs. */
@@ -368,12 +375,51 @@ export async function seedFixtureCloud(cloud: FakeCloud, phone: MobileNode): Pro
   }
 }
 
+/** The photos in `library-release-1.sql`: in the camera roll, and one from the member's computer. */
+export const RELEASE_1_PHOTOS = { roll: [1, 2, 3, 4, 5, MOTION_PHOTO], fromComputer: 8, all: [1, 2, 3, 4, 5, 8, MOTION_PHOTO] } as const;
+/** The photos in `library-release-1-local.sql`. */
+export const UNSIGNED_PHOTOS = [1, 2, MOTION_PHOTO] as const;
+
+interface FixtureFiles {
+  /** The phone's stored files by key, in base64. */
+  readonly files: Record<string, string>;
+  /** The phone's list of unfinished uploads. */
+  readonly multipartUploads?: Record<string, unknown>;
+  /** The records, and the records' files, that had reached the cloud. */
+  readonly cloud?: { readonly records: string[]; readonly files: string[] };
+}
+type Release1Fixture = "library-release-1" | "library-release-1-local";
+
+const fixturePath = (name: string) => join(import.meta.dirname, "..", "fixtures", name);
+export const fixtureFiles = (fixture: Release1Fixture): FixtureFiles =>
+  JSON.parse(readFileSync(fixturePath(`${fixture}.json`), "utf8")) as FixtureFiles;
+
+/** Lay down a library that release 1 wrote: its database, and its files among the phone's. */
+export function layDownRelease1(path: string, roll: CameraRoll, fixture: Release1Fixture = "library-release-1"): void {
+  layDownLibrary(path, fixture);
+  for (const [key, bytes] of Object.entries(fixtureFiles(fixture).files)) {
+    roll.files.set(`/docs/objects/${key}`, new Uint8Array(Buffer.from(bytes, "base64")));
+  }
+}
+
+/** Give the cloud what `library-release-1.json` says it holds, under the keys that its own upgrade gives. */
+export async function seedRelease1Cloud(cloud: FakeCloud, phone: MobileNode): Promise<void> {
+  const held = fixtureFiles("library-release-1").cloud!;
+  const { records } = await phone.databaseAdapter.query({ limit: 1000 });
+  for (const record of records.filter((r) => held.records.includes(r.id))) {
+    await cloud.database.put(record);
+    if (!held.files.includes(record.id)) continue;
+    const file = await phone.objectStorage.get(record.objectStorageKey!);
+    await cloud.storage.put(record.objectStorageKey!, file!.data);
+  }
+}
+
 /** Write one of `__tests__/fixtures/` to `path`, as the phone's database from before an update. */
 export function layDownLibrary(
   path: string,
-  fixture: "library-storage-sqlite-0.10.2" | "empty-storage-sqlite-0.5.0",
+  fixture: "library-storage-sqlite-0.10.2" | "empty-storage-sqlite-0.5.0" | Release1Fixture,
 ): void {
   const db = new DatabaseSync(path);
-  db.exec(readFileSync(join(import.meta.dirname, "..", "fixtures", `${fixture}.sql`), "utf8"));
+  db.exec(readFileSync(fixturePath(`${fixture}.sql`), "utf8"));
   db.close();
 }

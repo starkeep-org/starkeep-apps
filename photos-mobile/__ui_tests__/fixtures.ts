@@ -14,7 +14,7 @@ export function photoRecord(overrides: { contentHash?: string | null } = {}): Da
       type: "image/jpeg",
       originAppId: "photos",
       contentHash: String(seq).padStart(64, "0"),
-      objectStorageKey: `shared/image/${seq}`,
+      objectStorageKey: `common-data/image/${seq}`,
       mimeType: "image/jpeg",
       sizeBytes: 2_400_000,
       originalFilename: `PXL_${seq}.jpg`,

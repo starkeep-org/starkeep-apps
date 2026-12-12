@@ -3,7 +3,7 @@
  *
  * ## What import does and does not do
  *
- * It creates a shared image record per asset and an alias saying where that
+ * It creates a common image record per asset and an alias saying where that
  * record's bytes already are. It does **not** copy the bytes. The MediaStore
  * asset is the local copy, on the argument that a photos app which silently
  * doubles a 60 GB camera roll on an 8 GB device has misunderstood its job. See

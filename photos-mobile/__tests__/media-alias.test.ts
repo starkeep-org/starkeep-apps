@@ -32,7 +32,7 @@ const id = (s: string) => s as unknown as StarkeepId;
 
 function alias(overrides: Partial<Parameters<MediaAliasStore["add"]>[0]> = {}) {
   return {
-    objectStorageKey: "shared/image/ab/abcd",
+    objectStorageKey: "common-data/image/ab/abcd",
     recordId: id("rec-1"),
     contentUri: "content://media/external/images/media/1",
     assetId: "1",
@@ -53,17 +53,17 @@ beforeEach(() => {
 describe("createSqliteMediaAliasStore", () => {
   it("round-trips an alias", () => {
     store.add(alias());
-    expect(store.get("shared/image/ab/abcd")).toEqual(alias());
+    expect(store.get("common-data/image/ab/abcd")).toEqual(alias());
   });
 
   it("reports an unaliased key as absent rather than throwing", () => {
-    expect(store.get("shared/image/zz/nope")).toBeNull();
-    expect(store.isAliased("shared/image/zz/nope")).toBe(false);
+    expect(store.get("common-data/image/zz/nope")).toBeNull();
+    expect(store.isAliased("common-data/image/zz/nope")).toBe(false);
   });
 
   it("finds an alias by asset id, which is how a scan asks", () => {
     store.add(alias());
-    expect(store.byAssetId("1")?.objectStorageKey).toBe("shared/image/ab/abcd");
+    expect(store.byAssetId("1")?.objectStorageKey).toBe("common-data/image/ab/abcd");
     expect(store.byAssetId("absent")).toBeNull();
   });
 
@@ -73,7 +73,7 @@ describe("createSqliteMediaAliasStore", () => {
     store.add(alias());
     store.add(alias({ contentUri: "content://media/external/images/media/999", assetId: "999" }));
 
-    expect(store.get("shared/image/ab/abcd")?.contentUri).toBe(
+    expect(store.get("common-data/image/ab/abcd")?.contentUri).toBe(
       "content://media/external/images/media/999",
     );
     expect(store.byAssetId("999")).not.toBeNull();
@@ -88,7 +88,7 @@ describe("createSqliteMediaAliasStore", () => {
     store.add(alias({ recordId: id("rec-dead") }));
     store.add(alias({ recordId: id("rec-live") }));
 
-    expect(store.get("shared/image/ab/abcd")?.recordId).toBe("rec-live");
+    expect(store.get("common-data/image/ab/abcd")?.recordId).toBe("rec-live");
   });
 
   it("does not duplicate a row when the same asset is imported twice", () => {
@@ -99,12 +99,12 @@ describe("createSqliteMediaAliasStore", () => {
 
   it("removes an alias without disturbing others", () => {
     store.add(alias());
-    store.add(alias({ objectStorageKey: "shared/image/cd/cdef", assetId: "2", recordId: id("rec-2") }));
+    store.add(alias({ objectStorageKey: "common-data/image/cd/cdef", assetId: "2", recordId: id("rec-2") }));
 
-    store.remove("shared/image/ab/abcd");
+    store.remove("common-data/image/ab/abcd");
 
-    expect(store.isAliased("shared/image/ab/abcd")).toBe(false);
-    expect(store.isAliased("shared/image/cd/cdef")).toBe(true);
+    expect(store.isAliased("common-data/image/ab/abcd")).toBe(false);
+    expect(store.isAliased("common-data/image/cd/cdef")).toBe(true);
   });
 
   it("totals aliased bytes, and answers zero rather than null when empty", () => {
@@ -114,7 +114,7 @@ describe("createSqliteMediaAliasStore", () => {
     expect(store.totalBytes()).toBe(0);
 
     store.add(alias());
-    store.add(alias({ objectStorageKey: "shared/image/cd/cdef", assetId: "2", sizeBytes: 1_000_000 }));
+    store.add(alias({ objectStorageKey: "common-data/image/cd/cdef", assetId: "2", sizeBytes: 1_000_000 }));
 
     expect(store.totalBytes()).toBe(4_000_000);
   });
@@ -124,6 +124,6 @@ describe("createSqliteMediaAliasStore", () => {
     // read as unverifiable. Coercing it to 0 would make it compare equal to a
     // genuine epoch-zero mtime and silently skip a changed asset.
     store.add(alias({ modificationTimeMs: null }));
-    expect(store.get("shared/image/ab/abcd")?.modificationTimeMs).toBeNull();
+    expect(store.get("common-data/image/ab/abcd")?.modificationTimeMs).toBeNull();
   });
 });

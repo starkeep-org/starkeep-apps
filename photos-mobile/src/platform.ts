@@ -537,7 +537,7 @@ export async function bringUpNode(): Promise<{
     nodeId: identity.nodeId,
     databasePath: DATABASE_PATH,
     sqliteDriver: opSqliteDriver,
-    migrate: { build: BUILD, backupPath: upgradeCopies.backupPath },
+    migrate: { build: BUILD, copies: upgradeCopies },
     localObjectStorage: createLocalObjectStorage(),
     deviceMedia: deviceMediaStorage,
     timers: nativeTimers,
@@ -625,11 +625,11 @@ function photosChannel(channelUrl: string, channelFetch: (url: string) => typeof
 }
 
 /**
- * The Drive channel — how shared records reach the cloud.
+ * The Drive channel — how common records reach the cloud.
  *
  * Drive, not `photos`, and that is the protocol rather than a choice:
- * `data-roles-and-permissions.md` routes *all* shared-record sync through the
- * always-on User-Data-Owner channel, and the photographs are shared records.
+ * `data-roles-and-permissions.md` routes *all* common-record sync through the
+ * always-on User-Data-Owner channel, and the photographs are common records.
  * The `photos` channel carries app-specific rows — captions — and is a second
  * engine against a second base URL; see {@link photosChannel}.
  *

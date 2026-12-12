@@ -73,7 +73,7 @@ const record = (over: Partial<DataRecord> = {}): DataRecord => {
     deletedAt: null,
     version: 1,
     contentHash: hash,
-    objectStorageKey: `shared/image/${hash.slice(0, 2)}/${hash}`,
+    objectStorageKey: `common-data/image/${hash.slice(0, 2)}/${hash}`,
     mimeType: "image/jpeg",
     sizeBytes: 8,
     originAppId: "photos",
@@ -183,7 +183,7 @@ describe("the phone as a peer", () => {
     const bytes = bytesFor(99);
     const local = record({
       contentHash: hashOf(bytes),
-      objectStorageKey: `shared/image/${hashOf(bytes).slice(0, 2)}/${hashOf(bytes)}`,
+      objectStorageKey: `common-data/image/${hashOf(bytes).slice(0, 2)}/${hashOf(bytes)}`,
       createdAt: { wallTime: Date.UTC(2026, 0, 2), counter: 1, nodeId: "phone-a" },
       updatedAt: { wallTime: Date.UTC(2026, 0, 2), counter: 1, nodeId: "phone-a" },
     });
@@ -262,7 +262,7 @@ describe("a rows-only sync", () => {
     const bytes = bytesFor(99);
     const local = record({
       contentHash: hashOf(bytes),
-      objectStorageKey: `shared/image/${hashOf(bytes).slice(0, 2)}/${hashOf(bytes)}`,
+      objectStorageKey: `common-data/image/${hashOf(bytes).slice(0, 2)}/${hashOf(bytes)}`,
       createdAt: { wallTime: Date.UTC(2026, 0, 2), counter: 1, nodeId: "phone-a" },
       updatedAt: { wallTime: Date.UTC(2026, 0, 2), counter: 1, nodeId: "phone-a" },
     });
@@ -563,7 +563,7 @@ describe("a deployment that is busy for a minute", () => {
         const own = record({
           contentHash: hash,
           sizeBytes: bytes.length,
-          objectStorageKey: `shared/image/${hash.slice(0, 2)}/${hash}`,
+          objectStorageKey: `common-data/image/${hash.slice(0, 2)}/${hash}`,
           createdAt: { wallTime: Date.UTC(2026, 0, 2), counter: i + 1, nodeId: "phone-b" },
           updatedAt: { wallTime: Date.UTC(2026, 0, 2), counter: i + 1, nodeId: "phone-b" },
         });

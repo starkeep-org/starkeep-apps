@@ -565,7 +565,7 @@ describe("how a sweep is bounded", () => {
 
   it("resets the cursor when the walk reaches the end", async () => {
     await importOriginal();
-    cursor.set("shared/image/zz/whatever");
+    cursor.set("common-data/image/zz/whatever");
 
     const outcome = await deriveRenditions(deps(fakeEncoder().encode), { maxRecords: 8 });
 

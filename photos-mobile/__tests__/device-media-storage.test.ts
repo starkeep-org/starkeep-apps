@@ -20,7 +20,7 @@ import { DeviceMediaObjectStorage } from "../src/storage/device-media-storage";
 import { ExpoObjectStorageAdapter } from "../src/storage/expo-object-storage";
 import { fakeExpoFs } from "./helpers/fake-expo-fs";
 
-const KEY = "shared/image/ab/abcd";
+const KEY = "common-data/image/ab/abcd";
 const URI = "content://media/external/images/media/1";
 const PHOTO = new Uint8Array(Array.from({ length: 64 }, (_, i) => i));
 
@@ -134,8 +134,8 @@ describe("an aliased blob behaves like a stored one", () => {
     // The seek path is not dead — it is what every stored blob uses, and a
     // range served by reading from zero and discarding the prefix would turn a
     // seek to the ten-minute mark of a video into a ten-minute read.
-    await inner.put("shared/image/cd/cdef", PHOTO);
-    const got = await drain(await storage.getStream("shared/image/cd/cdef", { start: 8, end: 11 }));
+    await inner.put("common-data/image/cd/cdef", PHOTO);
+    const got = await drain(await storage.getStream("common-data/image/cd/cdef", { start: 8, end: 11 }));
     expect(Array.from(got)).toEqual([8, 9, 10, 11]);
     expect(fs.state.rangedReads.length).toBeGreaterThan(0);
   });
@@ -237,8 +237,8 @@ describe("naming an asset for the platform to send", () => {
   });
 
   it("names a blob in the node's own object store", async () => {
-    await inner.put("shared/image/cd/cdef", PHOTO);
-    expect(storage.localFileUriFor("shared/image/cd/cdef")).toBe("/objects/shared/image/cd/cdef");
+    await inner.put("common-data/image/cd/cdef", PHOTO);
+    expect(storage.localFileUriFor("common-data/image/cd/cdef")).toBe("/objects/common-data/image/cd/cdef");
   });
 
   // A dead alias falls through for the same reason has() and stat() do: the
@@ -252,7 +252,7 @@ describe("naming an asset for the platform to send", () => {
   });
 
   it("names nothing for a key that is neither aliased nor stored", () => {
-    expect(storage.localFileUriFor("shared/image/zz/nope")).toBeNull();
+    expect(storage.localFileUriFor("common-data/image/zz/nope")).toBeNull();
   });
 
   // Naming an asset is a read. The write refusals above are unchanged by it,
@@ -266,14 +266,14 @@ describe("naming an asset for the platform to send", () => {
 
 describe("unaliased keys are untouched", () => {
   it("passes reads and writes straight through", async () => {
-    await storage.put("shared/image/cd/cdef", PHOTO);
-    expect(await storage.has("shared/image/cd/cdef")).toBe(true);
-    expect((await storage.get("shared/image/cd/cdef"))?.data).toEqual(PHOTO);
+    await storage.put("common-data/image/cd/cdef", PHOTO);
+    expect(await storage.has("common-data/image/cd/cdef")).toBe(true);
+    expect((await storage.get("common-data/image/cd/cdef"))?.data).toEqual(PHOTO);
   });
 
   it("reports a key that is neither aliased nor stored as absent", async () => {
-    expect(await storage.has("shared/image/zz/nope")).toBe(false);
-    expect(await storage.stat("shared/image/zz/nope")).toBeNull();
+    expect(await storage.has("common-data/image/zz/nope")).toBe(false);
+    expect(await storage.stat("common-data/image/zz/nope")).toBeNull();
   });
 });
 

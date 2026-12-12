@@ -7,12 +7,12 @@
 - Size: normal
 - Order: 1
 - Step: 4 Implement
-- Next: move the phone's library to the common data layout (`plan.md`, section "Release 2 (PR C-apps)")
+- Next: the old names in Photos web, then the marks of the scenarios and the final runs
 - Blocked by: core's release 2 packages on npm (starkeep-core #290)
 - Branch: feat/sta-295-photos-mobile-release-2
-- PR: none yet
+- PR: #96 (draft)
 - IDs: PHOTOS-MOBSYNC-060…069, F101…109, A104…109, apps Q112…115
-- Updated: 2026-12-12 09:10
+- Updated: 2026-12-12 09:20
 
 ## Request
 

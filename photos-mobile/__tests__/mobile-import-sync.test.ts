@@ -185,9 +185,9 @@ describe("an imported photo syncs", () => {
 
     // Imported before the phone knew its user, so under `local`; the
     // exchange bound the library first, and the record now names the user.
-    expect(record.objectStorageKey).toMatch(/^shared\/local\/image\//);
+    expect(record.objectStorageKey).toMatch(/^common-data\/local\/image\//);
     const bound = await phone.databaseAdapter.get(record.id);
-    expect(bound!.objectStorageKey).toBe(record.objectStorageKey!.replace("shared/local/", `shared/${PHONE_USER}/`));
+    expect(bound!.objectStorageKey).toBe(record.objectStorageKey!.replace("common-data/local/", `common-data/${PHONE_USER}/`));
     expect(remote!.objectStorageKey).toBe(bound!.objectStorageKey);
 
     // The bytes came off the camera roll and went to the peer without ever

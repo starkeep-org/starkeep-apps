@@ -935,7 +935,7 @@ function VideoStage({
   /**
    * `contentType: "progressive"` is stated rather than left to inference, and
    * the reason is a file with no extension. A blob fetched from the cloud lands
-   * at `shared/video/<shard>/<hash>`, and ExoPlayer's default source factory
+   * at `common-data/<user>/video/<shard>/<hash>`, and ExoPlayer's default source factory
    * infers the container from the URI before it falls back to sniffing — so a
    * clip that plays perfectly when imported from the camera roll would be the
    * one that fails after arriving by sync.

@@ -24,7 +24,7 @@ const record = createDataRecord(
     type: "image/jpeg",
     originAppId: "photos",
     contentHash: "a".repeat(64),
-    objectStorageKey: "shared/image/1",
+    objectStorageKey: "common-data/image/1",
     mimeType: "image/jpeg",
     sizeBytes: 2_400_000,
     originalFilename: "PXL_20261019.jpg",

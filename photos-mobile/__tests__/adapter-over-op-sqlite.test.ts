@@ -50,7 +50,7 @@ const hlc = (counter: number, nodeId = "node-a") => ({
 /**
  * Distinct bytes per record by default.
  *
- * `shared_records` carries a UNIQUE constraint on (original_filename,
+ * `common_data_records` carries a UNIQUE constraint on (original_filename,
  * content_hash) — the record-level dedup from item 20 — so a fixture that
  * reused one hash across records would fail on the constraint rather than on
  * anything this file is testing.
@@ -67,7 +67,7 @@ const record = (over: Partial<DataRecord> = {}): DataRecord => {
     deletedAt: null,
     version: 1,
     contentHash: hash,
-    objectStorageKey: `shared/image/${hash.slice(0, 2)}/${hash}`,
+    objectStorageKey: `common-data/image/${hash.slice(0, 2)}/${hash}`,
     mimeType: "image/jpeg",
     sizeBytes: 1234,
     originAppId: "photos",

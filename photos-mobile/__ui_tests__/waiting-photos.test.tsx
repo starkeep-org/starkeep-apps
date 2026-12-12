@@ -55,7 +55,7 @@ async function phoneKnows(count: number) {
         type: "image/jpeg",
         originAppId: "photos",
         contentHash: String(i).padStart(64, "0"),
-        objectStorageKey: `shared/image/${i}`,
+        objectStorageKey: `common-data/image/${i}`,
         sizeBytes: 1024,
         originalFilename: `file-${i}`,
       },

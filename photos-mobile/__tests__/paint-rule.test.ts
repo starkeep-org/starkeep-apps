@@ -91,7 +91,7 @@ function deps(): LibraryDeps {
 let seq = 0;
 
 function keyFor(name: string): string {
-  return `shared/image/${name}`;
+  return `common-data/image/${name}`;
 }
 
 /** A record with stored dimensions, and its bytes optionally on this device. */
@@ -434,7 +434,7 @@ describe("the viewer plays a video", () => {
     readonly resident: { readonly p720: boolean; readonly p1080: boolean };
   }) {
     seq += 1;
-    const key = `shared/video/original-${seq}`;
+    const key = `common-data/video/original-${seq}`;
     const video = createDataRecord(
       {
         type: "video/mp4",
@@ -452,7 +452,7 @@ describe("the viewer plays a video", () => {
     if (options.bytesHere) held.add(key);
     const copy = async (kbps: number, role: "smaller" | "canonical", resident: boolean) => {
       seq += 1;
-      const copyKey = `shared/video/copy-${kbps}-${seq}`;
+      const copyKey = `common-data/video/copy-${kbps}-${seq}`;
       const record = createDataRecord(
         {
           type: "video/webm",
@@ -482,7 +482,7 @@ describe("the viewer plays a video", () => {
   /** A poster frame a desktop extracted, labelled the way Photos labels it. */
   async function seedPoster(video: DataRecord, sizeClass: string, resident: boolean) {
     seq += 1;
-    const key = `shared/image/poster-${sizeClass}-${seq}`;
+    const key = `common-data/image/poster-${sizeClass}-${seq}`;
     const poster = createDataRecord(
       {
         type: "image/jpeg",

@@ -99,6 +99,7 @@
 ### STA-295 · step 4 · 2026-12-12 06:16 — Under 10 MB of usable space, an error without a cause counts as a full phone
 
 - Question: SQLite words a disk without a free byte as "unable to open database file" or "disk I/O error", as it words a damaged file. The coordinator ruled that Photos then asks for the free space. Which space counts, and what is the limit?
+- Alternatives: the space and the limit each have their own.
 - Alternatives for the space: `Paths.availableDiskSpace`, which reads Java's `getFreeSpace` and also counts the blocks that Android keeps for root, so it can stay above any small limit on a full phone; `getFreeDiskStorageAsync` of `expo-file-system/legacy`, which reads what an app may use.
 - Alternatives for the limit: 1 MB, 10 MB, or the 50 MB of the upgrade's headroom.
 - Choice: `getFreeDiskStorageAsync`, and 10 MB. A launch over the fixtures wrote 49 KB for the stamp, with 5 photos and with 40,005, and 0.7 MB for a new library. SQLite's log can grow to about 4 MB before it folds into the database, which can grow as much. A higher limit would blame the space for damaged files on more phones.
@@ -116,3 +117,17 @@
 - Harm of a wrong answer: none lasts. Without an answer from either source the upgrade goes ahead, and SQLite refuses a full disk itself. Too high an answer ends the same way. Too low an answer shows "Free up space on this phone." with "Try again", which asks both sources again.
 - Cost to reverse: low, one variable in `platform.ts`.
 - Tags: storage, device
+
+### STA-295 · step 8 · 2026-12-12 09:00 — rebase onto main 3485db3 (#93, STA-366)
+
+Author: coordinator, 2026-12-12.
+
+- Question: How does this branch move onto main after #93's merge, and does the move need a review?
+- Alternatives: a merge of main; a rebase, as the repository requires.
+- Choice: `git rebase --onto origin/main 2530e1e`, from ddae8fa to 00329d5 with 26 commits, after a rehearsal on #93's head. By hand, the rebase changed `scenarios/questions.md` alone: Q111 stays open, and #93 answered Q116 to Q119. `git range-diff` shows no other change than context lines in `HomeScreen.tsx`, the run log and the marks. The phone's unit and component tests pass on the rehearsed tree, which this one equals (963 and 146 passed).
+- Entries and notes above name commits by their hashes before the rebase.
+- Cost to reverse: low.
+- Tags: process
+- Review exemption: 357228a3c079 — the rebase removed the reviewed head from the branch; no code changed by hand
+- Review exemption: 339b5d3e0698 — a time limit of the component tests, no code of the app
+- Review exemption: 00329d5ac2a6 — records of a device session, no code

@@ -7,11 +7,11 @@
 - Size: normal
 - Order: 1
 - Step: 7 The device session is done (`plan.md`, section "Results of the device session")
-- Next: 8, after #93 merges and this branch rebases onto main
+- Next: the owner merges #95. #93 merged on 2026-12-12. Before the phone release, STA-385 checks the build on a signed-in phone.
 - Blocked by: starkeep-apps #93 (the branch stacks on its head 4624966)
 - PR: starkeep-org/starkeep-apps#95, draft
 - IDs: PHOTOS-MOBSYNC-050…069 (050…059 used), F100…109 (F100 used), A100…109 (A100…A103 used), apps Q111…115 (Q111 used)
-- Updated: 2026-12-12 07:25
+- Updated: 2026-12-12 09:00
 
 ## Request
 

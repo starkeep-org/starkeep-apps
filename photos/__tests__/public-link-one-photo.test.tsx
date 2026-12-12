@@ -36,12 +36,13 @@ describe("the owner's dialog for one photo", () => {
         state={{ available: true, mayPublish: true, viewerBaseUrl: null, links: [] }}
         link={null}
         actions={{ create, changeLifetime: vi.fn(), replace: vi.fn(), stop: vi.fn() }}
-        onRetry={async () => {}}
+        onRefresh={async () => {}}
         onClose={() => {}}
       />,
     );
     expect(screen.getByText("Public link: beach.jpg")).toBeDefined();
-    expect(screen.getByText("Anyone with the link can see this photo.")).toBeDefined();
+    // The form shows once the links were read again.
+    expect(await screen.findByText("Anyone with the link can see this photo.")).toBeDefined();
     fireEvent.click(screen.getByRole("button", { name: "Create link" }));
     await waitFor(() => expect(create).toHaveBeenCalledWith({ title: "beach.jpg", lifetime: "30d" }));
   });

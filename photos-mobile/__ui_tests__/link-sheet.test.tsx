@@ -5,7 +5,13 @@ import { act, fireEvent, render, screen } from "@testing-library/react-native";
 import { Alert } from "react-native";
 import { LinkSheet, type LinkTarget } from "../src/ui/LinkSheet";
 import type { LinksState } from "../src/ui/use-links";
-import type { LinkClient, LinkList, LinkProblem, PhotosLink } from "../src/photos/public-links";
+import {
+  changeLink,
+  type LinkClient,
+  type LinkList,
+  type LinkProblem,
+  type PhotosLink,
+} from "../src/photos/public-links";
 import { copyLinkAddress, shareLinkAddress } from "../src/ui/use-share";
 
 // The share module itself is native. The screen hands it the address.
@@ -46,12 +52,19 @@ function client(overrides: Partial<LinkClient> = {}): LinkClient {
 }
 
 function links(state: { list: LinkList | null; problem?: LinkProblem | null; client?: LinkClient }): LinksState {
+  const { list } = state;
+  const cloud: LinkClient = {
+    ...(state.client ?? client()),
+    ...(list ? { list: async () => ({ ok: true as const, value: list }) } : {}),
+  };
   return {
-    client: state.client ?? client(),
-    list: state.list,
+    client: cloud,
+    list,
     problem: state.problem ?? null,
     sharedAlbumIds: new Set(),
     refresh: jest.fn(async () => undefined),
+    change: (source, change) => changeLink(cloud, source, change),
+    knownLinks: () => [],
   };
 }
 

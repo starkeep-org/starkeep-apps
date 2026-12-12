@@ -4,7 +4,7 @@
  * dialog (PHOTOS-MOB-120 to PHOTOS-MOB-132).
  */
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { ActivityIndicator, Alert, Modal, Pressable, ScrollView, Text, TextInput, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { ALBUM_TITLE_MAX, normalizeAlbumTitle } from "@starkeep/photos-albums";
@@ -13,10 +13,11 @@ import {
   DEFAULT_LINK_LIFETIME,
   expiryText,
   LINK_LIFETIMES,
+  linkTo,
   problemText,
+  type LinkChange,
   type LinkLifetime,
   type LinkProblem,
-  type PhotosLink,
 } from "../photos/public-links";
 import { colors, styles } from "./theme";
 import { copyLinkAddress, shareLinkAddress } from "./use-share";
@@ -32,77 +33,100 @@ function formatDate(ms: number): string {
   return new Date(ms).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
 }
 
-export function LinkSheet({
-  target,
-  links,
-  onClose,
-}: {
+/** A change that failed, kept so that "Try again" repeats that change. */
+interface FailedChange {
+  readonly change: LinkChange;
+  readonly problem: LinkProblem;
+}
+
+/** What the screen says about a failed change. */
+function failureText({ change, problem }: FailedChange): string {
+  // Never a word that could pass for "stopped".
+  return change.kind === "stop" ? "Sharing may still be on." : problemText(problem);
+}
+
+/**
+ * What a dialog says about a change that failed after its screen closed. The
+ * change can have landed and lost its answer, so no message claims otherwise.
+ */
+function lateFailureText(change: LinkChange): string {
+  switch (change.kind) {
+    case "stop":
+      return "Sharing may still be on.";
+    case "create":
+      return "The link may not have been created.";
+    case "lifetime":
+    case "replace":
+      return "The link may not have changed.";
+  }
+}
+
+interface LinkSheetProps {
   /** What the sheet links, or null while it is closed. */
   readonly target: LinkTarget | null;
   readonly links: LinksState;
   readonly onClose: () => void;
-}) {
+}
+
+/**
+ * One screen per album or photo, keyed by it: a slow or failed change stays
+ * with the album or photo it belongs to (PHOTOS-MOB-142).
+ */
+export function LinkSheet({ target, links, onClose }: LinkSheetProps) {
+  if (!target) return null;
+  const key = target.kind === "album" ? `album:${target.albumId}` : `photo:${target.photoId}`;
+  return <TargetSheet key={key} target={target} links={links} onClose={onClose} />;
+}
+
+function TargetSheet({ target, links, onClose }: LinkSheetProps & { readonly target: LinkTarget }) {
   const insets = useSafeAreaInsets();
   const keyboard = useKeyboardInset();
   const { client, refresh } = links;
   const [busy, setBusy] = useState(false);
-  const [problem, setProblem] = useState<LinkProblem | null>(null);
-  const [title, setTitle] = useState("");
+  const [failed, setFailed] = useState<FailedChange | null>(null);
+  const [title, setTitle] = useState(target.title);
   const [lifetime, setLifetime] = useState<LinkLifetime>(DEFAULT_LINK_LIFETIME);
   const [copied, setCopied] = useState(false);
+  const open = useRef(true);
+  useEffect(() => {
+    open.current = true;
+    return () => {
+      open.current = false;
+    };
+  }, []);
 
   // Read the links again on every open, so a link made on another device shows.
-  const loadingFor = target ? `${target.kind}:${target.kind === "album" ? target.albumId : target.photoId}` : null;
-  const [loaded, setLoaded] = useState<string | null>(null);
+  const [ready, setReady] = useState(false);
   useEffect(() => {
-    if (!loadingFor || !target) return;
-    setTitle(target.title);
-    setLifetime(DEFAULT_LINK_LIFETIME);
-    setProblem(null);
-    setLoaded(null);
-    void refresh().then(() => setLoaded(loadingFor));
-  }, [loadingFor, target, refresh]);
+    void refresh().then(() => setReady(true));
+  }, [refresh]);
 
-  const existing: PhotosLink | null =
-    target && links.list
-      ? (links.list.links.find((l) =>
-          target.kind === "album" ? l.albumId === target.albumId : l.photoId === target.photoId,
-        ) ?? null)
-      : null;
+  const run = async (change: LinkChange) => {
+    setBusy(true);
+    setFailed(null);
+    const result = await links.change(target, change);
+    if (!open.current) {
+      if (!result.ok) Alert.alert(target.title, lateFailureText(change));
+      return;
+    }
+    setBusy(false);
+    if (!result.ok) setFailed({ change, problem: result.problem });
+  };
 
-  const run = useCallback(
-    async (work: () => Promise<{ ok: true } | { ok: false; problem: LinkProblem }>) => {
-      setBusy(true);
-      setProblem(null);
-      try {
-        const result = await work();
-        if (!result.ok) setProblem(result.problem);
-        await refresh();
-      } finally {
-        setBusy(false);
-      }
-    },
-    [refresh],
-  );
+  const readAgain = async () => {
+    setBusy(true);
+    await refresh();
+    setBusy(false);
+  };
 
-  if (!target) return null;
   const visitorsSee =
     target.kind === "album"
       ? "Anyone with the link can see this album, including photos you add later."
       : "Anyone with the link can see this photo.";
-  const ready = loaded === loadingFor;
+  const existing = links.list ? linkTo(links.list.links, target) : null;
   const listProblem = ready && !links.list ? links.problem : null;
-  const shownProblem = problem ?? listProblem;
   const address = existing && client ? client.addressOf(existing) : null;
   const normalized = normalizeAlbumTitle(title);
-
-  const create = () =>
-    run(async () => {
-      if (!client || normalized === null) return { ok: true };
-      return target.kind === "album"
-        ? client.createForAlbum(target.albumId, normalized, lifetime)
-        : client.createForPhoto(target.photoId, normalized, lifetime);
-    });
 
   const confirmReplace = () =>
     Alert.alert(
@@ -112,7 +136,9 @@ export function LinkSheet({
         { text: "Cancel", style: "cancel" },
         {
           text: "Replace",
-          onPress: () => void run(async () => (existing && client ? client.update(existing.id, { rotateLink: true }) : { ok: true })),
+          onPress: () => {
+            if (existing) void run({ kind: "replace", linkToken: existing.linkToken });
+          },
         },
       ],
     );
@@ -123,7 +149,7 @@ export function LinkSheet({
       {
         text: "Stop sharing",
         style: "destructive",
-        onPress: () => void run(async () => (existing && client ? client.stop(existing.id) : { ok: true })),
+        onPress: () => void run({ kind: "stop" }),
       },
     ]);
 
@@ -147,23 +173,37 @@ export function LinkSheet({
     </View>
   );
 
+  const tryAgain = (onPress: () => void) => (
+    <Pressable
+      accessibilityRole="button"
+      disabled={busy}
+      onPress={onPress}
+      style={[styles.button, busy ? styles.buttonDisabled : null]}
+    >
+      <Text style={styles.buttonLabel}>Try again</Text>
+    </Pressable>
+  );
+  /** Repeats the change that failed, whatever it was. */
+  const retryFailed =
+    failed && (failed.change.kind === "stop" || canRetry(failed.problem))
+      ? tryAgain(() => void run(failed.change))
+      : null;
+
   let body: React.ReactNode;
   if (!ready) {
     body = <ActivityIndicator color={colors.muted} style={{ marginVertical: 24 }} />;
-  } else if (shownProblem && !existing) {
+  } else if (failed && !existing) {
     body = (
       <View style={{ gap: 12, paddingVertical: 8 }}>
-        <Text style={styles.body}>{problemText(shownProblem)}</Text>
-        {canRetry(shownProblem) ? (
-          <Pressable
-            accessibilityRole="button"
-            disabled={busy}
-            onPress={() => void (problem ? create() : run(async () => ({ ok: true })))}
-            style={[styles.button, busy ? styles.buttonDisabled : null]}
-          >
-            <Text style={styles.buttonLabel}>Try again</Text>
-          </Pressable>
-        ) : null}
+        <Text style={styles.body}>{failureText(failed)}</Text>
+        {retryFailed}
+      </View>
+    );
+  } else if (listProblem) {
+    body = (
+      <View style={{ gap: 12, paddingVertical: 8 }}>
+        <Text style={styles.body}>{problemText(listProblem)}</Text>
+        {canRetry(listProblem) ? tryAgain(() => void readAgain()) : null}
       </View>
     );
   } else if (existing && address) {
@@ -196,11 +236,12 @@ export function LinkSheet({
             <Text style={[styles.buttonLabel, { color: colors.text }]}>{copied ? "Copied" : "Copy"}</Text>
           </Pressable>
         </View>
-        {shownProblem ? <Text style={styles.error}>{problemText(shownProblem)}</Text> : null}
+        {failed ? <Text style={styles.error}>{failureText(failed)}</Text> : null}
+        {retryFailed}
         {links.list?.mayPublish ? (
           <>
             <Text style={styles.sectionTitle}>Lifetime from now</Text>
-            {lifetimeChips(null, (id) => void run(async () => (client ? client.update(existing.id, { lifetime: id }) : { ok: true })))}
+            {lifetimeChips(null, (id) => void run({ kind: "lifetime", lifetime: id }))}
             <Pressable accessibilityRole="button" disabled={busy} onPress={confirmReplace} style={styles.menuItem}>
               <Text style={styles.menuItemLabel}>Replace link</Text>
             </Pressable>
@@ -226,11 +267,12 @@ export function LinkSheet({
         />
         <Text style={styles.sectionTitle}>Link expires after</Text>
         {lifetimeChips(lifetime, setLifetime)}
-        {problem ? <Text style={styles.error}>{problemText(problem)}</Text> : null}
         <Pressable
           accessibilityRole="button"
           disabled={busy || normalized === null}
-          onPress={() => void create()}
+          onPress={() => {
+            if (normalized !== null) void run({ kind: "create", title: normalized, lifetime });
+          }}
           style={[styles.button, busy || normalized === null ? styles.buttonDisabled : null]}
         >
           <Text style={styles.buttonLabel}>{busy ? "Creating…" : "Create link"}</Text>

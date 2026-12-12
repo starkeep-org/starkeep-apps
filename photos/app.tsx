@@ -495,9 +495,15 @@ export function PhotosAppInner() {
                 linked={albums.linkedAlbumIds.has(openAlbum.id)}
                 onBack={() => setView({ kind: "albums" })}
                 onRename={(title) => albums.rename(openAlbum, title)}
+                checkLink={() => albums.checkAlbumLink(openAlbum.id)}
                 onDelete={async () => {
                   await albums.remove(openAlbum);
-                  setView({ kind: "albums" });
+                  // The member may have opened something else by now.
+                  setView((now) =>
+                    now.kind === "album" && now.id === openAlbum.id
+                      ? { kind: "albums" }
+                      : now,
+                  );
                 }}
                 onPublicLink={() =>
                   setLinkDialogFor({ kind: "album", album: openAlbum })
@@ -556,7 +562,7 @@ export function PhotosAppInner() {
               replace: albums.replaceLink,
               stop: albums.stopLink,
             }}
-            onRetry={albums.reloadLinks}
+            onRefresh={albums.reloadLinks}
             onClose={() => setLinkDialogFor(null)}
           />
         ) : null}

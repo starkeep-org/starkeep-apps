@@ -9,7 +9,8 @@
  * `@local @cloud` with nothing in it that differs in the cloud.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { act, cleanup, fireEvent, screen, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, renderHook, screen, within } from "@testing-library/react";
+import { useAlbums } from "../src/lib/use-albums";
 import {
   announceChange,
   FakeEventSource,
@@ -210,6 +211,447 @@ describe("deleting an album", () => {
 
     expect(plane.stopped).toEqual([link.id]);
     expect(plane.linkTo(BEACH)).toBeUndefined();
+  });
+
+  async function deleteBeach(): Promise<void> {
+    await openAlbum("Beach");
+    await click(screen.getByRole("button", { name: "Delete album" }));
+  }
+
+  it("warns about a link made on another device since the page opened, and stops it (PHOTOS-SHARE-072)", async () => {
+    const asked: string[] = [];
+    vi.stubGlobal("confirm", (question: string) => asked.push(question) > 0);
+    plane.addAlbum(BEACH, "Beach");
+    await openPhotos();
+    const link = plane.addAlbumLink(BEACH, "Beach");
+    await deleteBeach();
+
+    expect(plane.stopped).toEqual([link.id]);
+    expect(asked).toEqual([
+      'Delete the album "Beach"? The photos stay in your library. Its public link stops working too.',
+    ]);
+    expect(plane.albums.get(BEACH)!.deleted).toBe(true);
+  });
+
+  it("says nothing of a link that expired, which opens for nobody, and stops it (PHOTOS-SHARE-080)", async () => {
+    const asked: string[] = [];
+    vi.stubGlobal("confirm", (question: string) => asked.push(question) > 0);
+    plane.addAlbum(BEACH, "Beach");
+    const link = plane.addAlbumLink(BEACH, "Beach");
+    link.expiresAtMs = Date.now() - 1_000;
+    await openPhotos();
+    await deleteBeach();
+
+    expect(asked).toEqual(['Delete the album "Beach"? The photos stay in your library.']);
+    expect(plane.stopped).toEqual([link.id]);
+    expect(plane.albums.get(BEACH)!.deleted).toBe(true);
+  });
+
+  it("stops both links of an album that got two (PHOTOS-SHARE-073)", async () => {
+    plane.addAlbum(BEACH, "Beach");
+    const links = [plane.addAlbumLink(BEACH, "Beach"), plane.addAlbumLink(BEACH, "Beach")];
+    await openPhotos();
+    await deleteBeach();
+
+    expect([...plane.stopped].sort()).toEqual(links.map((link) => link.id));
+    expect(plane.albums.get(BEACH)!.deleted).toBe(true);
+  });
+
+  it("keeps the album while the cloud is too busy to say whether it has a link (PHOTOS-SHARE-074)", async () => {
+    plane.addAlbum(BEACH, "Beach");
+    plane.addAlbumLink(BEACH, "Beach");
+    plane.cloud = "busy";
+    await openPhotos();
+    await deleteBeach();
+
+    // Photos asks the busy cloud again before it gives up.
+    await vi.waitFor(() => expect(messages()).toContain("The cloud isn't answering."), { timeout: 8_000 });
+    expect(plane.albums.get(BEACH)!.deleted).toBe(false);
+    await goToAlbums();
+    expect(screen.getByRole("button", { name: "Open album Beach" })).toBeTruthy();
+  }, 15_000);
+
+  it("deletes an album on a computer that never joined a cloud", async () => {
+    plane.addAlbum(BEACH, "Beach");
+    plane.cloud = "never-joined";
+    await openPhotos();
+    await deleteBeach();
+    expect(plane.albums.get(BEACH)!.deleted).toBe(true);
+  });
+});
+
+describe("deleting an album while other requests are on their way", () => {
+  /** Make the next `method` request to the links wait, before it reaches the cloud, until the test releases it. */
+  function hold(method: string): () => void {
+    let release = () => {};
+    const gate = new Promise<void>((resolve) => (release = resolve));
+    let held = false;
+    signedFetch.mockImplementation(async (_creds: unknown, path: string, init?: RequestInit) => {
+      if (!held && path.startsWith("/data/public-shares") && (init?.method ?? "GET") === method) {
+        held = true;
+        await gate;
+      }
+      return plane.signed(path, init);
+    });
+    return release;
+  }
+
+  it("stops a link whose creation was still on its way (PHOTOS-SHARE-077)", async () => {
+    plane.addAlbum(BEACH, "Beach");
+    const dialog = await openLinkDialog("Beach");
+    const release = hold("POST");
+    await click(within(dialog).getByRole("button", { name: "Create link" }));
+    await click(within(dialog).getByRole("button", { name: "Cancel" }));
+    await click(screen.getByRole("button", { name: "Delete album" }));
+    release();
+    await settle();
+
+    await vi.waitFor(() => expect(plane.albums.get(BEACH)!.deleted).toBe(true));
+    expect(plane.linkTo(BEACH)).toBeUndefined();
+  });
+
+  it("stops a link that only its own read found, while another link changes", async () => {
+    plane.addAlbum(BEACH, "Beach");
+    plane.addAlbum(TRIP, "Trip");
+    plane.addAlbumLink(TRIP, "Trip");
+    const { result } = renderHook(() => useAlbums(() => undefined, () => undefined));
+    await settle();
+    const [beach, trip] = [BEACH, TRIP].map((id) => result.current.albums.find((a) => a.id === id)!);
+
+    const stopTrip = hold("DELETE");
+    const stopped = result.current.stopLink(result.current.linkOf(trip!.id)!);
+    await settle();
+    // Made on another device, after the page last read the links.
+    plane.addAlbumLink(BEACH, "Beach");
+    const readLinks = hold("GET");
+    const removed = result.current.remove(beach!);
+    stopTrip();
+    await act(async () => void (await stopped));
+    readLinks();
+    await act(async () => void (await removed));
+
+    expect(plane.albums.get(BEACH)!.deleted).toBe(true);
+    expect(plane.linkTo(BEACH)).toBeUndefined();
+  });
+
+  it("keeps the album when the cloud does not answer in time (PHOTOS-SHARE-074)", async () => {
+    plane.addAlbum(BEACH, "Beach");
+    plane.addAlbumLink(BEACH, "Beach");
+    const { result } = renderHook(() => useAlbums(() => undefined, () => undefined));
+    await settle();
+    const beach = result.current.albums.find((a) => a.id === BEACH)!;
+    vi.useFakeTimers();
+    try {
+      // A request that never answers, and ends only when the page gives it up.
+      vi.stubGlobal("fetch", (_input: unknown, init?: RequestInit) =>
+        new Promise((_resolve, reject) => {
+          init?.signal?.addEventListener("abort", () => reject(init.signal!.reason));
+        }),
+      );
+      const outcome = result.current.remove(beach).then(
+        () => "deleted",
+        (err: Error) => err.message,
+      );
+      await act(async () => vi.advanceTimersByTimeAsync(30_000));
+      expect(await Promise.race([outcome, "still waiting"])).toBe("The cloud isn't answering.");
+    } finally {
+      vi.useRealTimers();
+    }
+    expect(plane.albums.get(BEACH)!.deleted).toBe(false);
+  });
+
+  it("keeps the album, and says what the cloud said, when the cloud refuses to list the links", async () => {
+    plane.addAlbum(BEACH, "Beach");
+    const { result } = renderHook(() => useAlbums(() => undefined, () => undefined));
+    await settle();
+    const refusal = "This account has no data library on this cloud";
+    signedFetch.mockImplementation(async (_creds: unknown, path: string, init?: RequestInit) =>
+      path.startsWith("/data/public-shares") ? Response.json({ error: refusal }, { status: 403 }) : plane.signed(path, init),
+    );
+    const beach = result.current.albums.find((a) => a.id === BEACH)!;
+    let said = "";
+    await act(() => result.current.remove(beach).catch((err: Error) => void (said = err.message)));
+    expect(said).toBe(refusal);
+    expect(plane.albums.get(BEACH)!.deleted).toBe(false);
+  }, 15_000);
+
+  it("leaves another album open when a slow deletion ends", async () => {
+    plane.addAlbum(BEACH, "Beach");
+    plane.addAlbum(TRIP, "Trip");
+    plane.addAlbumLink(BEACH, "Beach");
+    await openPhotos();
+    await openAlbum("Beach");
+    const release = hold("DELETE");
+    await click(screen.getByRole("button", { name: "Delete album" }));
+    await openAlbum("Trip");
+    release();
+    await settle();
+
+    await vi.waitFor(() => expect(plane.albums.get(BEACH)!.deleted).toBe(true));
+    await settle();
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toMatch(/^Trip/);
+  });
+});
+
+describe("deleting an album on a computer that lost the cloud after Photos learned of its link", () => {
+  const READ = (path: string, init?: RequestInit) =>
+    path.startsWith("/data/public-shares") && (init?.method ?? "GET") === "GET";
+
+  async function beachOnThePage() {
+    plane.addAlbum(BEACH, "Beach");
+    const { result } = renderHook(() => useAlbums(() => undefined, () => undefined));
+    await settle();
+    return { result, beach: result.current.albums.find((a) => a.id === BEACH)! };
+  }
+
+  async function expectKept({ result, beach }: Awaited<ReturnType<typeof beachOnThePage>>) {
+    let asked: boolean | undefined;
+    let outcome = "deleted";
+    await act(async () => void (asked = await result.current.checkAlbumLink(BEACH)));
+    await act(() => result.current.remove(beach).catch(() => void (outcome = "kept")));
+    expect({ asked, outcome }).toEqual({ asked: true, outcome: "kept" });
+    expect(plane.albums.get(BEACH)!.deleted).toBe(false);
+  }
+
+  it("keeps the album when the page made the link and could not read the links since", async () => {
+    const page = await beachOnThePage();
+    signedFetch.mockImplementation(async (_creds: unknown, path: string, init?: RequestInit) => {
+      const answer = await plane.signed(path, init);
+      if (init?.method === "POST" && path === "/data/public-shares") plane.cloud = "offline";
+      return answer;
+    });
+    await act(() => page.result.current.createLink(page.beach, { title: "Beach", lifetime: "30d" }));
+    expect(plane.linkTo(BEACH)).toBeDefined();
+    await expectKept(page);
+  });
+
+  it("keeps the album when the list with the link arrived after a newer read had failed", async () => {
+    const page = await beachOnThePage();
+    plane.addAlbumLink(BEACH, "Beach");
+    let answer = () => {};
+    const gate = new Promise<void>((resolve) => (answer = resolve));
+    let held = false;
+    signedFetch.mockImplementation(async (_creds: unknown, path: string, init?: RequestInit) => {
+      const given = await plane.signed(path, init);
+      if (READ(path, init) && !held) {
+        held = true;
+        await gate;
+      }
+      return given;
+    });
+    const slow = page.result.current.reloadLinks();
+    await settle();
+    plane.cloud = "offline";
+    await act(() => page.result.current.reloadLinks());
+    answer();
+    await act(() => slow);
+    await expectKept(page);
+  });
+});
+
+describe("an album that got two links", () => {
+  it("has none once the member stops sharing, the one this page never showed included (PHOTOS-SHARE-071)", async () => {
+    plane.addAlbum(BEACH, "Beach");
+    plane.addAlbumLink(BEACH, "Beach");
+    const dialog = await openLinkDialog("Beach");
+    plane.addAlbumLink(BEACH, "Beach");
+    await click(within(dialog).getByRole("button", { name: "Stop sharing" }));
+
+    expect(plane.linkTo(BEACH)).toBeUndefined();
+    expect(within(screen.getByRole("dialog")).getByRole("button", { name: "Create link" })).toBeTruthy();
+  });
+
+  it("is left with one address after the member replaces the link (PHOTOS-SHARE-078)", async () => {
+    plane.addAlbum(BEACH, "Beach");
+    const tokens = [plane.addAlbumLink(BEACH, "Beach"), plane.addAlbumLink(BEACH, "Beach")].map((l) => l.linkToken);
+    const dialog = await openLinkDialog("Beach");
+    await click(within(dialog).getByRole("button", { name: "Replace link" }));
+
+    expect(plane.shares).toHaveLength(1);
+    expect(tokens).not.toContain(plane.shares[0]!.linkToken);
+  });
+
+  it("does not come from pressing Create link after another device made one", async () => {
+    plane.addAlbum(BEACH, "Beach");
+    const dialog = await openLinkDialog("Beach");
+    const link = plane.addAlbumLink(BEACH, "Beach");
+    await click(within(dialog).getByRole("button", { name: "Create link" }));
+    expect(plane.shares).toEqual([link]);
+  });
+});
+
+describe("a link change while the cloud turns away the read before it", () => {
+  async function beachWithoutReads() {
+    const { result } = renderHook(() => useAlbums(() => undefined, () => undefined));
+    await settle();
+    signedFetch.mockImplementation(async (_creds: unknown, path: string, init?: RequestInit) =>
+      path.startsWith("/data/public-shares") && (init?.method ?? "GET") === "GET"
+        ? Response.json({ message: "Service Unavailable" }, { status: 503 })
+        : plane.signed(path, init),
+    );
+    return { albums: result.current, beach: result.current.albums.find((a) => a.id === BEACH)! };
+  }
+
+  it("makes no second link beside one whose answer got lost (PHOTOS-SHARE-079)", async () => {
+    plane.addAlbum(BEACH, "Beach");
+    const { albums, beach } = await beachWithoutReads();
+    // The first "Create link" made this one, and its answer never reached the page.
+    const link = plane.addAlbumLink(BEACH, "Beach");
+    await act(() => albums.createLink(beach, { title: "Beach", lifetime: "30d" }).catch(() => undefined));
+    expect(plane.shares).toEqual([link]);
+  }, 15_000);
+
+  it("does not count as a stop that ended sharing", async () => {
+    plane.addAlbum(BEACH, "Beach");
+    plane.addAlbumLink(BEACH, "Beach");
+    const { albums } = await beachWithoutReads();
+    // Made on another device, and the page never read it.
+    plane.addAlbumLink(BEACH, "Beach");
+    let outcome = "stopped";
+    await act(() => albums.stopLink(albums.linkOf(BEACH)!).catch(() => void (outcome = "failed")));
+    expect(outcome).toBe("failed");
+  }, 15_000);
+});
+
+describe("a link that the page has not seen yet", () => {
+  /** The cloud makes the next link, and its answer gets lost. */
+  function loseTheAnswer(): void {
+    signedFetch.mockImplementation(async (_creds: unknown, path: string, init?: RequestInit) => {
+      const answer = await plane.signed(path, init);
+      return init?.method === "POST" ? Response.json({ error: "cloud request failed: fetch failed" }, { status: 502 }) : answer;
+    });
+  }
+  const shownAddress = () =>
+    (within(screen.getByRole("dialog")).getByRole("textbox", { name: "Public link" }) as HTMLInputElement).value;
+
+  it("shows in the dialog after the answer to its creation got lost (PHOTOS-SHARE-082)", async () => {
+    plane.addAlbum(BEACH, "Beach");
+    const dialog = await openLinkDialog("Beach");
+    loseTheAnswer();
+    await click(within(dialog).getByRole("button", { name: "Create link" }));
+
+    expect(shownAddress()).toContain(plane.linkTo(BEACH)!.linkToken);
+    expect(screen.queryByRole("button", { name: "Create link" })).toBeNull();
+  });
+
+  it("shows in the dialog after the list that follows its creation broke off", async () => {
+    plane.addAlbum(BEACH, "Beach");
+    const dialog = await openLinkDialog("Beach");
+    const browse = globalThis.fetch;
+    let cut = false;
+    vi.stubGlobal("fetch", async (input: string, init?: RequestInit) => {
+      const answer = await browse(input, init);
+      if (cut || plane.linkTo(BEACH) === undefined || (init?.method ?? "GET") !== "GET" || !input.endsWith("/api/public-links")) {
+        return answer;
+      }
+      cut = true;
+      return new Response(new ReadableStream({ start: (body) => body.error(new TypeError("network error")) }));
+    });
+    await click(within(dialog).getByRole("button", { name: "Create link" }));
+    expect(cut).toBe(true);
+
+    // Photos reads the links again after a pause.
+    await vi.waitFor(() => expect(shownAddress()).toContain(plane.linkTo(BEACH)!.linkToken), { timeout: 4_000 });
+    expect(screen.queryByRole("alert")).toBeNull();
+  }, 15_000);
+
+  it("shows in the dialog when another device made it since the page opened (PHOTOS-SHARE-081)", async () => {
+    plane.addAlbum(BEACH, "Beach");
+    await openPhotos();
+    const link = plane.addAlbumLink(BEACH, "Beach");
+    await openAlbum("Beach");
+    await click(screen.getByRole("button", { name: "Public link…" }));
+
+    expect(shownAddress()).toContain(link.linkToken);
+    expect(screen.queryByRole("button", { name: "Create link" })).toBeNull();
+  });
+
+  it("keeps the dialog from offering a new link until the cloud answered (PHOTOS-SHARE-081)", async () => {
+    plane.addAlbum(BEACH, "Beach");
+    await openPhotos();
+    let answer = () => {};
+    const gate = new Promise<void>((resolve) => (answer = resolve));
+    signedFetch.mockImplementation(async (_creds: unknown, path: string, init?: RequestInit) => {
+      if (path.startsWith("/data/public-shares")) await gate;
+      return plane.signed(path, init);
+    });
+    await openAlbum("Beach");
+    await click(screen.getByRole("button", { name: "Public link…" }));
+    expect(screen.queryByRole("button", { name: "Create link" })).toBeNull();
+
+    answer();
+    await settle();
+    expect(screen.getByRole("button", { name: "Create link" })).toBeTruthy();
+  });
+
+  it("keeps the dialog from offering a new link while a newer read still runs (PHOTOS-SHARE-081)", async () => {
+    plane.addAlbum(BEACH, "Beach");
+    plane.addAlbum(TRIP, "Trip");
+    plane.addAlbumLink(TRIP, "Trip");
+    const trip = await openLinkDialog("Trip");
+    // Each request to the links from here on waits until the test lets it go.
+    const waiting: (() => void)[] = [];
+    signedFetch.mockImplementation(async (_creds: unknown, path: string, init?: RequestInit) => {
+      if (path.startsWith("/data/public-shares")) await new Promise<void>((resolve) => waiting.push(resolve));
+      return plane.signed(path, init);
+    });
+    const letGo = async () => {
+      waiting.shift()!();
+      await settle();
+    };
+    await click(within(trip).getByRole("button", { name: "Stop sharing" }));
+    await letGo();
+    await click(within(trip).getByRole("button", { name: "Done" }));
+    // Made on another device, after the page last read the links.
+    const link = plane.addAlbumLink(BEACH, "Beach");
+    await openAlbum("Beach");
+    await click(screen.getByRole("button", { name: "Public link…" }));
+    // The stop of "Trip" ends, and its own read of the links overtakes the dialog's.
+    await letGo();
+    await letGo();
+    expect(screen.queryByRole("button", { name: "Create link" })).toBeNull();
+
+    await letGo();
+    expect(shownAddress()).toContain(link.linkToken);
+  });
+});
+
+describe("a stop that fails after the member closed the link dialog", () => {
+  it("tells the member that sharing may still be on (PHOTOS-SHARE-075)", async () => {
+    const told: string[] = [];
+    vi.stubGlobal("alert", (message: string) => void told.push(message));
+    plane.addAlbum(BEACH, "Beach");
+    plane.addAlbumLink(BEACH, "Beach");
+    const dialog = await openLinkDialog("Beach");
+    plane.cloud = "offline";
+    await act(async () => {
+      fireEvent.click(within(dialog).getByRole("button", { name: "Stop sharing" }));
+      fireEvent.click(within(dialog).getByRole("button", { name: "Done" }));
+    });
+    await settle();
+    expect(told).toEqual(["Beach: Sharing may still be on."]);
+  });
+
+  it("never says for certain that a link was not created, because its answer got lost (PHOTOS-SHARE-076)", async () => {
+    const told: string[] = [];
+    vi.stubGlobal("alert", (message: string) => void told.push(message));
+    plane.addAlbum(BEACH, "Beach");
+    const dialog = await openLinkDialog("Beach");
+    signedFetch.mockImplementation(async (_creds: unknown, path: string, init?: RequestInit) => {
+      const answer = await plane.signed(path, init);
+      return init?.method === "POST" ? Response.json({ error: "cloud request failed: fetch failed" }, { status: 502 }) : answer;
+    });
+    await act(async () => {
+      fireEvent.click(within(dialog).getByRole("button", { name: "Create link" }));
+      fireEvent.click(within(dialog).getByRole("button", { name: "Cancel" }));
+    });
+    await settle();
+    expect(plane.linkTo(BEACH)).toBeDefined();
+    expect(told).toEqual(["Beach: The link may not have been created."]);
+
+    await click(screen.getByRole("button", { name: "Public link…" }));
+    const address = within(screen.getByRole("dialog")).getByRole("textbox", { name: "Public link" }) as HTMLInputElement;
+    expect(address.value).toContain(plane.linkTo(BEACH)!.linkToken);
   });
 });
 

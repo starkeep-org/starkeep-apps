@@ -19,9 +19,17 @@
  * (decision 4 of the STA-92 plan). An album link needs no retry: the label
  * share exists without its members, and visitors see the photos as they
  * arrive.
+ *
+ * ## One link per album or photo
+ *
+ * The platform allows any number of links to one album, and Photos shows one
+ * (question F111). {@link changeLink} therefore reads the links before each
+ * change and applies it to every link of the album or photo, so "Stop sharing"
+ * leaves none open, and a change tried again never makes a second link.
  */
 
-import { ALBUM_LABEL_KEY, isAlbumId } from "@starkeep/photos-albums";
+import { ALBUM_LABEL_KEY, isAlbumId, longestLasting } from "@starkeep/photos-albums";
+import { EXPIRED, raceDeadline, REAL_TIMERS, type Timers } from "../deadline";
 
 /** The lifetimes the platform accepts, as the link screen offers them. */
 export const LINK_LIFETIMES = [
@@ -53,6 +61,8 @@ export type LinkProblem =
   | { readonly kind: "signed-out" }
   /** The cloud could not be reached. */
   | { readonly kind: "offline" }
+  /** The cloud turned the request away, did not answer in time, or broke off its answer. */
+  | { readonly kind: "busy" }
   /** Photos was installed without approval to publish public links. */
   | { readonly kind: "not-approved" }
   /** The photo has not reached the cloud yet, even after a sync. */
@@ -95,6 +105,27 @@ interface PlatformShare {
 /** The platform's answer for a record it cannot find in the cloud. */
 const NO_SUCH_RECORD = "No such record to share";
 
+/** The platform's answer for a link that is already gone. */
+const NO_SUCH_LINK = "Not found";
+
+/**
+ * How long one request may take. React Native's `fetch` has no limit of its
+ * own, so a stalled connection would leave the link screen busy for good.
+ *
+ * A change waits longer than a read: the cloud works on a request for up to 30
+ * seconds, and a change that lands after Photos gave it up stays unseen until
+ * the next read of the links.
+ */
+export const LINK_READ_MS = 20_000;
+export const LINK_CHANGE_MS = 35_000;
+
+/**
+ * The pauses before a request that a busy cloud turned away goes out again.
+ * Never for a new link: the phone cannot tell a refused request from one that
+ * took effect and lost its answer, and a second one would make a second link.
+ */
+export const BUSY_RETRY_MS = [500, 1_500];
+
 export function createLinkClient(options: {
   /**
    * Photos' channel on the cloud the phone signed in to, with the fetch that
@@ -103,29 +134,62 @@ export function createLinkClient(options: {
   readonly channel: (() => { readonly baseUrl: string; readonly fetch: typeof fetch } | null);
   /** Send this phone's changes to the cloud once, for a photo not there yet. */
   readonly syncOnce: () => Promise<unknown>;
+  readonly timers?: Timers;
 }): LinkClient {
+  const timers = options.timers ?? REAL_TIMERS;
+
   async function call<T>(
     path: string,
     init: { method: string; body?: unknown },
     read: (body: unknown) => T,
   ): Promise<LinkResult<T>> {
+    const pauses = init.method === "POST" ? [] : BUSY_RETRY_MS;
+    for (const pause of [...pauses, null]) {
+      const result = await callOnce(path, init, read);
+      // A request that ran out of time has cost the member enough of a wait.
+      if (result === EXPIRED) break;
+      if (pause === null || result.ok || result.problem.kind !== "busy") return result;
+      await new Promise<void>((resolve) => timers.setTimeout(resolve, pause));
+    }
+    return { ok: false, problem: { kind: "busy" } };
+  }
+
+  async function callOnce<T>(
+    path: string,
+    init: { method: string; body?: unknown },
+    read: (body: unknown) => T,
+  ): Promise<LinkResult<T> | typeof EXPIRED> {
     const channel = options.channel();
     if (!channel) return { ok: false, problem: { kind: "signed-out" } };
     let res: Response;
+    let body: { error?: unknown } | null;
+    const abort = new AbortController();
     try {
-      res = await channel.fetch(`${channel.baseUrl}/apps/photos${path}`, {
-        method: init.method,
-        ...(init.body !== undefined
-          ? { headers: { "Content-Type": "application/json" }, body: JSON.stringify(init.body) }
-          : {}),
-      });
+      const answer = await raceDeadline(
+        (async () => {
+          const answered = await channel.fetch(`${channel.baseUrl}/apps/photos${path}`, {
+            method: init.method,
+            signal: abort.signal,
+            ...(init.body !== undefined
+              ? { headers: { "Content-Type": "application/json" }, body: JSON.stringify(init.body) }
+              : {}),
+          });
+          return { res: answered, body: (await answered.json().catch(() => null)) as { error?: unknown } | null };
+        })(),
+        { ms: init.method === "GET" ? LINK_READ_MS : LINK_CHANGE_MS, timers },
+      );
+      if (answer === EXPIRED) {
+        // Withdrawn, so a stalled request does not go out after Photos gave it up.
+        abort.abort();
+        return EXPIRED;
+      }
+      ({ res, body } = answer);
     } catch (err) {
       if (err instanceof Error && err.name === "SignedOutError") {
         return { ok: false, problem: { kind: "signed-out" } };
       }
       return { ok: false, problem: { kind: "offline" } };
     }
-    const body = (await res.json().catch(() => null)) as { error?: unknown } | null;
     if (!res.ok) {
       const message = typeof body?.error === "string" ? body.error : `The cloud answered ${res.status}`;
       if (res.status === 401) return { ok: false, problem: { kind: "signed-out" } };
@@ -135,9 +199,12 @@ export function createLinkClient(options: {
       if (res.status === 404 && message === NO_SUCH_RECORD) {
         return { ok: false, problem: { kind: "not-in-cloud" } };
       }
-      if (res.status >= 500 || res.status === 429) return { ok: false, problem: { kind: "offline" } };
+      if (res.status >= 500 || res.status === 429) return { ok: false, problem: { kind: "busy" } };
       return { ok: false, problem: { kind: "refused", message } };
     }
+    // The cloud answered, and the answer broke off. Not "offline": a deletion
+    // would then take the album although the cloud may hold a link to it.
+    if (body === null) return { ok: false, problem: { kind: "busy" } };
     return { ok: true, value: read(body) };
   }
 
@@ -174,7 +241,14 @@ export function createLinkClient(options: {
 
     update: (id, change) => call(`/data/public-shares/${id}`, { method: "PATCH", body: change }, one),
 
-    stop: (id) => call(`/data/public-shares/${id}`, { method: "DELETE" }, () => null),
+    async stop(id) {
+      const result = await call(`/data/public-shares/${id}`, { method: "DELETE" }, () => null);
+      // Stopped already: from another device, or by a request that lost its answer.
+      if (!result.ok && result.problem.kind === "refused" && result.problem.message === NO_SUCH_LINK) {
+        return { ok: true, value: null };
+      }
+      return result;
+    },
 
     addressOf(link) {
       const base = options.channel()?.baseUrl ?? "";
@@ -200,6 +274,82 @@ function linkView(share: PlatformShare): PhotosLink {
   };
 }
 
+/** What a link opens: an album or one photo. */
+export type LinkSource =
+  | { readonly kind: "album"; readonly albumId: string }
+  | { readonly kind: "photo"; readonly photoId: string };
+
+/** Every link to an album or photo, live or expired. */
+export function linksTo(links: readonly PhotosLink[], source: LinkSource): PhotosLink[] {
+  return links.filter((l) => (source.kind === "album" ? l.albumId === source.albumId : l.photoId === source.photoId));
+}
+
+/** The link Photos shows for an album or photo, or null. */
+export function linkTo(links: readonly PhotosLink[], source: LinkSource): PhotosLink | null {
+  return longestLasting(linksTo(links, source));
+}
+
+/** A change the member makes to the link of an album or photo. */
+export type LinkChange =
+  | { readonly kind: "create"; readonly title: string; readonly lifetime: LinkLifetime }
+  | { readonly kind: "lifetime"; readonly lifetime: LinkLifetime }
+  /** Give the link a new address in place of the one that ends in `linkToken`. */
+  | { readonly kind: "replace"; readonly linkToken: string }
+  | { readonly kind: "stop" };
+
+/**
+ * Whether `links`, all of one album or photo, already show what the change
+ * asks for. A change whose answer got lost can have landed. A new lifetime
+ * counts from the change, so the links cannot tell whether one landed.
+ */
+export function changeLanded(links: readonly PhotosLink[], change: LinkChange): boolean {
+  switch (change.kind) {
+    case "create":
+      return links.length > 0;
+    case "lifetime":
+      return false;
+    case "replace":
+      return links.length === 1 && links[0]!.linkToken !== change.linkToken;
+    case "stop":
+      return links.length === 0;
+  }
+}
+
+/** Make a change to the link of an album or photo, as the cloud's links stand now. */
+export async function changeLink(
+  client: LinkClient,
+  source: LinkSource,
+  change: LinkChange,
+): Promise<LinkResult<null>> {
+  const read = await client.list();
+  if (!read.ok) return read;
+  const links = linksTo(read.value.links, source);
+  if (changeLanded(links, change)) return DONE;
+  if (change.kind === "create") {
+    const created =
+      source.kind === "album"
+        ? await client.createForAlbum(source.albumId, change.title, change.lifetime)
+        : await client.createForPhoto(source.photoId, change.title, change.lifetime);
+    return created.ok ? DONE : created;
+  }
+  const shown = longestLasting(links);
+  // A failure leaves the other links for the next try, which reads them again.
+  for (const link of links) {
+    const result =
+      change.kind === "lifetime"
+        ? await client.update(link.id, { lifetime: change.lifetime })
+        : change.kind === "stop" || link !== shown
+          ? await client.stop(link.id)
+          : link.linkToken === change.linkToken
+            ? await client.update(link.id, { rotateLink: true })
+            : DONE;
+    if (!result.ok) return result;
+  }
+  return DONE;
+}
+
+const DONE = { ok: true, value: null } as const;
+
 /** Whether a link still opens at `nowMs`. */
 export function isLive(link: Pick<PhotosLink, "expiresAtMs">, nowMs: number): boolean {
   return link.expiresAtMs === null || link.expiresAtMs > nowMs;
@@ -217,6 +367,8 @@ export function problemText(problem: LinkProblem): string {
       return "Links need the cloud. Sign in to make one.";
     case "offline":
       return "Links need a connection.";
+    case "busy":
+      return "The cloud isn't answering.";
     case "not-approved":
       return "Photos wasn't approved to publish links. Ask whoever runs Starkeep.";
     case "not-in-cloud":
@@ -228,7 +380,7 @@ export function problemText(problem: LinkProblem): string {
 
 /** Whether "Try again" could help. */
 export function canRetry(problem: LinkProblem): boolean {
-  return problem.kind === "offline" || problem.kind === "not-in-cloud";
+  return problem.kind === "offline" || problem.kind === "busy" || problem.kind === "not-in-cloud";
 }
 
 /** "Expires 29 Dec 2026", "Never expires", "Expired". */

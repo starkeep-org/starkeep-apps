@@ -1,4 +1,16 @@
 {
+  "photos-mobile/__tests__/albums.test.ts › albums across devices > takes a deleted photo out of the cloud without waiting for the next sync (PHOTOS-MOB-146)": {
+    "status": "passing",
+    "tier": "unit",
+    "commit": "0fa3b28",
+    "date": "2026-12-11"
+  },
+  "photos-mobile/__tests__/albums.test.ts › albums across devices > takes a removed photo out of the cloud's album without waiting for the next sync (PHOTOS-MOB-145)": {
+    "status": "passing",
+    "tier": "unit",
+    "commit": "0fa3b28",
+    "date": "2026-12-11"
+  },
   "photos-mobile/__tests__/device-state.test.ts › network > treats a Wi-Fi network that Android marks metered, such as another phone's hotspot, as metered (PHOTOS-MOBSYNC-027)": {
     "status": "failing",
     "expected": true,
@@ -103,6 +115,42 @@
     "commit": "df32e8b",
     "date": "2026-12-11"
   },
+  "photos-mobile/__ui_tests__/album-delete-offline.test.tsx › a shared album deleted on a phone that can reach the cloud › keeps the album when the cloud answered and its answer broke off (PHOTOS-MOB-138)": {
+    "status": "passing",
+    "tier": "unit",
+    "commit": "2cc2860",
+    "date": "2026-12-11"
+  },
+  "photos-mobile/__ui_tests__/album-delete-offline.test.tsx › a shared album deleted on a phone that can reach the cloud › keeps the album while the cloud is too busy to say whether it has a link (PHOTOS-MOB-138)": {
+    "status": "passing",
+    "tier": "unit",
+    "commit": "0fa3b28",
+    "date": "2026-12-11"
+  },
+  "photos-mobile/__ui_tests__/album-delete-offline.test.tsx › a shared album deleted on a phone that can reach the cloud › says nothing of a link that expired, which opens for nobody, and stops it (PHOTOS-SHARE-080)": {
+    "status": "passing",
+    "tier": "unit",
+    "commit": "400e493",
+    "date": "2026-12-11"
+  },
+  "photos-mobile/__ui_tests__/album-delete-offline.test.tsx › a shared album deleted on a phone that can reach the cloud › stops a link whose creation was still on its way (PHOTOS-MOB-149)": {
+    "status": "passing",
+    "tier": "unit",
+    "commit": "fb7796a",
+    "date": "2026-12-11"
+  },
+  "photos-mobile/__ui_tests__/album-delete-offline.test.tsx › a shared album deleted on a phone that can reach the cloud › stops both links of an album that got two (PHOTOS-MOB-141)": {
+    "status": "passing",
+    "tier": "unit",
+    "commit": "0fa3b28",
+    "date": "2026-12-11"
+  },
+  "photos-mobile/__ui_tests__/album-delete-offline.test.tsx › a shared album deleted on a phone that can reach the cloud › warns about a link made on another device since Photos opened, and stops it (PHOTOS-MOB-137)": {
+    "status": "passing",
+    "tier": "unit",
+    "commit": "0fa3b28",
+    "date": "2026-12-11"
+  },
   "photos-mobile/__ui_tests__/album-delete-offline.test.tsx › a shared album deleted on a phone with no network connection › stops the album's link once the phone reaches the cloud again (PHOTOS-MOB-112)": {
     "status": "failing",
     "expected": true,
@@ -129,6 +177,90 @@
     "expected": true,
     "tier": "unit",
     "commit": "df32e8b",
+    "date": "2026-12-11"
+  },
+  "photos-mobile/__ui_tests__/library-reload.test.tsx › the grid while newer photos wait for their files › keeps every photo it showed when the files of the newest ones arrive (PHOTOS-MOBSYNC-070)": {
+    "status": "passing",
+    "tier": "unit",
+    "commit": "fb7796a",
+    "date": "2026-12-11"
+  },
+  "photos-mobile/__ui_tests__/library-reload.test.tsx › the grid while newer photos wait for their files › keeps every photo it showed, through many syncs (PHOTOS-MOBSYNC-070)": {
+    "status": "passing",
+    "tier": "unit",
+    "commit": "0fa3b28",
+    "date": "2026-12-11"
+  },
+  "photos-mobile/__ui_tests__/link-actions.test.tsx › an album that got two links › has none once the member stops sharing (PHOTOS-MOB-139)": {
+    "status": "passing",
+    "tier": "unit",
+    "commit": "0fa3b28",
+    "date": "2026-12-11"
+  },
+  "photos-mobile/__ui_tests__/link-actions.test.tsx › an album that got two links › shows the link that stays open longest (PHOTOS-MOB-140)": {
+    "status": "passing",
+    "tier": "unit",
+    "commit": "0fa3b28",
+    "date": "2026-12-11"
+  },
+  "photos-mobile/__ui_tests__/link-actions.test.tsx › an answer that arrives after the member moved on › never says for certain that a link was not created, because its answer got lost (PHOTOS-MOB-148)": {
+    "status": "passing",
+    "tier": "unit",
+    "commit": "fb7796a",
+    "date": "2026-12-11"
+  },
+  "photos-mobile/__ui_tests__/link-actions.test.tsx › an answer that arrives after the member moved on › shows no trouble with a photo's link on the next album's screen, and publishes nothing there (PHOTOS-MOB-142)": {
+    "status": "passing",
+    "tier": "unit",
+    "commit": "0fa3b28",
+    "date": "2026-12-11"
+  },
+  "photos-mobile/__ui_tests__/link-actions.test.tsx › an answer that arrives after the member moved on › shows the album's link although a change elsewhere fails while the screen reads it (PHOTOS-MOB-129)": {
+    "status": "passing",
+    "tier": "unit",
+    "commit": "2cc2860",
+    "date": "2026-12-11"
+  },
+  "photos-mobile/__ui_tests__/link-actions.test.tsx › an answer that arrives after the member moved on › tells a member who closed the screen that sharing may still be on (PHOTOS-MOB-143)": {
+    "status": "passing",
+    "tier": "unit",
+    "commit": "0fa3b28",
+    "date": "2026-12-11"
+  },
+  "photos-mobile/__ui_tests__/link-actions.test.tsx › trying a failed link change again › gives the link its new lifetime after a failed change, at the same address (PHOTOS-MOB-136)": {
+    "status": "passing",
+    "tier": "unit",
+    "commit": "0fa3b28",
+    "date": "2026-12-11"
+  },
+  "photos-mobile/__ui_tests__/link-actions.test.tsx › trying a failed link change again › keeps one link when the first attempt made it and lost its answer (PHOTOS-MOB-135)": {
+    "status": "passing",
+    "tier": "unit",
+    "commit": "0fa3b28",
+    "date": "2026-12-11"
+  },
+  "photos-mobile/__ui_tests__/link-actions.test.tsx › trying a failed link change again › replaces the link after a failed replacement, and makes no second one (PHOTOS-MOB-136)": {
+    "status": "passing",
+    "tier": "unit",
+    "commit": "0fa3b28",
+    "date": "2026-12-11"
+  },
+  "photos-mobile/__ui_tests__/link-actions.test.tsx › trying a failed link change again › says after a failed stop that sharing may still be on, and never that it stopped (PHOTOS-MOB-134)": {
+    "status": "passing",
+    "tier": "unit",
+    "commit": "0fa3b28",
+    "date": "2026-12-11"
+  },
+  "photos-mobile/__ui_tests__/link-actions.test.tsx › trying a failed link change again › says that a busy cloud is not answering, and offers Try again (PHOTOS-MOB-144)": {
+    "status": "passing",
+    "tier": "unit",
+    "commit": "0fa3b28",
+    "date": "2026-12-11"
+  },
+  "photos-mobile/__ui_tests__/link-actions.test.tsx › trying a failed link change again › stops the link, and makes no new one, after a failed stop (PHOTOS-MOB-134)": {
+    "status": "passing",
+    "tier": "unit",
+    "commit": "0fa3b28",
     "date": "2026-12-11"
   },
   "photos-mobile/__ui_tests__/open-photo.test.tsx › a photo from the member's computer with nothing on the phone › carries a cloud mark on its tile that says it opens with a network connection (PHOTOS-MOB-018)": {
@@ -208,6 +340,18 @@
     "commit": "df32e8b",
     "date": "2026-12-11"
   },
+  "photos-mobile/__ui_tests__/waiting-photos.test.tsx › photos that all wait for their files › count in their album, which shows no message that it is empty (PHOTOS-MOB-147)": {
+    "status": "passing",
+    "tier": "unit",
+    "commit": "0fa3b28",
+    "date": "2026-12-11"
+  },
+  "photos-mobile/__ui_tests__/waiting-photos.test.tsx › photos that all wait for their files › leave the grid without a message that the library is empty (PHOTOS-MOBSYNC-071)": {
+    "status": "passing",
+    "tier": "unit",
+    "commit": "0fa3b28",
+    "date": "2026-12-11"
+  },
   "photos/__tests__/add-photo.test.tsx › adding a file with Add Photo > offers videos, camera raw and BMP files, and adds a picked video as a video (PHOTOS-IMPORT-004)": {
     "status": "failing",
     "expected": true,
@@ -234,6 +378,48 @@
     "expected": true,
     "tier": "unit",
     "commit": "df32e8b",
+    "date": "2026-12-11"
+  },
+  "photos/__tests__/albums-on-a-computer.test.tsx › a link change while the cloud turns away the read before it > makes no second link beside one whose answer got lost (PHOTOS-SHARE-079)": {
+    "status": "passing",
+    "tier": "unit",
+    "commit": "400e493",
+    "date": "2026-12-11"
+  },
+  "photos/__tests__/albums-on-a-computer.test.tsx › a link that the page has not seen yet > keeps the dialog from offering a new link until the cloud answered (PHOTOS-SHARE-081)": {
+    "status": "passing",
+    "tier": "unit",
+    "commit": "2cc2860",
+    "date": "2026-12-11"
+  },
+  "photos/__tests__/albums-on-a-computer.test.tsx › a link that the page has not seen yet > keeps the dialog from offering a new link while a newer read still runs (PHOTOS-SHARE-081)": {
+    "status": "passing",
+    "tier": "unit",
+    "commit": "b62fb5d",
+    "date": "2026-12-11"
+  },
+  "photos/__tests__/albums-on-a-computer.test.tsx › a link that the page has not seen yet > shows in the dialog after the answer to its creation got lost (PHOTOS-SHARE-082)": {
+    "status": "passing",
+    "tier": "unit",
+    "commit": "2cc2860",
+    "date": "2026-12-11"
+  },
+  "photos/__tests__/albums-on-a-computer.test.tsx › a link that the page has not seen yet > shows in the dialog when another device made it since the page opened (PHOTOS-SHARE-081)": {
+    "status": "passing",
+    "tier": "unit",
+    "commit": "2cc2860",
+    "date": "2026-12-11"
+  },
+  "photos/__tests__/albums-on-a-computer.test.tsx › a stop that fails after the member closed the link dialog > never says for certain that a link was not created, because its answer got lost (PHOTOS-SHARE-076)": {
+    "status": "passing",
+    "tier": "unit",
+    "commit": "2cc2860",
+    "date": "2026-12-11"
+  },
+  "photos/__tests__/albums-on-a-computer.test.tsx › a stop that fails after the member closed the link dialog > tells the member that sharing may still be on (PHOTOS-SHARE-075)": {
+    "status": "passing",
+    "tier": "unit",
+    "commit": "0fa3b28",
     "date": "2026-12-11"
   },
   "photos/__tests__/albums-on-a-computer.test.tsx › adding photos to albums > adds the photos that have room and says which photo is already in 32 albums (PHOTOS-SHARE-016)": {
@@ -263,11 +449,59 @@
     "commit": "df32e8b",
     "date": "2026-12-11"
   },
+  "photos/__tests__/albums-on-a-computer.test.tsx › an album that got two links > has none once the member stops sharing, the one this page never showed included (PHOTOS-SHARE-071)": {
+    "status": "passing",
+    "tier": "unit",
+    "commit": "0fa3b28",
+    "date": "2026-12-11"
+  },
+  "photos/__tests__/albums-on-a-computer.test.tsx › an album that got two links > is left with one address after the member replaces the link (PHOTOS-SHARE-078)": {
+    "status": "passing",
+    "tier": "unit",
+    "commit": "fb7796a",
+    "date": "2026-12-11"
+  },
+  "photos/__tests__/albums-on-a-computer.test.tsx › deleting an album > keeps the album while the cloud is too busy to say whether it has a link (PHOTOS-SHARE-074)": {
+    "status": "passing",
+    "tier": "unit",
+    "commit": "0fa3b28",
+    "date": "2026-12-11"
+  },
+  "photos/__tests__/albums-on-a-computer.test.tsx › deleting an album > says nothing of a link that expired, which opens for nobody, and stops it (PHOTOS-SHARE-080)": {
+    "status": "passing",
+    "tier": "unit",
+    "commit": "400e493",
+    "date": "2026-12-11"
+  },
+  "photos/__tests__/albums-on-a-computer.test.tsx › deleting an album > stops both links of an album that got two (PHOTOS-SHARE-073)": {
+    "status": "passing",
+    "tier": "unit",
+    "commit": "0fa3b28",
+    "date": "2026-12-11"
+  },
   "photos/__tests__/albums-on-a-computer.test.tsx › deleting an album > stops the album's link once the computer reaches the cloud again (PHOTOS-SHARE-021)": {
     "status": "failing",
     "expected": true,
     "tier": "unit",
     "commit": "df32e8b",
+    "date": "2026-12-11"
+  },
+  "photos/__tests__/albums-on-a-computer.test.tsx › deleting an album > warns about a link made on another device since the page opened, and stops it (PHOTOS-SHARE-072)": {
+    "status": "passing",
+    "tier": "unit",
+    "commit": "0fa3b28",
+    "date": "2026-12-11"
+  },
+  "photos/__tests__/albums-on-a-computer.test.tsx › deleting an album while other requests are on their way > keeps the album when the cloud does not answer in time (PHOTOS-SHARE-074)": {
+    "status": "passing",
+    "tier": "unit",
+    "commit": "fb7796a",
+    "date": "2026-12-11"
+  },
+  "photos/__tests__/albums-on-a-computer.test.tsx › deleting an album while other requests are on their way > stops a link whose creation was still on its way (PHOTOS-SHARE-077)": {
+    "status": "passing",
+    "tier": "unit",
+    "commit": "fb7796a",
     "date": "2026-12-11"
   },
   "photos/__tests__/albums-on-a-computer.test.tsx › making and naming albums > cuts a pasted album name of 201 characters to 200 and saves the album under it (PHOTOS-SHARE-005)": {

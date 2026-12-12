@@ -64,10 +64,15 @@ import { TitlePrompt } from "./TitlePrompt";
 import type { AlbumSummary } from "../photos/albums";
 import type { StarkeepId } from "@starkeep/protocol-primitives";
 import { useLinks } from "./use-links";
+import { isLive, problemText } from "../photos/public-links";
+import { raceDeadline, REAL_TIMERS } from "../deadline";
 import { LinkSheet, type LinkTarget } from "./LinkSheet";
 import { AppBar } from "./AppBar";
 import { SettingsScreen } from "./SettingsScreen";
 import { useIsLandscape, useSystemBarsHidden } from "./orientation";
+
+/** How long "Delete album" waits for the links before it asks its question. */
+const LINK_CHECK_MS = 3_000;
 
 interface Props {
   /** Open the sign-in screen. */
@@ -232,38 +237,50 @@ export function HomeScreen({ onConnect }: Props) {
     [albumStore, addAndTell, reloadAlbums],
   );
   /**
-   * "Delete album", exactly as web Photos deletes one (decision D): a link the
-   * phone knows of stops first, and a failure to stop it keeps the album. A
-   * phone that cannot list its links deletes the album and leaves the link
-   * live, the gap PHOTOS-MOB-112 records for both.
+   * "Delete album", as web Photos deletes one (decision D): every link of the
+   * album stops first, by a fresh read of the links, and a cloud that cannot
+   * say whether there is one keeps the album (question F110). A phone that
+   * cannot reach the cloud deletes an album it knows no link of, the gap
+   * PHOTOS-MOB-112 records.
    */
+  const { change: changeLink, knownLinks, refresh: refreshLinks } = links;
   const deleteAlbum = useCallback(
     async (album: AlbumSummary) => {
       if (!albumStore) return;
-      const link = links.list?.links.find((l) => l.albumId === album.id);
-      if (link && links.client) {
-        const stopped = await links.client.stop(link.id);
-        if (!stopped.ok) throw new Error("The album's public link could not be stopped. Try again.");
-        await links.refresh();
+      const source = { kind: "album", albumId: album.id } as const;
+      const stopped = await changeLink(source, { kind: "stop" });
+      if (!stopped.ok) {
+        const { kind } = stopped.problem;
+        if ((kind !== "offline" && kind !== "signed-out") || knownLinks(source).length > 0) {
+          throw new Error(
+            kind === "signed-out" ? "The album's public link could not be stopped." : problemText(stopped.problem),
+          );
+        }
       }
       await albumStore.delete(album.id);
       await reloadAlbums();
     },
-    [albumStore, reloadAlbums, links],
+    [albumStore, reloadAlbums, changeLink, knownLinks],
+  );
+  /** Whether "Delete album" should say that a link stops, as the cloud has it now. */
+  const checkAlbumLink = useCallback(
+    async (album: AlbumSummary) => {
+      await raceDeadline(refreshLinks(), { ms: LINK_CHECK_MS, timers: REAL_TIMERS });
+      const now = Date.now();
+      return knownLinks({ kind: "album", albumId: album.id }).some((link) => isLive(link, now));
+    },
+    [refreshLinks, knownLinks],
   );
   /** The new album for a link to several photos, then its link screen. */
   const linkSeveral = useCallback(
     async (title: string, recordIds: readonly string[]) => {
-      if (!albumStore || !ready) return;
+      if (!albumStore) return;
       const album = await albumStore.create(title);
       await albumStore.add(album.id, recordIds);
       await reloadAlbums();
-      // The members' labels ride Drive's channel; send them now, so visitors
-      // see the photos rather than an empty album.
-      void ready.node.sync({ trigger: "link" }).catch(() => undefined);
       setLinkTarget({ kind: "album", albumId: album.id, title: album.title });
     },
-    [albumStore, ready, reloadAlbums],
+    [albumStore, reloadAlbums],
   );
   const closeAlbum = useCallback(() => setOpenAlbum(null), []);
   const albumsChanged = useCallback(() => void reloadAlbums(), [reloadAlbums]);
@@ -302,8 +319,10 @@ export function HomeScreen({ onConnect }: Props) {
    * What the grid says when it has nothing to draw: "No photos yet" only once a
    * read has finished and found none. Before the first read — while the node is
    * still opening — the grid does not know, and said "No photos yet" anyway.
+   * Nothing while every photo waits for its file: the library is not empty, and
+   * each photo appears once one of its files arrives (PHOTOS-MOBSYNC-071).
    */
-  const empty = (
+  const empty = library.loaded && library.waiting ? null : (
     <Text style={[styles.muted, styles.listGutter, { paddingTop: 24 }]}>
       {library.loaded && !library.loading ? "No photos yet." : "Loading…"}
     </Text>
@@ -505,7 +524,7 @@ export function HomeScreen({ onConnect }: Props) {
           library={library}
           viewerHost={viewerHost}
           shared={sharedAlbumIds.has(openAlbum.id)}
-          hasLink={links.list?.links.some((l) => l.albumId === openAlbum.id) ?? false}
+          checkLink={checkAlbumLink}
           onShareLink={(album) => setLinkTarget({ kind: "album", albumId: album.id, title: album.title })}
           onDelete={deleteAlbum}
           onChanged={albumsChanged}

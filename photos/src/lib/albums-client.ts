@@ -8,6 +8,7 @@
 
 import type { Album } from "@/photos-lib/client";
 import { withBasePath } from "./base-path";
+import { CLOUD_BUSY } from "./cloud-busy";
 import { fetchWithSession } from "./data-client";
 
 async function call<T>(path: string, init?: RequestInit): Promise<T> {
@@ -16,7 +17,10 @@ async function call<T>(path: string, init?: RequestInit): Promise<T> {
     headers: { "Content-Type": "application/json", ...init?.headers },
   });
   const body = (await res.json().catch(() => null)) as (T & { error?: string }) | null;
-  if (!res.ok) throw new Error(body?.error ?? `${path} failed: ${res.status}`);
+  if (!res.ok) {
+    const busy = res.status === 429 || res.status >= 500;
+    throw new Error(body?.error ?? (busy ? CLOUD_BUSY : `${path} failed: ${res.status}`));
+  }
   return body as T;
 }
 
@@ -80,7 +84,11 @@ export const DEFAULT_LINK_LIFETIME: LinkLifetime = "30d";
  * `viewerBaseUrl` is cloud Photos' address when this page is not cloud Photos.
  */
 export type PublicLinksState =
-  | { readonly available: false; readonly reason: string }
+  /**
+   * `answered` says that the cloud was there and gave no list, so Photos cannot
+   * tell whether an album has a link. False on a computer that never reached it.
+   */
+  | { readonly available: false; readonly reason: string; readonly answered: boolean }
   | {
       readonly available: true;
       readonly mayPublish: boolean;
@@ -88,8 +96,11 @@ export type PublicLinksState =
       readonly links: readonly PublicLink[];
     };
 
-export async function listPublicLinks(): Promise<PublicLinksState> {
-  return call<PublicLinksState>("/api/public-links");
+export async function listPublicLinks(signal: AbortSignal): Promise<PublicLinksState> {
+  const state = await call<PublicLinksState | null>("/api/public-links", { signal });
+  // The answer broke off, or the page gave it up midway. The cloud may hold a link.
+  if (state === null) throw new Error(CLOUD_BUSY);
+  return state;
 }
 
 export async function createPublicLink(
@@ -115,8 +126,13 @@ export async function updatePublicLink(
   ).link;
 }
 
+/** Stop a link. One that another device stopped already counts as stopped. */
 export async function deletePublicLink(id: string): Promise<void> {
-  await call(`/api/public-links/${id}`, { method: "DELETE" });
+  try {
+    await call(`/api/public-links/${id}`, { method: "DELETE" });
+  } catch (err) {
+    if (!(err instanceof Error && err.message === "Not found")) throw err;
+  }
 }
 
 /**

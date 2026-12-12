@@ -7,7 +7,7 @@
  * "Set as cover" and "Remove from album" to its menu (PHOTOS-MOB-109).
  */
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Alert, BackHandler, FlatList, Modal, Pressable, Text, useWindowDimensions, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { MaterialIcons } from "@expo/vector-icons";
@@ -33,7 +33,7 @@ export function AlbumView({
   library,
   viewerHost,
   shared,
-  hasLink,
+  checkLink,
   onShareLink,
   onDelete,
   onChanged,
@@ -46,8 +46,8 @@ export function AlbumView({
   readonly viewerHost: ViewerHost;
   /** Whether the album's link still opens. */
   readonly shared: boolean;
-  /** Whether the album has a link at all, live or expired, which deleting it stops. */
-  readonly hasLink: boolean;
+  /** Whether the album has a link that still opens, read anew for the question "Delete album" asks. */
+  readonly checkLink: (album: AlbumSummary) => Promise<boolean>;
   /** "Share link…" pressed. Absent, the menu leaves it out. */
   readonly onShareLink?: ((album: AlbumSummary) => void) | undefined;
   /** "Delete album" confirmed. Resolves once the album is gone. */
@@ -59,7 +59,8 @@ export function AlbumView({
   const window = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const [members, setMembers] = useState<readonly LibraryItem[]>([]);
-  const [loaded, setLoaded] = useState(false);
+  /** The album's photos, those that wait for a file included, or null before the first read. */
+  const [count, setCount] = useState<number | null>(null);
   const [title, setTitle] = useState(album.title);
   const [menuOpen, setMenuOpen] = useState(false);
   const [renaming, setRenaming] = useState(false);
@@ -69,7 +70,7 @@ export function AlbumView({
     const records = await store.members(album.id);
     const items = await resolveItems(records);
     setMembers(items);
-    setLoaded(true);
+    setCount(records.length);
   }, [store, album.id, resolveItems]);
 
   // Again whenever the library reloads: a sync may have changed the album.
@@ -115,15 +116,29 @@ export function AlbumView({
     [openItem],
   );
 
-  const confirmDelete = () => {
+  const open = useRef(true);
+  useEffect(() => {
+    open.current = true;
+    return () => {
+      open.current = false;
+    };
+  }, []);
+  const confirmDelete = async () => {
+    const hasLink = await checkLink(album);
+    if (!open.current) return;
     Alert.alert("Delete album", deleteAlbumQuestion(title, hasLink), [
       { text: "Cancel", style: "cancel" },
       {
         text: "Delete",
         style: "destructive",
         onPress: () => {
-          void onDelete({ ...album, title }).then(onClose, (err: unknown) =>
-            Alert.alert("Could not delete the album", String(err)),
+          void onDelete({ ...album, title }).then(
+            // Only this album's view: the member may have another one open by now.
+            () => {
+              if (open.current) onClose();
+            },
+            (err: unknown) =>
+              Alert.alert(`Could not delete "${title}"`, err instanceof Error ? err.message : String(err)),
           );
         },
       },
@@ -133,7 +148,7 @@ export function AlbumView({
   const menu: Array<{ label: string; onPress: () => void }> = [
     ...(onShareLink ? [{ label: "Share link…", onPress: () => onShareLink({ ...album, title }) }] : []),
     { label: "Rename", onPress: () => setRenaming(true) },
-    { label: "Delete album", onPress: confirmDelete },
+    { label: "Delete album", onPress: () => void confirmDelete() },
   ];
 
   return (
@@ -158,7 +173,7 @@ export function AlbumView({
           </Pressable>
         </View>
         <Text style={[styles.albumMeta, styles.listGutter, { paddingBottom: 8 }]}>
-          {albumSizeText(loaded ? members.length : album.memberCount, shared)}
+          {albumSizeText(count ?? album.memberCount, shared)}
         </Text>
       </View>
       <FlatList
@@ -167,7 +182,7 @@ export function AlbumView({
         renderItem={renderRow}
         contentContainerStyle={{ paddingBottom: insets.bottom + GRID_GAP }}
         ListEmptyComponent={
-          loaded ? <Text style={[styles.muted, styles.listGutter, { paddingTop: 24 }]}>{EMPTY_ALBUM_TEXT}</Text> : null
+          count === 0 ? <Text style={[styles.muted, styles.listGutter, { paddingTop: 24 }]}>{EMPTY_ALBUM_TEXT}</Text> : null
         }
         windowSize={5}
       />

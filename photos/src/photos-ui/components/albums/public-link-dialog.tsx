@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { ALBUM_TITLE_MAX, normalizeAlbumTitle, type Album } from "@/photos-lib/client";
 import {
   DEFAULT_LINK_LIFETIME,
@@ -56,14 +56,15 @@ export function PublicLinkDialog({
   state,
   link,
   actions,
-  onRetry,
+  onRefresh,
   onClose,
 }: {
   subject: LinkSubject;
   state: PublicLinksState | null;
   link: PublicLink | null;
   actions: PublicLinkActions;
-  onRetry: () => Promise<void>;
+  /** Read the links again. Never rejects. */
+  onRefresh: () => Promise<void>;
   onClose: () => void;
 }) {
   const name = subject.kind === "album" ? subject.album.title : subject.name;
@@ -73,12 +74,31 @@ export function PublicLinkDialog({
   const [error, setError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
 
-  const run = async (act: () => Promise<void>) => {
+  const open = useRef(true);
+  useEffect(() => {
+    open.current = true;
+    return () => {
+      open.current = false;
+    };
+  }, []);
+
+  // Read the links again on every open, so a link made on another device, or by
+  // a request that lost its answer, shows. A known link shows meanwhile.
+  const [ready, setReady] = useState(false);
+  useEffect(() => {
+    void onRefresh().then(() => setReady(true));
+    // Once per subject: the dialog is keyed by it.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  /** `late` is what Photos says when the change fails after the dialog closed (question F113). The change can have landed and lost its answer. */
+  const run = async (act: () => Promise<void>, late?: string) => {
     setBusy(true);
     setError(null);
     try {
       await act();
     } catch (err) {
+      if (!open.current && late) alert(`${name}: ${late}`);
       setError(err instanceof Error ? err.message : String(err));
     } finally {
       setBusy(false);
@@ -94,7 +114,7 @@ export function PublicLinkDialog({
   );
 
   let body: React.ReactNode;
-  if (state === null) {
+  if (state === null || (!ready && !link)) {
     body = <p style={{ margin: 0, color: "#888" }}>Loading…</p>;
   } else if (!state.available) {
     body = (
@@ -105,7 +125,7 @@ export function PublicLinkDialog({
           type="button"
           style={{ ...primaryButtonStyle, alignSelf: "flex-start" }}
           disabled={busy}
-          onClick={() => void run(onRetry)}
+          onClick={() => void run(onRefresh)}
         >
           Try again
         </button>
@@ -148,7 +168,7 @@ export function PublicLinkDialog({
             disabled={busy}
             onChange={(e) => {
               const value = e.target.value as LinkLifetime;
-              if (value) void run(() => actions.changeLifetime(link, value));
+              if (value) void run(() => actions.changeLifetime(link, value), "The link may not have changed.");
             }}
             style={{ ...inputStyle, width: "auto" }}
           >
@@ -173,7 +193,7 @@ export function PublicLinkDialog({
                   `Replace the link? The current link stops working, and the ${subject.kind} is shared at a new one.`,
                 )
               ) {
-                void run(() => actions.replace(link));
+                void run(() => actions.replace(link), "The link may not have changed.");
               }
             }}
           >
@@ -185,7 +205,7 @@ export function PublicLinkDialog({
             disabled={busy}
             onClick={() => {
               if (confirm("Stop sharing? Anyone holding the link loses access.")) {
-                void run(() => actions.stop(link));
+                void run(() => actions.stop(link), "Sharing may still be on.");
               }
             }}
           >
@@ -200,7 +220,7 @@ export function PublicLinkDialog({
       <form
         onSubmit={(e) => {
           e.preventDefault();
-          if (valid) void run(() => actions.create({ title: title.trim(), lifetime }));
+          if (valid) void run(() => actions.create({ title: title.trim(), lifetime }), "The link may not have been created.");
         }}
         style={{ display: "flex", flexDirection: "column", gap: 12 }}
       >

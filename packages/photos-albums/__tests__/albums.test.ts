@@ -7,6 +7,7 @@
  */
 import { describe, expect, it } from "vitest";
 import {
+  longestLasting,
   albumIdsOf,
   albumsFromRows,
   chunk,
@@ -123,5 +124,16 @@ describe("searchAlbums", () => {
 
   it("keeps every album for an empty query", () => {
     expect(searchAlbums(albums, "  ")).toHaveLength(4);
+  });
+});
+
+describe("the link Photos shows for an album with several", () => {
+  const link = (createdAtMs: number, expiresAtMs: number | null) => ({ createdAtMs, expiresAtMs });
+
+  it("is the one that stays open longest, and the oldest of equals", () => {
+    const forever = link(2, null);
+    expect(longestLasting([link(1, 50), forever, link(3, null), link(4, 90)])).toBe(forever);
+    expect(longestLasting([link(1, 50), link(2, 90)])).toEqual(link(2, 90));
+    expect(longestLasting([])).toBeNull();
   });
 });

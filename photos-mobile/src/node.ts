@@ -90,6 +90,8 @@ import {
   type SyncTrigger,
 } from "./work/sync-trace";
 import { createChannelSyncStateStore } from "./work/channel-sync-state";
+import { createChangeSender } from "./work/send-changes";
+import { REAL_TIMERS, type Timers } from "./deadline";
 import { createImportGateStore, importGateOf, type ImportGate } from "./media/import-gate";
 import { createCaptionStore, type CaptionStore } from "./photos/captions";
 import { createAlbumStore, type AlbumStore } from "./photos/albums";
@@ -204,6 +206,11 @@ export interface MobileNodeOptions {
    */
   readonly ceilings?: SyncDownCeilings;
   readonly wallClock?: () => number;
+  /**
+   * What the retries of {@link MobileNode.sendChanges} wait on. The app passes
+   * timers that also fire in the background. See `work/native-timers.ts`.
+   */
+  readonly timers?: Timers;
   /**
    * Let this node's object storage read the device's own camera roll.
    *
@@ -408,6 +415,12 @@ export interface MobileNode {
    * Resolves null on a node with no Photos channel.
    */
   syncPhotos(options?: SyncOptions & { readonly trigger?: SyncTrigger }): Promise<SyncResult | null>;
+  /**
+   * Send this phone's rows and labels to the cloud now, on any network, and
+   * download no file. For a change that visitors of a public link see. Returns
+   * at once, and many calls share one sync. See `work/send-changes.ts`.
+   */
+  readonly sendChanges: () => void;
   /**
    * The most recent sync rounds this node ran, newest first. See
    * `work/sync-trace.ts`.
@@ -886,7 +899,8 @@ export async function createMobileNode(options: MobileNodeOptions): Promise<Mobi
     raw: databaseAdapter.getRawDatabase(),
     clock,
     // The album's row ships at once on Photos' channel, on any network, as a
-    // caption does. Its labels ride Drive's channel with the next sync.
+    // caption does. Its labels ride Drive's channel, so they need a sync.
+    onMembers: () => sendChanges(),
     onWrite: () => {
       void syncPhotos({ trigger: "album" }).catch((err: unknown) => {
         console.warn(`[sync] could not ship an album yet: ${String(err)}`);
@@ -911,7 +925,12 @@ export async function createMobileNode(options: MobileNodeOptions): Promise<Mobi
       }
     : null;
 
-  return {
+  const sendChanges = createChangeSender({
+    send: () => node.sync({ trigger: "album", downloadFiles: false }),
+    timers: options.timers ?? REAL_TIMERS,
+  });
+
+  const node: MobileNode = {
     databaseAdapter,
     libraryOwner: () => boundUserId(databaseAdapter.getRawDatabase()),
     objectStorage: localObjectStorage,
@@ -1009,6 +1028,8 @@ export async function createMobileNode(options: MobileNodeOptions): Promise<Mobi
     },
 
     syncPhotos,
+
+    sendChanges,
 
     syncTrace: (limit) => {
       try {
@@ -1117,4 +1138,5 @@ export async function createMobileNode(options: MobileNodeOptions): Promise<Mobi
       await localObjectStorage.close();
     },
   };
+  return node;
 }

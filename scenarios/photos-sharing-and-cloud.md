@@ -302,6 +302,7 @@ Scenario: [PHOTOS-SHARE-073] A member who deletes an album that got two links fi
 Scenario: [PHOTOS-SHARE-077] A member who deletes an album right after pressing "Create link" leaves no link behind
   # Intent: confirmed
   # Test: photos/__tests__/albums-on-a-computer.test.tsx › "deleting an album while other requests are on their way > stops a link whose creation was still on its way (PHOTOS-SHARE-077)"
+  # Result: passing since 2026-12-11 (unit, fb7796a)
   Given the member pressed "Create link" for the album "Beach" in web Photos on a slow connection and closed the link dialog
   When the member deletes "Beach" and confirms, and the request for the link then reaches the cloud
   Then the Albums tab no longer lists "Beach"
@@ -582,6 +583,7 @@ Scenario: [PHOTOS-SHARE-071] A member who stops sharing an album that got two li
 Scenario: [PHOTOS-SHARE-078] A member who replaces the link of an album that got two links has one new address
   # Intent: unclear F111
   # Test: photos/__tests__/albums-on-a-computer.test.tsx › "an album that got two links > is left with one address after the member replaces the link (PHOTOS-SHARE-078)"
+  # Result: passing since 2026-12-11 (unit, fb7796a)
   # Coverage: partial. The test reads a fake cloud's links; no test opens the link's address.
   # Note: Photos on the phone follows the same rule.
   Given the member made a link to the album "Beach" in web Photos and another one on the phone, before either showed the other's link
@@ -607,6 +609,7 @@ Scenario: [PHOTOS-SHARE-075] A member who closes the link dialog before a stop f
 Scenario: [PHOTOS-SHARE-076] A member who closes the link dialog before a new link's answer gets lost is told that the link may not have been created
   # Intent: unclear F113
   # Test: photos/__tests__/albums-on-a-computer.test.tsx › "a stop that fails after the member closed the link dialog > never says for certain that a link was not created, because its answer got lost (PHOTOS-SHARE-076)"
+  # Result: passing since 2026-12-11 (unit, fb7796a)
   # Coverage: partial. The test checks the message and the link in a fake cloud, not the dialog afterwards.
   Given the member has the link dialog of the album "Beach" open in web Photos
   And the connection to the cloud drops right after Photos sent the request for a link

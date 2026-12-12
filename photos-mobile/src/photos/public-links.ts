@@ -61,7 +61,7 @@ export type LinkProblem =
   | { readonly kind: "signed-out" }
   /** The cloud could not be reached. */
   | { readonly kind: "offline" }
-  /** The cloud turned the request away, or did not answer in time. */
+  /** The cloud turned the request away, did not answer in time, or broke off its answer. */
   | { readonly kind: "busy" }
   /** Photos was installed without approval to publish public links. */
   | { readonly kind: "not-approved" }
@@ -174,12 +174,7 @@ export function createLinkClient(options: {
               ? { headers: { "Content-Type": "application/json" }, body: JSON.stringify(init.body) }
               : {}),
           });
-          const body = await answered.json().catch((err: unknown) => {
-            // The connection broke off mid-answer. A refusal may come without words.
-            if (answered.ok) throw err;
-            return null;
-          });
-          return { res: answered, body: body as { error?: unknown } | null };
+          return { res: answered, body: (await answered.json().catch(() => null)) as { error?: unknown } | null };
         })(),
         { ms: init.method === "GET" ? LINK_READ_MS : LINK_CHANGE_MS, timers },
       );
@@ -207,6 +202,9 @@ export function createLinkClient(options: {
       if (res.status >= 500 || res.status === 429) return { ok: false, problem: { kind: "busy" } };
       return { ok: false, problem: { kind: "refused", message } };
     }
+    // The cloud answered, and the answer broke off. Not "offline": a deletion
+    // would then take the album although the cloud may hold a link to it.
+    if (body === null) return { ok: false, problem: { kind: "busy" } };
     return { ok: true, value: read(body) };
   }
 

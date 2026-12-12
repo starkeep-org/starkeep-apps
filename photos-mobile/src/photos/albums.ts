@@ -131,8 +131,10 @@ export function createAlbumStore(options: {
   readonly raw: RawDatabase;
   readonly clock: HLCClock;
   readonly now?: () => number;
-  /** An album changed; its row and labels should ship. */
+  /** An album's row changed and should ship. */
   readonly onWrite?: () => void;
+  /** Photos joined or left an album, so their labels should ship. */
+  readonly onMembers?: () => void;
 }): AlbumStore {
   const { view, database, clock } = options;
   const now = options.now ?? Date.now;
@@ -250,6 +252,10 @@ export function createAlbumStore(options: {
     options.onWrite?.();
   }
 
+  function membersChanged(): void {
+    options.onMembers?.();
+  }
+
   return {
     async list() {
       const all = rows();
@@ -331,7 +337,7 @@ export function createAlbumStore(options: {
       }
       if (upserts.length > 0) {
         await database.upsertLabels(upserts);
-        changed();
+        membersChanged();
       }
       return { inAlbum, atCap };
     },
@@ -347,7 +353,7 @@ export function createAlbumStore(options: {
           hlc: clock.now(),
         })),
       );
-      changed();
+      membersChanged();
     },
 
     async delete(albumId) {
@@ -365,6 +371,7 @@ export function createAlbumStore(options: {
             hlc: clock.now(),
           })),
         );
+        membersChanged();
       }
       await writeRow({ album_id: albumId, deleted: true });
       changed();

@@ -117,4 +117,5 @@ Each line says what a test showed on the code before its fix.
 - Problem 8: shown. "Try again" after a lost answer made a second link.
 - Problem 9: shown. No message followed a stop that failed after its screen closed.
 - Problem 10: shown. The phone deleted the album while the cloud answered 503.
+- Problem 5 (STA-367): shown for a removed and for a deleted photo. `albums.test.ts` waited one second, and the cloud's album still held the photo.
 - The other problems are hypotheses from code reading until their failing tests run.

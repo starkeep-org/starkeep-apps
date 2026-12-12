@@ -490,6 +490,7 @@ export async function bringUpNode(): Promise<{
     sqliteDriver: opSqliteDriver,
     localObjectStorage: createLocalObjectStorage(),
     deviceMedia: deviceMediaStorage,
+    timers: nativeTimers,
     ...(hashFileParts ? { hashFileParts } : {}),
     ...(cloud ? { cloud } : {}),
   });
@@ -1159,6 +1160,7 @@ export function deleteRecordFor(
       clock,
       aliases: node.mediaAliases,
       assetExists: (uri) => expoFileSystem.file(uri).exists,
+      onDelete: node.sendChanges,
     },
     recordId,
   );

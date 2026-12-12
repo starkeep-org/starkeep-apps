@@ -273,6 +273,17 @@ describe("a rows-only sync", () => {
     expect(await cloudStorage.has(local.objectStorageKey!)).toBe(false);
   });
 
+  it("is what sends a change at once, so a removal downloads nothing", async () => {
+    const seeded = await seedCloud(3);
+    phone.sendChanges();
+    await vi.waitFor(async () => {
+      for (const r of seeded) expect(await phone.databaseAdapter.get(r.id)).not.toBeNull();
+    });
+    // Time for a download, had the sync asked for one.
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    for (const r of seeded) expect(await phone.objectStorage.has(r.objectStorageKey!)).toBe(false);
+  });
+
   it("leaves the files owed, so the next full sync downloads them", async () => {
     const seeded = await seedCloud(3);
     await phone.sync({ downloadFiles: false });

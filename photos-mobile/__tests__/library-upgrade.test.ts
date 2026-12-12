@@ -296,11 +296,21 @@ describe("a library of release 1", () => {
   });
 
   it("changes nothing but names, and moves the files in one step", async () => {
-    // Two sweeps that release 1 left at no file in the fixture.
+    // What a library of release 1 can hold, and the fixture does not.
     const db = new DatabaseSync(folder.path);
-    for (const sweep of ["acquisition_scan_cursor", "full_derivation_cursor"]) {
-      db.exec(`UPDATE ${sweep} SET cursor = 'shared/${PHONE_USER}/image/ab/abcd'`);
-    }
+    const key = (hash: string) => `'shared/${PHONE_USER}/video/${hash.slice(0, 2)}/${hash}'`;
+    const [fetched, sent, wanted] = ["ab12", "cd34", "ef56"].map(key);
+    db.exec(`
+      UPDATE acquisition_scan_cursor SET cursor = ${fetched};
+      UPDATE full_derivation_cursor SET cursor = ${fetched};
+      INSERT INTO shared_object_availability VALUES (${wanted}, 'archived', 'DEEP_ARCHIVE', 12, NULL, NULL, 1797084632300);
+      -- A file that the phone knows by its key alone, and one that it waits for.
+      INSERT INTO resident_keys VALUES (${fetched}, ${fetched}, 10, 'kept', 1797084632300, 1, 1, 0, 0);
+      INSERT INTO resident_keys VALUES (${wanted}, 'Z1', 10, 'original:video', 1797084632300, 0, 0, 1, 0);
+      INSERT INTO upload_queue VALUES ('starkeep-drive', ${fetched}, '01a26a9754e0:0000:phone-a', 'phone-a', NULL, 'Z2', 10, ${fetched}, NULL, 'full', 2, 0, 'HTTP 503', 'ready', 0);
+      INSERT INTO upload_sent VALUES ('starkeep-drive', ${sent}, '01a26a9754e1:0000:phone-a', 'phone-a', NULL, 'Z3', 10, ${sent}, NULL, 'full', 1797084632300);
+      INSERT INTO shared_record_video_metadata (record_id, record_type, duration_ms) VALUES ('Z1', 'video/mp4', 1500);
+    `);
     db.close();
     const rows = allRows(folder.path);
     const files = storedFiles();
@@ -343,6 +353,41 @@ describe("a library of release 1", () => {
     expect(await shownPhotos(await next.node)).toHaveLength(8);
     next.copies.removeEarlier();
     expect(existsSync(copyPath())).toBe(false);
+  });
+
+  it("takes a photo that was deleted before the update off the member's computer (PHOTOS-MOBSYNC-064)", async () => {
+    const deleted = photoHash(2);
+    const db = new DatabaseSync(folder.path);
+    const id = (db.prepare("SELECT id FROM shared_records WHERE content_hash = ?").get(deleted) as { id: string }).id;
+    // What release 1 writes when a member deletes a photo, with the original last.
+    const at = "01a26a976000:0000:phone-a";
+    for (const own of ["parent_id", "id"]) {
+      const photo = `SELECT id FROM shared_records WHERE ${own} = '${id}'`;
+      db.exec(`
+        UPDATE shared_record_labels SET deleted_at = '${at}', updated_at = '${at}' WHERE record_id IN (${photo});
+        UPDATE shared_record_image_metadata SET deleted_at = '${at}' WHERE record_id IN (${photo});
+        UPDATE shared_records SET deleted_at = '${at}', updated_at = '${at}', stand_in_slot = NULL WHERE ${own} = '${id}';
+      `);
+    }
+    db.close();
+
+    const phone = await launchUpdated().node;
+    const left = RELEASE_1_PHOTOS.all.filter((n) => n !== 2);
+    expect(await shownPhotos(phone)).toEqual(photoHashes(left));
+    expect((await phone.albums.list()).map((album) => [album.title, album.memberCount])).toEqual([["Autumn", 1]]);
+
+    await seedRelease1Cloud(cloud, phone);
+    // The cloud still holds the photo as it was.
+    const { records } = await phone.databaseAdapter.query({ limit: 1000 });
+    for (const record of records.filter((r) => r.deletedAt !== null)) {
+      await cloud.database.put({ ...record, deletedAt: null, updatedAt: record.createdAt });
+    }
+    expect(await photosOnComputer(cloud)).toContain(deleted);
+    await phone.sync();
+    await phone.uploads!.drain();
+    const onComputer = await photosOnComputer(cloud);
+    expect(onComputer).not.toContain(deleted);
+    expect(onComputer).toEqual(expect.arrayContaining(photoHashes(left)));
   });
 
   it("opens once when the screen and a background window launch it together", async () => {
@@ -410,7 +455,7 @@ describe("a library of release 1", () => {
       await expectWholeLibraryAtNextLaunch(rows, files);
     });
 
-    it("finds the files after a power cut that lost the folder's new name", async () => {
+    it("finds the files after a power cut that lost the folder's new name (PHOTOS-MOBSYNC-052)", async () => {
       const rows = allRows(folder.path);
       const files = storedFiles();
       await quit(await launchUpdated({ signedOut: true }).node);

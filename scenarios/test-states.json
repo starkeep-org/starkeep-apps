@@ -81,6 +81,18 @@
     "commit": "b90cb35",
     "date": "2026-12-12"
   },
+  "photos-mobile/__tests__/library-upgrade.test.ts › a library of release 1 > takes a photo that was deleted before the update off the member's computer (PHOTOS-MOBSYNC-064)": {
+    "status": "passing",
+    "tier": "unit",
+    "commit": "47a054a",
+    "date": "2026-12-12"
+  },
+  "photos-mobile/__tests__/library-upgrade.test.ts › a library of release 1 > that a stop interrupts > finds the files after a power cut that lost the folder's new name (PHOTOS-MOBSYNC-052)": {
+    "status": "passing",
+    "tier": "unit",
+    "commit": "47a054a",
+    "date": "2026-12-12"
+  },
   "photos-mobile/__tests__/library-upgrade.test.ts › a library of release 1 > that a stop interrupts > shows every photo once after a stop right after the files moved (PHOTOS-MOBSYNC-052)": {
     "status": "passing",
     "tier": "unit",

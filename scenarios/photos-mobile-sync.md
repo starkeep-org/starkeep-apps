@@ -702,6 +702,7 @@ Scenario: [PHOTOS-MOBSYNC-063] A member who skipped a version of Photos finds ev
 Scenario: [PHOTOS-MOBSYNC-064] A member who deleted a photo on the phone before the update that renames the phone's stored data finds it gone on the computer too
   # Intent: confirmed
   # Test: photos-mobile/__tests__/library-upgrade.test.ts › "a library of release 1 > takes a photo that was deleted before the update off the member's computer (PHOTOS-MOBSYNC-064)"
+  # Result: passing since 2026-12-12 (unit, 47a054a)
   # Coverage: partial. The test writes the deletion into a library of release 1 and runs the upgrade on Node's SQLite. A fake cloud stands in for the cloud and the computer, and no device ran it.
   Given a member deleted a synced photo on the phone, and the phone has not synced since
   When the member updates Photos to the version that renames the phone's stored data

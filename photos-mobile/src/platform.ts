@@ -88,6 +88,7 @@ import {
   type DeriveLadderOutcome,
   type ImageEncoder,
 } from "./photos/derive-ladder";
+import appConfig from "../app.json";
 import { createMobileNode, type MobileNode } from "./node";
 import { loadSendSources, type SendSource } from "./photos/send-source";
 import { backgroundDerivePlan, type BackgroundDerivePass } from "./photos/background-derive";
@@ -228,6 +229,9 @@ export function documentPath(...segments: string[]): string {
 export function cachePath(...segments: string[]): string {
   return [Paths.cache.uri.replace(/\/$/, ""), ...segments].join("/");
 }
+
+/** This build, as the library's upgrade records name it. */
+const BUILD = `photos-mobile ${appConfig.expo.version}`;
 
 export const DATABASE_PATH = documentPath("starkeep", "local.sqlite");
 export const OBJECTS_PATH = documentPath("starkeep", "objects");
@@ -488,6 +492,7 @@ export async function bringUpNode(): Promise<{
     nodeId: identity.nodeId,
     databasePath: DATABASE_PATH,
     sqliteDriver: opSqliteDriver,
+    migrate: { build: BUILD },
     localObjectStorage: createLocalObjectStorage(),
     deviceMedia: deviceMediaStorage,
     timers: nativeTimers,

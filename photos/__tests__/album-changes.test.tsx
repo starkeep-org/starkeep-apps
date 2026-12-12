@@ -8,7 +8,7 @@
  * which the routes meet on the same path in cloud Photos.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { act, cleanup, fireEvent, renderHook, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, renderHook, screen, within } from "@testing-library/react";
 import { useAlbums } from "../src/lib/use-albums";
 import * as captionRoutes from "../src/routes/photos/captions";
 import * as photoRoutes from "../src/routes/photos/by-id";
@@ -291,16 +291,35 @@ describe("deleting an album", () => {
     await expectGone();
   }, 20_000);
 
-  it("takes the album away when the answer to the deletion gets lost", async () => {
-    await openBeach();
+  /** The data server deletes the album, and the page never gets the answer. */
+  function loseTheAnswer(): void {
     const answer = globalThis.fetch;
     vi.stubGlobal("fetch", async (input: string, init?: RequestInit) => {
       const res = await answer(input, init);
       if (init?.method === "DELETE" && input.includes("/api/albums/")) throw new TypeError("Failed to fetch");
       return res;
     });
+  }
+
+  it("takes the album away when the answer to the deletion gets lost", async () => {
+    await openBeach();
+    loseTheAnswer();
     await press("Delete album");
     await expectGone();
+  }, 20_000);
+
+  it("takes the album away, and then stops its link, when the answer gets lost after a yes to Delete anyway?", async () => {
+    const link = plane.addAlbumLink(BEACH, "Beach");
+    plane.cloud = "busy";
+    await openBeach();
+    loseTheAnswer();
+    await press("Delete album");
+    const question = await screen.findByRole("dialog", { name: "Delete anyway?" }, { timeout: 8_000 });
+    expect(plane.albums.get(BEACH)!.deleted).toBe(false);
+    plane.cloud = "online";
+    await click(within(question).getByRole("button", { name: "Delete album" }));
+    await expectGone();
+    expect(plane.stopped).toEqual([link.id]);
   }, 20_000);
 
   it("says that the deletion failed when the page cannot read the albums after it", async () => {

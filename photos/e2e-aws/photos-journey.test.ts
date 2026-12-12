@@ -1129,26 +1129,60 @@ function photosSteps(ctx: JourneyContext): void {
     }
   });
 
+  it("cloud Photos renames an album, sets its cover and deletes it, and each change reaches the computer (PHOTOS-SHARE-006, PHOTOS-SHARE-011, PHOTOS-SHARE-019)", async () => {
+    // The cloud keeps albums in Postgres, which no other tier runs. Through
+    // 2026-12-11 it refused all three changes (STA-377).
+    expect(ladderRecordId, "the ladder steps must have run first").toBeTruthy();
+    const { call } = await cloudPhotosSession(ctx);
+    const photos = ctx.localApp();
+    const drive = ctx.drive();
+    // The gateway turns a request away now and then, and each request here may run twice.
+    const steady = <T,>(work: () => Promise<T>) => eventually(work, { timeoutMs: 30_000, intervalMs: 2_000 });
+    const title = `Beach ${randomBytes(4).toString("hex")}`;
+    const { album } = await steady(() => call<{ album: { id: string } }>("POST", "api/albums", { title }));
+    const where = encodeURIComponent(JSON.stringify({ album_id: album.id }));
+
+    /** The album as cloud Photos lists it, and its row on the computer after a sync, must both match. */
+    async function expectEverywhere(listed: object | undefined, row: object): Promise<void> {
+      await steady(async () => {
+        const { albums } = await call<{ albums: Array<{ id: string }> }>("GET", "api/albums");
+        const found = albums.find((a) => a.id === album.id);
+        if (listed) expect(found).toMatchObject(listed);
+        else expect(found).toBeUndefined();
+      });
+      await eventually(
+        async () => {
+          expect((await drive.fetch("/sync/now", { method: "POST" })).status).toBe(200);
+          const res = await photos.fetch(`/app-data/db/albums?where=${where}&limit=1`);
+          expect(res.status).toBe(200);
+          expect(((await res.json()) as { rows: unknown[] }).rows[0]).toMatchObject(row);
+        },
+        { timeoutMs: 60_000, intervalMs: 2_000 },
+      );
+    }
+
+    await steady(() => call("POST", `api/albums/${album.id}/members`, { add: [ladderRecordId] }));
+    await steady(() => call("PATCH", `api/albums/${album.id}`, { title: `${title} 2026` }));
+    await expectEverywhere({ title: `${title} 2026` }, { title: `${title} 2026`, cover_record_id: null });
+    await steady(() => call("PATCH", `api/albums/${album.id}`, { coverRecordId: ladderRecordId }));
+    await expectEverywhere(
+      { title: `${title} 2026`, coverRecordId: ladderRecordId },
+      { title: `${title} 2026`, cover_record_id: ladderRecordId },
+    );
+    await steady(() => call("DELETE", `api/albums/${album.id}`));
+    await expectEverywhere(undefined, { title: `${title} 2026`, cover_record_id: ladderRecordId, deleted: true });
+
+    const labelled = new URLSearchParams({ label: "photos/album", labelValue: album.id, limit: "1" });
+    const left = await ctx.cloudApp().fetch(`/data/records?${labelled.toString()}`);
+    expect(left.status).toBe(200);
+    expect(((await left.json()) as { records: unknown[] }).records).toEqual([]);
+  });
+
   // Fails as expected: STA-284. Every /p/ address serves the same static
   // index.html, titled "Photos", with no preview tags.
   it.fails("a link preview of an album's public link names its title and shows one of its photos (PHOTOS-SHARE-061)", async () => {
     expect(ladderRecordId, "the ladder steps must have run first").toBeTruthy();
-    const config = ctx.config();
-    const appUrl = `${config.publicBaseUrl}/apps/photos/`;
-    const cookie = await ctx.signInToApp("photos");
-    async function call<T>(method: string, path: string, json?: unknown): Promise<T> {
-      const res = await fetch(`${appUrl}${path}`, {
-        method,
-        headers: {
-          cookie,
-          ...(json !== undefined ? { "Content-Type": "application/json" } : {}),
-        },
-        ...(json !== undefined ? { body: JSON.stringify(json) } : {}),
-      });
-      const text = await res.text();
-      if (!res.ok) throw new Error(`${method} ${path} answered ${res.status}: ${text.slice(0, 300)}`);
-      return (text ? JSON.parse(text) : {}) as T;
-    }
+    const { appUrl, call } = await cloudPhotosSession(ctx);
 
     const { album } = await call<{ album: { id: string } }>("POST", "api/albums", {
       title: `Beach ${randomBytes(4).toString("hex")}`,
@@ -1189,6 +1223,26 @@ function photosSteps(ctx: JourneyContext): void {
       await call("DELETE", `api/albums/${album.id}`).catch(() => undefined);
     }
   });
+}
+
+/** Cloud Photos' own routes, called as its signed-in page calls them. */
+async function cloudPhotosSession(ctx: JourneyContext) {
+  const appUrl = `${ctx.config().publicBaseUrl}/apps/photos/`;
+  const cookie = await ctx.signInToApp("photos");
+  async function call<T>(method: string, path: string, json?: unknown): Promise<T> {
+    const res = await fetch(`${appUrl}${path}`, {
+      method,
+      headers: {
+        cookie,
+        ...(json !== undefined ? { "Content-Type": "application/json" } : {}),
+      },
+      ...(json !== undefined ? { body: JSON.stringify(json) } : {}),
+    });
+    const text = await res.text();
+    if (!res.ok) throw new Error(`${method} ${path} answered ${res.status}: ${text.slice(0, 300)}`);
+    return (text ? JSON.parse(text) : {}) as T;
+  }
+  return { appUrl, call };
 }
 
 /** A `<meta property|name="…" content="…">` tag's content, in either attribute order. */

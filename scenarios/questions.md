@@ -580,6 +580,12 @@ Scenarios: [PHOTOS-MOBSYNC-057] in [photos-mobile-sync.md](photos-mobile-sync.md
 
 Recommendation: Photos waits: it says "Free up space on this phone.", and opens the library once there is room.
 
+### Q121. Which change stays when two devices change one album before they sync?
+
+Scenarios: [PHOTOS-SHARE-096] in [photos-sharing-and-cloud.md](photos-sharing-and-cloud.md)
+
+Recommendation: The later change wins the whole album, as today, so a rename made on an offline computer can give way to a later cover choice.
+
 ## Answered
 
 ### Q116. Should Photos keep an album when a busy cloud cannot say whether the album has a public link?

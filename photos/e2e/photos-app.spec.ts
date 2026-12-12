@@ -303,6 +303,58 @@ test("the caption survives a photos restart — app data is durable, not session
   await expect(caption).toHaveValue(CAPTION);
 });
 
+test("a member renames an album, chooses its cover and deletes it (PHOTOS-SHARE-006, PHOTOS-SHARE-011, PHOTOS-SHARE-019)", async ({
+  page,
+}) => {
+  page.on("dialog", (dialog) => void dialog.accept());
+  const photos = page.getByTestId("photo-tile");
+  /** The album's card on the Albums tab, after a reload, so the page reads what the data server holds. */
+  const cardAfterReload = async (title: string): Promise<Locator> => {
+    await page.goto(photosUrl);
+    await page.getByRole("button", { name: "Albums", exact: true }).click();
+    await expect(page.getByRole("button", { name: "New album" })).toBeVisible();
+    return page.getByRole("button", { name: `Open album ${title}`, exact: true });
+  };
+  const select = async (name: string): Promise<void> => {
+    await photos.filter({ has: page.getByAltText(name) }).hover();
+    await page.getByRole("checkbox", { name: `Select ${name}` }).click();
+  };
+
+  await page.goto(photosUrl);
+  await expect(page.getByAltText(JPG_NAME).first()).toBeVisible({ timeout: 60_000 });
+  await select(PNG_NAME);
+  await select(JPG_NAME);
+  await page.getByRole("button", { name: "Add to album…" }).click();
+  await page.getByRole("dialog").getByPlaceholder("Album name").fill("Beach");
+  await page.getByRole("button", { name: "Create and add" }).click();
+  await expect(page.getByRole("toolbar", { name: "Selection" })).toBeHidden();
+
+  await (await cardAfterReload("Beach")).click();
+  await page.getByRole("button", { name: "Rename" }).click();
+  await page.getByRole("textbox", { name: "Album name" }).fill("Beach 2026");
+  await page.getByRole("button", { name: "Save" }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(/^Beach 2026/);
+  await expect(await cardAfterReload("Beach 2026")).toContainText("2 photos");
+  await expect(page.getByRole("button", { name: "Open album Beach", exact: true })).toHaveCount(0);
+
+  // Each photo in turn, so one of the two choices differs from the cover an
+  // album shows by itself.
+  for (const name of [PNG_NAME, JPG_NAME]) {
+    await (await cardAfterReload("Beach 2026")).click();
+    await select(name);
+    await page.getByRole("button", { name: "Set as cover" }).click();
+    await expect(page.getByRole("toolbar", { name: "Selection" })).toBeHidden();
+    await expect((await cardAfterReload("Beach 2026")).getByAltText(name)).toBeVisible();
+  }
+
+  await (await cardAfterReload("Beach 2026")).click();
+  await page.getByRole("button", { name: "Delete album" }).click();
+  await expect(page.getByRole("button", { name: "New album" })).toBeVisible();
+  await expect(await cardAfterReload("Beach 2026")).toHaveCount(0);
+  await page.getByRole("button", { name: "Photos", exact: true }).click();
+  for (const name of [PNG_NAME, JPG_NAME]) await expect(page.getByAltText(name).first()).toBeVisible();
+});
+
 test("opening an image with no metadata row lazily extracts and persists it", async ({ page }) => {
   // Images can enter the system through paths that don't extract metadata — the
   // LDS folder watcher, by design. createRecordWithBytes mimics that: it uploads

@@ -48,6 +48,11 @@ export function SelectionLayer({
     return () => window.removeEventListener("keydown", onKey);
   }, [selection, picker]);
 
+  // A message belongs to the selection it is about.
+  useEffect(() => {
+    if (!selection.selecting) setError(null);
+  }, [selection.selecting]);
+
   if (!selection.selecting) return null;
   const ids = [...selection.selection.ids];
 
@@ -73,6 +78,7 @@ export function SelectionLayer({
         count={ids.length}
         inAlbum={album !== null}
         busy={busy}
+        error={picker ? null : error}
         onAddToAlbum={() => {
           setError(null);
           setPicker("add");

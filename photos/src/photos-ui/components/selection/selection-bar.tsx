@@ -9,6 +9,7 @@ export function SelectionBar({
   count,
   inAlbum,
   busy,
+  error,
   onAddToAlbum,
   onRemoveFromAlbum,
   onSetCover,
@@ -19,6 +20,8 @@ export function SelectionBar({
   /** Inside an album, the bar offers removal and the cover. */
   inAlbum: boolean;
   busy: boolean;
+  /** Why the last change failed. */
+  error: string | null;
   onAddToAlbum: () => void;
   onRemoveFromAlbum: () => void;
   onSetCover: () => void;
@@ -49,6 +52,11 @@ export function SelectionBar({
       <span style={{ marginRight: "auto", fontWeight: 600 }}>
         {count} selected
       </span>
+      {error ? (
+        <span role="alert" style={{ color: "#f88" }}>
+          {error}
+        </span>
+      ) : null}
       <button type="button" style={primaryButtonStyle} disabled={busy} onClick={onAddToAlbum}>
         Add to album…
       </button>

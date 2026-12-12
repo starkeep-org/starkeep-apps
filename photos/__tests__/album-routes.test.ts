@@ -4,8 +4,8 @@
  *
  * - Membership is the `photos/album` label with the album's id, added and
  *   retracted through the label routes.
- * - Deleting an album retracts every member the reverse index finds, then
- *   marks the row deleted; it never deletes a photo.
+ * - Deleting an album marks its row deleted, then retracts every member the
+ *   reverse index finds; it never deletes a photo.
  * - A public link names the album by label, through the same platform routes
  *   in both modes; on the desktop the local data server forwards them.
  */
@@ -109,11 +109,23 @@ describe("albums", () => {
     expect(calls[1]!.path).toBe("/app-data/db/albums?limit=500&page_token=next");
   });
 
-  it("answers 502 with the data server's message when the read is refused", async () => {
+  it("answers a refused read with one sentence, and logs the data server's message", async () => {
+    const logged = vi.spyOn(console, "error").mockImplementation(() => {});
     signedFetch.mockImplementationOnce(async () => Response.json({ error: "limit must be at most 500" }, { status: 400 }));
     const res = await send("GET", "/api/albums");
     expect(res.status).toBe(502);
-    expect(((await res.json()) as { error: string }).error).toContain("limit must be at most 500");
+    expect(await res.json()).toEqual({ error: "The albums couldn't be read." });
+    expect(logged).toHaveBeenCalledWith(expect.stringContaining("limit must be at most 500"));
+    logged.mockRestore();
+  });
+
+  it("changes only the columns it was asked to change", async () => {
+    expect((await send("PATCH", `/api/albums/${ID}`, { title: " Dunes " })).status).toBe(200);
+    expect((await send("PATCH", `/api/albums/${ID}`, { coverRecordId: "r1" })).status).toBe(200);
+    expect(calls).toEqual([
+      { path: "/app-data/db/albums", method: "PATCH", body: { where: { album_id: ID }, patch: { title: "Dunes" } } },
+      { path: "/app-data/db/albums", method: "PATCH", body: { where: { album_id: ID }, patch: { cover_record_id: "r1" } } },
+    ]);
   });
 
   it("creates an album as a row with a random id and no members", async () => {
@@ -129,7 +141,7 @@ describe("albums", () => {
     });
   });
 
-  it("deletes an album by retracting every member it finds, then marking the row", async () => {
+  it("deletes an album by marking its row, then retracting every member it found", async () => {
     answers.push(() => ({ records: [{ id: "r1" }], nextCursor: "next" }));
     answers.push(() => ({ records: [{ id: "r2" }], nextCursor: null }));
     const res = await send("DELETE", `/api/albums/${ID}`);
@@ -137,15 +149,15 @@ describe("albums", () => {
     expect(calls.map((c) => c.path.split("?")[0])).toEqual([
       "/data/records",
       "/data/records",
-      "/data/labels/retract",
       "/app-data/db/albums",
+      "/data/labels/retract",
     ]);
     expect(calls[0]!.path).toContain(`labelValue=${ID}`);
     expect(calls[1]!.path).toContain("page_token=next");
-    expect(calls[2]!.body).toEqual({
+    expect(calls[2]).toMatchObject({ method: "PATCH", body: { where: { album_id: ID }, patch: { deleted: true } } });
+    expect(calls[3]!.body).toEqual({
       labels: [{ recordId: "r1", key: "album", value: ID }, { recordId: "r2", key: "album", value: ID }],
     });
-    expect(calls[3]!.body).toEqual({ row: { album_id: ID, deleted: true } });
     // No photo is ever deleted.
     expect(calls.some((c) => c.method === "DELETE")).toBe(false);
   });

@@ -598,6 +598,12 @@ Scenarios: [PHOTOS-MOB-143], [PHOTOS-MOB-148] in [photos-mobile.md](photos-mobil
 
 Recommendation: Yes: a dialog names the album or photo and says what may not have happened.
 
+### Q121. Which change stays when two devices change one album before they sync?
+
+Scenarios: [PHOTOS-SHARE-096] in [photos-sharing-and-cloud.md](photos-sharing-and-cloud.md)
+
+Recommendation: The later change wins the whole album, as today, so a rename made on an offline computer can give way to a later cover choice.
+
 ## Answered
 
 None yet.

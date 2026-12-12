@@ -196,7 +196,7 @@ Scenario: [PHOTOS-SHARE-076] A member who closes the link dialog before a new li
   And the connection to the cloud drops right after Photos sent the request for a link
   When the member presses "Create link" and closes the dialog
   Then a message names "Beach" and says "The link may not have been created."
-  And the link dialog of "Beach" shows the link once Photos reaches the cloud again and the member reloads the page
+  And the link dialog of "Beach", opened again once Photos reaches the cloud, shows the link
 ```
 
 Answer:

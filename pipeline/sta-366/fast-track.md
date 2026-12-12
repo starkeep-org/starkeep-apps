@@ -29,12 +29,13 @@ Problems 1 to 6 come from the tickets, which a code review wrote. Problems 7 to 
 - R8. A photo that leaves an album, joins one or gets deleted on the phone starts its way to the cloud at once, on any network, without downloading files, and with one sync for many changes (question F112).
 - R9. A reload of the grid keeps every photo that has a file, however many newer photos wait, and reads a bounded number of rows.
 - R10. An album or a library whose photos all wait shows no empty message, and the open album's count matches the Albums tab (question Q94).
+- R11. A link that the cloud holds shows on the next opening of its link screen or dialog, whoever made it and whether or not Photos got the answer. No screen offers "Create link" before the cloud said that there is no link. (Added by review 3.)
 
 ## Scenario changes
 
 - `scenarios/photos-mobile.md`: new PHOTOS-MOB-134 to PHOTOS-MOB-147.
 - `scenarios/photos-mobile-sync.md`: new PHOTOS-MOBSYNC-070 and PHOTOS-MOBSYNC-071.
-- `scenarios/photos-sharing-and-cloud.md`: new PHOTOS-SHARE-071 to PHOTOS-SHARE-080, of which PHOTOS-SHARE-080 also holds on the phone.
+- `scenarios/photos-sharing-and-cloud.md`: new PHOTOS-SHARE-071 to PHOTOS-SHARE-082, of which PHOTOS-SHARE-080 also holds on the phone.
 
 ### Existing scenarios and tests that assert a changed behaviour
 
@@ -92,6 +93,7 @@ Problems 1 to 6 come from the tickets, which a code review wrote. Problems 7 to 
 - Web Photos keeps the album when the cloud answers with an error, as the phone does (question F110). `photos/src/routes/public-links.ts` sees the difference: on a computer, the local data server writes its own words when it never reached the cloud ("Cloud is not configured", "not signed in to the cloud", "cannot reach the pool", "cloud request failed", in `forwardToCloud` of starkeep-core's `apps/local-data-server/server.ts`) and passes every answer of the cloud through. The route adds that fact to its answer for the page.
 - A computer that cannot reach the cloud deletes the album as before, because STA-266 names that case.
 - A read of the links that gets no answer in 20 seconds counts as a busy cloud, so web Photos keeps the album. A change of a link fails when the links cannot be read before it, as on the phone. Link changes of one album or photo run one after another, as on the phone.
+- Each link change ends with a read of the links, and the dialog reads them each time it opens (R11, added by review 3). The page no longer edits its own list of links.
 
 ## Test plan
 

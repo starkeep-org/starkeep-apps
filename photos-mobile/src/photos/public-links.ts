@@ -113,8 +113,8 @@ const NO_SUCH_LINK = "Not found";
  * own, so a stalled connection would leave the link screen busy for good.
  *
  * A change waits longer than a read: the cloud works on a request for up to 30
- * seconds, and a change that lands after Photos gave it up would leave a link
- * that Photos never shows.
+ * seconds, and a change that lands after Photos gave it up stays unseen until
+ * the next read of the links.
  */
 export const LINK_READ_MS = 20_000;
 export const LINK_CHANGE_MS = 35_000;

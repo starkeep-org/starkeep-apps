@@ -79,3 +79,27 @@
 - Choice: the cloud's own words, as the link screen shows them, because the fixed sentence is false for a refusal such as a removed account. A busy cloud sends no words, and Photos still says "The cloud isn't answering." F110 still decides whether the album stays.
 - Cost to reverse: low, one expression on each platform.
 - Tags: ui
+
+### sta-366 · step 6 · 2026-12-11 21:25 — Review 3 covers every path of a late or lost link answer
+
+- Question: Does the third review read only the fixes of reviewer B?
+- Alternatives: reviewer B's commits alone; also every path of a link change that answers late, breaks off or never answers, on the phone and in web Photos.
+- Choice: the second. The coordinator chose it, because reviews 1 and 2 each found a live link on such a path, and the second corrected a fix of the first.
+- Cost to reverse: low.
+- Tags: process
+
+### sta-366 · step 6 · 2026-12-11 21:25 — How web Photos learns what a link change did
+
+- Question: What does web Photos show after a link change?
+- Alternatives: edit the page's own list when a change succeeds, and read the links again after a failure only; read the links again after every change.
+- Choice: the second, as on the phone. The first needs a rule that decides between a running read and an edit of the list, and that rule dropped reads that held a link. The second costs one more request per change. When that request fails after a change that worked, the dialog says that Photos cannot reach the cloud, and "Try again" shows the link.
+- Cost to reverse: low, one function in `use-albums.ts`.
+- Tags: ui
+
+### sta-366 · step 6 · 2026-12-11 21:25 — What the web dialog shows while it reads the links
+
+- Question: What does the link dialog show between its opening and the cloud's answer?
+- Alternatives: the form with "Create link"; "Loading…"; a known link, and "Loading…" without one.
+- Choice: the third. The form would deny a link that the answer can still bring, and a known link is ready to copy at once.
+- Cost to reverse: low, one condition.
+- Tags: ui

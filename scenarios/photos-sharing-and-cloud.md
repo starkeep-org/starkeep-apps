@@ -342,7 +342,7 @@ Scenario: [PHOTOS-SHARE-074] A member who deletes an album while the cloud is bu
   # Test: photos/__tests__/albums-on-a-computer.test.tsx › "deleting an album > deletes the album on yes while the cloud is busy (PHOTOS-SHARE-074)"
   # Test: photos/__tests__/albums-on-a-computer.test.tsx › "deleting an album while other requests are on their way > asks when the cloud does not list the links in time (PHOTOS-SHARE-074)"
   # Test: photos/__tests__/albums-on-a-computer.test.tsx › "deleting an album while other requests are on their way > asks when the cloud does not stop a link in time (PHOTOS-SHARE-074)"
-  # Result: not run yet
+  # Result: passing since 2026-12-12 (unit, de81404)
   # Defect: STA-377. After "Delete album", the Albums tab still lists "Beach", now without its photos.
   # Coverage: partial. The tests run Photos on a computer over a fake cloud's links; no test opens the link's address.
   # Note: A computer that cannot reach the cloud is PHOTOS-SHARE-021, and PHOTOS-SHARE-083 once Photos knows of the link. Cloud Photos keeps its albums in the cloud, so a cloud too busy to delete the album itself keeps it, and Photos says so.
@@ -364,7 +364,7 @@ Scenario: [PHOTOS-SHARE-083] A member who deletes an album after the device lost
   # Suboptimal: Photos should delete the album without the second question, and stop the link once the device reaches the cloud again (STA-266).
   # Test: photos/__tests__/albums-on-a-computer.test.tsx › "deleting an album on a computer that lost the cloud after Photos learned of its link > asks when the page made the link and could not read the links since"
   # Test: photos-mobile/__ui_tests__/album-delete-offline.test.tsx › "a shared album deleted on a phone that can reach the cloud › asks when the connection drops and Photos knows of a link, and deletes on yes"
-  # Result: not run yet
+  # Result: passing since 2026-12-12 (unit, de81404)
   # Defect: STA-377. In web Photos, the Albums tab still lists "Beach" after "Delete album", now without its photos.
   # Coverage: partial. No test renders the question on a computer without a connection.
   # Note: A device that knows of no link deletes the album without the question (PHOTOS-SHARE-021, PHOTOS-MOB-112 in photos-mobile.md).

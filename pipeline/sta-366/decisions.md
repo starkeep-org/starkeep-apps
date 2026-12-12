@@ -151,3 +151,38 @@
 - Review exemption: 479db57429fe — records of a run and copies of questions, no code
 - Review exemption: ee539ec460f3 — records of a run and a handoff note, no code
 - Review exemption: c54373d5d6d7 — records of a run, defect lines and the owner's phone checks, no code
+
+### sta-366 · step 8 · 2026-12-12 08:40 — When "Delete album" asks "Delete anyway?"
+
+- Question: Which failures put the choice of F110 to the member, and in which words?
+- Alternatives: only a cloud that gives no list of links; every case in which a link may outlive the album.
+- Choice: the second, by the owner's reason that Photos must not block a member because of a possible side effect. Photos asks when the cloud gives no list, refuses to list the links, or fails to stop a link, and when a signed-out or offline device knows of a link that still opens. A signed-out or offline device that knows of no link deletes the album without the question, as before. The words are "Delete anyway?", "A public link to "Beach" may stay live.", "Keep album" and "Delete album", from one constant, `DELETE_ANYWAY` in `packages/photos-albums`. This entry replaces "What 'Delete album' says when the cloud refuses to list the links" and, for such a known link, the kept album of "Which links Photos knows when it loses the cloud".
+- Limits: cloud Photos keeps its albums in the cloud, so a cloud too busy to delete the album itself still keeps the album, and Photos says so.
+- Cost to reverse: low, one function on each platform.
+- Tags: ui, data
+
+### sta-366 · step 8 · 2026-12-12 08:40 — What a no and a yes do to the links
+
+- Question: What does the member find after "Keep album", and what does Photos still try after "Delete album"?
+- Alternatives for a no: Photos tries every link before it asks; Photos asks at the first link it cannot stop.
+- Choice for a no: the second. Nothing stops when the cloud gives no list. When Photos stopped some links before one failed, the stopped ones stay stopped, because the platform cannot give a link its old address back. The failed link and the ones after it stay as they were. A request that the cloud carried out and whose answer got lost also stays done.
+- Alternatives for a yes: Photos tries the links and then deletes the album; Photos deletes the album first.
+- Choice for a yes: the second, so no answer of the cloud can hold or stop the deletion. Photos then tries each link it knows, reads the links once more, and tries what it finds. One failure leaves the others untouched. Photos says nothing about the result, and gives up when the member closes the page or the app. Option 3 (STA-266) removes this gap.
+- Cost to reverse: low.
+- Tags: data
+
+### sta-366 · step 8 · 2026-12-12 08:40 — Late answers, double presses and closed screens
+
+- Question: How does Photos ask once and delete only after a yes?
+- Alternatives: hold the deletion open until the member answers; end the first try with the question, and let the yes start a second one.
+- Choice: the second, because a question that the system closes without an answer then blocks nothing. A second press while a try runs joins it and asks nothing more. The question names the album and also shows after the member left the album, because the album would otherwise stay without a word. Only the button "Delete album" counts as a yes. In web Photos, Escape and a press beside the dialog mean no. Web Photos waits at most 20 seconds for an earlier link change, 20 for the list and 20 for the stops, because the local data server sets no limit of its own.
+- Cost to reverse: low.
+- Tags: ui
+
+### sta-366 · step 8 · 2026-12-12 08:40 — Removals already leave the phone at once (F112)
+
+- Question: Does the code hold option 1 of F112, which the owner's answer requires?
+- Finding: yes. `createAlbumStore` calls `onMembers` when photos join or leave an album (`photos-mobile/src/photos/albums.ts`), and `deleteLibraryRecord` calls `onDelete` (`photos-mobile/src/photos/delete-record.ts`). Both call `sendChanges` of `photos-mobile/src/node.ts`, which `createChangeSender` in `photos-mobile/src/work/send-changes.ts` builds. It starts a sync without file downloads at once, without a check of the network's kind, and tries twice more after a failure.
+- Tests: in `photos-mobile/__tests__/albums.test.ts`, "takes a removed photo out of the cloud's album without waiting for the next sync (PHOTOS-MOB-145)", "takes a deleted photo out of the cloud without waiting for the next sync (PHOTOS-MOB-146)", "sends a large removal with a few syncs, not one per photo" and "tries a removal again when the cloud is busy"; both tests of `photos-mobile/__tests__/send-changes.test.ts`. All passed in the unit run on de81404. No test covers mobile data by name.
+- Cost to reverse: none.
+- Tags: process

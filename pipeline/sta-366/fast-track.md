@@ -24,8 +24,8 @@ Problems 1 to 6 come from the tickets, which a code review wrote. Problems 7 to 
 - R3. The link screen of one album or photo shows no answer and no busy state of another one.
 - R4. A link change that fails after its screen closed tells the member, by name of the album or photo (question F113).
 - R5. "Stop sharing" stops every link of the album or photo. "Replace link" leaves one working address. A new lifetime applies to every link. The screen shows the link that stays open longest, so its expiry says when sharing ends (question F111).
-- R6. "Delete album" reads the links again, names the link in its question, and stops every link before it deletes the album. When the cloud answers with an error or not at all in time, Photos keeps the album and says why, on the phone and in web Photos (question F110).
-- R7. A phone with no connection or no sign-in deletes an album as before, unless Photos knows of a link it cannot stop. STA-266 owns that case.
+- R6. "Delete album" reads the links again, names the link in its question, and stops every link before it deletes the album. When the cloud answers with an error or not at all in time, or fails to stop a link, Photos asks "Delete anyway?" and the member decides, on the phone and in web Photos (question F110, answered 2026-12-12).
+- R7. A phone with no connection or no sign-in deletes an album as before, unless Photos knows of a link it cannot stop. Photos then asks the question of R6. STA-266 owns stopping such a link later.
 - R8. A photo that leaves an album, joins one or gets deleted on the phone starts its way to the cloud at once, on any network, without downloading files, and with one sync for many changes (question F112).
 - R9. A reload of the grid keeps every photo that has a file, however many newer photos wait, and reads a bounded number of rows.
 - R10. An album or a library whose photos all wait shows no empty message, and the open album's count matches the Albums tab (question Q94).
@@ -59,7 +59,7 @@ Problems 1 to 6 come from the tickets, which a code review wrote. Problems 7 to 
 
 - Chosen: pressing "Delete album" reads the links, at most three seconds, and then asks with the right question. Confirming reads the links again, stops each one, and deletes the album last.
 - Alternative A: read the links whenever an album opens. Rejected as the only reading, because an album can stay open for hours while another device makes a link.
-- Alternative B: offer "Delete anyway" when the cloud is busy. Rejected, because the album's link would then stay live with no screen left to stop it from (question F110).
+- Alternative B: offer "Delete anyway" when the cloud is busy. The plan rejected it, because the album's link would then stay live with no screen left to stop it from. The owner chose it on 2026-12-12 (question F110), so the code follows B.
 - `LinkProblem` gains `busy`, for an answer of 429 or 500 and above and for no answer in time. `offline` stays for a request that never reached the cloud.
 
 ### Fix 3: removals go out at once (problem 5)
@@ -90,7 +90,7 @@ Problems 1 to 6 come from the tickets, which a code review wrote. Problems 7 to 
 ### Fix 6: web Photos (problems 2, 3, 9 and 10)
 
 - `photos/src/lib/use-albums.ts` picks the link that stays open longest, applies each change to every link, and reads the links again before it asks about and deletes an album.
-- Web Photos keeps the album when the cloud answers with an error, as the phone does (question F110). `photos/src/routes/public-links.ts` sees the difference: on a computer, the local data server writes its own words when it never reached the cloud ("Cloud is not configured", "not signed in to the cloud", "cannot reach the pool", "cloud request failed", in `forwardToCloud` of starkeep-core's `apps/local-data-server/server.ts`) and passes every answer of the cloud through. The route adds that fact to its answer for the page.
+- Web Photos asks "Delete anyway?" when the cloud answers with an error, as the phone does (question F110). `photos/src/routes/public-links.ts` sees the difference: on a computer, the local data server writes its own words when it never reached the cloud ("Cloud is not configured", "not signed in to the cloud", "cannot reach the pool", "cloud request failed", in `forwardToCloud` of starkeep-core's `apps/local-data-server/server.ts`) and passes every answer of the cloud through. The route adds that fact to its answer for the page.
 - A computer that cannot reach the cloud deletes the album as before, because STA-266 names that case.
 - A read of the links that gets no answer in 20 seconds counts as a busy cloud, so web Photos keeps the album. A change of a link fails when the links cannot be read before it, as on the phone. Link changes of one album or photo run one after another, as on the phone.
 - Each link change ends with a read of the links, and the dialog reads them each time it opens (R11, added by review 3). The page no longer edits its own list of links.

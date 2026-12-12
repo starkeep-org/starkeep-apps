@@ -115,17 +115,29 @@
     "commit": "df32e8b",
     "date": "2026-12-11"
   },
-  "photos-mobile/__ui_tests__/album-delete-offline.test.tsx › a shared album deleted on a phone that can reach the cloud › keeps the album when the cloud answered and its answer broke off (PHOTOS-MOB-138)": {
+  "photos-mobile/__ui_tests__/album-delete-offline.test.tsx › a shared album deleted on a phone that can reach the cloud › asks the same when the cloud's answer breaks off (PHOTOS-MOB-138)": {
     "status": "passing",
     "tier": "unit",
-    "commit": "2cc2860",
-    "date": "2026-12-11"
+    "commit": "de81404",
+    "date": "2026-12-12"
   },
-  "photos-mobile/__ui_tests__/album-delete-offline.test.tsx › a shared album deleted on a phone that can reach the cloud › keeps the album while the cloud is too busy to say whether it has a link (PHOTOS-MOB-138)": {
+  "photos-mobile/__ui_tests__/album-delete-offline.test.tsx › a shared album deleted on a phone that can reach the cloud › asks when the connection drops and Photos knows of a link, and deletes on yes": {
     "status": "passing",
     "tier": "unit",
-    "commit": "0fa3b28",
-    "date": "2026-12-11"
+    "commit": "de81404",
+    "date": "2026-12-12"
+  },
+  "photos-mobile/__ui_tests__/album-delete-offline.test.tsx › a shared album deleted on a phone that can reach the cloud › asks whether to delete while the cloud is busy, and keeps the album on no (PHOTOS-MOB-138)": {
+    "status": "passing",
+    "tier": "unit",
+    "commit": "de81404",
+    "date": "2026-12-12"
+  },
+  "photos-mobile/__ui_tests__/album-delete-offline.test.tsx › a shared album deleted on a phone that can reach the cloud › deletes the album on yes while the cloud is busy (PHOTOS-MOB-138)": {
+    "status": "passing",
+    "tier": "unit",
+    "commit": "de81404",
+    "date": "2026-12-12"
   },
   "photos-mobile/__ui_tests__/album-delete-offline.test.tsx › a shared album deleted on a phone that can reach the cloud › says nothing of a link that expired, which opens for nobody, and stops it (PHOTOS-SHARE-080)": {
     "status": "passing",
@@ -461,11 +473,17 @@
     "commit": "fb7796a",
     "date": "2026-12-11"
   },
-  "photos/__tests__/albums-on-a-computer.test.tsx › deleting an album > keeps the album while the cloud is too busy to say whether it has a link (PHOTOS-SHARE-074)": {
+  "photos/__tests__/albums-on-a-computer.test.tsx › deleting an album > asks whether to delete while the cloud is busy, and keeps the album on no (PHOTOS-SHARE-074)": {
     "status": "passing",
     "tier": "unit",
-    "commit": "0fa3b28",
-    "date": "2026-12-11"
+    "commit": "de81404",
+    "date": "2026-12-12"
+  },
+  "photos/__tests__/albums-on-a-computer.test.tsx › deleting an album > deletes the album on yes while the cloud is busy (PHOTOS-SHARE-074)": {
+    "status": "passing",
+    "tier": "unit",
+    "commit": "de81404",
+    "date": "2026-12-12"
   },
   "photos/__tests__/albums-on-a-computer.test.tsx › deleting an album > says nothing of a link that expired, which opens for nobody, and stops it (PHOTOS-SHARE-080)": {
     "status": "passing",
@@ -492,11 +510,23 @@
     "commit": "0fa3b28",
     "date": "2026-12-11"
   },
-  "photos/__tests__/albums-on-a-computer.test.tsx › deleting an album while other requests are on their way > keeps the album when the cloud does not answer in time (PHOTOS-SHARE-074)": {
+  "photos/__tests__/albums-on-a-computer.test.tsx › deleting an album on a computer that lost the cloud after Photos learned of its link > asks when the page made the link and could not read the links since": {
     "status": "passing",
     "tier": "unit",
-    "commit": "fb7796a",
-    "date": "2026-12-11"
+    "commit": "de81404",
+    "date": "2026-12-12"
+  },
+  "photos/__tests__/albums-on-a-computer.test.tsx › deleting an album while other requests are on their way > asks when the cloud does not list the links in time (PHOTOS-SHARE-074)": {
+    "status": "passing",
+    "tier": "unit",
+    "commit": "de81404",
+    "date": "2026-12-12"
+  },
+  "photos/__tests__/albums-on-a-computer.test.tsx › deleting an album while other requests are on their way > asks when the cloud does not stop a link in time (PHOTOS-SHARE-074)": {
+    "status": "passing",
+    "tier": "unit",
+    "commit": "de81404",
+    "date": "2026-12-12"
   },
   "photos/__tests__/albums-on-a-computer.test.tsx › deleting an album while other requests are on their way > stops a link whose creation was still on its way (PHOTOS-SHARE-077)": {
     "status": "passing",

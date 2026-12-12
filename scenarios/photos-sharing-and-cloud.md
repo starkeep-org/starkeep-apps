@@ -294,6 +294,19 @@ Scenario: [PHOTOS-SHARE-073] A member who deletes an album that got two links fi
 ```
 
 ```gherkin
+@local @cloud
+Scenario: [PHOTOS-SHARE-074] A member who deletes an album while the cloud is busy keeps the album and reads why
+  # Intent: unclear F110
+  # Result: no test yet
+  # Note: A computer that cannot reach the cloud is PHOTOS-SHARE-021.
+  Given the member's album "Beach" has a public link
+  And the member's Photos reaches the cloud, and the cloud turns requests away because it is busy
+  When the member opens "Beach" in web Photos, presses "Delete album", and confirms
+  Then Photos says "The cloud isn't answering."
+  And the Albums tab still lists "Beach"
+```
+
+```gherkin
 @local
 Scenario: [PHOTOS-SHARE-021] A member who deletes a shared album on a computer that cannot reach the cloud does not leave the link showing to visitors
   # Intent: unclear Q78

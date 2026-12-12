@@ -22,11 +22,11 @@ Problems 1 to 6 come from the tickets, which a code review wrote. Problems 7 to 
 - R1. "Try again" on the link screen repeats the action that failed, for the album or photo it failed on, and never another action.
 - R2. A repeated "Create link" makes no second link when the first attempt made one.
 - R3. The link screen of one album or photo shows no answer and no busy state of another one.
-- R4. A link change that fails after its screen closed tells the member, by name of the album or photo.
+- R4. A link change that fails after its screen closed tells the member, by name of the album or photo (question F113).
 - R5. "Stop sharing" stops every link of the album or photo. "Replace link" leaves one working address. A new lifetime applies to every link. The screen shows the link that stays open longest, so its expiry says when sharing ends (question F111).
-- R6. "Delete album" reads the links again, names the link in its question, and stops every link before it deletes the album. When a connected phone cannot read or stop a link, Photos keeps the album and says why (question F110).
+- R6. "Delete album" reads the links again, names the link in its question, and stops every link before it deletes the album. When the cloud answers with an error or not at all in time, Photos keeps the album and says why, on the phone and in web Photos (question F110).
 - R7. A phone with no connection or no sign-in deletes an album as before, unless Photos knows of a link it cannot stop. STA-266 owns that case.
-- R8. A photo that leaves an album, joins one or gets deleted on the phone reaches the cloud at once, on any network, without downloading files, and with one sync for many changes.
+- R8. A photo that leaves an album, joins one or gets deleted on the phone starts its way to the cloud at once, on any network, without downloading files, and with one sync for many changes (question F112).
 - R9. A reload of the grid keeps every photo that has a file, however many newer photos wait, and reads a bounded number of rows.
 - R10. An album or a library whose photos all wait shows no empty message, and the open album's count matches the Albums tab (question Q94).
 
@@ -34,7 +34,7 @@ Problems 1 to 6 come from the tickets, which a code review wrote. Problems 7 to 
 
 - `scenarios/photos-mobile.md`: new PHOTOS-MOB-134 to PHOTOS-MOB-147.
 - `scenarios/photos-mobile-sync.md`: new PHOTOS-MOBSYNC-070 and PHOTOS-MOBSYNC-071.
-- `scenarios/photos-sharing-and-cloud.md`: new PHOTOS-SHARE-071 to PHOTOS-SHARE-073 for web Photos.
+- `scenarios/photos-sharing-and-cloud.md`: new PHOTOS-SHARE-071 to PHOTOS-SHARE-074 for web Photos.
 
 ### Existing scenarios and tests that assert a changed behaviour
 
@@ -64,6 +64,8 @@ Problems 1 to 6 come from the tickets, which a code review wrote. Problems 7 to 
 ### Fix 3: removals go out at once (problem 5)
 
 - Chosen: the album store tells the node that labels changed, and the node runs a sync with `downloadFiles: false`. At most one such sync runs and one waits, so a removal of 500 photos and 500 removals in a row both cost two syncs at most. A sync that fails tries again after 2 and 8 seconds, because a busy cloud refuses a request now and then; the next regular sync remains the fallback.
+- Leaving Photos does not stop this sync. `leaveForeground` in `photos-mobile/src/ui/use-foreground-work.ts` aborts only the sync that the screen started, and captions and album rows already leave without its signal. React Native's own timers stop in the background (`onHostPause` in `JavaTimerManager.kt` of `react-native`), so the two retries use the app's native timers (`photos-mobile/src/work/native-timers.ts`), which need no new module.
+- The code cannot promise that the sync ends once the member left. Android can suspend a cached app (`photos-mobile/src/work/single-flight.ts` records one such case), and swiping the app away ends it. The removal then waits for the `sync-metadata` job of the next background window, at the earliest 15 minutes later (`MINIMUM_INTERVAL_MINUTES`), or for the next launch. PHOTOS-MOB-145 and PHOTOS-MOB-146 therefore promise nothing about a member who leaves, and F112 states the remaining delay.
 - A rows-only sync with one change costs one pull round and one push round on Drive's channel, one settings read, and one round on Photos' channel. It runs on any network, as captions and the automatic rows-only sync do. A signed-out phone runs none. Photos on the phone has no other switch that turns syncing off.
 - Alternative A: one `exchange()` round instead of a sync. Rejected, because a round ships 200 rows at most, so a larger removal would go out in part.
 - Alternative B: a call to the cloud's label route for each removal. Rejected, because the label would then travel twice, and a phone offline would need the sync path anyway.
@@ -87,7 +89,8 @@ Problems 1 to 6 come from the tickets, which a code review wrote. Problems 7 to 
 ### Fix 6: web Photos (problems 2 and 3)
 
 - `photos/src/lib/use-albums.ts` picks the link that stays open longest, applies each change to every link, and reads the links again before it asks about and deletes an album.
-- A web page that cannot read the links deletes the album as before, because STA-266 names that case for web Photos.
+- Web Photos keeps the album when the cloud answers with an error, as the phone does (question F110). `photos/src/routes/public-links.ts` sees the difference: on a computer, the local data server writes its own words when it never reached the cloud ("Cloud is not configured", "not signed in to the cloud", "cannot reach the pool", "cloud request failed", in `forwardToCloud` of starkeep-core's `apps/local-data-server/server.ts`) and passes every answer of the cloud through. The route adds that fact to its answer for the page.
+- A computer that cannot reach the cloud deletes the album as before, because STA-266 names that case.
 
 ## Test plan
 
@@ -99,7 +102,7 @@ Problems 1 to 6 come from the tickets, which a code review wrote. Problems 7 to 
 
 - Device: `photos-mobile/maestro/albums.yaml` deletes an album on a signed-out phone, and must still see the question without a link. `link-signed-out.yaml` must still see the signed-out message.
 - Device, signed in: put the phone in airplane mode on the link screen, press "Stop sharing", see "Sharing may still be on.", reconnect, press "Try again", and open the link's address.
-- Cloud and device: remove a photo from a shared album, leave Photos at once, and open the link a minute later.
+- Cloud and device: remove a photo from a shared album, and open the link two minutes later. Repeat and press Home right after the removal, and record what the link shows; no scenario promises that case.
 - Cloud: PHOTOS-MOB-111 and PHOTOS-SHARE-020 against a real link.
 - Tier 2 (`pnpm --filter photos-web test:e2e`), because web Photos changes.
 

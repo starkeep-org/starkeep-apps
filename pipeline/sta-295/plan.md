@@ -82,7 +82,7 @@ This release registers none. PR C-apps registers `photos-mobile/0001` through th
 New module `photos-mobile/src/db/upgrade-copy.ts`, over the `ExpoFileSystem` port, so it runs in Node:
 
 - `backupPath(id)` names `local.sqlite.before-<id>` beside the database. It deletes an earlier file at that path, then checks free space, then returns the plain path. Deleting is safe: the runner asks only for a migration that has not committed, so the database still holds everything the old copy held. This covers problem 9 on the phone.
-- The space check needs twice the size of the database and its WAL, plus 50 MB: one size for the copy and one for the WAL that the migration writes. Too little throws `PhoneFullError`. The runner calls `backupPath` outside its own `try`, so the error arrives with its type, before any change.
+- The space check needs twice the size of the database and its WAL, plus 50 MB: one size for the copy and one for the WAL that the migration writes. The free space leaves out the blocks that Android keeps for itself. Too little throws `PhoneFullError`. The runner calls `backupPath` outside its own `try`, so the error arrives with its type, before any change.
 - `removeUpgradeCopies()` deletes the copies of earlier processes. The screen calls it after the first page of the library loads, and the module remembers the copies this process made and keeps them. A background window never deletes one.
 
 Alternatives for the removal: at every node open, which would delete the copy at a sign-in or in a background window minutes after the upgrade, before the member saw the library; by age, which keeps a second copy of the database on a phone for no reader.

@@ -79,3 +79,19 @@
 - Choice: nothing covers it fully, and this PR builds no fix, as the coordinator asked. STA-266 and PHOTOS-SHARE-021 describe the same result, a live link to a deleted album, but only for a cloud that Photos cannot reach. PHOTOS-SHARE-072 covers a link made before the check, and PHOTOS-SHARE-077 one made in the same tab. Review 1 of STA-366 (`pipeline/sta-366/review-1.md`, section "Declined") accepted the window because the deletion removes the labels, and the cleanup on load now makes that reason hold after a busy cloud too. A tab that still shows an album deleted elsewhere can make the same link later. Such a link shows an empty page. A fix for STA-266 that stops the links of deleted albums when Photos loads would cover every case, so the recommendation is to add the window to that ticket.
 - Cost to reverse: low, nothing is built.
 - Tags: data
+
+### sta-377 · step 6 · 2026-12-12 00:30 — The cleanup on load asks again, one album at a time
+
+- Question: How does the cleanup on load avoid an album that came back, and a busy cloud?
+- Alternatives: one request per album at once, by the list of deleted albums that the page loaded with; one new read for all albums; a new read before each album, one after another.
+- Choice: the last, and the first failure ends the attempt. A test showed the first one emptying an album that another device had brought back while the page waited for its photos. Each request holds two of the account's 10 functions. Section "For the user" of `review-2.md` describes the gap that is left (D2).
+- Cost to reverse: low, one hook.
+- Tags: data
+
+### sta-377 · step 6 · 2026-12-12 00:30 — The selection bar outlives its selection
+
+- Question: Where does a failed change say so when the member took the last photo out of the selection meanwhile?
+- Alternatives: keep the bar until the member clears the message; lock the selection during a change.
+- Choice: keep the bar, with "0 selected" and only "Clear" to press. A lock does not cover a photo that another device deletes meanwhile.
+- Cost to reverse: low, one component.
+- Tags: ui

@@ -35,6 +35,7 @@ jest.mock("../src/ui/use-foreground-work", () => ({
   useForegroundWork: (node: { status: string }) => ({
     syncing: false,
     syncError: null,
+    updateNeeded: null,
     uploads: null,
     syncNow: () => undefined,
     catchUpNow: async () => undefined,

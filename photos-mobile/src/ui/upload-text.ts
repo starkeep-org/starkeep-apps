@@ -10,8 +10,11 @@
 import type { UploaderStats } from "@starkeep/sync-engine";
 import { formatBytes } from "./format";
 
-/** The status line, or null when there is nothing to say. */
-export function describeUploads(stats: UploaderStats | null): string | null {
+/**
+ * The status line, or null when there is nothing to say. `held`: the files
+ * wait for an update, which the line above this one names, and not for Wi-Fi.
+ */
+export function describeUploads(stats: UploaderStats | null, held = false): string | null {
   if (stats === null) return null;
   const count = stats.queued.fast.count + stats.queued.full.count;
   const bytes = stats.queued.fast.bytes + stats.queued.full.bytes;
@@ -19,11 +22,13 @@ export function describeUploads(stats: UploaderStats | null): string | null {
   if (count > 0) {
     const files = `${count} ${count === 1 ? "file" : "files"} (${formatBytes(bytes)})`;
     parts.push(
-      stats.state === "paused"
-        ? `Waiting for the network to upload ${files}`
-        : stats.state === "stopped"
-          ? `${files} to upload on Wi-Fi`
-          : `Uploading ${files}`,
+      held
+        ? `${files} to upload`
+        : stats.state === "paused"
+          ? `Waiting for the network to upload ${files}`
+          : stats.state === "stopped"
+            ? `${files} to upload on Wi-Fi`
+            : `Uploading ${files}`,
     );
   }
   if (stats.blocked.count > 0) {

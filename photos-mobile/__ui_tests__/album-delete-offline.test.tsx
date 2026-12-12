@@ -288,6 +288,36 @@ describe("a shared album deleted on a phone that can reach the cloud", () => {
     expect(said.at(-1)).toBe("Could not delete \"Beach\": Links need a connection.");
   });
 
+  it("keeps the album when the connection drops right after Photos made the link", async () => {
+    render(<HomeScreen onConnect={jest.fn()} />);
+    await settle();
+    fireEvent.press(screen.getByLabelText("Albums"));
+    await settle();
+    fireEvent.press(screen.getByText("Beach"));
+    await settle();
+    fireEvent.press(screen.getByLabelText("Album options"));
+    fireEvent.press(screen.getByText("Share link…"));
+    await settle();
+    const makeLink = mockCloud.hold("POST");
+    fireEvent.press(screen.getByText("Create link"));
+    await settle();
+    const readLinks = mockCloud.hold("GET");
+    makeLink();
+    await settle();
+    expect(mockCloud.linksTo(BEACH)).toHaveLength(1);
+    mockCloud.connection = "offline";
+    readLinks();
+    await settle();
+    fireEvent(screen.getByText("Links need a connection."), "requestClose");
+    await settle();
+    fireEvent.press(screen.getByLabelText("Album options"));
+    fireEvent.press(screen.getByText("Delete album"));
+    await settle();
+
+    expect(mockAlbums.has(BEACH)).toBe(true);
+    expect(said).toEqual([ASKS_ABOUT_THE_LINK, "Could not delete \"Beach\": Links need a connection."]);
+  });
+
   it("stops a link whose creation was still on its way (PHOTOS-MOB-149)", async () => {
     render(<HomeScreen onConnect={jest.fn()} />);
     await settle();

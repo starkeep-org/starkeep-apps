@@ -41,7 +41,8 @@ export interface LinksState {
   change(source: LinkSource, change: LinkChange): Promise<LinkResult<null>>;
   /**
    * The links of an album or photo, live or expired, by the last read that
-   * succeeded. They outlive a read that fails, unlike {@link list}.
+   * succeeded, and each link made since. They outlive a read that fails,
+   * unlike {@link list}.
    */
   knownLinks(source: LinkSource): readonly PhotosLink[];
 }
@@ -61,27 +62,37 @@ export function useLinks(node: NodeState): LinksState {
   );
   const [list, setList] = useState<LinkList | null>(null);
   const [problem, setProblem] = useState<LinkProblem | null>(null);
-  /** The links by the newest read that succeeded, whoever asked for it. */
-  const lastRead = useRef<{ readonly at: number; readonly links: readonly PhotosLink[] } | null>(null);
-  const asks = useRef(0);
   const reads = useRef(0);
   /** The newest read that the screens answer by. A failed read that keeps the list does not count. */
   const shown = useRef(0);
 
-  /** The client, with every list it reads remembered for {@link LinksState.knownLinks}. */
-  const remembering = useMemo<LinkClient | null>(
-    () =>
-      client && {
-        ...client,
-        async list() {
-          const at = ++asks.current;
-          const result = await client.list();
-          if (result.ok && at > (lastRead.current?.at ?? 0)) lastRead.current = { at, links: result.value.links };
-          return result;
-        },
+  /**
+   * The client, which also remembers the links by its newest read that
+   * succeeded, whoever asked for it, and each link it made since. Each sign-in
+   * has its own.
+   */
+  const remembering = useMemo<(LinkClient & { known(): readonly PhotosLink[] }) | null>(() => {
+    if (!client) return null;
+    let asks = 0;
+    let known: { readonly at: number; readonly links: readonly PhotosLink[] } = { at: 0, links: [] };
+    const remember = (made: LinkResult<PhotosLink>) => {
+      // The read that follows can fail. Reads that started earlier miss this link.
+      if (made.ok) known = { at: asks, links: [...known.links, made.value] };
+      return made;
+    };
+    return {
+      ...client,
+      known: () => known.links,
+      createForAlbum: async (...link) => remember(await client.createForAlbum(...link)),
+      createForPhoto: async (...link) => remember(await client.createForPhoto(...link)),
+      async list() {
+        const at = ++asks;
+        const result = await client.list();
+        if (result.ok && at > known.at) known = { at, links: result.value.links };
+        return result;
       },
-    [client],
-  );
+    };
+  }, [client]);
 
   const read = useCallback(async (onFailure: "clear" | "keep"): Promise<LinkResult<LinkList> | null> => {
     if (!remembering) return null;
@@ -106,7 +117,6 @@ export function useLinks(node: NodeState): LinksState {
   }, [read]);
 
   useEffect(() => {
-    lastRead.current = null;
     // A read of the sign-in before this one never shows.
     shown.current = reads.current;
     void refresh();
@@ -134,7 +144,7 @@ export function useLinks(node: NodeState): LinksState {
     [remembering, read],
   );
 
-  const knownLinks = useCallback((source: LinkSource) => linksTo(lastRead.current?.links ?? [], source), []);
+  const knownLinks = useCallback((source: LinkSource) => linksTo(remembering?.known() ?? [], source), [remembering]);
 
   const sharedAlbumIds = useMemo(
     () => (list ? sharedAlbumIdsOf(list.links, Date.now()) : new Set<string>()),

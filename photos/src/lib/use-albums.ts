@@ -97,9 +97,15 @@ export function useAlbums(onMembership: (ids: readonly string[], albumId: string
   const [error, setError] = useState<string | null>(null);
   const [links, setLinks] = useState<PublicLinksState | null>(null);
 
-  /** The links as the cloud last gave them, which outlive a read that fails. */
-  const lastLinks = useRef<readonly PublicLink[]>([]);
   const reads = useRef(0);
+  /** The newest read that the page answers by. */
+  const shown = useRef(0);
+  /**
+   * The links by the newest read that succeeded, and each link this page made
+   * since. They outlive a read that fails, so "Delete album" still knows them
+   * on a computer that lost the cloud.
+   */
+  const known = useRef<{ readonly at: number; readonly links: readonly PublicLink[] }>({ at: 0, links: [] });
 
   const readLinks = useCallback(async (): Promise<PublicLinksState> => {
     const mine = ++reads.current;
@@ -112,9 +118,10 @@ export function useAlbums(onMembership: (ids: readonly string[], albumId: string
       state = await listLinks(limit.signal);
     }
     clearTimeout(timer);
-    // A newer read answers for the page: this one may predate a change.
-    if (mine === reads.current) {
-      if (state.available) lastLinks.current = state.links;
+    if (state.available && mine > known.current.at) known.current = { at: mine, links: state.links };
+    // Once a newer read has answered, it counts: this one may predate a change.
+    if (mine > shown.current) {
+      shown.current = mine;
       setLinks(state);
     }
     return state;
@@ -190,7 +197,11 @@ export function useAlbums(onMembership: (ids: readonly string[], albumId: string
     await changeLinks(source, async (links) => {
       // Another device may have made one since the page read the links.
       if (links.length > 0) return;
-      await createPublicLink(albumId !== null ? { albumId, ...input } : { photoId: photoId as string, ...input });
+      const link = await createPublicLink(
+        albumId !== null ? { albumId, ...input } : { photoId: photoId as string, ...input },
+      );
+      // The read that follows can fail. Reads that started earlier miss this link.
+      known.current = { at: reads.current, links: [...known.current.links, link] };
     });
   }
 
@@ -212,7 +223,7 @@ export function useAlbums(onMembership: (ids: readonly string[], albumId: string
     reloadLinks: loadLinks,
     async checkAlbumLink(albumId) {
       await Promise.race([readLinks(), new Promise((resolve) => setTimeout(resolve, LINK_CHECK_MS))]);
-      return linksTo(lastLinks.current, { albumId, photoId: null }).some(stillOpens);
+      return linksTo(known.current.links, { albumId, photoId: null }).some(stillOpens);
     },
     linkOf,
     photoLinkOf,
@@ -237,12 +248,12 @@ export function useAlbums(onMembership: (ids: readonly string[], albumId: string
       // cannot reach the cloud stops the links it knows of, which fails, and
       // deletes an album it knows no link of, the gap PHOTOS-SHARE-021 records.
       if (!state.available && state.answered) throw new Error(state.reason);
-      // The read's own answer: `lastLinks` misses a read that a newer one overtook.
-      const known = linksTo(state.available ? state.links : lastLinks.current, { albumId: album.id, photoId: null });
+      // The read's own answer: `known` skips a read that ran while the page made another link.
+      const toStop = linksTo(state.available ? state.links : known.current.links, { albumId: album.id, photoId: null });
       try {
-        await stopLinks(known);
+        await stopLinks(toStop);
       } finally {
-        if (known.length > 0) void readLinks();
+        if (toStop.length > 0) void readLinks();
       }
       await deleteAlbum(album.id);
       setAlbums((list) => list.filter((a) => a.id !== album.id));

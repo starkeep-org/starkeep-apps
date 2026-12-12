@@ -393,6 +393,62 @@ describe("deleting an album while other requests are on their way", () => {
   });
 });
 
+describe("deleting an album on a computer that lost the cloud after Photos learned of its link", () => {
+  const READ = (path: string, init?: RequestInit) =>
+    path.startsWith("/data/public-shares") && (init?.method ?? "GET") === "GET";
+
+  async function beachOnThePage() {
+    plane.addAlbum(BEACH, "Beach");
+    const { result } = renderHook(() => useAlbums(() => undefined, () => undefined));
+    await settle();
+    return { result, beach: result.current.albums.find((a) => a.id === BEACH)! };
+  }
+
+  async function expectKept({ result, beach }: Awaited<ReturnType<typeof beachOnThePage>>) {
+    let asked: boolean | undefined;
+    let outcome = "deleted";
+    await act(async () => void (asked = await result.current.checkAlbumLink(BEACH)));
+    await act(() => result.current.remove(beach).catch(() => void (outcome = "kept")));
+    expect({ asked, outcome }).toEqual({ asked: true, outcome: "kept" });
+    expect(plane.albums.get(BEACH)!.deleted).toBe(false);
+  }
+
+  it("keeps the album when the page made the link and could not read the links since", async () => {
+    const page = await beachOnThePage();
+    signedFetch.mockImplementation(async (_creds: unknown, path: string, init?: RequestInit) => {
+      const answer = await plane.signed(path, init);
+      if (init?.method === "POST" && path === "/data/public-shares") plane.cloud = "offline";
+      return answer;
+    });
+    await act(() => page.result.current.createLink(page.beach, { title: "Beach", lifetime: "30d" }));
+    expect(plane.linkTo(BEACH)).toBeDefined();
+    await expectKept(page);
+  });
+
+  it("keeps the album when the list with the link arrived after a newer read had failed", async () => {
+    const page = await beachOnThePage();
+    plane.addAlbumLink(BEACH, "Beach");
+    let answer = () => {};
+    const gate = new Promise<void>((resolve) => (answer = resolve));
+    let held = false;
+    signedFetch.mockImplementation(async (_creds: unknown, path: string, init?: RequestInit) => {
+      const given = await plane.signed(path, init);
+      if (READ(path, init) && !held) {
+        held = true;
+        await gate;
+      }
+      return given;
+    });
+    const slow = page.result.current.reloadLinks();
+    await settle();
+    plane.cloud = "offline";
+    await act(() => page.result.current.reloadLinks());
+    answer();
+    await act(() => slow);
+    await expectKept(page);
+  });
+});
+
 describe("an album that got two links", () => {
   it("has none once the member stops sharing, the one this page never showed included (PHOTOS-SHARE-071)", async () => {
     plane.addAlbum(BEACH, "Beach");
@@ -505,6 +561,37 @@ describe("a link that the page has not seen yet", () => {
     answer();
     await settle();
     expect(screen.getByRole("button", { name: "Create link" })).toBeTruthy();
+  });
+
+  it("keeps the dialog from offering a new link while a newer read still runs (PHOTOS-SHARE-081)", async () => {
+    plane.addAlbum(BEACH, "Beach");
+    plane.addAlbum(TRIP, "Trip");
+    plane.addAlbumLink(TRIP, "Trip");
+    const trip = await openLinkDialog("Trip");
+    // Each request to the links from here on waits until the test lets it go.
+    const waiting: (() => void)[] = [];
+    signedFetch.mockImplementation(async (_creds: unknown, path: string, init?: RequestInit) => {
+      if (path.startsWith("/data/public-shares")) await new Promise<void>((resolve) => waiting.push(resolve));
+      return plane.signed(path, init);
+    });
+    const letGo = async () => {
+      waiting.shift()!();
+      await settle();
+    };
+    await click(within(trip).getByRole("button", { name: "Stop sharing" }));
+    await letGo();
+    await click(within(trip).getByRole("button", { name: "Done" }));
+    // Made on another device, after the page last read the links.
+    const link = plane.addAlbumLink(BEACH, "Beach");
+    await openAlbum("Beach");
+    await click(screen.getByRole("button", { name: "Public link…" }));
+    // The stop of "Trip" ends, and its own read of the links overtakes the dialog's.
+    await letGo();
+    await letGo();
+    expect(screen.queryByRole("button", { name: "Create link" })).toBeNull();
+
+    await letGo();
+    expect(shownAddress()).toContain(link.linkToken);
   });
 });
 

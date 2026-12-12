@@ -36,3 +36,12 @@ Review A changed logic, so both tiers ran again on the final code head, edd2b00.
 - `pnpm check:links` and `pnpm typecheck`: pass.
 - `pnpm scenario-marks unit --workers 2`: 2483 passed or failing as expected, 0 failed, 5 skipped. No mark changed.
 - `pnpm --filter photos-web build` and `pnpm --filter photos-web derive:build-worker`, then `pnpm scenario-marks integration --workers 2`: 74 passed, 0 failed, 15 skipped. No mark changed.
+
+## Runs after the findings of review A
+
+The code head is 3626502. Later commits hold result marks and this folder only.
+
+- `pnpm scenario-marks unit --workers 2`: 2487 passed or failing as expected, 0 failed, 5 skipped. PHOTOS-MOBSYNC-059 changed to passing.
+- `pnpm check:links`, `pnpm typecheck`, `pnpm check:scenarios` and `pnpm check:scenarios:strict`: all pass.
+- `expo export --platform android` bundles the new import from `expo-file-system/legacy`. No device has called it.
+- The integration tier did not run again, because it covers Photos web only and the change touches only `photos-mobile`.

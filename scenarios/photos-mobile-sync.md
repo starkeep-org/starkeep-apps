@@ -397,6 +397,31 @@ Scenario: [PHOTOS-MOBSYNC-041] A member with Photos open on mobile data does not
   And the grid shows the photo once the phone joins Wi-Fi
 ```
 
+```gherkin
+@mobile @cloud
+Scenario: [PHOTOS-MOBSYNC-070] A member who adds many photos on the computer keeps the phone's grid while they are on their way
+  # Intent: confirmed
+  # Result: no test yet
+  # Note: The new photos stay off the grid until one of their files can show (PHOTOS-MOBSYNC-041).
+  Given the member has Photos open on the phone, and the grid shows the member's library
+  When the member adds 1,000 photos on the computer, and the phone learns of them before any of their previews reaches the cloud
+  Then the phone's grid keeps every photo it showed before
+  And the new photos appear above them as their previews reach the cloud
+```
+
+```gherkin
+@mobile @cloud
+Scenario: [PHOTOS-MOBSYNC-071] A member whose photos are all still on their way sees no message on the phone that the library is empty
+  # Intent: unclear Q94
+  # Result: no test yet
+  # Note: Web Photos follows the same rule (PHOTOS-SHARE-070 in photos-sharing-and-cloud.md).
+  Given the member's only two photos were added on the computer
+  And the phone knows both photos, and no file of either one has reached the cloud yet
+  When the member opens Photos on the phone
+  Then the grid shows no message
+  And the grid shows each photo once one of its previews reaches the cloud
+```
+
 ### A nearly full phone
 
 ```gherkin

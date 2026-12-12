@@ -271,6 +271,29 @@ Scenario: [PHOTOS-SHARE-020] A member who deletes a shared album is warned that 
 ```
 
 ```gherkin
+@local @cloud
+Scenario: [PHOTOS-SHARE-072] A member who deletes an album whose link another device made is warned that the link stops, and finds it stopped
+  # Intent: confirmed
+  # Result: no test yet
+  Given the member has web Photos open
+  And the member then made a link to the album "Beach" on the phone
+  When the member opens "Beach" in web Photos, presses "Delete album", and confirms "Delete the album "Beach"? The photos stay in your library. Its public link stops working too."
+  Then the Albums tab no longer lists "Beach"
+  And the link's address, opened more than a minute later, shows "This link does not exist or was turned off."
+```
+
+```gherkin
+@local @cloud
+Scenario: [PHOTOS-SHARE-073] A member who deletes an album that got two links finds both stopped
+  # Intent: confirmed
+  # Result: no test yet
+  Given the member made a link to the album "Beach" in web Photos and another one on the phone, before either showed the other's link
+  When the member deletes "Beach" in web Photos and confirms
+  Then the Albums tab no longer lists "Beach"
+  And each link's address, opened more than a minute later, shows "This link does not exist or was turned off."
+```
+
+```gherkin
 @local
 Scenario: [PHOTOS-SHARE-021] A member who deletes a shared album on a computer that cannot reach the cloud does not leave the link showing to visitors
   # Intent: unclear Q78
@@ -509,6 +532,17 @@ Scenario: [PHOTOS-SHARE-039] A member stops sharing after confirming, and the al
   Then the dialog offers "Create link" again
   And "Beach" no longer shows the "Public link" mark
   And the old address, opened more than a minute later, shows "This link does not exist or was turned off."
+```
+
+```gherkin
+@local @cloud
+Scenario: [PHOTOS-SHARE-071] A member who stops sharing an album that got two links ends both
+  # Intent: unclear F111
+  # Result: no test yet
+  Given the member made a link to the album "Beach" in web Photos and another one on the phone, before either showed the other's link
+  When the member opens the link dialog of "Beach" in web Photos, presses "Stop sharing", and confirms
+  Then the dialog offers "Create link" again
+  And each link's address, opened more than a minute later, shows "This link does not exist or was turned off."
 ```
 
 ```gherkin

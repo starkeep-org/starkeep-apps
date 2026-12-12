@@ -8,7 +8,7 @@
  */
 import { DatabaseSync } from "node:sqlite";
 import { createHash } from "node:crypto";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { createHLCClock } from "@starkeep/protocol-primitives";
@@ -24,7 +24,12 @@ import { createInProcessSyncTransport } from "@starkeep/sync-engine";
 import { photosSyncableSchema } from "@starkeep/photos-info";
 import { createMobileNode, type MobileNode, type MobileNodeOptions } from "../../src/node";
 import { createOpSqliteDriver, type OpSqliteModule } from "../../src/db/op-sqlite-driver";
-import { ExpoObjectStorageAdapter } from "../../src/storage/expo-object-storage";
+import {
+  ExpoObjectStorageAdapter,
+  type ExpoDirectory,
+  type ExpoFile,
+  type ExpoFileSystem,
+} from "../../src/storage/expo-object-storage";
 import { importDeviceMedia } from "../../src/media/import";
 import type { AssetMetadataLike, MediaQuery } from "../../src/media/device-library";
 import { fakeExpoFs } from "./fake-expo-fs";
@@ -85,6 +90,34 @@ export function phoneFolder() {
   mkdirSync(dirname(path));
   return { path, uri: `file://${path}`, remove: () => rmSync(root, { recursive: true, force: true }) };
 }
+
+/**
+ * The part of `expo-file-system` that handles the database's own files, over
+ * the disk that {@link fileOpSqlite} writes to.
+ */
+export const diskExpoFs = {
+  file(uri: string) {
+    const path = uri.replace(/^file:\/\//, "");
+    return {
+      uri,
+      get exists() {
+        return existsSync(path);
+      },
+      get size() {
+        return existsSync(path) ? statSync(path).size : null;
+      },
+      delete: () => rmSync(path),
+    } as ExpoFile;
+  },
+  directory(uri: string) {
+    const path = uri.replace(/^file:\/\//, "");
+    return {
+      uri,
+      exists: existsSync(path),
+      list: () => readdirSync(path).map((name) => diskExpoFs.file(`${uri}/${name}`)),
+    } as unknown as ExpoDirectory;
+  },
+} satisfies ExpoFileSystem;
 
 const photoUri = (n: number) => `content://media/external/images/media/${n}`;
 export const photoBytes = (n: number) =>

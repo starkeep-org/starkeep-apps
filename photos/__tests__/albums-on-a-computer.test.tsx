@@ -319,6 +319,32 @@ describe("deleting an album while other requests are on their way", () => {
     expect(plane.albums.get(BEACH)!.deleted).toBe(true);
     expect(plane.linkTo(BEACH)).toBeUndefined();
   });
+
+  it("keeps the album when the cloud does not answer in time", async () => {
+    plane.addAlbum(BEACH, "Beach");
+    plane.addAlbumLink(BEACH, "Beach");
+    const { result } = renderHook(() => useAlbums(() => undefined, () => undefined));
+    await settle();
+    const beach = result.current.albums.find((a) => a.id === BEACH)!;
+    vi.useFakeTimers();
+    try {
+      // A request that never answers, and ends only when the page gives it up.
+      vi.stubGlobal("fetch", (_input: unknown, init?: RequestInit) =>
+        new Promise((_resolve, reject) => {
+          init?.signal?.addEventListener("abort", () => reject(init.signal!.reason));
+        }),
+      );
+      const outcome = result.current.remove(beach).then(
+        () => "deleted",
+        (err: Error) => err.message,
+      );
+      await act(async () => vi.advanceTimersByTimeAsync(30_000));
+      expect(await Promise.race([outcome, "still waiting"])).toBe("The cloud isn't answering.");
+    } finally {
+      vi.useRealTimers();
+    }
+    expect(plane.albums.get(BEACH)!.deleted).toBe(false);
+  });
 });
 
 describe("an album that got two links", () => {

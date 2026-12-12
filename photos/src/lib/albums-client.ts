@@ -96,8 +96,8 @@ export type PublicLinksState =
       readonly links: readonly PublicLink[];
     };
 
-export async function listPublicLinks(): Promise<PublicLinksState> {
-  return call<PublicLinksState>("/api/public-links");
+export async function listPublicLinks(signal: AbortSignal): Promise<PublicLinksState> {
+  return call<PublicLinksState>("/api/public-links", { signal });
 }
 
 export async function createPublicLink(

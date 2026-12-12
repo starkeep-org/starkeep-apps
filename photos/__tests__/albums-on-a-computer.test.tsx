@@ -345,6 +345,23 @@ describe("deleting an album while other requests are on their way", () => {
     }
     expect(plane.albums.get(BEACH)!.deleted).toBe(false);
   });
+
+  it("leaves another album open when a slow deletion ends", async () => {
+    plane.addAlbum(BEACH, "Beach");
+    plane.addAlbum(TRIP, "Trip");
+    plane.addAlbumLink(BEACH, "Beach");
+    await openPhotos();
+    await openAlbum("Beach");
+    const release = hold("DELETE");
+    await click(screen.getByRole("button", { name: "Delete album" }));
+    await openAlbum("Trip");
+    release();
+    await settle();
+
+    await vi.waitFor(() => expect(plane.albums.get(BEACH)!.deleted).toBe(true));
+    await settle();
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toMatch(/^Trip/);
+  });
 });
 
 describe("an album that got two links", () => {

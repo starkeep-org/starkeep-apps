@@ -9,7 +9,8 @@
  * `@local @cloud` with nothing in it that differs in the cloud.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { act, cleanup, fireEvent, screen, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, renderHook, screen, within } from "@testing-library/react";
+import { useAlbums } from "../src/lib/use-albums";
 import {
   announceChange,
   FakeEventSource,
@@ -262,6 +263,47 @@ describe("deleting an album", () => {
     await openPhotos();
     await deleteBeach();
     expect(plane.albums.get(BEACH)!.deleted).toBe(true);
+  });
+});
+
+describe("deleting an album while other requests are on their way", () => {
+  /** Make the next `method` request to the links wait, before it reaches the cloud, until the test releases it. */
+  function hold(method: string): () => void {
+    let release = () => {};
+    const gate = new Promise<void>((resolve) => (release = resolve));
+    let held = false;
+    signedFetch.mockImplementation(async (_creds: unknown, path: string, init?: RequestInit) => {
+      if (!held && path.startsWith("/data/public-shares") && (init?.method ?? "GET") === method) {
+        held = true;
+        await gate;
+      }
+      return plane.signed(path, init);
+    });
+    return release;
+  }
+
+  it("stops a link that only its own read found, while another link changes", async () => {
+    plane.addAlbum(BEACH, "Beach");
+    plane.addAlbum(TRIP, "Trip");
+    plane.addAlbumLink(TRIP, "Trip");
+    const { result } = renderHook(() => useAlbums(() => undefined, () => undefined));
+    await settle();
+    const [beach, trip] = [BEACH, TRIP].map((id) => result.current.albums.find((a) => a.id === id)!);
+
+    const stopTrip = hold("DELETE");
+    const stopped = result.current.stopLink(result.current.linkOf(trip!.id)!);
+    await settle();
+    // Made on another device, after the page last read the links.
+    plane.addAlbumLink(BEACH, "Beach");
+    const readLinks = hold("GET");
+    const removed = result.current.remove(beach!);
+    stopTrip();
+    await act(async () => void (await stopped));
+    readLinks();
+    await act(async () => void (await removed));
+
+    expect(plane.albums.get(BEACH)!.deleted).toBe(true);
+    expect(plane.linkTo(BEACH)).toBeUndefined();
   });
 });
 

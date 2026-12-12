@@ -124,6 +124,7 @@
 ### sta-377 · step 7 · 2026-12-12 09:10 — The branch moves onto the final version of #93, and then onto main
 
 - Question: What changed when the branch moved from 4624966, the old head of #93, onto main at c8d3772, which holds the merged #93 and #95?
+- Alternatives: keep the check in the plain deletion alone, which would leave the deletion after a yes without it.
 - Choice: the lost-answer check and the list `gone` moved into `deleteIt` in `photos/src/lib/use-albums.ts`. The plain deletion and the deletion after a yes to "Delete anyway?" both call that function.
 - Pre-rebase head: 6d8d246, with 19 commits after 4624966. The first move went onto 2530e1e, the head of #93, and gave 9e74f35. The same commits on main at 3485db3, whose tree equals 2530e1e, gave 3141817. The second move went onto main at c8d3772 and gave 302dcf3, the last commit with code.
 - Range-diff, `git range-diff 4624966..6d8d246 c8d3772..302dcf3`: 14 of the 19 patches did not change.
@@ -135,3 +136,13 @@
 - Runs: unit passed on 302dcf3. Integration passed on 3141817, before the second move. Tier 2 and tier 3 have not run since the move, and a review of the move is pending.
 - Cost to reverse: low. The pre-rebase head stays in the local branch `backup/sta-377-before-move`.
 - Tags: process, data
+
+### sta-377 · step 8 · 2026-12-12 09:25 — D4 waits, and tier 3 does not run again
+
+Author: coordinator, 2026-12-12.
+
+- Question: Does the open point D4 of `review-4.md` hold this PR back, and does the move need another cloud run?
+- Alternatives: change the alert's words here; run tier 3 again on `sktest`.
+- Choice: Neither. The alert's words are older than this branch, the case needs two lost answers in a row, and a second press finishes the deletion. STA-388 holds it. Since the cloud run on 9d91b2f, only code of the page changed, and neither the album routes nor the cloud's side did. Unit, integration and tier 2 ran on 770b337.
+- Cost to reverse: low.
+- Tags: process, ui

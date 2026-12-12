@@ -38,20 +38,20 @@ export function SelectionLayer({
     if (kept !== selection.selection) selection.set(kept);
   }, [shownIds, selection]);
 
-  // Escape ends a selection, when no dialog is open to take the key first.
+  // Escape ends a selection, when no dialog is open to take the key first. Not
+  // during a change, as with "Clear": the bar must still say if it failed.
   useEffect(() => {
-    if (!selection.selecting || picker) return;
+    if (!selection.selecting || picker || busy) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") selection.clear();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [selection, picker]);
+  }, [selection, picker, busy]);
 
-  // A message belongs to the selection it is about.
-  useEffect(() => {
-    if (!selection.selecting) setError(null);
-  }, [selection.selecting]);
+  // A message belongs to the selection it is about. It can arrive after that
+  // selection ended, so a new one clears it too.
+  useEffect(() => setError(null), [selection.selecting]);
 
   if (!selection.selecting) return null;
   const ids = [...selection.selection.ids];

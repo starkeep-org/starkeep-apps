@@ -91,12 +91,16 @@ async function renameTo(title: string): Promise<void> {
   await press("Save");
 }
 
-async function setCoverTo(id: string): Promise<void> {
+async function toggle(id: string): Promise<void> {
   const tile = document.querySelector(`[data-record-id="${id}"]`) as HTMLElement;
   await act(async () => {
     fireEvent.pointerEnter(tile, { pointerType: "mouse" });
   });
   await click(screen.getByRole("checkbox", { name: `Select ${id}.jpg` }));
+}
+
+async function setCoverTo(id: string): Promise<void> {
+  await toggle(id);
   await press("Set as cover");
 }
 
@@ -152,6 +156,39 @@ describe("changing an album", () => {
     expect(plane.albums.get(BEACH)!.coverRecordId).toBeNull();
     await press("Clear");
     expect(screen.queryAllByRole("alert")).toEqual([]);
+  });
+
+  it("still says so when the member presses Escape while the choice is on its way", async () => {
+    await openBeach();
+    busy = /^PATCH \/app-data\/db\/albums/;
+    await setCoverTo("one");
+    expect(screen.queryAllByRole("alert")).toEqual([]);
+    fireEvent.keyDown(window, { key: "Escape" });
+    await settle(60);
+    expect(screen.queryAllByRole("alert").map((el) => el.textContent)).toEqual(["The cover couldn't be set."]);
+    fireEvent.keyDown(window, { key: "Escape" });
+    await settle();
+    expect(screen.queryByRole("toolbar", { name: "Selection" })).toBeNull();
+  }, 20_000);
+
+  it("keeps a failure out of the next selection", async () => {
+    await openBeach();
+    busy = /^PATCH \/app-data\/db\/albums/;
+    await setCoverTo("one");
+    await toggle("one");
+    // The failure arrives while nothing is selected.
+    await settle(60);
+    await toggle("two");
+    expect(screen.getByRole("toolbar", { name: "Selection" }).textContent).toContain("1 selected");
+    expect(screen.queryAllByRole("alert")).toEqual([]);
+  }, 20_000);
+
+  it("never claims a rename of an album whose row is not there", async () => {
+    await openBeach();
+    await plane.tables.respond(new URL("http://data.test/app-data/db/albums"), "DELETE", { where: { album_id: BEACH } });
+    await renameTo("Beach 2026");
+    expect(await said()).toBe("The album couldn't be renamed.");
+    expect(plane.albums.get(BEACH)!.title).toBe("Beach");
   });
 
   it("survives one moment of a busy cloud without a message", async () => {

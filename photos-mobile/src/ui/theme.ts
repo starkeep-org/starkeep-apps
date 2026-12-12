@@ -163,6 +163,17 @@ export const styles = StyleSheet.create({
     gap: 4,
     backgroundColor: colors.background,
   },
+  /** The strip under the app bar that says what needs an update. */
+  banner: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    columnGap: 8,
+    paddingVertical: 10,
+    backgroundColor: colors.surface,
+    borderBottomColor: colors.border,
+    borderBottomWidth: 1,
+  },
+  bannerTitle: { color: colors.heading, fontSize: 15, fontWeight: "600" },
   appBarTitle: { color: colors.heading, fontSize: 20, fontWeight: "600" },
   /** A 48-point touch target around a 24-point icon. */
   iconButton: { width: 48, height: 48, alignItems: "center", justifyContent: "center" },

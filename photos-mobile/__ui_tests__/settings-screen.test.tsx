@@ -196,6 +196,7 @@ function StorageSettings({
   const idle: ForegroundWork = {
     syncing: false,
     syncError: null,
+    updateNeeded: null,
     uploads: null,
     syncNow: () => undefined,
     catchUpNow: async () => undefined,

@@ -42,6 +42,7 @@ function workWith(importGate: ImportGate | null, syncing = false): ForegroundWor
   return {
     syncing,
     syncError: null,
+    updateNeeded: null,
     uploads: null,
     syncNow: jest.fn(),
     catchUpNow: jest.fn(async () => undefined),

@@ -12,6 +12,17 @@ android {
     versionCode 1
     versionName '0.1.0'
   }
+  // The expectFailure helper that `pnpm scenario-marks android` recognises, shared by
+  // every module's JVM tests.
+  sourceSets {
+    test.java.srcDirs += '../../../android-test-support/src'
+  }
+  // Robolectric reads the merged manifest and resources to build a Context.
+  testOptions {
+    unitTests {
+      includeAndroidResources = true
+    }
+  }
 }
 
 repositories {
@@ -20,6 +31,16 @@ repositories {
   // build file is not something this module may assume the contents of.
   mavenCentral()
 }
+
+// expo-image reaches the build as a prebuilt artifact from its own
+// `local-maven-repo`, so the tests depend on it by coordinate, at the installed
+// package's version. `starkeep-media-trigger` explains the same lookup.
+def expoImageVersion = new groovy.json.JsonSlurper().parse(new File(
+  providers.exec {
+    workingDir(projectDir)
+    commandLine("node", "--print", "require.resolve('expo-image/package.json')")
+  }.standardOutput.asText.get().trim()
+)).version
 
 dependencies {
   // The AVIF encoder. See `StarkeepAvifModule.kt` for what it costs and why it
@@ -35,6 +56,17 @@ dependencies {
   implementation('io.github.awxkee:avif-coder:2.2.1') {
     exclude group: 'org.jetbrains.kotlin', module: 'kotlin-stdlib'
   }
+
+  // For `StillAvifDecoding`. Both already ship inside expo-image, whose build
+  // names these versions; keep them equal when expo-image moves.
+  implementation 'com.github.bumptech.glide:glide:5.0.5'
+  implementation 'com.github.penfeizhou.android.animation:glide-plugin:3.0.5'
+
+  // JVM tests of Glide's options beside expo-image's, under Robolectric. Run with `pnpm test:android`.
+  testImplementation "expo.modules.image:expo.modules.image:${expoImageVersion}"
+  testImplementation 'junit:junit:4.13.2'
+  testImplementation 'org.robolectric:robolectric:4.14.1'
+  testImplementation 'androidx.test:core:1.6.1'
 }
 
 // avif-coder's own class files carry Kotlin metadata version 2.3.0 while this

@@ -290,6 +290,19 @@ describe("deleting an album", () => {
     await expectGone();
   }, 20_000);
 
+  it("says that the deletion failed when the page cannot read the albums after it", async () => {
+    await openBeach();
+    busy = /^PATCH \/app-data\/db\/albums/;
+    const answer = globalThis.fetch;
+    // The answer breaks off midway.
+    vi.stubGlobal("fetch", async (input: string, init?: RequestInit) =>
+      input.endsWith("/api/albums") ? new Response('{"albums":[') : answer(input, init),
+    );
+    await press("Delete album");
+    expect(await said()).toBe("The album couldn't be deleted.");
+    expect(heading()).toBe("Beach3 photos");
+  }, 20_000);
+
   it("makes no link for a member who presses Create link while the album goes", async () => {
     await openBeach();
     let release = () => {};

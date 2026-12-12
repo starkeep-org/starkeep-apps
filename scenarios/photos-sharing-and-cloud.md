@@ -350,7 +350,7 @@ Scenario: [PHOTOS-SHARE-093] A member whose deletion of an album stops halfway f
   # Test: photos/__tests__/album-changes.test.tsx › "deleting an album > takes the album away when its photos could not leave it (PHOTOS-SHARE-093)"
   # Result: passing since 2026-12-12 (unit, bd4217d)
   # Coverage: partial. No test runs the scenario in cloud Photos; the test runs Photos on a computer, whose routes meet the same answer.
-  # Note: Some photos still count the album toward their 32 until the next load (PHOTOS-SHARE-097).
+  # Note: The photos keep the label of the deleted album, which counts toward the 32 albums that a photo may join (STA-379).
   Given the member has the album "Beach" open in cloud Photos, with three photos and a public link
   And the cloud saves the deletion and is then too busy to take the photos out of the album
   When the member presses "Delete album" and confirms
@@ -358,35 +358,6 @@ Scenario: [PHOTOS-SHARE-093] A member whose deletion of an album stops halfway f
   And Photos offers no "Public link…" for "Beach"
   And the link's address, opened more than a minute later, shows "This link does not exist or was turned off."
   And the library still shows the three photos
-```
-
-```gherkin
-@cloud
-Scenario: [PHOTOS-SHARE-097] A member whose deletion of an album stopped halfway gets the album's place on each photo back by opening Photos again
-  # Intent: confirmed
-  # Test: photos/__tests__/album-changes.test.tsx › "deleting an album > that stopped halfway > frees the photos on the next load, after showing them (PHOTOS-SHARE-097)"
-  # Result: passing since 2026-12-12 (unit, bd4217d)
-  # Coverage: partial. The test reads the photo's albums from the data server; no test fills a photo's 32 albums, and none runs in cloud Photos.
-  Given "sunset.jpg" is in 32 albums, and one of them is "Beach"
-  And the member deleted "Beach" in cloud Photos, and the cloud was too busy to take the photos out of the album
-  When the cloud answers again, and the member reloads Photos
-  Then the library shows "sunset.jpg"
-  And the member can add "sunset.jpg" to another album
-```
-
-```gherkin
-@local @cloud
-Scenario: [PHOTOS-SHARE-098] A member whose deleted album came back from another device keeps its photos when a page that was still loading finishes
-  # Intent: confirmed
-  # Test: photos/__tests__/album-changes.test.tsx › "deleting an album > that stopped halfway > leaves the photos in an album that came back while the page still waited for the library (PHOTOS-SHARE-098)"
-  # Result: passing since 2026-12-12 (unit, 523342c)
-  # Coverage: partial. The test writes the synced rows itself; no test runs the two devices.
-  # Note: A later rename on an offline computer brings an album back (question Q121 and PHOTOS-SHARE-096).
-  Given the member deleted the album "Beach" in cloud Photos
-  And the member opened Photos on a tablet whose connection dropped before the library arrived
-  And a computer that had been offline then synced its later rename of "Beach" to "Beach 2026" and one photo it had added
-  When the tablet's connection returns and Photos shows the library
-  Then the album "Beach 2026" still holds the added photo on every device
 ```
 
 ```gherkin

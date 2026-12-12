@@ -202,8 +202,8 @@ One session on the Android emulator `starkeep-a17`, under the device lock, about
 Step 4 ran none of D1 to D5. The shipper needs these facts, which the implementation settled or changed:
 
 - D1 starts from #93's head, because the branch stacks on #93 and no longer on #91.
-- Each launch writes one line to the device log: `[library] local.sqlite: recorded at 0001_baseline.` at the first launch after the update, and a line that ends in `current, 0001_baseline.` at later ones.
-- An upgrade writes `[library] local.sqlite: upgrading to <id>.` before it starts. A library that does not open writes `[library] the library did not open: <error>`.
+- The first launch after the update writes `[library] local.sqlite: upgrading to 0001_baseline.` and `[library] local.sqlite: recorded at 0001_baseline.` to the device log. Each later launch writes `[library] local.sqlite: current, 0001_baseline.`
+- Every upgrade writes such an `upgrading to <id>.` line before it starts. A library that does not open writes `[library] the library did not open: <error>`.
 - D2's injected migration goes into the option `migrate.migrations` of `createMobileNode`, which `photos-mobile/src/platform.ts` passes. `photos-mobile/__tests__/library-upgrade.test.ts` holds a breaking migration to copy.
 - The copy lies beside the database as `local.sqlite.before-<id>`, with the slash in an app's upgrade ID replaced. The launch that upgraded keeps it. The next launch deletes it once the grid has loaded, so D2 must read the copy before it opens Photos again.
 - D3 needs free space below twice the size of `local.sqlite` and its WAL, plus 50 MB. The message is "Free up space on this phone." with "Try again".

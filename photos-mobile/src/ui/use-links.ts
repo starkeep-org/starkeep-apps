@@ -122,12 +122,8 @@ export function useLinks(node: NodeState): LinksState {
         }
         return result;
       };
-      const before = running.current.get(key) ?? Promise.resolve();
-      const mine = before.then(work, work);
+      const mine = (running.current.get(key) ?? Promise.resolve()).then(work, work);
       running.current.set(key, mine);
-      void mine.finally(() => {
-        if (running.current.get(key) === mine) running.current.delete(key);
-      });
       return mine;
     },
     [remembering, read],

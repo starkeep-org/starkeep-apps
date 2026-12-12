@@ -20,6 +20,7 @@ import {
   type LinkProblem,
   type LinkResult,
   type LinkSource,
+  type PhotosLink,
 } from "../photos/public-links";
 import type { NodeState } from "./use-library";
 
@@ -60,17 +61,33 @@ export function useLinks(node: NodeState): LinksState {
   );
   const [list, setList] = useState<LinkList | null>(null);
   const [problem, setProblem] = useState<LinkProblem | null>(null);
-  const lastRead = useRef<LinkList | null>(null);
+  /** The links by the newest read that succeeded, whoever asked for it. */
+  const lastRead = useRef<{ readonly at: number; readonly links: readonly PhotosLink[] } | null>(null);
+  const asks = useRef(0);
   const reads = useRef(0);
 
+  /** The client, with every list it reads remembered for {@link LinksState.knownLink}. */
+  const remembering = useMemo<LinkClient | null>(
+    () =>
+      client && {
+        ...client,
+        async list() {
+          const at = ++asks.current;
+          const result = await client.list();
+          if (result.ok && at > (lastRead.current?.at ?? 0)) lastRead.current = { at, links: result.value.links };
+          return result;
+        },
+      },
+    [client],
+  );
+
   const read = useCallback(async (onFailure: "clear" | "keep"): Promise<LinkResult<LinkList> | null> => {
-    if (!client) return null;
+    if (!remembering) return null;
     const mine = ++reads.current;
-    const result = await client.list();
+    const result = await remembering.list();
     // A newer read answers for the screen: this one may predate a change.
     if (mine !== reads.current) return result;
     if (result.ok) {
-      lastRead.current = result.value;
       setList(result.value);
       setProblem(null);
     } else if (onFailure === "clear") {
@@ -79,7 +96,7 @@ export function useLinks(node: NodeState): LinksState {
       setProblem(result.problem);
     }
     return result;
-  }, [client]);
+  }, [remembering]);
 
   const refresh = useCallback(async () => {
     await read("clear");
@@ -95,8 +112,8 @@ export function useLinks(node: NodeState): LinksState {
     (source: LinkSource, wanted: LinkChange): Promise<LinkResult<null>> => {
       const key = source.kind === "album" ? source.albumId : source.photoId;
       const work = async (): Promise<LinkResult<null>> => {
-        if (!client) return { ok: false, problem: { kind: "busy" } };
-        const result = await changeLink(client, source, wanted);
+        if (!remembering) return { ok: false, problem: { kind: "busy" } };
+        const result = await changeLink(remembering, source, wanted);
         // A change that failed left the links as they were, as far as the phone
         // knows, so the screens keep them. A change that landed made them stale.
         const after = await read(result.ok ? "clear" : "keep");
@@ -113,7 +130,7 @@ export function useLinks(node: NodeState): LinksState {
       });
       return mine;
     },
-    [client, read],
+    [remembering, read],
   );
 
   const knownLink = useCallback(

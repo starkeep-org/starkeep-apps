@@ -36,6 +36,7 @@ vi.mock("../src/lib/usePhotoFreshness", async () => {
 vi.mock("../src/lib/use-albums", () => ({
   useAlbums: () => ({
     albums: [],
+    deletedIds: [],
     loading: false,
     error: null,
     links: { available: true, links: [] },

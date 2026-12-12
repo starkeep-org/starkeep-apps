@@ -880,7 +880,7 @@ Scenario: [PHOTOS-LIB-075] A member who picks a cover larger than 20 MB reads "C
 Scenario: [PHOTOS-LIB-076] A member sets a 10 MB cover in cloud Photos and sees it above the library
   # Intent: unclear Q28
   # Test: photos/e2e-aws/photos-journey.test.ts › "tier-3 cloud journey: photos, on a real AWS account > a member sets a 10 MB cover in cloud Photos and sees it above the library (PHOTOS-LIB-076)"
-  # Result: not run yet
+  # Result: failing since 2026-12-11 (aws, 5d64659): fails as expected, STA-215
   # Fails with: photos/e2e-aws/photos-journey.test.ts › "tier-3 cloud journey: photos, on a real AWS account > a member sets a 10 MB cover in cloud Photos and sees it above the library (PHOTOS-LIB-076)": the banner never showed the 10567130-byte picture; the Settings menu reads: … COVER IMAGE Set cover Upload failed (413) …: expected +0 to be 1884
   # Defect: STA-215. The "Cover image" section shows "Upload failed (413)", and no banner shows.
   Given the member has cloud Photos open

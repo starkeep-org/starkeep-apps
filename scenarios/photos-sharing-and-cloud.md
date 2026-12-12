@@ -798,7 +798,7 @@ Scenario: [PHOTOS-SHARE-059] A visitor whose link page cannot load right now get
 Scenario: [PHOTOS-SHARE-061] A member who pastes an album link into a chat sees the album's title in the link preview
   # Intent: unclear Q91
   # Test: photos/e2e-aws/photos-journey.test.ts › "tier-3 cloud journey: photos, on a real AWS account > a link preview of an album's public link names its title and shows one of its photos (PHOTOS-SHARE-061)"
-  # Result: not run yet
+  # Result: failing since 2026-12-11 (aws, 5d64659): fails as expected, STA-284
   # Fails with: photos/e2e-aws/photos-journey.test.ts › "tier-3 cloud journey: photos, on a real AWS account > a link preview of an album's public link names its title and shows one of its photos (PHOTOS-SHARE-061)": the preview's title; 200 from …/apps/photos/p/<token>, <head>: … <title>Photos</title> …: expected 'Photos' to match /\bBeach\b/
   # Defect: STA-284. The link's page is the static index.html, titled "Photos", with no preview tags, so the preview names "Photos" and shows no image.
   # Coverage: partial. No test checks the preview a chat app draws, nor that the preview's image is one of the album's photos rather than any image.

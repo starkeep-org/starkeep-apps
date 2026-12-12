@@ -10,11 +10,9 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { ALBUM_TITLE_MAX, normalizeAlbumTitle } from "@starkeep/photos-albums";
 import {
   canRetry,
-  changeLanded,
   DEFAULT_LINK_LIFETIME,
   expiryText,
   LINK_LIFETIMES,
-  linksTo,
   linkTo,
   problemText,
   type LinkChange,
@@ -126,9 +124,6 @@ function TargetSheet({ target, links, onClose }: LinkSheetProps & { readonly tar
       ? "Anyone with the link can see this album, including photos you add later."
       : "Anyone with the link can see this photo.";
   const existing = links.list ? linkTo(links.list.links, target) : null;
-  // A later read can show that the change landed after all.
-  const failure =
-    failed && !(links.list && changeLanded(linksTo(links.list.links, target), failed.change)) ? failed : null;
   const listProblem = ready && !links.list ? links.problem : null;
   const address = existing && client ? client.addressOf(existing) : null;
   const normalized = normalizeAlbumTitle(title);
@@ -190,17 +185,17 @@ function TargetSheet({ target, links, onClose }: LinkSheetProps & { readonly tar
   );
   /** Repeats the change that failed, whatever it was. */
   const retryFailed =
-    failure && (failure.change.kind === "stop" || canRetry(failure.problem))
-      ? tryAgain(() => void run(failure.change))
+    failed && (failed.change.kind === "stop" || canRetry(failed.problem))
+      ? tryAgain(() => void run(failed.change))
       : null;
 
   let body: React.ReactNode;
   if (!ready) {
     body = <ActivityIndicator color={colors.muted} style={{ marginVertical: 24 }} />;
-  } else if (failure && !existing) {
+  } else if (failed && !existing) {
     body = (
       <View style={{ gap: 12, paddingVertical: 8 }}>
-        <Text style={styles.body}>{failureText(failure)}</Text>
+        <Text style={styles.body}>{failureText(failed)}</Text>
         {retryFailed}
       </View>
     );
@@ -241,7 +236,7 @@ function TargetSheet({ target, links, onClose }: LinkSheetProps & { readonly tar
             <Text style={[styles.buttonLabel, { color: colors.text }]}>{copied ? "Copied" : "Copy"}</Text>
           </Pressable>
         </View>
-        {failure ? <Text style={styles.error}>{failureText(failure)}</Text> : null}
+        {failed ? <Text style={styles.error}>{failureText(failed)}</Text> : null}
         {retryFailed}
         {links.list?.mayPublish ? (
           <>

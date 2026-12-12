@@ -10,6 +10,8 @@ export interface HealthAnswer {
   version: number;
   /** What the route answers instead: a status code, or no answer at all. */
   instead?: number | "offline" | undefined;
+  /** What each answer waits for. */
+  hold?: Promise<void>;
 }
 
 type Health = NonNullable<MobileNodeOptions["cloud"]>["health"];
@@ -28,6 +30,7 @@ export function cloudHealth(
     url: "https://d1.cloudfront.net/health",
     fetch: (async () => {
       asked += 1;
+      await answer.hold;
       if (answer.instead === "offline") throw new TypeError("Network request failed");
       if (answer.instead !== undefined) return new Response("{}", { status: answer.instead });
       return new Response(JSON.stringify({ status: "ok", syncProtocolVersion: answer.version }));

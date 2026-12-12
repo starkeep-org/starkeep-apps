@@ -139,28 +139,32 @@ export function createLinkClient(options: {
     read: (body: unknown) => T,
   ): Promise<LinkResult<T>> {
     const pauses = init.method === "POST" ? [] : BUSY_RETRY_MS;
-    for (const pause of pauses) {
+    for (const pause of [...pauses, null]) {
       const result = await callOnce(path, init, read);
-      if (result.ok || result.problem.kind !== "busy") return result;
+      // A request that ran out of time has cost the member enough of a wait.
+      if (result === EXPIRED) break;
+      if (pause === null || result.ok || result.problem.kind !== "busy") return result;
       await new Promise<void>((resolve) => timers.setTimeout(resolve, pause));
     }
-    return callOnce(path, init, read);
+    return { ok: false, problem: { kind: "busy" } };
   }
 
   async function callOnce<T>(
     path: string,
     init: { method: string; body?: unknown },
     read: (body: unknown) => T,
-  ): Promise<LinkResult<T>> {
+  ): Promise<LinkResult<T> | typeof EXPIRED> {
     const channel = options.channel();
     if (!channel) return { ok: false, problem: { kind: "signed-out" } };
     let res: Response;
     let body: { error?: unknown } | null;
+    const abort = new AbortController();
     try {
       const answer = await raceDeadline(
         (async () => {
           const answered = await channel.fetch(`${channel.baseUrl}/apps/photos${path}`, {
             method: init.method,
+            signal: abort.signal,
             ...(init.body !== undefined
               ? { headers: { "Content-Type": "application/json" }, body: JSON.stringify(init.body) }
               : {}),
@@ -169,7 +173,11 @@ export function createLinkClient(options: {
         })(),
         { ms: LINK_TIMEOUT_MS, timers },
       );
-      if (answer === EXPIRED) return { ok: false, problem: { kind: "busy" } };
+      if (answer === EXPIRED) {
+        // Withdrawn, so a stalled request does not go out after Photos gave it up.
+        abort.abort();
+        return EXPIRED;
+      }
       ({ res, body } = answer);
     } catch (err) {
       if (err instanceof Error && err.name === "SignedOutError") {

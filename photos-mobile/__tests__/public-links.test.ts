@@ -52,7 +52,7 @@ describe("listing links", () => {
       }),
     );
     const result = await links.list();
-    expect(fetch).toHaveBeenCalledWith(`${BASE}/apps/photos/data/public-shares`, { method: "GET" });
+    expect(fetch).toHaveBeenCalledWith(`${BASE}/apps/photos/data/public-shares`, expect.objectContaining({ method: "GET" }));
     expect(result).toEqual({
       ok: true,
       value: {
@@ -216,6 +216,21 @@ describe("a cloud that does not answer", () => {
       const created = links.createForAlbum(ALBUM, "Beach", "30d");
       await vi.advanceTimersByTimeAsync(LINK_TIMEOUT_MS);
       expect(await created).toEqual({ ok: false, problem: { kind: "busy" } });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("withdraws a request that ran out of time, and does not send it again", async () => {
+    vi.useFakeTimers();
+    try {
+      const { links, fetch } = client(() => new Promise<Response>(() => undefined));
+      const replaced = links.update("a", { rotateLink: true });
+      await vi.advanceTimersByTimeAsync(LINK_TIMEOUT_MS);
+      expect(fetch.mock.calls[0]![1]!.signal!.aborted).toBe(true);
+      expect(await replaced).toEqual({ ok: false, problem: { kind: "busy" } });
+      await vi.advanceTimersByTimeAsync(10 * LINK_TIMEOUT_MS);
+      expect(fetch).toHaveBeenCalledTimes(1);
     } finally {
       vi.useRealTimers();
     }

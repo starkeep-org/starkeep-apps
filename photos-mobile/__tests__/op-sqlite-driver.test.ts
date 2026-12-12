@@ -10,7 +10,7 @@
  * That leaves one thing honestly untested here: that op-sqlite itself behaves
  * as its types claim. Only a device settles that, and it is recorded as a gap.
  */
-import { describe, it, expect, beforeEach, afterEach } from "vitest";
+import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { DatabaseSync } from "node:sqlite";
 import {
   rawDatabaseFrom,
@@ -164,6 +164,36 @@ describe("the driver", () => {
     const op = moduleFor(connection);
     createOpSqliteDriver(op).open("file:///data/starkeep/local.sqlite");
     expect(op.opened[0]).toEqual({ name: "local.sqlite", location: "/data/starkeep" });
+  });
+
+  // Android 12 and older give SQLite no folder for temporary files, and the
+  // library's upgrade then fails at every launch. This machine has `/tmp`, so no
+  // statement fails here without the setting: only the connection shows it.
+  it("keeps SQLite's temporary files in memory on every connection it opens", () => {
+    const driver = createOpSqliteDriver({ open: () => fakeConnection() });
+    for (const path of ["/data/starkeep/local.sqlite", "local.sqlite"]) {
+      const db = driver.open(path);
+      expect(db.prepare("PRAGMA temp_store").get()).toEqual({ temp_store: 2 });
+      driver.close(db);
+    }
+  });
+
+  it("opens the library and logs the reason when the phone refuses that setting", () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    try {
+      const refusing: OpSqliteConnection = {
+        executeSync(query, params) {
+          if (/temp_store/.test(query)) throw new Error("not authorized");
+          return connection.executeSync(query, params);
+        },
+        close: () => connection.close(),
+      };
+      const db = createOpSqliteDriver(moduleFor(refusing)).open("local.sqlite");
+      expect(db.prepare("PRAGMA busy_timeout").get()).toEqual({ timeout: 5000 });
+      expect(warn).toHaveBeenCalledExactlyOnceWith(expect.stringMatching(/temporary files.*not authorized/));
+    } finally {
+      warn.mockRestore();
+    }
   });
 
   // RawDatabase deliberately has no `close()` — consumers of a connection have

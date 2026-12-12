@@ -397,7 +397,7 @@ describe("moving a key prefix", () => {
       if (path.endsWith(bound("one"))) throw new Error("I/O error");
       return file(path);
     };
-    expect(() => adapter.movePrefix("common-data/local/", "common-data/u1/")).toThrow(/still holds files.*I\/O error/);
+    expect(() => adapter.movePrefix("common-data/local/", "common-data/u1/")).toThrow(/still holds 1 file.*I\/O error/);
     harness.fs.file = file;
     expect((await adapter.list("")).keys.sort()).toEqual([local("one"), bound("three"), bound("two"), bound("zero")]);
   });

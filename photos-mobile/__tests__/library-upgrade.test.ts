@@ -17,7 +17,7 @@ import { libraryProblemOf } from "../src/library-problem";
 import { openMotionPhoto } from "../src/media/motion-photo-playback";
 import type { MobileNode } from "../src/node";
 import { createOpSqliteDriver, type OpSqliteModule } from "../src/db/op-sqlite-driver";
-import { ExpoObjectStorageAdapter } from "../src/storage/expo-object-storage";
+import { ExpoObjectStorageAdapter, type ExpoDirectory, type ExpoFile } from "../src/storage/expo-object-storage";
 import {
   cameraRoll,
   diskExpoFs,
@@ -137,6 +137,30 @@ async function expectEveryFileOpens(phone: MobileNode): Promise<void> {
     expect(phone.objectStorage.localFileUriFor?.(record.objectStorageKey!), record.originalFilename ?? record.id).toBeTruthy();
     expect((await phone.objectStorage.get(record.objectStorageKey!))!.size).toBe(record.sizeBytes);
   }
+}
+
+/** Make `method` of a file or a folder throw. */
+function fail(entry: ExpoFile | ExpoDirectory, method: string, message: string): void {
+  Object.defineProperty(entry, method, {
+    value: () => {
+      throw new Error(message);
+    },
+  });
+}
+
+/** The phone refuses to rename a folder, and `breakIt` changes each file and folder that the app then walks. */
+function breakStorage(breakIt: (entry: ExpoFile | ExpoDirectory) => void): void {
+  const { directory } = roll.fs;
+  const broken = <T extends ExpoFile | ExpoDirectory>(entry: T): T => {
+    if ("list" in entry) {
+      const list = entry.list.bind(entry);
+      Object.defineProperty(entry, "list", { value: () => list().map(broken) });
+      fail(entry, "rename", "not permitted");
+    }
+    breakIt(entry);
+    return entry;
+  };
+  roll.fs.directory = (path) => broken(directory(path));
 }
 
 beforeEach(() => {
@@ -520,6 +544,85 @@ describe("a library of release 1", () => {
 
     Object.assign(roll.fs, { file, directory });
     await expectEveryFileOpens(await launchUpdated({ signedOut: true }).node);
+    expect(storedFiles()).toEqual(renamedFiles(files));
+  });
+
+  it("sends a preview that waited for the cloud, once its file can move (PHOTOS-MOBSYNC-067)", async () => {
+    vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    const sent = fixtureFiles("library-release-1").cloud!.files;
+    const db = new DatabaseSync(folder.path);
+    const previews = db.prepare("SELECT id, content_hash, object_storage_key FROM shared_records WHERE parent_id IS NOT NULL").all();
+    db.close();
+    const waiting = (previews as { id: string; content_hash: string; object_storage_key: string }[]).find(
+      (r) => !sent.includes(r.id) && roll.files.has(`/docs/objects/${r.object_storage_key}`),
+    )!;
+    const { directory } = roll.fs;
+    breakStorage((entry) => {
+      if (entry.uri.endsWith(waiting.object_storage_key)) fail(entry, "moveSync", "I/O error");
+    });
+
+    const phone = await launchUpdated().node;
+    await seedRelease1Cloud(cloud, phone);
+    roll.take(6);
+    await importRoll(phone, roll);
+    await phone.sync();
+    await phone.uploads!.drain();
+    // The file that waits holds back no photo taken after it.
+    const before = await photosOnComputer(cloud);
+    expect(before).toEqual(expect.arrayContaining(photoHashes([...RELEASE_1_PHOTOS.all, 6])));
+    expect(before).not.toContain(waiting.content_hash);
+    await quit(phone);
+
+    roll.fs.directory = directory;
+    const next = await launchUpdated().node;
+    await next.sync();
+    await next.uploads!.drain();
+    expect(await photosOnComputer(cloud)).toContain(waiting.content_hash);
+  });
+
+  // One file that cannot move must not keep the library shut. These failures
+  // stop every file, and the library would open without any preview.
+  it.each<{ failure: string; breakIt: (entry: ExpoFile | ExpoDirectory) => void; full: boolean }>([
+    {
+      failure: "has no room for a new folder",
+      breakIt: (entry) => {
+        if (entry.uri.startsWith(NEW_FOLDER)) fail(entry, "create", "directory already exists or could not be created");
+      },
+      full: true,
+    },
+    {
+      failure: "has no room for a file's new name",
+      breakIt: (entry) => fail(entry, "moveSync", "ENOSPC (No space left on device)"),
+      full: true,
+    },
+    {
+      // Android then answers an empty list, and refuses to delete the folder.
+      failure: "cannot read the old folder",
+      breakIt: (entry) => {
+        if (entry.uri !== OLD_FOLDER) return;
+        Object.defineProperty(entry, "list", { value: () => [] });
+        fail(entry, "delete", `failed to delete '${OLD_FOLDER}'`);
+      },
+      full: false,
+    },
+  ])("stays as it was while the phone $failure, and opens whole afterwards (PHOTOS-MOBSYNC-068)", async ({ breakIt, full }) => {
+    const rows = allRows(folder.path);
+    const files = storedFiles();
+    vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    const { directory } = roll.fs;
+    breakStorage(breakIt);
+
+    const refusal = await launchUpdated({ signedOut: true }).node.catch((err: unknown) => err);
+    expect(String(refusal)).toMatch(/0002_common_data failed/);
+    expect(await libraryProblemOf(refusal, async () => (full ? 0 : Number.MAX_SAFE_INTEGER))).toBe(
+      full ? "full-for-upgrade" : "other",
+    );
+    expect(allRows(folder.path)).toEqual(rows);
+    expect(Object.values(storedFiles()).sort()).toEqual(Object.values(files).sort());
+
+    roll.fs.directory = directory;
+    const phone = await launchUpdated({ signedOut: true }).node;
+    await expectEveryFileOpens(phone);
     expect(storedFiles()).toEqual(renamedFiles(files));
   });
 

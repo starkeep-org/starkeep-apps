@@ -329,7 +329,7 @@ None. The change adds no package, table of its own, framework or protocol; the l
 
 ## Owner questions
 
-F100 (Merge-safe) in `owner-questions.md`: what a phone too full for the copy does.
+F100 (Merge-safe) in `owner-questions.md`: what a phone too full for the copy does. The owner answered option 3 on 2026-12-12.
 
 # Release 2 (PR C-apps)
 

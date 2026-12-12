@@ -206,3 +206,13 @@ Author: coordinator, 2026-12-12.
 - Binding a library to its member still stops when a file cannot move, as in release 1, and the next sync tries again.
 - Cost to reverse: low, one function.
 - Tags: storage, device
+
+### STA-295 · step 5 · 2026-12-12 09:53 — The branch moved onto main a5932ae
+
+- STA-377 (#94) merged, and the coordinator asked for the rebase. The head before it was ec6b0b4 on main c8d3772, and the head after it was ab7ca49.
+- The rebase stopped on nothing. `git range-diff c8d3772..ec6b0b4 a5932ae..ab7ca49` shows 18 commits on both sides.
+- 13 commits are equal. 8e1e82f, fe9dfc5, 47a054a, fb893f3 and 8842327 differ only in the lines around their changes: an end-to-end test, `scenarios/run-log.md` and `scenarios/questions.md`.
+- The last commits with code keep their patch: 19581ce is now ba0e77b, and bfdc3bd is now ae1eaeb.
+- Each scenario file holds every scenario ID that main has.
+- Left as it was: #94 gave web Photos' tests a stand-in over core's packages from before release 1, among them `@starkeep/shared-space-api` ^0.10.2. Those packages serve the tests alone.
+- Tags: process

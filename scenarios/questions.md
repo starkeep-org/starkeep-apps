@@ -574,12 +574,6 @@ Scenarios: [PHOTOS-MOBSYNC-026] in [photos-mobile-sync.md](photos-mobile-sync.md
 
 Recommendation: Yes, and PHOTOS-MOBSYNC-026 states the delay until the next sync pass.
 
-### Q111. What should Photos do when the phone is too full to copy its library before an upgrade?
-
-Scenarios: [PHOTOS-MOBSYNC-057], [PHOTOS-MOBSYNC-065], [PHOTOS-MOBSYNC-066] in [photos-mobile-sync.md](photos-mobile-sync.md)
-
-Recommendation: Photos says "Free up space on this phone." with "Try again", and adds "Continue without a copy", so the member decides. Photos does this today.
-
 ### Q121. Which change stays when two devices change one album before they sync?
 
 Scenarios: [PHOTOS-SHARE-096] in [photos-sharing-and-cloud.md](photos-sharing-and-cloud.md)
@@ -587,6 +581,14 @@ Scenarios: [PHOTOS-SHARE-096] in [photos-sharing-and-cloud.md](photos-sharing-an
 Recommendation: The later change wins the whole album, as today, so a rename made on an offline computer can give way to a later cover choice.
 
 ## Answered
+
+### Q111. What should Photos do when the phone is too full to copy its library before an upgrade?
+
+Scenarios: [PHOTOS-MOBSYNC-057], [PHOTOS-MOBSYNC-065], [PHOTOS-MOBSYNC-066] in [photos-mobile-sync.md](photos-mobile-sync.md)
+
+Recommendation: Photos says "Free up space on this phone." with "Try again", and adds "Continue without a copy", so the member decides.
+
+Answer: Option 3 (owner, 2026-12-12). Photos adds "Continue without a copy", and the member decides.
 
 ### Q116. Should Photos keep an album when a busy cloud cannot say whether the album has a public link?
 

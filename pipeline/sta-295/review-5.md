@@ -15,7 +15,7 @@ No concerns.
 
 ## 2. Are these functional changes the right solution to them?
 
-No concerns beyond finding 1. "Continue without a copy" follows the recommendation of F100, which still waits for the owner.
+No concerns beyond finding 1. "Continue without a copy" is the owner's answer to F100 (option 3, 2026-12-12).
 
 ## 3. Is the design sound, and does it implement the intended behaviour?
 
@@ -85,9 +85,7 @@ Both checkers pass. PHOTOS-MOBSYNC-067 is new, for finding 1.
 
 ## For the user
 
-- **F100 and Q111, Provisional.** The code holds option 3, the recommendation. The PR cannot merge before the answer.
-
-No design finding is open.
+Nothing is open. The owner answered F100 with option 3 on 2026-12-12, and the code holds it.
 
 ## Runs
 

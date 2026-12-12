@@ -607,7 +607,7 @@ Scenario: [PHOTOS-MOBSYNC-052] A member whose phone closed Photos during an upgr
 ```gherkin
 @mobile
 Scenario: [PHOTOS-MOBSYNC-057] A member whose phone is too full for an upgrade opens the library after freeing space
-  # Intent: unclear Q111
+  # Intent: confirmed
   # Test: photos-mobile/__tests__/library-upgrade.test.ts › "a library of release 1 > and its safety copy > changes nothing on a phone too full for it, and opens once there is room (PHOTOS-MOBSYNC-057)"
   # Test: photos-mobile/__ui_tests__/library-problem.test.tsx › "asks for space, and shows every photo after the member frees it and tries again (PHOTOS-MOBSYNC-057)"
   # Result: passing since 2026-12-12 (unit, 1233c03)
@@ -623,7 +623,7 @@ Scenario: [PHOTOS-MOBSYNC-057] A member whose phone is too full for an upgrade o
 ```gherkin
 @mobile
 Scenario: [PHOTOS-MOBSYNC-065] A member whose phone is too full for the copy opens the library without the copy
-  # Intent: unclear Q111
+  # Intent: confirmed
   # Test: photos-mobile/__tests__/library-upgrade.test.ts › "a library of release 1 > and its safety copy > that the member goes on without > leaves the upgrade whole and makes no copy (PHOTOS-MOBSYNC-065)"
   # Test: photos-mobile/__ui_tests__/library-problem.test.tsx › "goes on without a copy once the member says so, and for that try alone (PHOTOS-MOBSYNC-065, PHOTOS-MOBSYNC-066)"
   # Result: passing since 2026-12-12 (unit, 8842327)
@@ -639,7 +639,7 @@ Scenario: [PHOTOS-MOBSYNC-065] A member whose phone is too full for the copy ope
 ```gherkin
 @mobile
 Scenario: [PHOTOS-MOBSYNC-066] A member whose phone is too full even without the copy keeps the library and both choices
-  # Intent: unclear Q111
+  # Intent: confirmed
   # Test: photos-mobile/__tests__/library-upgrade.test.ts › "a library of release 1 > and its safety copy > that the member goes on without > leaves the library as it was when the upgrade has no room either, and asks again (PHOTOS-MOBSYNC-066)"
   # Test: photos-mobile/__ui_tests__/library-problem.test.tsx › "goes on without a copy once the member says so, and for that try alone (PHOTOS-MOBSYNC-065, PHOTOS-MOBSYNC-066)"
   # Result: passing since 2026-12-12 (unit, 8842327)

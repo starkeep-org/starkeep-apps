@@ -7,12 +7,12 @@
 - Size: normal
 - Order: 1
 - Step: 5 Reviews A and B are done (`review-4.md`, `review-5.md`)
-- Next: the owner's answer to F100. Once core's release 2 packages are on npm: `pnpm install`, commit the lockfile, run both tiers against the published packages, and run CI. Then the device session E1 to E7
-- Blocked by: core's release 2 packages on npm (starkeep-core #290 is merged)
+- Next: once `@starkeep/common-data-api` 0.12.0 is on npm: `pnpm install`, commit the lockfile, run both tiers against the published packages, and run CI. Then the device session E1 to E7
+- Blocked by: `@starkeep/common-data-api` 0.12.0 on npm (core's other release 2 packages are there)
 - Branch: feat/sta-295-photos-mobile-release-2
 - PR: #96 (draft)
 - IDs: PHOTOS-MOBSYNC-060…069, F101…109, A104…109, apps Q112…115
-- Updated: 2026-12-12 09:51
+- Updated: 2026-12-12 09:53
 
 ## Request
 
@@ -46,7 +46,6 @@ Left for after the release of core's packages:
 
 - `pnpm-lock.yaml` still names the packages of release 1, so `pnpm install --frozen-lockfile` and hosted CI fail until then.
 - The device session E1 to E7 of `plan.md`, section "Checks on a device before the release".
-- Q111 (a phone too full for the upgrade) waits for the owner. `owner-questions.md` asks for the answer before this PR ships.
 
 # Release 1 (PR A-apps, merged as #95)
 

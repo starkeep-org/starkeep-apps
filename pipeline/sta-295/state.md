@@ -6,12 +6,12 @@
 - Ticket: STA-295
 - Size: normal
 - Order: 1
-- Step: 3 done (`plan.md`; scenarios PHOTOS-MOBSYNC-050…058; decisions in `decisions.md`; F100 open, Merge-safe)
-- Next: 4 Implementation, from step A-0 of `plan.md`
-- Blocked by: starkeep-apps #91 (the branch stacks on its head 18b64a7)
+- Step: 4 in progress (A-0 done: the branch sits on #93, and the two library fixtures exist)
+- Next: A-1 of `plan.md`
+- Blocked by: starkeep-apps #93 (the branch stacks on its head 4624966)
 - PR: —
 - IDs: PHOTOS-MOBSYNC-050…069 (050…058 used), F100…109 (F100 used), A100…109 (A100…A103 used), apps Q111…115
-- Updated: 2026-12-11 18:11
+- Updated: 2026-12-12 05:45
 
 ## Request
 

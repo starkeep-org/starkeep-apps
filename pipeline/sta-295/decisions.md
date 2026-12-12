@@ -55,3 +55,27 @@
 - Choice: Ask each time, because a stored state could name a side that has since updated, and an offline phone cannot sync anyway.
 - Cost to reverse: low.
 - Tags: ui, sync
+
+### STA-295 · step 4 · 2026-12-12 05:45 — The branch stacks on #93
+
+- Question: #91 and #92 merged, and #93 changes four files that this plan changes. Which base does the branch take?
+- Alternatives: main; #93.
+- Choice: #93's head 4624966, by the coordinator's brief. `git rebase --onto origin/fix/sta-366-phone-public-links 18b64a7` ran without a conflict, and `git range-diff` shows the three commits unchanged: 2dd08ec = e2002d2, f312284 = 2d98e8e, 2720073 = f8924cb. #93's changes to the four files touch none of the plan's insertion points; `node.sendChanges` is one more caller of `sync`, which the gate covers.
+- Cost to reverse: low, one rebase once #93 merges.
+- Tags: process
+
+### STA-295 · step 4 · 2026-12-12 05:45 — No sync before the cloud's first version answer
+
+- Question: What does a phone do while the cloud has never answered `/health`? The plan let it sync, as the released gate does.
+- Alternatives: sync anyway; hold the syncs silently; hold them and report the failed check.
+- Choice: Hold and report, by the coordinator's ruling 1. The check runs again at each sync the phone attempts, not once a minute, because a phone that is back online should not wait.
+- Cost to reverse: low, one condition in `work/version-gate.ts`.
+- Tags: sync, device
+
+### STA-295 · step 4 · 2026-12-12 05:45 — Opening a photo never waits for the version check
+
+- Question: The plan put `fetchBlob` behind the gate. A check that is due would then delay a photo that somebody opens by one request, and a cloud that does not answer `/health` would keep the photo away.
+- Alternatives: ask the gate as a sync does; ignore the gate; read the gate's state without waiting.
+- Choice: Read the state, by the coordinator's ruling 3 that nothing here holds back the viewer. A download changes nothing in the cloud, so it needs no answer first.
+- Cost to reverse: low, one line.
+- Tags: sync, device

@@ -1,6 +1,6 @@
 # STA-295 plan: Photos mobile's half of release 1 (PR A-apps)
 
-Planner: `plan-295a`, step 3, 2026-12-11. Branch `feat/sta-295-photos-mobile-release-1` at 2dd08ec, stacked on #91's head 18b64a7. Inputs, all on starkeep-core `origin/feat/sta-295-release-2`: `pipeline/sta-295/requirements.md` (R9, R12, R14, R15, R21, R22, R58), `plan.md` (D4 to D6, D13, C6) and `plan-release-2.md` (C11, "PR C-apps", "Collisions").
+Planner: `plan-295a`, step 3, 2026-12-11. Corrected at step 4 on 2026-12-12 for the new base and the coordinator's rulings (`decisions.md`). Branch `feat/sta-295-photos-mobile-release-1`, stacked on #93's head 4624966. Inputs, all on starkeep-core `origin/feat/sta-295-release-2`: `pipeline/sta-295/requirements.md` (R9, R12, R14, R15, R21, R22, R58), `plan.md` (D4 to D6, D13, C6) and `plan-release-2.md` (C11, "PR C-apps", "Collisions").
 
 **The published packages hold every export this change needs, so no further core release blocks it** (section "Published packages").
 
@@ -98,12 +98,14 @@ Alternatives for the removal: at every node open, which would delete the copy at
 
 `createMobileNode` builds one gate per node, for both channels, from a new required option `cloud.health: { url, fetch, version? }`. `platform.ts` passes `<cloud>/health` and the window-bounded fetch. The route is public and CloudFront does not cache it (core's `cloud-data-server-program.ts`, `route-root-health` and `defaultCacheBehavior`), and the local data server asks the same one. The option is required, so production cannot leave it out silently; seven test files pass a small helper.
 
-- Every path to the cloud's sync routes asks the gate first: `sync`, `syncPhotos`, `exchange`, `verify`, `acquireQueued`, `fetchBlob`, `uploads.start` and `uploads.drain`. A closed gate answers as a node with no cloud does today (`null`, `false`, or the uploader's current stats), so no caller reports an error.
+- Every path that syncs asks the gate first: `sync`, `syncPhotos`, `exchange`, `verify`, `acquireQueued`, `uploads.start` and `uploads.drain`. A closed gate answers as a node with no cloud does today (`null`, or the uploader's current stats), so no caller reports an error.
+- `fetchBlob` reads the gate's state and never waits for `/health`, so a photo that somebody opens loads as fast as today. A closed gate answers `false`, because the cloud would refuse the file or hold it under another key.
+- Until the cloud has answered `/health` once since the node opened, the paths above run no round and fail with an error that says so. "Sync now" shows the error as it shows any failed sync. Each call asks `/health` again, so the first answer starts the sync. Once the cloud has answered, a later check with no answer keeps the last state.
 - All callers share one check in flight, which closes problem 10 on the phone. Without it, a phone on version 2 could upload to a cloud from before release 1, which refuses nothing.
 - A 426 in a round closes the gate through `block`. The sync trace records the reason.
 - When the gate closes, the node stops the uploader. Files in the queue stay there.
 - "Sync now" uses `refresh()`, which skips the minute's wait.
-- A 503 or no network says nothing about versions, so a cloud that is upgrading shows no banner (PHOTOS-MOBSYNC-056).
+- A 503 or no network says nothing about versions, so it shows no banner (PHOTOS-MOBSYNC-056).
 - The node exposes `syncVersion: { state(), onChange(listener), check() }`, or `null` without a cloud.
 
 **Resuming without a restart.** The foreground loop already asks for a sync every 30 seconds. While the gate is closed, that call reaches `/health` at most once a minute, and the call that finds equal versions opens the gate and runs its sync. The loop's next pass restarts the uploader. A member with Photos open sees the banner leave within about 90 seconds of the update. A background window does the same with the app closed.
@@ -216,7 +218,7 @@ Each is one commit, and each leaves the suite green.
 - A-3. The library that does not open (A4); F8, part of F9; PHOTOS-MOBSYNC-057.
 - A-4. The gate in the node and the platform (A5); F5 to F7, F10; PHOTOS-MOBSYNC-056.
 - A-5. The banner and Settings (A6); the rest of F9; PHOTOS-MOBSYNC-053, 054, 055 and 058.
-- A-6. Test lines and marks, after a rebase onto STA-359 when it has merged (section "Collisions"). An unanswered F100 moves into `scenarios/questions.md` as Q111, and PHOTOS-MOBSYNC-057 cites it. The draft PR opens at A-0's push.
+- A-6. Test lines and marks. An unanswered F100 moves into `scenarios/questions.md` as Q111, and PHOTOS-MOBSYNC-057 cites it. The draft PR opens at A-1's push, the first with working code.
 
 ## Invariants
 
@@ -230,7 +232,7 @@ Neither repository has a system constraints document yet, so the plan names them
 
 - A100. `VACUUM INTO` works through op-sqlite's `executeSync`. Source reading (section "Contingency C6"); D2 confirms.
 - A101. An existing phone library adopts. Confirmed for storage-sqlite 0.5.0 to 0.10.2 (P1); D1 confirms on op-sqlite.
-- A102. `<cloud>/health` answers through the address a phone signs in to. Source reading of core's routes. No run from a phone yet; the first signed-in phone after this release shows it, and a wrong answer leaves the gate open, as today.
+- A102. `<cloud>/health` answers through the address a phone signs in to. Source reading of core's routes. No run from a phone yet. A wrong address now stops every sync of a signed-in phone, because the phone syncs only after the cloud answered `/health`, so a signed-in phone must sync once before this release ships (section "For the device session").
 - A103. A release build writes `console` lines to the device log. D1 depends on it; a debug build with `run-as` is the fallback.
 
 ## Corner conditions
@@ -248,13 +250,12 @@ Neither repository has a system constraints document yet, so the plan names them
 ## Contingencies
 
 - K1. Trigger: D2 shows `VACUUM INTO` failing on op-sqlite. Action: core's C6, a `backup(id)` callback, in release 2. This PR can still ship, because release 1 copies nothing.
-- K2. Trigger: #91 changes after review. Action: rebase; this branch shares only the scenario files with it.
+- K2. Trigger: #93 changes after review. Action: rebase; this branch shares `node.ts`, `platform.ts`, `HomeScreen.tsx`, `use-library.ts` and the scenario files with it.
 - K3. Trigger: D2's copy takes long enough to read as a hang. Action: PR C-apps shows a text before the upgrade starts. Its own scenario comes first.
 
 ## Collisions
 
-- **#91** (`chore/sta-356-scenario-standard-v3`) is this branch's base. Merge it first.
-- **`chore/sta-359-confirm-suspected-defects`** also stacks on 18b64a7. It changes no file in `photos-mobile/src`. Both branches change `mobile-node-sync.test.ts`, `mobile-import-sync.test.ts`, `scenarios/photos-mobile-sync.md` and the README. It also brings `scripts/scenario-marks.mjs`, which the README asks of the first change that adds `# Test:` lines. Recommendation: merge STA-359 second and rebase this branch onto it before A-6. If this PR must go first, its scenarios say `not run yet` and STA-359's tool marks them after its rebase.
+- **#93** (`fix/sta-366-phone-public-links`) is this branch's base. Merge it first. #91 and #92 (STA-356, STA-359) are on main, and #92 brought the marks tool.
 - **`feat/sta-295-common-data-package`** sets the same five lines of `package.json` to versions that npm does not hold yet (storage-sqlite ^0.12.0, sync-engine ^0.16.0, `common-data-api` ^0.12.0), and renames one import and one option in `node.ts` and one import in `library-binding.ts`. It can only land after core's next release, so this PR goes first. Whoever rebases it takes its versions and keeps this branch's code.
 - **PR C-apps** stacks on this branch. It adds `objects` and `appMigrations` to A1's option, and the files' move to A3's space check.
 

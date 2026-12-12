@@ -1364,7 +1364,9 @@ Scenario: [PHOTOS-MOB-109] A member removes a photo from an album, or makes it t
 @mobile @cloud
 Scenario: [PHOTOS-MOB-145] A member who removes a photo from a shared album on the phone takes it from visitors at once
   # Intent: unclear F112
-  # Result: no test yet
+  # Test: photos-mobile/__tests__/albums.test.ts › "albums across devices > takes a removed photo out of the cloud's album without waiting for the next sync (PHOTOS-MOB-145)"
+  # Result: not run yet
+  # Coverage: partial. The test reads a fake cloud's records; no test opens the link's address.
   # Note: A member who leaves Photos before the phone sent the change, or while the cloud is busy, can keep the photo visible until Photos next syncs: in a background window, or when the member opens Photos again.
   # Note: Adding a photo to a shared album reaches visitors the same way. The edge cache can answer for up to a minute (SHARED-177 in starkeep-core's common-data.md (https://github.com/starkeep-org/starkeep-core/blob/main/scenarios/common-data.md)), and a page a visitor already loaded can keep showing the photo for up to an hour.
   Given the member's album "Beach" has a public link
@@ -1377,7 +1379,9 @@ Scenario: [PHOTOS-MOB-145] A member who removes a photo from a shared album on t
 @mobile @cloud
 Scenario: [PHOTOS-MOB-146] A member who deletes a shared photo on the phone takes it from visitors at once
   # Intent: unclear F112
-  # Result: no test yet
+  # Test: photos-mobile/__tests__/albums.test.ts › "albums across devices > takes a deleted photo out of the cloud without waiting for the next sync (PHOTOS-MOB-146)"
+  # Result: not run yet
+  # Coverage: partial. The test reads a fake cloud's records; no test opens the link's address.
   # Note: A member who leaves Photos before the phone sent the change, or while the cloud is busy, can keep the photo visible until Photos next syncs: in a background window, or when the member opens Photos again.
   # Note: A link to the photo alone then shows nothing (PHOTOS-SHARE-056 in photos-sharing-and-cloud.md).
   Given the member's album "Beach" has a public link and holds "a.jpg"

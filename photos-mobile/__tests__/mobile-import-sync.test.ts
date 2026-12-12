@@ -236,6 +236,7 @@ describe("a phone reinstalled after its member deleted a photo", () => {
         clock: createHLCClock({ nodeId: "phone-a" }),
         aliases: phone.mediaAliases,
         assetExists: () => true,
+        onDelete: () => undefined,
       },
       bound.id,
     );

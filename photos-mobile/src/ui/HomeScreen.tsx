@@ -275,16 +275,13 @@ export function HomeScreen({ onConnect }: Props) {
   /** The new album for a link to several photos, then its link screen. */
   const linkSeveral = useCallback(
     async (title: string, recordIds: readonly string[]) => {
-      if (!albumStore || !ready) return;
+      if (!albumStore) return;
       const album = await albumStore.create(title);
       await albumStore.add(album.id, recordIds);
       await reloadAlbums();
-      // The members' labels ride Drive's channel; send them now, so visitors
-      // see the photos rather than an empty album.
-      void ready.node.sync({ trigger: "link" }).catch(() => undefined);
       setLinkTarget({ kind: "album", albumId: album.id, title: album.title });
     },
-    [albumStore, ready, reloadAlbums],
+    [albumStore, reloadAlbums],
   );
   const closeAlbum = useCallback(() => setOpenAlbum(null), []);
   const albumsChanged = useCallback(() => void reloadAlbums(), [reloadAlbums]);

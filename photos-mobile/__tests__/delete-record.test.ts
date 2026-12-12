@@ -32,7 +32,7 @@ let gone: Set<string>;
 let seq = 0;
 
 function deps(): DeleteRecordDeps {
-  return { database, clock, aliases, assetExists: (uri) => !gone.has(uri) };
+  return { database, clock, aliases, assetExists: (uri) => !gone.has(uri), onDelete: () => undefined };
 }
 
 async function put(fields: { type: string; parentId?: string }): Promise<DataRecord> {

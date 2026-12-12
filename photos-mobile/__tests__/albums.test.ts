@@ -7,7 +7,7 @@
  * one label whose `recordType` is not its record's, so every label is checked
  * for it.
  */
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { DatabaseSync } from "node:sqlite";
 import {
   createDataRecord,
@@ -29,6 +29,8 @@ import { createMobileNode, type MobileNode, type MobileNodeOptions } from "../sr
 import { createOpSqliteDriver, type OpSqliteConnection } from "../src/db/op-sqlite-driver";
 import { ExpoObjectStorageAdapter } from "../src/storage/expo-object-storage";
 import { ALBUMS_PER_PHOTO_MAX, AlbumTitleError } from "../src/photos/albums";
+import { deleteLibraryRecord } from "../src/photos/delete-record";
+import type { Timers } from "../src/deadline";
 import { fakeExpoFs } from "./helpers/fake-expo-fs";
 
 const USER = "8f1c2d3e-0000-4000-8000-0000000000aa";
@@ -256,6 +258,110 @@ describe("albums across devices", () => {
       }),
     };
   }
+
+  /** A signed-in phone, and the cloud its Drive channel reaches. */
+  async function signedInPhone(options: Partial<MobileNodeOptions> = {}) {
+    const photos = photosPeer();
+    const driveDb = new MockDatabaseAdapter();
+    await driveDb.init();
+    const driveStorage = new MockObjectStorageAdapter();
+    const drive = createInProcessSyncTransport({
+      databaseAdapter: driveDb,
+      clock: createHLCClock({ nodeId: "cloud" }),
+      objectStorage: driveStorage,
+    });
+    /** Exchanges the phone made, and how many of the next ones the busy cloud turns away. */
+    const cloud = { exchanges: 0, refusals: 0 };
+    const phone = await createMobileNode({
+      nodeId: "phone-a",
+      databasePath: "/data/starkeep/local.sqlite",
+      sqliteDriver: createOpSqliteDriver(opSqliteOver(new DatabaseSync(":memory:"))),
+      localObjectStorage: new ExpoObjectStorageAdapter({ fs: fakeExpoFs().fs, basePath: "/docs/objects" }),
+      cloud: {
+        transport: {
+          ...drive,
+          exchange: async (request) => {
+            cloud.exchanges += 1;
+            if (cloud.refusals > 0) {
+              cloud.refusals -= 1;
+              throw new Error("503 Service Unavailable");
+            }
+            return drive.exchange(request);
+          },
+        },
+        remoteObjectStorage: driveStorage,
+        readSyncUser: async () => ({ userId: USER }),
+        readDeploymentSettings: async () => null,
+        photos: { transport: photos.transport, remoteObjectStorage: photos.storage },
+      },
+      ...options,
+    });
+    /** The photos the cloud counts as members of an album. */
+    const membersInCloud = async (albumId: string) =>
+      (await driveDb.findByLabel({ appId: "photos", key: "album", value: albumId, limit: 1_000 })).labels
+        .filter((label) => label.deletedAt === null)
+        .map((label) => label.recordId);
+    return { phone, cloud, driveDb, membersInCloud };
+  }
+
+  /** Once the phone has stopped talking to the cloud. */
+  async function settled(cloud: { readonly exchanges: number }) {
+    let seen = -1;
+    while (seen !== cloud.exchanges) {
+      seen = cloud.exchanges;
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    }
+  }
+
+  /** A signed-in phone whose album's photos have all reached the cloud. */
+  async function sharedAlbum(count: number, options?: Partial<MobileNodeOptions>) {
+    const signedIn = await signedInPhone(options);
+    const photos = Array.from({ length: count }, () => original());
+    for (const photo of photos) await signedIn.phone.databaseAdapter.put(photo);
+    const album = await signedIn.phone.albums.create("Beach");
+    await signedIn.phone.albums.add(album.id, photos.map((photo) => photo.id));
+    await signedIn.phone.sync({ trigger: "button" });
+    expect(await signedIn.membersInCloud(album.id)).toHaveLength(count);
+    return { ...signedIn, album, photos };
+  }
+
+  it("takes a removed photo out of the cloud's album without waiting for the next sync (PHOTOS-MOB-145)", async () => {
+    const { phone, membersInCloud, album, photos } = await sharedAlbum(2);
+    await phone.albums.remove(album.id, [photos[0]!.id]);
+    await vi.waitFor(async () => expect(await membersInCloud(album.id)).toEqual([photos[1]!.id]));
+  });
+
+  it("takes a deleted photo out of the cloud without waiting for the next sync (PHOTOS-MOB-146)", async () => {
+    const { phone, driveDb, membersInCloud, album, photos } = await sharedAlbum(2);
+    await deleteLibraryRecord(
+      { database: phone.databaseAdapter, clock, aliases: null, assetExists: () => false, onDelete: phone.sendChanges },
+      photos[0]!.id,
+    );
+    await vi.waitFor(async () => expect(await membersInCloud(album.id)).toEqual([photos[1]!.id]));
+    expect((await driveDb.get(photos[0]!.id))?.deletedAt ?? null).not.toBeNull();
+  });
+
+  it("sends a large removal with a few syncs, not one per photo", async () => {
+    const { phone, cloud, membersInCloud, album, photos } = await sharedAlbum(40);
+    await settled(cloud);
+    const before = cloud.exchanges;
+    for (const photo of photos) await phone.albums.remove(album.id, [photo.id]);
+    await vi.waitFor(async () => expect(await membersInCloud(album.id)).toEqual([]));
+    await settled(cloud);
+    // A sync that has rows to send makes two exchanges, and one waits behind it.
+    expect(cloud.exchanges - before).toBeLessThanOrEqual(8);
+  });
+
+  it("tries a removal again when the cloud is busy", async () => {
+    // Pauses of no length, so the test need not wait for them.
+    const timers: Timers = { setTimeout: (handler) => setTimeout(handler, 0), clearTimeout: () => undefined };
+    const { phone, cloud, membersInCloud, album, photos } = await sharedAlbum(2, { timers });
+    await settled(cloud);
+    cloud.refusals = 1;
+    await phone.albums.remove(album.id, [photos[0]!.id]);
+    await vi.waitFor(async () => expect(await membersInCloud(album.id)).toEqual([photos[1]!.id]));
+    expect(cloud.refusals).toBe(0);
+  });
 
   it("ships the album's row on Photos' channel and its labels on Drive's, with each record's type", async () => {
     const photos = photosPeer();

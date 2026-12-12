@@ -36,6 +36,8 @@ export interface DeleteRecordDeps {
   readonly aliases: Pick<MediaAliasStore, "ofRecord"> | null;
   /** Whether a camera-roll URI still names an asset. */
   readonly assetExists: (uri: string) => boolean;
+  /** The record is gone here, so the deletion should reach the cloud. */
+  readonly onDelete: () => void;
 }
 
 export interface DeleteRecordOutcome {
@@ -72,6 +74,7 @@ export async function deleteLibraryRecord(
     await deps.database.tombstoneMetadata(row.type, row.id as StarkeepId, hlc);
     await deps.database.tombstoneLabelsForRecord(row.id as StarkeepId, hlc);
   }
+  deps.onDelete();
 
   const cameraRollUris = (deps.aliases?.ofRecord(record.id) ?? [])
     .map((alias) => mediaStoreItemUri(alias.contentUri))

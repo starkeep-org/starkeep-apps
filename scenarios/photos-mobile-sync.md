@@ -627,7 +627,7 @@ Scenario: [PHOTOS-MOBSYNC-065] A member whose phone is too full for the copy ope
   # Test: photos-mobile/__tests__/library-upgrade.test.ts › "a library of release 1 > and its safety copy > that the member goes on without > leaves the upgrade whole and makes no copy (PHOTOS-MOBSYNC-065)"
   # Test: photos-mobile/__ui_tests__/library-problem.test.tsx › "goes on without a copy once the member says so, and for that try alone (PHOTOS-MOBSYNC-065, PHOTOS-MOBSYNC-066)"
   # Result: passing since 2026-12-12 (unit, 4255574)
-  # Coverage: partial. The tests run the upgrade on Node's SQLite and a fake file system. A device session on 2026-12-12 saw the outcome on an emulator with Android 17.
+  # Coverage: partial. The tests run the upgrade on Node's SQLite and a fake file system. A device session on 2026-12-12 saw the outcome on emulators with Android 17 and Android 12.
   # Note: The choice holds for one try. The copy guards only against an upgrade that finishes and turns out to be wrong, because the upgrade itself finishes whole or not at all.
   Given the new version of Photos holds an upgrade that changes the phone's stored data
   And Photos shows "Free up space on this phone.", because the phone has too little free space for a copy of Photos' database
@@ -643,7 +643,7 @@ Scenario: [PHOTOS-MOBSYNC-066] A member whose phone is too full even without the
   # Test: photos-mobile/__tests__/library-upgrade.test.ts › "a library of release 1 > and its safety copy > that the member goes on without > leaves the library as it was when the upgrade has no room either, and asks again (PHOTOS-MOBSYNC-066)"
   # Test: photos-mobile/__ui_tests__/library-problem.test.tsx › "goes on without a copy once the member says so, and for that try alone (PHOTOS-MOBSYNC-065, PHOTOS-MOBSYNC-066)"
   # Result: passing since 2026-12-12 (unit, 4255574)
-  # Coverage: partial. The test limits the size of the database in place of a full disk. A device session on 2026-12-12 saw the outcome on an emulator with Android 17 and a full storage.
+  # Coverage: partial. The test limits the size of the database in place of a full disk. A device session on 2026-12-12 saw the outcome on emulators with Android 17 and Android 12 and a full storage.
   Given Photos shows "Free up space on this phone.", because the phone has too little free space for an upgrade
   When the member presses "Continue without a copy"
   Then Photos shows "Free up space on this phone." again, with "Try again" and "Continue without a copy"
@@ -675,7 +675,7 @@ Scenario: [PHOTOS-MOBSYNC-060] A member finds previews, albums, captions and mot
   # Intent: confirmed
   # Test: photos-mobile/__tests__/library-upgrade.test.ts › "a library of release 1 > keeps previews, albums, captions and motion photos, without a network connection (PHOTOS-MOBSYNC-060)"
   # Result: passing since 2026-12-12 (unit, 4255574)
-  # Coverage: partial. The tests run the upgrade on Node's SQLite and a fake file system, and draw no screen. A device session on 2026-12-12 saw the outcome on an emulator with Android 17, with 19 and with 4,019 photos, after stops and power cuts too.
+  # Coverage: partial. The tests run the upgrade on Node's SQLite and a fake file system, and draw no screen. A device session on 2026-12-12 saw the outcome on emulators with Android 17 and Android 12, with up to 4,019 photos, after a stop on both and after power cuts on Android 17.
   # Note: The update moves Photos' files on the phone and renames what its database calls them. The photos in the camera roll stay where they are.
   Given a member's phone holds an album, a caption, a motion photo, and a photo from the member's computer
   And the phone has no network connection
@@ -779,7 +779,7 @@ Scenario: [PHOTOS-MOBSYNC-069] A member with Android 12 finds the whole library 
   # Intent: confirmed
   # Test: photos-mobile/__tests__/library-upgrade.test.ts › "a library whose member never signed in > needs no folder for temporary files to upgrade, copy and sign in (PHOTOS-MOBSYNC-069)"
   # Result: passing since 2026-12-12 (unit, 397fa25)
-  # Coverage: partial. The test runs on Node's SQLite, which finds a folder for its temporary files, and checks that SQLite keeps them in memory instead. A fake cloud stands in for the cloud and the computer. No phone or emulator with Android 12 has run the fixed app yet.
+  # Coverage: partial. The test runs on Node's SQLite, which finds a folder for its temporary files, and checks that SQLite keeps them in memory instead. A fake cloud stands in for the cloud and the computer. A device session on 2026-12-12 saw the update on an emulator with Android 12, with 44, 64 and 4,019 photos. No device with Android 12 has signed in.
   # Note: Android 12, the oldest version that Photos supports, gives SQLite no folder for temporary files.
   Given a member's phone runs Android 12
   And Photos on the phone holds hundreds of photos from before any sign-in

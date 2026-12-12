@@ -183,6 +183,19 @@ describe("changing an album", () => {
     expect(screen.queryAllByRole("alert")).toEqual([]);
   }, 20_000);
 
+  it("still says so when the member takes the last photo out of the selection while the choice is on its way", async () => {
+    await openBeach();
+    busy = /^PATCH \/app-data\/db\/albums/;
+    for (const leave of [() => press("Clear"), () => act(async () => void fireEvent.keyDown(window, { key: "Escape" }))]) {
+      await setCoverTo("one");
+      await toggle("one");
+      expect(await said()).toBe("The cover couldn't be set.");
+      expect((screen.getByRole("button", { name: "Remove from album" }) as HTMLButtonElement).disabled).toBe(true);
+      await leave();
+      expect(screen.queryByRole("toolbar", { name: "Selection" })).toBeNull();
+    }
+  }, 20_000);
+
   it("never claims a rename of an album whose row is not there", async () => {
     await openBeach();
     await plane.tables.respond(new URL("http://data.test/app-data/db/albums"), "DELETE", { where: { album_id: BEACH } });

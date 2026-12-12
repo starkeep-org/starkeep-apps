@@ -20,6 +20,7 @@
 
 import { open as openOpSqlite } from "@op-engineering/op-sqlite";
 import { Directory, File, Paths, UploadType } from "expo-file-system";
+import { getFreeDiskStorageAsync } from "expo-file-system/legacy";
 import * as MediaLibrary from "expo-media-library";
 // The app's only image decoder, and the one that already paints every tile. See
 // `thumbHashFor` below for why the ThumbHash is taken from it rather than
@@ -243,6 +244,15 @@ const upgradeCopies = createUpgradeCopies({
   databasePath: DATABASE_PATH,
   freeBytes: () => Paths.availableDiskSpace,
 });
+
+/**
+ * The free space that this app may use. `Paths.availableDiskSpace` also counts
+ * the blocks that Android keeps for itself, so it stays above zero on a phone
+ * where no app can write another byte.
+ */
+export function usableDiskBytes(): Promise<number> {
+  return getFreeDiskStorageAsync();
+}
 
 /**
  * Delete the copies of the library that upgrades in earlier runs made. The

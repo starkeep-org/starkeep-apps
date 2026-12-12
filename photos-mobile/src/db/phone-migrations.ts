@@ -5,6 +5,7 @@
  * A released upgrade never changes, so each one spells its names as literals.
  */
 import { defineMigration, type Migration } from "@starkeep/storage-adapter";
+import { FilesLeftError } from "../storage/expo-object-storage";
 
 /** The folder, and the start of every file key, before the common data layout. */
 const OLD_PREFIX = "shared/";
@@ -34,11 +35,14 @@ interface Mover {
 }
 
 /**
- * `storage` for the platform's upgrade, which a file that cannot move does not
- * stop. The upgrade would otherwise fail at every launch, and one preview
+ * `storage` for the platform's upgrade, which single files that cannot move do
+ * not stop. The upgrade would otherwise fail at every launch, and one preview
  * would keep the whole library shut. The library opens without such a file, as
  * it does without any file that waits in the cloud, and
  * {@link moveFilesLeftBehind} tries again at every launch.
+ *
+ * A phone that is full, or that cannot read the folder, still stops the
+ * upgrade: the library would open without any of its files.
  */
 export function movingWhatItCan(storage: Mover): Mover {
   return {
@@ -46,7 +50,8 @@ export function movingWhatItCan(storage: Mover): Mover {
       try {
         return storage.movePrefix(from, to);
       } catch (err) {
-        console.warn(`[library] could not move every file: ${String(err)}`);
+        if (!(err instanceof FilesLeftError)) throw err;
+        console.warn(`[library] ${err.message}`);
         return false;
       }
     },
@@ -62,7 +67,10 @@ export function movingWhatItCan(storage: Mover): Mover {
  * upgrade then never runs again.
  */
 export function moveFilesLeftBehind(storage: Mover): void {
-  if (movingWhatItCan(storage).movePrefix(OLD_PREFIX, NEW_PREFIX)) {
-    console.log("[library] moved the files that an upgrade left behind");
+  try {
+    if (storage.movePrefix(OLD_PREFIX, NEW_PREFIX)) console.log("[library] moved the files that an upgrade left behind");
+  } catch (err) {
+    // The next launch tries again. The upgrade is done, so nothing is left to stop.
+    console.warn(`[library] could not move the files that an upgrade left behind: ${String(err)}`);
   }
 }

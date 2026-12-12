@@ -746,13 +746,30 @@ Scenario: [PHOTOS-MOBSYNC-064] A member who deleted a photo on the phone before 
 Scenario: [PHOTOS-MOBSYNC-067] A member opens the library after the update that renames the phone's stored data although one preview's file cannot move
   # Intent: confirmed
   # Test: photos-mobile/__tests__/library-upgrade.test.ts › "a library of release 1 > opens when one file cannot move, and moves that file once it can (PHOTOS-MOBSYNC-067)"
+  # Test: photos-mobile/__tests__/library-upgrade.test.ts › "a library of release 1 > sends a preview that waited for the cloud, once its file can move (PHOTOS-MOBSYNC-067)"
   # Result: passing since 2026-12-12 (unit, bfdc3bd)
-  # Coverage: partial. The test refuses one file's move on a fake file system, and no device ran it. The test reads the files that the screens show, and draws no screen.
+  # Coverage: partial. The tests refuse one file's move on a fake file system, and no device ran it. The tests read the files that the screens show, and draw no screen.
   Given the phone's storage fails to move the file of one preview
   When the member updates Photos to the version that renames the phone's stored data and opens it
   Then Photos shows every photo it showed before the update
   When the phone's storage works again and the member opens Photos again
   Then that photo shows its preview too
+```
+
+```gherkin
+@mobile
+Scenario: [PHOTOS-MOBSYNC-068] A member finds every photo and preview after the phone could not move its stored files at the first try of the update that renames them
+  # Intent: confirmed
+  # Test: photos-mobile/__tests__/library-upgrade.test.ts › "a library of release 1 > stays as it was while the phone has no room for a new folder, and opens whole afterwards (PHOTOS-MOBSYNC-068)"
+  # Test: photos-mobile/__tests__/library-upgrade.test.ts › "a library of release 1 > stays as it was while the phone has no room for a file's new name, and opens whole afterwards (PHOTOS-MOBSYNC-068)"
+  # Test: photos-mobile/__tests__/library-upgrade.test.ts › "a library of release 1 > stays as it was while the phone cannot read the old folder, and opens whole afterwards (PHOTOS-MOBSYNC-068)"
+  # Coverage: partial. The tests break a fake file system in three ways, and no device ran them. They read the problem that the screen names, and draw no screen.
+  # Note: The library stays shut meanwhile, because it would otherwise open without any preview.
+  Given the phone has no room to move its stored files, or cannot read their folder
+  When the member updates Photos to the version that renames the phone's stored data and opens it
+  Then Photos says that it cannot open the library, or asks the member to free up space
+  When the phone has room and reads the folder again, and the member opens Photos again
+  Then Photos shows every photo and preview it showed before the update
 ```
 
 ### Sync versions

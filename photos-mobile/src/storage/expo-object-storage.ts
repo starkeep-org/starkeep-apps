@@ -110,6 +110,17 @@ function isDirectory(entry: ExpoFile | ExpoDirectory): entry is ExpoDirectory {
   return typeof (entry as ExpoDirectory).list === "function";
 }
 
+/** The file system's words for a full phone. */
+const NO_ROOM = /ENOSPC|no space left/i;
+
+/** {@link ExpoObjectStorageAdapter.movePrefix} moved every file but these, which the phone refuses one by one. */
+export class FilesLeftError extends Error {
+  constructor(prefix: string, count: number, cause: unknown) {
+    super(`${prefix} still holds ${count} file(s) that cannot move: ${String(cause)}`, { cause });
+    this.name = "FilesLeftError";
+  }
+}
+
 export interface ExpoObjectStorageOptions {
   readonly fs: ExpoFileSystem;
   /** Root directory for object storage, e.g. `documentDirectory + "objects"`. */
@@ -356,8 +367,9 @@ export class ExpoObjectStorageAdapter implements ObjectStorageAdapter {
    * halfway and takes as long for ten files as for ten thousand. That is why
    * the answer says whether anything moved, and not how many files. The merge
    * serves a name already taken, and a rename that did nothing: Android 7
-   * reports none as a failure. The merge moves every file that it can, and
-   * throws when one is left.
+   * reports none as a failure. The merge goes on past a file that cannot
+   * move, and then throws {@link FilesLeftError}. Any other error means that
+   * the phone has no room or cannot read a folder.
    */
   movePrefix(fromPrefix: string, toPrefix: string): boolean {
     const from = `${this.basePath}/${fromPrefix.replace(/\/$/, "")}`;
@@ -375,30 +387,30 @@ export class ExpoObjectStorageAdapter implements ObjectStorageAdapter {
       if (!this.fs.directory(from).exists) return true;
     }
 
-    let failure: unknown;
-    const moveEntry = (entry: ExpoFile | ExpoDirectory, rel: string): void => {
-      if (isDirectory(entry)) {
-        walk(entry, rel);
-        return;
-      }
-      const target = this.fs.file(`${to}/${rel}`);
-      if (target.exists && (target.size ?? 0) >= (entry.size ?? 0)) {
-        entry.delete();
-        return;
-      }
-      const parent = rel.includes("/") ? `${to}/${rel.slice(0, rel.lastIndexOf("/"))}` : to;
-      this.fs.directory(parent).create({ intermediates: true, idempotent: true });
-      entry.moveSync(target, { overwrite: true });
-      moved = true;
-    };
+    let left = 0;
+    let cause: unknown;
     const walk = (dir: ExpoDirectory, relative: string): void => {
+      const parent = relative === "" ? to : `${to}/${relative}`;
+      this.fs.directory(parent).create({ intermediates: true, idempotent: true });
       for (const entry of dir.list()) {
         const name = entry.uri.replace(/\/$/, "").split("/").pop() ?? "";
+        if (isDirectory(entry)) {
+          walk(entry, relative === "" ? name : `${relative}/${name}`);
+          continue;
+        }
         try {
-          moveEntry(entry, relative === "" ? name : `${relative}/${name}`);
+          const target = this.fs.file(`${parent}/${name}`);
+          if (target.exists && (target.size ?? 0) >= (entry.size ?? 0)) {
+            entry.delete();
+            continue;
+          }
+          entry.moveSync(target, { overwrite: true });
+          moved = true;
         } catch (err) {
-          // One file that cannot move must not hold back the ones after it.
-          failure ??= err;
+          // On a full phone every file fails, and none of them is at fault.
+          if (NO_ROOM.test(String(err))) throw err;
+          left += 1;
+          cause ??= err;
         }
       }
     };
@@ -406,16 +418,14 @@ export class ExpoObjectStorageAdapter implements ObjectStorageAdapter {
     walk(root, "");
     // Deleting takes everything below with it, and Android answers an empty
     // list for a folder that it fails to read.
-    if (failure !== undefined || this.holdsFiles(root)) {
-      const reason = failure === undefined ? "" : `: ${String(failure)}`;
-      throw new Error(`${fromPrefix} still holds files after its move${reason}`);
-    }
+    if (this.countFiles(root) > left) throw new Error(`${fromPrefix} still holds files after its move`);
+    if (left > 0) throw new FilesLeftError(fromPrefix, left, cause);
     root.delete();
     return moved;
   }
 
-  private holdsFiles(dir: ExpoDirectory): boolean {
-    return dir.list().some((entry) => !isDirectory(entry) || this.holdsFiles(entry));
+  private countFiles(dir: ExpoDirectory): number {
+    return dir.list().reduce((n, entry) => n + (isDirectory(entry) ? this.countFiles(entry) : 1), 0);
   }
 
   private writeSidecar(key: string, value: unknown): void {

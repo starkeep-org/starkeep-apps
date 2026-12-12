@@ -282,6 +282,20 @@ describe("deleting an album while other requests are on their way", () => {
     return release;
   }
 
+  it("stops a link whose creation was still on its way", async () => {
+    plane.addAlbum(BEACH, "Beach");
+    const dialog = await openLinkDialog("Beach");
+    const release = hold("POST");
+    await click(within(dialog).getByRole("button", { name: "Create link" }));
+    await click(within(dialog).getByRole("button", { name: "Cancel" }));
+    await click(screen.getByRole("button", { name: "Delete album" }));
+    release();
+    await settle();
+
+    await vi.waitFor(() => expect(plane.albums.get(BEACH)!.deleted).toBe(true));
+    expect(plane.linkTo(BEACH)).toBeUndefined();
+  });
+
   it("stops a link that only its own read found, while another link changes", async () => {
     plane.addAlbum(BEACH, "Beach");
     plane.addAlbum(TRIP, "Trip");

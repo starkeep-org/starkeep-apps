@@ -165,6 +165,18 @@ export function useAlbums(onMembership: (ids: readonly string[], albumId: string
     return linksTo(knownLinks(await readLinks()), source);
   }
 
+  /**
+   * Changes to the links of one album or photo run one after another, as on the
+   * phone, so a stop or a deletion never overtakes the creation it should undo.
+   */
+  const running = useRef(new Map<string | null, Promise<unknown>>());
+  function inTurn<T>({ albumId, photoId }: LinkSource, work: () => Promise<T>): Promise<T> {
+    const key = albumId ?? photoId;
+    const mine = (running.current.get(key) ?? Promise.resolve()).then(work, work);
+    running.current.set(key, mine);
+    return mine;
+  }
+
   async function stopLinks(list: readonly PublicLink[]): Promise<void> {
     for (const link of list) {
       await deletePublicLink(link.id);
@@ -224,7 +236,7 @@ export function useAlbums(onMembership: (ids: readonly string[], albumId: string
       await updateAlbum(album.id, { coverRecordId: recordId });
       setAlbums((list) => list.map((a) => (a.id === album.id ? { ...a, coverRecordId: recordId } : a)));
     },
-    async remove(album) {
+    remove: (album) => inTurn({ albumId: album.id, photoId: null }, async () => {
       const state = await readLinks();
       // Nobody could stop the link of a deleted album, so the album stays while
       // the cloud cannot say whether it has one (question F110). A computer that
@@ -235,7 +247,7 @@ export function useAlbums(onMembership: (ids: readonly string[], albumId: string
       await deleteAlbum(album.id);
       setAlbums((list) => list.filter((a) => a.id !== album.id));
       onForget(album.id);
-    },
+    }),
     async addMembers(album, ids) {
       await changeAlbumMembers(album.id, { add: ids });
       onMembership(ids, album.id, true);
@@ -244,17 +256,21 @@ export function useAlbums(onMembership: (ids: readonly string[], albumId: string
       await changeAlbumMembers(album.id, { remove: ids });
       onMembership(ids, album.id, false);
     },
-    createLink: (album, input) => makeLink({ albumId: album.id, photoId: null }, input),
-    createPhotoLink: (photoId, input) => makeLink({ albumId: null, photoId }, input),
-    async changeLinkLifetime(link, lifetime) {
-      for (const current of await currentLinks(link)) await changeLink(current, { lifetime });
+    createLink(album, input) {
+      const source = { albumId: album.id, photoId: null };
+      return inTurn(source, () => makeLink(source, input));
     },
-    async replaceLink(link) {
+    createPhotoLink(photoId, input) {
+      const source = { albumId: null, photoId };
+      return inTurn(source, () => makeLink(source, input));
+    },
+    changeLinkLifetime: (link, lifetime) => inTurn(link, async () => {
+      for (const current of await currentLinks(link)) await changeLink(current, { lifetime });
+    }),
+    replaceLink: (link) => inTurn(link, async () => {
       await stopLinks((await currentLinks(link)).filter((l) => l.id !== link.id));
       await changeLink(link, { rotateLink: true });
-    },
-    async stopLink(link) {
-      await stopLinks(await currentLinks(link));
-    },
+    }),
+    stopLink: (link) => inTurn(link, async () => stopLinks(await currentLinks(link))),
   };
 }

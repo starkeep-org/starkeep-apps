@@ -14,7 +14,7 @@ import type { NodeState } from "../src/ui/use-library";
 
 const BEACH = "4de58a3c4d2a33014de58a3c4d2a3301";
 
-jest.mock("../src/platform", () => ({ currentLinkChannel: () => null }));
+jest.mock("../src/platform", () => ({ removeUpgradeCopies: () => undefined, currentLinkChannel: () => null }));
 jest.mock("../src/work/node-handle", () => ({}));
 jest.mock("../src/auth/session", () => ({ onSessionRejected: () => () => undefined }));
 // Named `mock…` so the hoisted factory below may read it.
@@ -28,6 +28,7 @@ jest.mock("../src/ui/use-foreground-work", () => ({
   useForegroundWork: () => ({
     syncing: false,
     syncError: null,
+    updateNeeded: null,
     uploads: null,
     syncNow: () => undefined,
     catchUpNow: async () => undefined,

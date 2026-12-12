@@ -20,6 +20,7 @@
 
 import { open as openOpSqlite } from "@op-engineering/op-sqlite";
 import { Directory, File, Paths, UploadType } from "expo-file-system";
+import { getFreeDiskStorageAsync } from "expo-file-system/legacy";
 import * as MediaLibrary from "expo-media-library";
 // The app's only image decoder, and the one that already paints every tile. See
 // `thumbHashFor` below for why the ThumbHash is taken from it rather than
@@ -88,6 +89,7 @@ import {
   type DeriveLadderOutcome,
   type ImageEncoder,
 } from "./photos/derive-ladder";
+import appConfig from "../app.json";
 import { createMobileNode, type MobileNode } from "./node";
 import { loadSendSources, type SendSource } from "./photos/send-source";
 import { backgroundDerivePlan, type BackgroundDerivePass } from "./photos/background-derive";
@@ -99,6 +101,7 @@ import {
 } from "./media/motion-photo-playback";
 import { loadNodeIdentity, type NodeIdentity } from "./node-identity";
 import { createOpSqliteDriver, type OpSqliteModule } from "./db/op-sqlite-driver";
+import { createUpgradeCopies } from "./db/upgrade-copy";
 import { backgroundWindow, nativeTimers } from "./work/native-timers";
 import { createFileMultipartSessions } from "./storage/multipart-sessions";
 import { requireOriginalUri } from "./media/original-uri";
@@ -229,9 +232,51 @@ export function cachePath(...segments: string[]): string {
   return [Paths.cache.uri.replace(/\/$/, ""), ...segments].join("/");
 }
 
+/** This build, as the library's upgrade records name it. */
+const BUILD = `photos-mobile ${appConfig.expo.version}`;
+
 export const DATABASE_PATH = documentPath("starkeep", "local.sqlite");
 export const OBJECTS_PATH = documentPath("starkeep", "objects");
 export const NODE_IDENTITY_PATH = documentPath("starkeep", "node.json");
+
+/**
+ * The free space that no app may use, as the library last opened. An upgrade
+ * asks for the space without waiting, and only `Paths` answers at once.
+ */
+let keptBytes = 0;
+
+const upgradeCopies = createUpgradeCopies({
+  fs: expoFileSystem,
+  databasePath: DATABASE_PATH,
+  freeBytes: () => {
+    // Typed as a number, and null when iOS cannot say.
+    const free: number | null = Paths.availableDiskSpace;
+    return free === null ? null : free - keptBytes;
+  },
+});
+
+/**
+ * The free space that this app may use. `Paths.availableDiskSpace` also counts
+ * the blocks that Android keeps for itself, so it stays above zero on a phone
+ * where no app can write another byte.
+ */
+export function usableDiskBytes(): Promise<number> {
+  return getFreeDiskStorageAsync();
+}
+
+/**
+ * Delete the copies of the library that upgrades in earlier runs made. The
+ * screen calls it once the library shows, and a background window never does,
+ * so the copy outlives the upgrade until the person has seen their photos.
+ * See `db/upgrade-copy.ts`.
+ */
+export function removeUpgradeCopies(): void {
+  try {
+    upgradeCopies.removeEarlier();
+  } catch (err) {
+    console.warn(`[library] could not remove an upgrade's copy: ${String(err)}`);
+  }
+}
 
 export function createLocalObjectStorage(): ExpoObjectStorageAdapter {
   return new ExpoObjectStorageAdapter({ fs: expoFileSystem, basePath: OBJECTS_PATH });
@@ -484,10 +529,15 @@ export async function bringUpNode(): Promise<{
   const cloud = signedIn ? sessionChannel(signedIn.cloud) : null;
   if (!cloud) linkChannel = null;
 
+  // Without an answer, the upgrade goes by the larger figure of `Paths` alone.
+  keptBytes = await usableDiskBytes()
+    .then((usable) => Paths.availableDiskSpace - usable)
+    .catch(() => 0);
   const node = await createMobileNode({
     nodeId: identity.nodeId,
     databasePath: DATABASE_PATH,
     sqliteDriver: opSqliteDriver,
+    migrate: { build: BUILD, backupPath: upgradeCopies.backupPath },
     localObjectStorage: createLocalObjectStorage(),
     deviceMedia: deviceMediaStorage,
     timers: nativeTimers,
@@ -539,7 +589,9 @@ function sessionChannel(cloud: SessionCloud) {
   });
   // The same signed fetch on Photos' channel carries its public-link calls.
   linkChannel = { baseUrl, fetch: channelFetch(`${baseUrl}/apps/${PHOTOS_APP_ID}`) };
-  return { ...drive, photos: photosChannel(`${baseUrl}/apps/${PHOTOS_APP_ID}`, channelFetch) };
+  // Public, so the request carries neither the token nor a signature.
+  const health = { url: `${baseUrl}/health`, fetch: boundedFetch() };
+  return { ...drive, health, photos: photosChannel(`${baseUrl}/apps/${PHOTOS_APP_ID}`, channelFetch) };
 }
 
 /**

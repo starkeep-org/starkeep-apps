@@ -15,7 +15,7 @@ This README has two parts. The project part lists this project's files, actors, 
 | [photos-people.md](photos-people.md) | `PHOTOS-PEOPLE` | Face recognition, the People view, and sharing names with other apps |
 | [photos-import-and-processing.md](photos-import-and-processing.md) | `PHOTOS-IMPORT` | Adding photos, previews, the details read from each file, and processing |
 | [photos-mobile.md](photos-mobile.md) | `PHOTOS-MOB` | Photos on the phone: sign-in, the library, the viewer, Settings, sending, albums, and public links |
-| [photos-mobile-sync.md](photos-mobile-sync.md) | `PHOTOS-MOBSYNC` | Photos on the phone: camera-roll imports, background backup, and the phone's own previews |
+| [photos-mobile-sync.md](photos-mobile-sync.md) | `PHOTOS-MOBSYNC` | Photos on the phone: camera-roll imports, background backup, the phone's own previews, and updates |
 
 IDs carry three digits, such as `PHOTOS-LIB-014`.
 

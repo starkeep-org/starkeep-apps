@@ -32,6 +32,7 @@ import { ExpoObjectStorageAdapter } from "../src/storage/expo-object-storage";
 import { CaptionEditBlockedError } from "../src/photos/captions";
 import { createChannelSyncStateStore } from "../src/work/channel-sync-state";
 import { fakeExpoFs } from "./helpers/fake-expo-fs";
+import { cloudHealth } from "./helpers/cloud-health";
 
 const USER = "8f1c2d3e-0000-4000-8000-0000000000aa";
 const ENRICHED = appSyncableTableName("photos", "image_enriched");
@@ -159,6 +160,7 @@ function cloudOf(
   return {
     transport: drive.transport,
     remoteObjectStorage: drive.storage,
+    health: cloudHealth(),
     readSyncUser: async () => ({ userId: USER }),
     readDeploymentSettings: async () => null,
     ...(photos

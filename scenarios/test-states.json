@@ -45,6 +45,36 @@
     "commit": "df32e8b",
     "date": "2026-12-11"
   },
+  "photos-mobile/__tests__/library-problem.test.ts › libraryProblemOf > asks the phone when SQLite words a full disk as a broken file": {
+    "status": "passing",
+    "tier": "unit",
+    "commit": "3626502",
+    "date": "2026-12-12"
+  },
+  "photos-mobile/__tests__/library-upgrade.test.ts › an update that changes the phone's stored data > changes nothing on a phone too full for the copy, and opens once there is room": {
+    "status": "passing",
+    "tier": "unit",
+    "commit": "1233c03",
+    "date": "2026-12-12"
+  },
+  "photos-mobile/__tests__/library-upgrade.test.ts › an update that changes the phone's stored data > keeps every photo, and photos taken afterwards reach the member's computer (PHOTOS-MOBSYNC-051)": {
+    "status": "passing",
+    "tier": "unit",
+    "commit": "1233c03",
+    "date": "2026-12-12"
+  },
+  "photos-mobile/__tests__/library-upgrade.test.ts › an update that changes the phone's stored data > shows every photo once after the phone closed Photos during the upgrade (PHOTOS-MOBSYNC-052)": {
+    "status": "passing",
+    "tier": "unit",
+    "commit": "1233c03",
+    "date": "2026-12-12"
+  },
+  "photos-mobile/__tests__/library-upgrade.test.ts › the update that records upgrades > keeps every photo, and sends the ones not yet synced (PHOTOS-MOBSYNC-050)": {
+    "status": "passing",
+    "tier": "unit",
+    "commit": "1233c03",
+    "date": "2026-12-12"
+  },
   "photos-mobile/__tests__/mobile-import-sync.test.ts › a phone reinstalled after its member deleted a photo > keeps the deleted photo away after an import that ran before the library arrived (PHOTOS-MOBSYNC-017)": {
     "status": "failing",
     "expected": true,
@@ -100,6 +130,36 @@
     "tier": "unit",
     "commit": "df32e8b",
     "date": "2026-12-11"
+  },
+  "photos-mobile/__tests__/sync-version.test.ts › a cloud that is upgrading > shows no version difference, and gets the photo afterwards with Photos left open (PHOTOS-MOBSYNC-056)": {
+    "status": "passing",
+    "tier": "unit",
+    "commit": "1233c03",
+    "date": "2026-12-12"
+  },
+  "photos-mobile/__tests__/sync-version.test.ts › sync versions that differ > name Photos when the cloud is newer, and hold nothing on the phone back (PHOTOS-MOBSYNC-054)": {
+    "status": "passing",
+    "tier": "unit",
+    "commit": "1233c03",
+    "date": "2026-12-12"
+  },
+  "photos-mobile/__tests__/sync-version.test.ts › sync versions that differ > name the cloud when the phone is newer, and hold nothing on the phone back (PHOTOS-MOBSYNC-053)": {
+    "status": "passing",
+    "tier": "unit",
+    "commit": "1233c03",
+    "date": "2026-12-12"
+  },
+  "photos-mobile/__tests__/sync-version.test.ts › sync versions that differ > send the photos taken meanwhile once Photos updates (PHOTOS-MOBSYNC-055)": {
+    "status": "passing",
+    "tier": "unit",
+    "commit": "1233c03",
+    "date": "2026-12-12"
+  },
+  "photos-mobile/__tests__/sync-version.test.ts › sync versions that differ > send the photos taken meanwhile once the cloud updates, with Photos left open (PHOTOS-MOBSYNC-055)": {
+    "status": "passing",
+    "tier": "unit",
+    "commit": "1233c03",
+    "date": "2026-12-12"
   },
   "photos-mobile/__ui_tests__/account-messages.test.tsx › a phone whose library belongs to another member › says that the library belongs to another account, and names a step Photos offers to use the phone (PHOTOS-MOB-064)": {
     "status": "failing",
@@ -178,6 +238,18 @@
     "tier": "unit",
     "commit": "df32e8b",
     "date": "2026-12-11"
+  },
+  "photos-mobile/__ui_tests__/library-problem.test.tsx › asks for space when the phone is too full to open the library, and opens it once there is room (PHOTOS-MOBSYNC-059)": {
+    "status": "passing",
+    "tier": "unit",
+    "commit": "3626502",
+    "date": "2026-12-12"
+  },
+  "photos-mobile/__ui_tests__/library-problem.test.tsx › asks for space, and shows every photo after the member frees it and tries again (PHOTOS-MOBSYNC-057)": {
+    "status": "passing",
+    "tier": "unit",
+    "commit": "1233c03",
+    "date": "2026-12-12"
   },
   "photos-mobile/__ui_tests__/library-reload.test.tsx › the grid while newer photos wait for their files › keeps every photo it showed when the files of the newest ones arrive (PHOTOS-MOBSYNC-070)": {
     "status": "passing",
@@ -325,6 +397,36 @@
     "tier": "unit",
     "commit": "df32e8b",
     "date": "2026-12-11"
+  },
+  "photos-mobile/__ui_tests__/update-banner.test.tsx › a phone and a cloud on different sync versions › say the same in Settings after a tap on Sync now (PHOTOS-MOBSYNC-058)": {
+    "status": "passing",
+    "tier": "unit",
+    "commit": "1233c03",
+    "date": "2026-12-12"
+  },
+  "photos-mobile/__ui_tests__/update-banner.test.tsx › a phone and a cloud on different sync versions › show nothing once the cloud updates, within two minutes and with Photos left open (PHOTOS-MOBSYNC-055)": {
+    "status": "passing",
+    "tier": "unit",
+    "commit": "1233c03",
+    "date": "2026-12-12"
+  },
+  "photos-mobile/__ui_tests__/update-banner.test.tsx › a phone and a cloud on different sync versions › show that Photos needs an update, over every photo and the new ones (PHOTOS-MOBSYNC-054)": {
+    "status": "passing",
+    "tier": "unit",
+    "commit": "1233c03",
+    "date": "2026-12-12"
+  },
+  "photos-mobile/__ui_tests__/update-banner.test.tsx › a phone and a cloud on different sync versions › show that the cloud needs an update, over every photo and the new ones (PHOTOS-MOBSYNC-053)": {
+    "status": "passing",
+    "tier": "unit",
+    "commit": "1233c03",
+    "date": "2026-12-12"
+  },
+  "photos-mobile/__ui_tests__/update-banner.test.tsx › no banner › shows while the cloud upgrades (PHOTOS-MOBSYNC-056)": {
+    "status": "passing",
+    "tier": "unit",
+    "commit": "1233c03",
+    "date": "2026-12-12"
   },
   "photos-mobile/__ui_tests__/viewer-caption.test.tsx › a caption on a phone that is signed in and has synced captions › holds the first 2,000 characters of a longer paste and shows that none remain (PHOTOS-MOB-042)": {
     "status": "failing",

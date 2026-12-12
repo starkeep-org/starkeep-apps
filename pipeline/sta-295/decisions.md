@@ -1,0 +1,118 @@
+# Decisions: STA-295 (Photos mobile, release 1)
+
+### STA-295 · step 3 · 2026-12-11 18:09 — The phone's scenarios live in starkeep-apps
+
+- Question: Core holds six scenarios about Photos on a phone and the phone's half of SYNC-086. Their tests live in starkeep-apps, and a `# Test:` line may cite only a path inside its own repository. Where do the scenarios live?
+- Alternatives: core keeps them with no test line; both repositories hold them; they move to `scenarios/photos-mobile-sync.md`.
+- Choice: They move, as PHOTOS-MOBSYNC-050 to 056, because a scenario belongs beside the test that decides it, and one behaviour has one home. Core deletes its copies after this PR merges; until then they stay out of scope there, and gates ignore them.
+- Cost to reverse: low, the text moves back.
+- Tags: process, scenarios
+
+### STA-295 · step 3 · 2026-12-11 18:09 — The copy goes away once the member has seen the library
+
+- Question: MIGRATE-015 keeps the copy "until the next launch that opens the library". Which open counts on a phone, where background windows and a sign-in also open the database?
+- Alternatives: every open; an age limit; the first screen in a later process that shows the library.
+- Choice: The screen in a later process, because the other opens can follow the upgrade within minutes, before the member looked at the library.
+- Cost to reverse: low, one call moves.
+- Tags: data, device
+
+### STA-295 · step 3 · 2026-12-11 18:09 — The phone removes an earlier copy before it makes one
+
+- Question: A stopped upgrade can leave a damaged copy, and the released runner keeps it. Who handles that?
+- Alternatives: wait for a core release; check the old copy's integrity; replace it.
+- Choice: Replace it in `backupPath`, because the migration has not committed, so the database still holds everything, and a fresh copy costs seconds. Core gets the same finding for computers.
+- Cost to reverse: low.
+- Tags: data, device
+
+### STA-295 · step 3 · 2026-12-11 18:09 — All callers share one version check
+
+- Question: The released gate answers a second caller from its old state while the first check runs. Does the phone accept that?
+- Alternatives: accept it, because a release-1 cloud refuses with 426; wait for core; share the check on the phone.
+- Choice: Share it, because a cloud from before release 1 refuses nothing, and a version-2 phone would then send it new keys.
+- Cost to reverse: low; the wrapper goes when core shares the check.
+- Tags: sync, device
+
+### STA-295 · step 3 · 2026-12-11 18:09 — Where the banner sits
+
+- Question: Where does "Update required" show?
+- Alternatives: the grid's header; Settings alone; a strip under the app bar on both tabs.
+- Choice: The strip, in portrait and landscape, with no dismissal, because it neither scrolls away nor misses the Albums tab. Settings repeats the sentence under "Sync now", because Settings covers the strip and the button would otherwise seem to do nothing.
+- Cost to reverse: low, layout only.
+- Tags: ui
+
+### STA-295 · step 3 · 2026-12-11 18:09 — A library that does not open says so
+
+- Question: A refused or failed upgrade leaves the grid on "Loading…" without end. What shows instead?
+- Alternatives: keep "Loading…"; an alert; a message in place of the grid.
+- Choice: A message in place of the grid: "Free up space on this phone.", "Update Photos." or "Photos cannot open your library.", with "Try again" where trying can help. The member otherwise cannot tell a wait from a failure.
+- Cost to reverse: low.
+- Tags: ui, device
+
+### STA-295 · step 3 · 2026-12-11 18:09 — No stored banner state
+
+- Question: Does a phone that opens offline show the banner it showed yesterday?
+- Alternatives: store the last state; ask the cloud each time.
+- Choice: Ask each time, because a stored state could name a side that has since updated, and an offline phone cannot sync anyway.
+- Cost to reverse: low.
+- Tags: ui, sync
+
+### STA-295 · step 4 · 2026-12-12 05:45 — The branch stacks on #93
+
+- Question: #91 and #92 merged, and #93 changes four files that this plan changes. Which base does the branch take?
+- Alternatives: main; #93.
+- Choice: #93's head 4624966, by the coordinator's brief. `git rebase --onto origin/fix/sta-366-phone-public-links 18b64a7` ran without a conflict, and `git range-diff` shows the three commits unchanged: 2dd08ec = e2002d2, f312284 = 2d98e8e, 2720073 = f8924cb. #93's changes to the four files touch none of the plan's insertion points; `node.sendChanges` is one more caller of `sync`, which the gate covers.
+- Cost to reverse: low, one rebase once #93 merges.
+- Tags: process
+
+### STA-295 · step 4 · 2026-12-12 05:45 — No sync before the cloud's first version answer
+
+- Question: What does a phone do while the cloud has never answered `/health`? The plan let it sync, as the released gate does.
+- Alternatives: sync anyway; hold the syncs silently; hold them and report the failed check.
+- Choice: Hold and report, by the coordinator's ruling 1. The check runs again at each sync the phone attempts, not once a minute, because a phone that is back online should not wait.
+- Cost to reverse: low, one condition in `work/version-gate.ts`.
+- Tags: sync, device
+
+### STA-295 · step 4 · 2026-12-12 05:45 — Opening a photo never waits for the version check
+
+- Question: The plan put `fetchBlob` behind the gate. A check that is due would then delay a photo that somebody opens by one request, and a cloud that does not answer `/health` would keep the photo away.
+- Alternatives: ask the gate as a sync does; ignore the gate; read the gate's state without waiting.
+- Choice: Read the state, by the coordinator's ruling 3 that nothing here holds back the viewer. A download changes nothing in the cloud, so it needs no answer first.
+- Cost to reverse: low, one line.
+- Tags: sync, device
+
+### STA-295 · step 4 · 2026-12-12 05:52 — The version check ends after ten seconds, and asks a busy cloud again
+
+- Question: React Native's `fetch` has no timeout, and the account's Lambda limit answers 503 now and then. Every sync waits for the first check, so one hung or refused request could hold them all. What bounds the check?
+- Alternatives: no bound, as the sync requests have none; a bound alone; a bound, and two more tries after a 429 or a 503.
+- Choice: Ten seconds for each request, and two more tries after one and three seconds until the cloud has answered once. After the first answer a failed check keeps the last state, so it needs no second try.
+- Cost to reverse: low, two constants in `work/version-gate.ts`.
+- Tags: sync, device
+
+### STA-295 · step 4 · 2026-12-12 05:52 — A start of the uploads gives up when a stop follows it
+
+- Question: Starting the uploads now waits for the version check. The app can leave the foreground meanwhile, and the uploads would then start in the background.
+- Alternatives: accept it, as the wait for the sign-in token already allowed it; let a stop cancel a start that waits.
+- Choice: A stop cancels it, because the check makes the wait longer and more frequent.
+- Cost to reverse: low, one counter in `node.ts`.
+- Tags: sync, device
+
+### STA-295 · step 4 · 2026-12-12 06:16 — Under 10 MB of usable space, an error without a cause counts as a full phone
+
+- Question: SQLite words a disk without a free byte as "unable to open database file" or "disk I/O error", as it words a damaged file. The coordinator ruled that Photos then asks for the free space. Which space counts, and what is the limit?
+- Alternatives for the space: `Paths.availableDiskSpace`, which reads Java's `getFreeSpace` and also counts the blocks that Android keeps for root, so it can stay above any small limit on a full phone; `getFreeDiskStorageAsync` of `expo-file-system/legacy`, which reads what an app may use.
+- Alternatives for the limit: 1 MB, 10 MB, or the 50 MB of the upgrade's headroom.
+- Choice: `getFreeDiskStorageAsync`, and 10 MB. A launch over the fixtures wrote 49 KB for the stamp, with 5 photos and with 40,005, and 0.7 MB for a new library. SQLite's log can grow to about 4 MB before it folds into the database, which can grow as much. A higher limit would blame the space for damaged files on more phones.
+- Harm of a wrong guess: none lasts. "Try again" works under both messages, and the message changes once there is room.
+- To confirm on a device (D3): how Android words the error, and the limit.
+- The check before the safety copy read `Paths.availableDiskSpace` at that time. The entry of step 6 below changes it.
+- Cost to reverse: low, one constant and one function.
+- Tags: storage, device
+
+### STA-295 · step 6 · 2026-12-12 06:26 — The safety copy's check leaves out the space that Android keeps for itself
+
+- Question: The check before the copy counted blocks that no app may write, so it could pass on a phone that is too full. The runner asks for the copy's path without waiting, and only `Paths.availableDiskSpace` answers at once. How does the check learn what an app may use?
+- Alternatives: keep the gap, as SQLite refuses the copy before any change; read `getFreeDiskStorageAsync` once before the library opens and use that figure; read it once, keep only the difference between the two sources, and subtract the difference from each later answer of `Paths`.
+- Choice: the difference. A figure read once misses the bytes that a removed copy gives back and the bytes that an earlier upgrade of the same launch wrote. The difference hardly moves, and `Paths` follows both.
+- Harm of a wrong answer: none lasts. Without an answer from either source the upgrade goes ahead, and SQLite refuses a full disk itself. Too high an answer ends the same way. Too low an answer shows "Free up space on this phone." with "Try again", which asks both sources again.
+- Cost to reverse: low, one variable in `platform.ts`.
+- Tags: storage, device

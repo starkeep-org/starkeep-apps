@@ -26,6 +26,7 @@ import { listLibrary } from "../src/library";
 import { createOpSqliteDriver, type OpSqliteConnection } from "../src/db/op-sqlite-driver";
 import { ExpoObjectStorageAdapter } from "../src/storage/expo-object-storage";
 import { fakeExpoFs } from "./helpers/fake-expo-fs";
+import { cloudHealth } from "./helpers/cloud-health";
 import type { DataRecord } from "@starkeep/protocol-primitives";
 
 function fakeOpSqlite() {
@@ -107,6 +108,7 @@ async function startPhone(): Promise<MobileNode> {
     }),
     cloud: {
       remoteObjectStorage: cloudStorage,
+      health: cloudHealth(),
       readSyncUser: async () => ({ userId: "8f1c2d3e-0000-4000-8000-0000000000aa" }),
       readDeploymentSettings: async () => null,
       transport: createInProcessSyncTransport({

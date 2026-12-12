@@ -88,6 +88,7 @@ jest.mock("../src/ui/use-share", () => ({
 const mockIdleWork: ForegroundWork = {
   syncing: false,
   syncError: null,
+  updateNeeded: null,
   uploads: null,
   syncNow: () => undefined,
   catchUpNow: async () => undefined,

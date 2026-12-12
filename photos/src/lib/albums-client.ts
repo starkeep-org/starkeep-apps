@@ -97,7 +97,10 @@ export type PublicLinksState =
     };
 
 export async function listPublicLinks(signal: AbortSignal): Promise<PublicLinksState> {
-  return call<PublicLinksState>("/api/public-links", { signal });
+  const state = await call<PublicLinksState | null>("/api/public-links", { signal });
+  // The answer broke off, or the page gave it up midway. The cloud may hold a link.
+  if (state === null) throw new Error(CLOUD_BUSY);
+  return state;
 }
 
 export async function createPublicLink(

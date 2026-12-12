@@ -534,6 +534,27 @@ describe("a link that the page has not seen yet", () => {
     expect(screen.queryByRole("button", { name: "Create link" })).toBeNull();
   });
 
+  it("shows in the dialog after the list that follows its creation broke off", async () => {
+    plane.addAlbum(BEACH, "Beach");
+    const dialog = await openLinkDialog("Beach");
+    const browse = globalThis.fetch;
+    let cut = false;
+    vi.stubGlobal("fetch", async (input: string, init?: RequestInit) => {
+      const answer = await browse(input, init);
+      if (cut || plane.linkTo(BEACH) === undefined || (init?.method ?? "GET") !== "GET" || !input.endsWith("/api/public-links")) {
+        return answer;
+      }
+      cut = true;
+      return new Response(new ReadableStream({ start: (body) => body.error(new TypeError("network error")) }));
+    });
+    await click(within(dialog).getByRole("button", { name: "Create link" }));
+    expect(cut).toBe(true);
+
+    // Photos reads the links again after a pause.
+    await vi.waitFor(() => expect(shownAddress()).toContain(plane.linkTo(BEACH)!.linkToken), { timeout: 4_000 });
+    expect(screen.queryByRole("alert")).toBeNull();
+  }, 15_000);
+
   it("shows in the dialog when another device made it since the page opened (PHOTOS-SHARE-081)", async () => {
     plane.addAlbum(BEACH, "Beach");
     await openPhotos();

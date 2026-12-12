@@ -1394,7 +1394,8 @@ Scenario: [PHOTOS-MOB-146] A member who deletes a shared photo on the phone take
 @mobile @cloud
 Scenario: [PHOTOS-MOB-147] A member whose album holds only photos still on their way sees the album's full count and no empty message
   # Intent: unclear Q94
-  # Result: no test yet
+  # Test: photos-mobile/__ui_tests__/waiting-photos.test.tsx › "photos that all wait for their files › count in their album, which shows no message that it is empty (PHOTOS-MOB-147)"
+  # Result: not run yet
   # Note: Web Photos follows the same rule (PHOTOS-SHARE-069). The album leaves the photos out as the grid does (PHOTOS-MOBSYNC-041 in photos-mobile-sync.md).
   Given the member added two photos on the computer and put them into the album "Beach"
   And the phone knows both photos, and no file of either one has reached the cloud yet

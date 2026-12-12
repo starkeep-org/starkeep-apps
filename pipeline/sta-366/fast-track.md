@@ -80,7 +80,7 @@ Problems 1 to 6 come from the tickets, which a code review wrote. Problems 7 to 
 - Alternative A: count the pages read, as the ticket suggests. Rejected alone, because 60 waiting photos fill the first page, and a member who never scrolled sees an empty grid.
 - Alternative B: read until enough photos show, without a limit. Rejected, because each sync would read every waiting row again, which is thousands of rows after a large import.
 - Alternative C: skip waiting photos in SQL. Rejected, because "has a file" depends on the phone's object store and the stand-in rules, which the query layer does not know.
-- A limit remains. When more than 10 pages of the newest photos wait and no photo has shown since the launch, an older photo that gets its file shows only after the member scrolls or opens Photos again.
+- A limit remains. While more than 10 pages of the newest photos wait, a reload keeps the photos the grid shows and finds no older photo that gained its file in between; such a photo shows once the newest ones have their files. When more than 10 pages of the newest photos wait and no photo has shown since the launch, an older photo that gets its file shows only after the member scrolls or opens Photos again.
 
 ### Fix 5: albums and libraries that wait (problem 7)
 
@@ -94,8 +94,8 @@ Problems 1 to 6 come from the tickets, which a code review wrote. Problems 7 to 
 
 ## Test plan
 
-- Unit, Vitest: `photos-mobile/__tests__/public-links.test.ts`, `albums.test.ts`, `delete-record.test.ts` and a new `library-reload.test.ts`; `packages/photos-albums/__tests__/albums.test.ts`; `photos/__tests__/albums-on-a-computer.test.tsx`.
-- Component, Jest: a new `photos-mobile/__ui_tests__/link-actions.test.tsx` runs the link screen over the real `useLinks` and the real link client against a fake cloud; `album-delete-offline.test.tsx` gains the connected phone; a new `library-reload.test.tsx` runs `useLibrary`; a new `album-view-waiting.test.tsx` covers the open album.
+- Unit, Vitest: `photos-mobile/__tests__/public-links.test.ts`, `albums.test.ts`, `delete-record.test.ts` and new `send-changes.test.ts` and `library-pages.test.ts`; `packages/photos-albums/__tests__/albums.test.ts`; `photos/__tests__/albums-on-a-computer.test.tsx`.
+- Component, Jest: a new `photos-mobile/__ui_tests__/link-actions.test.tsx` runs the link screen over the real `useLinks` and the real link client against a fake cloud; `album-delete-offline.test.tsx` gains the connected phone; a new `library-reload.test.tsx` runs `useLibrary`; a new `waiting-photos.test.tsx` covers the library and the open album whose photos all wait.
 - The full unit tier runs once at the end.
 
 ### For the shipper
@@ -118,4 +118,6 @@ Each line says what a test showed on the code before its fix.
 - Problem 9: shown. No message followed a stop that failed after its screen closed.
 - Problem 10: shown. The phone deleted the album while the cloud answered 503.
 - Problem 5 (STA-367): shown for a removed and for a deleted photo. `albums.test.ts` waited one second, and the cloud's album still held the photo.
-- The other problems are hypotheses from code reading until their failing tests run.
+- Problem 6 (STA-368, grid): shown. In `library-reload.test.tsx`, one reload emptied a grid of three pages while 12 pages of newer photos waited.
+- Problem 7 (STA-368, album): shown. `waiting-photos.test.tsx` found "0 items" in the open album, and "No photos yet." in a library whose photos all wait.
+- Web Photos' part of problems 2, 3 and 10 is a hypothesis from code reading until its failing tests run.

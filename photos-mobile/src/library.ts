@@ -215,6 +215,8 @@ export interface LibraryItem {
 
 export interface LibraryPage {
   readonly items: readonly LibraryItem[];
+  /** Records of this page that wait for a file, which a grid leaves out. See {@link hasShowableFile}. */
+  readonly waiting: number;
   readonly nextCursor: string | null;
   readonly hasMore: boolean;
 }
@@ -312,8 +314,10 @@ export async function listLibrary(
     ...ORIGINALS_ONLY,
   });
 
+  const items = await resolveLibraryItems(deps, result.records, query.grid ?? null);
   return {
-    items: await resolveLibraryItems(deps, result.records, query.grid ?? null),
+    items,
+    waiting: result.records.length - items.length,
     nextCursor: result.nextCursor,
     hasMore: result.hasMore,
   };

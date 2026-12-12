@@ -396,23 +396,29 @@
     "commit": "b0e8018",
     "date": "2026-12-11"
   },
-  "photos/__tests__/album-changes.test.tsx › deleting an album > finishes on the next press when its photos could not leave it (PHOTOS-SHARE-093)": {
-    "status": "passing",
-    "tier": "unit",
-    "commit": "b0e8018",
-    "date": "2026-12-11"
-  },
   "photos/__tests__/album-changes.test.tsx › deleting an album > keeps the album with its photos when the album cannot be marked deleted, and finishes on the next press (PHOTOS-SHARE-092)": {
     "status": "passing",
     "tier": "unit",
     "commit": "b0e8018",
     "date": "2026-12-11"
   },
+  "photos/__tests__/album-changes.test.tsx › deleting an album > takes the album away when its photos could not leave it (PHOTOS-SHARE-093)": {
+    "status": "passing",
+    "tier": "unit",
+    "commit": "bd4217d",
+    "date": "2026-12-12"
+  },
   "photos/__tests__/album-changes.test.tsx › deleting an album > takes the album off the Albums tab and keeps its photos in the library (PHOTOS-SHARE-019)": {
     "status": "passing",
     "tier": "unit",
     "commit": "b0e8018",
     "date": "2026-12-11"
+  },
+  "photos/__tests__/album-changes.test.tsx › deleting an album > that stopped halfway > frees the photos on the next load, after showing them (PHOTOS-SHARE-097)": {
+    "status": "passing",
+    "tier": "unit",
+    "commit": "bd4217d",
+    "date": "2026-12-12"
   },
   "photos/__tests__/album-changes.test.tsx › deleting an album > warns that the link stops, and stops it (PHOTOS-SHARE-020)": {
     "status": "passing",

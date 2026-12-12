@@ -6,12 +6,12 @@
 - Ticket: STA-377
 - Size: tiny, as a fast track with one combined document for steps 1 to 3
 - Order: right after #93
-- Step: 5 done: review A read 56656ee and fixed two findings, bfd0a8a and f290ec0 (`review-1.md`)
-- Next: the coordinator decides on design finding D1 (`review-1.md`, section "For the user"), then tier 2 again and the cloud run of step 7 (`fast-track.md`, section "For the cloud run of step 7")
+- Step: 5 in progress: review A is done, and bd4217d fixes its design finding D1. The local tiers ran there (`fast-track.md`, section "Results on bd4217d")
+- Next: a review of 5408892..bd4217d, then the cloud run of step 7 (`fast-track.md`, section "For the cloud run of step 7")
 - Blocked by: #93, which this branch starts on
 - PR: #94, a draft on top of #93
 - IDs: PHOTOS-SHARE-090…099, F120…129; repository questions apps Q121…125
-- Updated: 2026-12-11 23:57
+- Updated: 2026-12-12 00:14
 
 ## Request
 

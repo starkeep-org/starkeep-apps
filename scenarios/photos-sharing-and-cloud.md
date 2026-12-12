@@ -348,7 +348,7 @@ Scenario: [PHOTOS-SHARE-092] A member whose deletion of an album fails keeps the
 Scenario: [PHOTOS-SHARE-093] A member whose deletion of an album stops halfway finds the album gone, with nothing left to share
   # Intent: confirmed
   # Test: photos/__tests__/album-changes.test.tsx › "deleting an album > takes the album away when its photos could not leave it (PHOTOS-SHARE-093)"
-  # Result: not run yet
+  # Result: passing since 2026-12-12 (unit, bd4217d)
   # Coverage: partial. No test runs the scenario in cloud Photos; the test runs Photos on a computer, whose routes meet the same answer.
   # Note: Some photos still count the album toward their 32 until the next load (PHOTOS-SHARE-097).
   Given the member has the album "Beach" open in cloud Photos, with three photos and a public link
@@ -365,7 +365,7 @@ Scenario: [PHOTOS-SHARE-093] A member whose deletion of an album stops halfway f
 Scenario: [PHOTOS-SHARE-097] A member whose deletion of an album stopped halfway gets the album's place on each photo back by opening Photos again
   # Intent: confirmed
   # Test: photos/__tests__/album-changes.test.tsx › "deleting an album > that stopped halfway > frees the photos on the next load, after showing them (PHOTOS-SHARE-097)"
-  # Result: not run yet
+  # Result: passing since 2026-12-12 (unit, bd4217d)
   # Coverage: partial. The test reads the photo's albums from the data server; no test fills a photo's 32 albums, and none runs in cloud Photos.
   Given "sunset.jpg" is in 32 albums, and one of them is "Beach"
   And the member deleted "Beach" in cloud Photos, and the cloud was too busy to take the photos out of the album

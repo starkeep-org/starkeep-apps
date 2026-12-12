@@ -56,14 +56,15 @@ export function PublicLinkDialog({
   state,
   link,
   actions,
-  onRetry,
+  onRefresh,
   onClose,
 }: {
   subject: LinkSubject;
   state: PublicLinksState | null;
   link: PublicLink | null;
   actions: PublicLinkActions;
-  onRetry: () => Promise<void>;
+  /** Read the links again. Never rejects. */
+  onRefresh: () => Promise<void>;
   onClose: () => void;
 }) {
   const name = subject.kind === "album" ? subject.album.title : subject.name;
@@ -79,6 +80,15 @@ export function PublicLinkDialog({
     return () => {
       open.current = false;
     };
+  }, []);
+
+  // Read the links again on every open, so a link made on another device, or by
+  // a request that lost its answer, shows. A known link shows meanwhile.
+  const [ready, setReady] = useState(false);
+  useEffect(() => {
+    void onRefresh().then(() => setReady(true));
+    // Once per subject: the dialog is keyed by it.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   /** `late` is what Photos says when the change fails after the dialog closed (question F113). The change can have landed and lost its answer. */
@@ -104,7 +114,7 @@ export function PublicLinkDialog({
   );
 
   let body: React.ReactNode;
-  if (state === null) {
+  if (state === null || (!ready && !link)) {
     body = <p style={{ margin: 0, color: "#888" }}>Loading…</p>;
   } else if (!state.available) {
     body = (
@@ -115,7 +125,7 @@ export function PublicLinkDialog({
           type="button"
           style={{ ...primaryButtonStyle, alignSelf: "flex-start" }}
           disabled={busy}
-          onClick={() => void run(onRetry)}
+          onClick={() => void run(onRefresh)}
         >
           Try again
         </button>

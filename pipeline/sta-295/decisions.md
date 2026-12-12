@@ -104,6 +104,15 @@
 - Choice: `getFreeDiskStorageAsync`, and 10 MB. A launch over the fixtures wrote 49 KB for the stamp, with 5 photos and with 40,005, and 0.7 MB for a new library. SQLite's log can grow to about 4 MB before it folds into the database, which can grow as much. A higher limit would blame the space for damaged files on more phones.
 - Harm of a wrong guess: none lasts. "Try again" works under both messages, and the message changes once there is room.
 - To confirm on a device (D3): how Android words the error, and the limit.
-- Known gap: the check before the safety copy still reads `Paths.availableDiskSpace`, because the runner asks for the path without waiting. It can pass on a phone that is too full. SQLite then refuses the copy before any change, and Photos shows the message for space.
+- The check before the safety copy read `Paths.availableDiskSpace` at that time. The entry of step 6 below changes it.
 - Cost to reverse: low, one constant and one function.
+- Tags: storage, device
+
+### STA-295 · step 6 · 2026-12-12 06:26 — The safety copy's check leaves out the space that Android keeps for itself
+
+- Question: The check before the copy counted blocks that no app may write, so it could pass on a phone that is too full. The runner asks for the copy's path without waiting, and only `Paths.availableDiskSpace` answers at once. How does the check learn what an app may use?
+- Alternatives: keep the gap, as SQLite refuses the copy before any change; read `getFreeDiskStorageAsync` once before the library opens and use that figure; read it once, keep only the difference between the two sources, and subtract the difference from each later answer of `Paths`.
+- Choice: the difference. A figure read once misses the bytes that a removed copy gives back and the bytes that an earlier upgrade of the same launch wrote. The difference hardly moves, and `Paths` follows both.
+- Harm of a wrong answer: none lasts. Without an answer from either source the upgrade goes ahead, and SQLite refuses a full disk itself. Too high an answer ends the same way. Too low an answer shows "Free up space on this phone." with "Try again", which asks both sources again.
+- Cost to reverse: low, one variable in `platform.ts`.
 - Tags: storage, device

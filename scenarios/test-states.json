@@ -919,6 +919,12 @@
     "commit": "5d64659",
     "date": "2026-12-11"
   },
+  "photos/e2e-aws/photos-journey.test.ts › tier-3 cloud journey: photos, on a real AWS account > cloud Photos renames an album, sets its cover and deletes it, and each change reaches the computer (PHOTOS-SHARE-006, PHOTOS-SHARE-011, PHOTOS-SHARE-019)": {
+    "status": "passing",
+    "tier": "aws",
+    "commit": "9d91b2f",
+    "date": "2026-12-12"
+  },
   "photos/e2e/photos-app.spec.ts › a member renames an album, chooses its cover and deletes it (PHOTOS-SHARE-006, PHOTOS-SHARE-011, PHOTOS-SHARE-019)": {
     "status": "passing",
     "tier": "e2e",

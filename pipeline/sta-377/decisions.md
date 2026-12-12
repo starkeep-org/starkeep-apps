@@ -112,3 +112,11 @@
 - Choice: leave it, by the coordinator. The behaviour is older than this branch, and those tickets wait for the words of questions Q75 to Q77.
 - Cost to reverse: low, one string.
 - Tags: ui
+
+### sta-377 · step 7 · 2026-12-12 01:37 — The test stack stays up
+
+- Question: Does `sktest` come down, when every album check passed and the log check found the platform defect STA-380?
+- Alternatives: tear the stack down, because the cause and its log lines are saved; keep the stack.
+- Choice: keep the stack, because the brief allows the teardown only when every check passed, and check 6 did not hold as written.
+- Cost to reverse: low, one teardown.
+- Tags: process

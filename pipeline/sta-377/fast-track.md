@@ -111,7 +111,7 @@ This branch ships no repair. The member had confirmed the deletion of each empti
 
 - Unit, Vitest: `photos/__tests__/album-changes.test.tsx` runs the three changes, each failing step, two devices, a sync between two databases, and the partial caption writes. The file also covers what design finding D1 of `review-1.md` asked for: the deletion that stops after the row, the lost answer and a link pressed during the deletion. `album-routes.test.ts` checks the requests. `albums-on-a-computer.test.tsx` and `albums-in-the-cloud.test.tsx` run on the real tables.
 - Tier 2: `photos/e2e/photos-app.spec.ts` renames an album, sets its cover and deletes it in a browser, against a real local data server.
-- Tier 3: `photos/e2e-aws/photos-journey.test.ts` has a new step that does the same through cloud Photos on Postgres, and follows each change to the computer. No run has covered the step yet.
+- Tier 3: `photos/e2e-aws/photos-journey.test.ts` has a new step that does the same through cloud Photos on Postgres, and follows each change to the computer. The step passed on 9d91b2f (section "Step 7 results").
 
 ### Results on e3b0b84
 
@@ -124,7 +124,7 @@ This branch ships no repair. The member had confirmed the deletion of each empti
 
 - The failed end-to-end test is "uninstall: app data is gone, shared records survive in Drive" in `photos/e2e/photos-platform.spec.ts`. The test waits for a native confirm dialog that admin-web no longer shows (STA-362).
 - The two tests after it did not run on e3b0b84. They passed on bd4217d in a separate run of that file, with a temporary edit that is not committed: the edit uninstalled Photos through admin-web's route and then used "Delete data…". Without "Delete data…", "reinstall re-exposes the shared photos; captions are gone" failed, because an uninstall keeps an app's data by design now.
-- No run covers Postgres. The marks of PHOTOS-SHARE-006, 011 and 019 come from a computer's database.
+- These runs do not cover Postgres. Section "Step 7 results" holds the cloud run.
 
 ### For the cloud run of step 7
 
@@ -134,6 +134,40 @@ This branch ships no repair. The member had confirmed the deletion of each empti
 4. An album that the old code emptied disappears with "Delete album". An older install of Photos on the stack can make one.
 5. Two browsers on cloud Photos change one album, one the cover and the other the name, and a reload shows both changes (PHOTOS-SHARE-094).
 6. The log of Photos' function holds no `[photos-albums]` line, or only lines that name a busy cloud.
+
+## Step 7 results
+
+### Problems found in step 7
+
+1. **Cloud Photos shows no albums when one request meets a database whose schema changed moments before (STA-380).** Seconds after an install of Photos ended, the database refused one read of the platform's data server with "schema has been updated by another transaction (OC001)". The data server answered 500, and the Albums tab showed no album in the 60 seconds that the check waited. The defect lies in starkeep-core: `loadAccessGrants` runs without the retry that core's writes have. Photos repeats a request after 429 and 503, and not after 500. This branch did not cause the failure.
+
+### Runs
+
+Every run used the test stack `sktest`, installed from nothing with starkeep-core at 05cefbdd.
+
+| Run | Commit | Result |
+| --- | --- | --- |
+| Tier 3, `pnpm scenario-marks aws` | 9d91b2f | 60 passed, 2 failed as expected, 3 skipped, 0 failed |
+| Script on the code before the fix: one deletion | 4624966 | The database refused the deletion and the album stayed with "0 photos", as the ticket says |
+| Script for checks 3, 4 and 5, first run | 9d91b2f | Stopped at its first check (STA-380) |
+| Script for checks 3, 4 and 5, second run | 9d91b2f | 16 checks passed, 0 failed |
+| `share.mjs` of the STA-366 run | 9d91b2f | 17 checks passed, 0 failed |
+
+### The six checks
+
+| Check | Result |
+| --- | --- |
+| 1. The new journey step | Passed. Each change reached the computer |
+| 2. PHOTOS-SHARE-020 and PHOTOS-SHARE-072 in `share.mjs` | Passed. The Albums tab listed neither album after a reload, and each address was dead after 64 seconds |
+| 3. A link after a rename (PHOTOS-SHARE-040) | Passed. The address showed three photos right after the rename and 78 seconds later, past the edge cache's minute |
+| 4. An album that the old code emptied | Passed. "Delete album" removed it on both browsers, and the library kept its three photos |
+| 5. Two browsers on one album (PHOTOS-SHARE-094) | Passed. After a reload, both showed the new name and the chosen cover. A rename on the second browser did not bring back an album that the first one had deleted (PHOTOS-SHARE-095) |
+| 6. Photos' log | Not met as written. The log holds one `[photos-albums]` line, and the line names the 500 of STA-380, not a busy cloud. No change of an album left a line |
+
+- Check 6 covers the browser checks only. The journey uninstalls Photos at its end, and no log of its Photos function was left.
+- Photos' own requests met answers of 503 in the browser checks, such as `GET api/public-links` and `POST api/photos/renditions`. No check failed on them.
+- A new link showed one of its three photos for about a minute in a probe. The first visit came three seconds after the link, before the other photos had their smaller versions, and the edge cache kept that answer for its minute. The delay does not involve the album routes.
+- The scripts pressed the buttons of cloud Photos' page, and they are not tests in the repository. The `# Coverage:` lines therefore still name what no test asserts.
 
 ## Evidence
 

@@ -92,8 +92,9 @@ Scenario: [PHOTOS-SHARE-006] A member renames an album and sees the new name in 
   # Intent: confirmed
   # Test: photos/__tests__/album-changes.test.tsx › "changing an album > shows the new name in the album and on the Albums tab, also after a reload (PHOTOS-SHARE-006)"
   # Test: photos/e2e/photos-app.spec.ts › "a member renames an album, chooses its cover and deletes it (PHOTOS-SHARE-006, PHOTOS-SHARE-011, PHOTOS-SHARE-019)"
+  # Test: photos/e2e-aws/photos-journey.test.ts › "tier-3 cloud journey: photos, on a real AWS account > cloud Photos renames an album, sets its cover and deletes it, and each change reaches the computer (PHOTOS-SHARE-006, PHOTOS-SHARE-011, PHOTOS-SHARE-019)"
   # Result: passing since 2026-12-11 (unit, b0e8018)
-  # Coverage: partial. No test runs the scenario in cloud Photos yet; the cloud journey has a step for it.
+  # Coverage: partial. The cloud journey checks what cloud Photos' routes answer and what reaches the computer, not the page of cloud Photos.
   # Note: Renaming an album changes no photo, and a public link to the album keeps working (PHOTOS-SHARE-040).
   Given the member has the album "Beach"
   When the member opens "Beach", presses "Rename", types "Beach 2026", and presses "Save"
@@ -199,8 +200,9 @@ Scenario: [PHOTOS-SHARE-011] A member sets one photo as an album's cover
   # Intent: confirmed
   # Test: photos/__tests__/album-changes.test.tsx › "changing an album > shows the chosen cover on the album's card, also after a reload (PHOTOS-SHARE-011)"
   # Test: photos/e2e/photos-app.spec.ts › "a member renames an album, chooses its cover and deletes it (PHOTOS-SHARE-006, PHOTOS-SHARE-011, PHOTOS-SHARE-019)"
+  # Test: photos/e2e-aws/photos-journey.test.ts › "tier-3 cloud journey: photos, on a real AWS account > cloud Photos renames an album, sets its cover and deletes it, and each change reaches the computer (PHOTOS-SHARE-006, PHOTOS-SHARE-011, PHOTOS-SHARE-019)"
   # Result: passing since 2026-12-11 (unit, b0e8018)
-  # Coverage: partial. No test runs the scenario in cloud Photos yet; the cloud journey has a step for it.
+  # Coverage: partial. The cloud journey checks what cloud Photos' routes answer and what reaches the computer, not the page of cloud Photos.
   # Note: "Set as cover" appears only while exactly one photo is selected inside an album. An album with no chosen cover shows its newest photo, in the library's order (PHOTOS-SHARE-012).
   Given the member's album "Beach" holds three photos, one of them "sunset.jpg"
   When the member opens "Beach", selects "sunset.jpg", and presses "Set as cover"
@@ -316,8 +318,9 @@ Scenario: [PHOTOS-SHARE-019] A member deletes an album after confirming and stil
   # Intent: confirmed
   # Test: photos/__tests__/album-changes.test.tsx › "deleting an album > takes the album off the Albums tab and keeps its photos in the library (PHOTOS-SHARE-019)"
   # Test: photos/e2e/photos-app.spec.ts › "a member renames an album, chooses its cover and deletes it (PHOTOS-SHARE-006, PHOTOS-SHARE-011, PHOTOS-SHARE-019)"
+  # Test: photos/e2e-aws/photos-journey.test.ts › "tier-3 cloud journey: photos, on a real AWS account > cloud Photos renames an album, sets its cover and deletes it, and each change reaches the computer (PHOTOS-SHARE-006, PHOTOS-SHARE-011, PHOTOS-SHARE-019)"
   # Result: passing since 2026-12-11 (unit, b0e8018)
-  # Coverage: partial. No test runs the scenario in cloud Photos yet; the cloud journey has a step for it.
+  # Coverage: partial. The cloud journey checks what cloud Photos' routes answer and what reaches the computer, not the page of cloud Photos.
   # Note: Cancelling the question keeps the album.
   Given the member's album "Beach" holds three photos and has no public link
   When the member opens "Beach", presses "Delete album", and confirms "Delete the album "Beach"? The photos stay in your library."

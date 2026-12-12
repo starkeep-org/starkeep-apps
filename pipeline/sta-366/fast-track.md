@@ -109,6 +109,49 @@ Problems 1 to 6 come from the tickets, which a code review wrote. Problems 7 to 
 - Cloud: PHOTOS-MOB-111 and PHOTOS-SHARE-020 against a real link.
 - Tier 2 (`pnpm --filter photos-web test:e2e`), because web Photos changes.
 
+## Step 7 results
+
+### Problems found in step 7
+
+1. **Web Photos cannot delete or rename an album, or set its cover (STA-377).** The database refuses the change, because `photos/src/routes/albums.ts` sends only the changed columns. A refused deletion has already stopped the links and taken every photo out of the album. The album routes have had this code since 2026-11-05, and this branch does not change them. Photos on the phone writes the whole row and is not affected.
+2. **The cloud harness cannot prepare a run for Photos (STA-378).** `app-cloud-run.ts prepare` asks for tokens for outside clients, Photos serves none, and the consent page then shows "No installed app serves outside clients yet." instead of the form. The timeout in `createDelegationToken` was a harness fault, not a fault of the stack or of Photos.
+3. **A cloud test stack refuses the phone emulator.** The owner decided in F114 that #93 may merge without the three checks of a signed-in phone (section "Checks for the owner's phone").
+
+### Runs
+
+| Check | Commit | Result |
+| --- | --- | --- |
+| Tier 2, `pnpm scenario-marks e2e` | e10b4fb | 21 passed, 1 failed (STA-362), 2 did not run |
+| Tier 3, `pnpm scenario-marks aws`, cold install of `sktest` | e10b4fb | 59 passed, 2 failed as expected, 3 skipped |
+| Device, signed out: `albums.yaml` and `link-signed-out.yaml` | e10b4fb | both passed |
+| Real links in cloud Photos, by script on `sktest` | 1494c76, the same code as e10b4fb | 15 checks passed, 2 failed (STA-377) |
+
+The script signed in to cloud Photos in a browser, pressed the buttons, and opened each address as a visitor in a browser with no session. Its last run showed:
+
+- **PHOTOS-SHARE-071 holds.** One "Stop sharing" ended both links of the album, and each address showed "This link does not exist or was turned off." 64 and 67 seconds later.
+- **PHOTOS-SHARE-020 and PHOTOS-SHARE-072 hold for the link and fail for the album.** Photos asked the right question, also for a link made after the page opened, and each address was dead after 64 seconds. The Albums tab still listed both albums, with "0 photos" (STA-377).
+- **A photo that left the shared album and a photo that left the library disappeared from the link together.** The address still showed both 33 seconds after the removal, and neither after 41 seconds, inside the minute that the edge cache may take.
+
+Three earlier runs of the script stopped early. In the first, a setup call of the script met a 503 from the cloud's limit of 10 parallel functions, and the script had no retry. The second met STA-377 and waited for a tab that never came. The third missed the selection mark, which shows only under the pointer. Photos' own requests met 503s too, and no check failed on them.
+
+### Checks for the owner's phone
+
+The owner answered F114 on 2026-12-11 with option 1: "Yes it can merge without trying on a real phone". The three checks take about five minutes on the owner's phone, after the next Photos update reaches it. They need three photos that may go, an album "Test" with those photos, and a computer with a private browser window. Open each address in a new private window, because a page that is already open can keep its photos for an hour.
+
+1. **Stop sharing without a connection (PHOTOS-MOB-134).**
+   1. Open "Test", press "Share link…" in its menu, press "Create link", and open the address on the computer. Expected: the computer shows three photos.
+   2. Keep the link screen open, turn airplane mode on, press "Stop sharing" and confirm. Expected: "Sharing may still be on." and "Try again".
+   3. Turn airplane mode off, wait for the connection, and press "Try again". Expected: the screen offers "Create link".
+   4. Open the address again after more than a minute. Expected: "This link does not exist or was turned off."
+2. **A photo that leaves a shared album (PHOTOS-MOB-145 and PHOTOS-MOB-146).**
+   1. Create a new link for "Test". Press "Remove from album" in the menu of one photo, delete another one from the library, and keep Photos open.
+   2. Open the address two minutes later. Expected: one photo. Drive's Trash can restore the deleted one.
+3. **An album whose link another device made (PHOTOS-MOB-111 and PHOTOS-MOB-137).**
+   1. Keep Photos open on the phone. In web Photos on the computer, open "Test", press "Public link…", stop the old link, and create a new one.
+   2. On the phone, press "Delete album" in the menu of "Test". Expected: the question ends with "Its public link stops working too."
+   3. Confirm. Expected: the Albums tab no longer lists "Test".
+   4. Open the new address after more than a minute. Expected: "This link does not exist or was turned off."
+
 ## Evidence
 
 Each line says what a test showed on the code before its fix.

@@ -567,7 +567,7 @@ Scenario: [PHOTOS-MOBSYNC-050] A member keeps every photo on the phone after the
   # Intent: confirmed
   # Test: photos-mobile/__tests__/library-upgrade.test.ts › "the update that records upgrades > keeps every photo, and sends the ones not yet synced (PHOTOS-MOBSYNC-050)"
   # Result: passing since 2026-12-12 (unit, 1233c03)
-  # Coverage: partial. The tests run the upgrade on Node's SQLite; no test runs it on a phone.
+  # Coverage: partial. The tests run the upgrade on Node's SQLite. A hand run on an Android emulator kept every photo (2026-12-12, 95b6de4), signed out, so no run syncs from a phone.
   # Note: The first launch of the new version marks the phone's database with the upgrades it already holds. It changes no photo.
   Given a member's phone runs a version of Photos from before upgrade records, with photos not yet synced
   When the member updates Photos and opens it
@@ -581,7 +581,7 @@ Scenario: [PHOTOS-MOBSYNC-051] A member who opens Photos after an update that ch
   # Intent: confirmed
   # Test: photos-mobile/__tests__/library-upgrade.test.ts › "an update that changes the phone's stored data > keeps every photo, and photos taken afterwards reach the member's computer (PHOTOS-MOBSYNC-051)"
   # Result: passing since 2026-12-12 (unit, 1233c03)
-  # Coverage: partial. The tests run the upgrade on Node's SQLite; no test runs it on a phone.
+  # Coverage: partial. The tests run the upgrade on Node's SQLite. A hand run on an Android emulator kept every photo (2026-12-12, 95b6de4), signed out, so no run syncs from a phone.
   # Note: Photos copies the phone's database before an upgrade that renames or moves stored data. The copy stays until a later launch shows the library.
   Given the new version of Photos holds an upgrade that changes the phone's stored data
   When the member opens Photos for the first time after the update
@@ -595,7 +595,7 @@ Scenario: [PHOTOS-MOBSYNC-052] A member whose phone closed Photos during an upgr
   # Intent: confirmed
   # Test: photos-mobile/__tests__/library-upgrade.test.ts › "an update that changes the phone's stored data > shows every photo once after the phone closed Photos during the upgrade (PHOTOS-MOBSYNC-052)"
   # Result: passing since 2026-12-12 (unit, 1233c03)
-  # Coverage: partial. The tests run the upgrade on Node's SQLite; no test runs it on a phone.
+  # Coverage: partial. The tests run the upgrade on Node's SQLite. A hand run on an Android emulator stopped Photos in the copy and in the upgrade, and showed every photo once (2026-12-12, 95b6de4).
   Given the phone closed Photos while Photos was upgrading its data
   When the member opens Photos again
   Then Photos shows every photo it showed before the update, once
@@ -624,7 +624,9 @@ Scenario: [PHOTOS-MOBSYNC-059] A member whose phone has no space left learns why
   # Test: photos-mobile/__tests__/library-problem.test.ts › "libraryProblemOf > asks the phone when SQLite words a full disk as a broken file"
   # Test: photos-mobile/__ui_tests__/library-problem.test.tsx › "asks for space when the phone is too full to open the library, and opens it once there is room (PHOTOS-MOBSYNC-059)"
   # Result: passing since 2026-12-12 (unit, 3626502)
-  # Coverage: partial. The tests hand Photos the error of a full disk; no test fills a phone.
+  # Defect: STA-382. Photos closes at launch when not one byte is free, because Android's WorkManager cannot write its own database.
+  # Defect: STA-383. Photos sometimes runs out of memory and closes while the grid loads after "Try again". The next launch shows the grid.
+  # Coverage: partial. The tests hand Photos the error of a full disk. A hand run on a full Android emulator showed the message once (2026-12-12, 95b6de4); both defects come from that session.
   # Note: Photos cannot open its library without writing to the phone. The photos in the camera roll stay untouched.
   Given the phone has no free space left
   When the member opens Photos

@@ -6,12 +6,12 @@
 - Ticket: STA-295
 - Size: normal
 - Order: 1
-- Step: 6 Review C is done (`review-3.md`), with no change of code
-- Next: 7
+- Step: 7 The device session is done (`plan.md`, section "Results of the device session")
+- Next: 8, after #93 merges and this branch rebases onto main
 - Blocked by: starkeep-apps #93 (the branch stacks on its head 4624966)
 - PR: starkeep-org/starkeep-apps#95, draft
 - IDs: PHOTOS-MOBSYNC-050…069 (050…059 used), F100…109 (F100 used), A100…109 (A100…A103 used), apps Q111…115 (Q111 used)
-- Updated: 2026-12-12 06:33
+- Updated: 2026-12-12 07:25
 
 ## Request
 
@@ -27,7 +27,7 @@ The code head is 1233c03. Commit 26d963c adds only result marks, and the checks 
 - `pnpm test` at 26d963c: exit 0. Photos mobile counts 952 passed and 12 expected failures in Vitest, and 137 passed in Jest.
 - `pnpm test:integration` at 26d963c: 74 passed, 15 skipped. An earlier run failed 6 tests because Photos web's client and derivation worker were not built yet; CI builds both first.
 - `pnpm install --frozen-lockfile`, `pnpm check:links` and `pnpm typecheck` at 1233c03, and `pnpm check:scenarios`, `pnpm check:scenarios:strict`, `pnpm --filter photos-web build` and `pnpm --filter photos-web derive:build-worker` at 26d963c: all pass.
-- The device session (D1 to D5) has not run. `plan.md`, section "For the device session", lists what it needs.
+- The device session ran at step 7.
 
 ## Runs of step 5, review A
 
@@ -60,3 +60,12 @@ The code head is still d10eac4, so the full tiers did not run again.
 
 - `npx jest --maxWorkers=2 __ui_tests__/upgrade-space.test.tsx __ui_tests__/library-problem.test.tsx` at 981b248: 8 passed. With `platform.ts` from before d10eac4: 2 failed, 6 passed, as expected.
 - `pnpm check:scenarios` at 981b248: 462 scenarios, 0 errors.
+
+## Runs of step 7
+
+The app's code is still that of d10eac4. Commit 2c0c12f raises the time limit of Photos mobile's component tests, because the hosted runner compiles the screens inside the first test.
+
+- Device session D1 to D5 at 95b6de4 on `starkeep-a17`: D1, D2, D4, D5 and D3's copy step passed, and D3's stamp step passed in part. It found STA-382 and STA-383, which #93's build shows too. `plan.md`, section "Results of the device session", gives the details.
+- `pnpm --filter photos-mobile test:device` at 95b6de4: 6 of 6 flows passed.
+- `npx jest --maxWorkers=2 --no-cache` in `photos-mobile` at 2c0c12f: 142 passed. `pnpm check:scenarios` and `pnpm check:scenarios:strict` on the records: 462 scenarios, 0 errors.
+- Before the phone release, one signed-in phone must sync once with a real cloud. An emulator cannot sign in.

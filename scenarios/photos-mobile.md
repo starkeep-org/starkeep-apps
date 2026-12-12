@@ -1363,24 +1363,26 @@ Scenario: [PHOTOS-MOB-109] A member removes a photo from an album, or makes it t
 ```gherkin
 @mobile @cloud
 Scenario: [PHOTOS-MOB-145] A member who removes a photo from a shared album on the phone takes it from visitors at once
-  # Intent: confirmed
+  # Intent: unclear F112
   # Result: no test yet
+  # Note: A member who leaves Photos before the phone sent the change, or while the cloud is busy, can keep the photo visible until Photos next syncs: in a background window, or when the member opens Photos again.
   # Note: Adding a photo to a shared album reaches visitors the same way. The edge cache can answer for up to a minute (SHARED-177 in starkeep-core's common-data.md (https://github.com/starkeep-org/starkeep-core/blob/main/scenarios/common-data.md)), and a page a visitor already loaded can keep showing the photo for up to an hour.
   Given the member's album "Beach" has a public link
   And the phone can reach the cloud, on Wi-Fi or on mobile data
-  When the member removes "a.jpg" from "Beach" on the phone and leaves Photos right away
+  When the member removes "a.jpg" from "Beach" on the phone
   Then the link's address, opened two minutes later, shows "Beach" without "a.jpg"
 ```
 
 ```gherkin
 @mobile @cloud
 Scenario: [PHOTOS-MOB-146] A member who deletes a shared photo on the phone takes it from visitors at once
-  # Intent: confirmed
+  # Intent: unclear F112
   # Result: no test yet
+  # Note: A member who leaves Photos before the phone sent the change, or while the cloud is busy, can keep the photo visible until Photos next syncs: in a background window, or when the member opens Photos again.
   # Note: A link to the photo alone then shows nothing (PHOTOS-SHARE-056 in photos-sharing-and-cloud.md).
   Given the member's album "Beach" has a public link and holds "a.jpg"
   And the phone can reach the cloud, on Wi-Fi or on mobile data
-  When the member deletes "a.jpg" from the library on the phone and leaves Photos right away
+  When the member deletes "a.jpg" from the library on the phone
   Then the link's address, opened two minutes later, shows "Beach" without "a.jpg"
 ```
 
@@ -1656,7 +1658,7 @@ Scenario: [PHOTOS-MOB-134] A member whose "Stop sharing" fails tries again, and 
 ```gherkin
 @mobile @cloud
 Scenario: [PHOTOS-MOB-135] A member whose "Create link" lost its answer tries again and has one link
-  # Intent: confirmed
+  # Intent: unclear F111
   # Result: no test yet
   Given the member has the link screen of the album "Beach" open
   And the phone loses its connection right after it sent the request for a link
@@ -1690,14 +1692,13 @@ Scenario: [PHOTOS-MOB-142] A member who moved on to an album's link screen does 
   Given the member pressed "Create link" for "IMG_0042.jpg" on a slow connection and closed the link screen
   When the member opens the link screen of the album "Beach", and the link to "IMG_0042.jpg" then fails
   Then the link screen of "Beach" still offers "Title visitors see" and "Create link"
-  And a message names "IMG_0042.jpg" and says that Photos could not create its link
   And "Beach" has no link
 ```
 
 ```gherkin
 @mobile @cloud
 Scenario: [PHOTOS-MOB-143] A member who closes the link screen before a stop fails is told that sharing may still be on
-  # Intent: confirmed
+  # Intent: unclear F113
   # Result: no test yet
   Given the member's album "Beach" has a public link
   And the phone's connection is slow

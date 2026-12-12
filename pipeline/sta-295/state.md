@@ -6,13 +6,13 @@
 - Ticket: STA-295
 - Size: normal
 - Order: 1
-- Step: 5 Review A is done (`review-4.md`)
-- Next: review B, because review A changed the mover. F100 waits for the owner. Once starkeep-core #290's packages are on npm: `pnpm install`, commit the lockfile, and run CI
-- Blocked by: core's release 2 packages on npm (starkeep-core #290)
+- Step: 5 Review A is done (`review-4.md`). Option 3 of F100 followed it
+- Next: review B, of the mover that review A changed and of 8842327. F100 waits for the owner. Once core's release 2 packages are on npm: `pnpm install`, commit the lockfile, and run CI
+- Blocked by: core's release 2 packages on npm (starkeep-core #290 is merged)
 - Branch: feat/sta-295-photos-mobile-release-2
 - PR: #96 (draft)
 - IDs: PHOTOS-MOBSYNC-060…069, F101…109, A104…109, apps Q112…115
-- Updated: 2026-12-12 09:34
+- Updated: 2026-12-12 09:42
 
 ## Request
 
@@ -30,10 +30,16 @@ The code head is b90cb35. Later commits hold result marks and this folder only. 
 - `expo export --platform android` bundles the app. No device ran it.
 - Without the overrides, `pnpm check:links`, `pnpm check:scenarios` and `pnpm check:scenarios:strict`: all pass.
 
+After option 3 of F100, the code head is 8842327, with the same overrides:
+
+- `pnpm scenario-marks unit --workers 2`: 2542 passed or failing as expected, 0 failed, 5 skipped. PHOTOS-MOBSYNC-065 and 066 changed to passing.
+- `pnpm typecheck`, and without the overrides `pnpm check:links`, `pnpm check:scenarios`, `pnpm check:scenarios:strict` and `pnpm check:icons`: all pass.
+- The integration tier did not run again, because it covers Photos web only and the change touches only `photos-mobile`.
+
 Left for after the release of core's packages:
 
 - `pnpm-lock.yaml` still names the packages of release 1, so `pnpm install --frozen-lockfile` and hosted CI fail until then.
-- The device session E1 to E6 of `plan.md`, section "Checks on a device before the release".
+- The device session E1 to E7 of `plan.md`, section "Checks on a device before the release".
 - Q111 (a phone too full for the upgrade) waits for the owner. `owner-questions.md` asks for the answer before this PR ships.
 
 # Release 1 (PR A-apps, merged as #95)

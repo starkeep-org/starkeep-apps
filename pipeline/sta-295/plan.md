@@ -374,3 +374,4 @@ No emulator ran for this PR's step 4. A device session must see these:
 - E4. E1 on a library of several thousand photos with their previews. Note the time between `upgrading to 0002_common_data` and `upgraded` in the log.
 - E5. Cut the emulator's power (`adb emu kill` without `adb shell sync`) right after the `upgraded` line. Expect every preview at the next launch, and either no line or `moved the files that an upgrade left behind`.
 - E6. E1 on an emulator with Android 7 (API 24), the oldest version that Photos supports. Its rename does nothing, so the files move one by one.
+- E7. Fill the phone until Photos shows "Free up space on this phone.", with the largest font size and with TalkBack on. Expect both buttons whole and read as buttons. Press "Continue without a copy", and expect the library, or the same screen when the upgrade itself has no room.

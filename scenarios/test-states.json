@@ -69,6 +69,18 @@
     "commit": "b90cb35",
     "date": "2026-12-12"
   },
+  "photos-mobile/__tests__/library-upgrade.test.ts › a library of release 1 > and its safety copy > that the member goes on without > leaves the library as it was when the upgrade has no room either, and asks again (PHOTOS-MOBSYNC-066)": {
+    "status": "passing",
+    "tier": "unit",
+    "commit": "8842327",
+    "date": "2026-12-12"
+  },
+  "photos-mobile/__tests__/library-upgrade.test.ts › a library of release 1 > and its safety copy > that the member goes on without > leaves the upgrade whole and makes no copy (PHOTOS-MOBSYNC-065)": {
+    "status": "passing",
+    "tier": "unit",
+    "commit": "8842327",
+    "date": "2026-12-12"
+  },
   "photos-mobile/__tests__/library-upgrade.test.ts › a library of release 1 > keeps every photo, and photos taken afterwards reach the member's computer (PHOTOS-MOBSYNC-051)": {
     "status": "passing",
     "tier": "unit",
@@ -315,6 +327,12 @@
     "status": "passing",
     "tier": "unit",
     "commit": "1233c03",
+    "date": "2026-12-12"
+  },
+  "photos-mobile/__ui_tests__/library-problem.test.tsx › goes on without a copy once the member says so, and for that try alone (PHOTOS-MOBSYNC-065, PHOTOS-MOBSYNC-066)": {
+    "status": "passing",
+    "tier": "unit",
+    "commit": "8842327",
     "date": "2026-12-12"
   },
   "photos-mobile/__ui_tests__/library-reload.test.tsx › the grid while newer photos wait for their files › keeps every photo it showed when the files of the newest ones arrive (PHOTOS-MOBSYNC-070)": {

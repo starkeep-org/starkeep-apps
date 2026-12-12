@@ -3,20 +3,17 @@
  *
  * Each test starts from a database file that an earlier Photos left
  * (`__tests__/fixtures/`) and opens it through `createMobileNode`, as
- * `bringUpNode` does on the first launch after the update.
+ * `bringUpNode` does on the first launch after the update. The update moves
+ * the library to the common data layout: new names for its tables, its file
+ * keys and its folder of files.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
-import { defineMigration } from "@starkeep/storage-adapter";
-import {
-  LOCAL_MIGRATIONS,
-  readLocalLedger,
-  type SqliteDatabaseAdapter,
-  type SqliteDriver,
-} from "@starkeep/storage-sqlite";
-import { createUpgradeCopies, PhoneFullError } from "../src/db/upgrade-copy";
+import { readLocalLedger, type SqliteDatabaseAdapter } from "@starkeep/storage-sqlite";
+import { createUpgradeCopies, PhoneFullError, UPGRADE_HEADROOM_BYTES } from "../src/db/upgrade-copy";
+import { openMotionPhoto } from "../src/media/motion-photo-playback";
 import type { MobileNode } from "../src/node";
 import { createOpSqliteDriver, type OpSqliteModule } from "../src/db/op-sqlite-driver";
 import { ExpoObjectStorageAdapter } from "../src/storage/expo-object-storage";
@@ -26,18 +23,32 @@ import {
   fakeCloud,
   fileOpSqlite,
   FIXTURE_PHOTOS,
+  fixtureFiles,
   importRoll,
   layDownLibrary,
+  layDownRelease1,
+  MOTION_PHOTO,
   openPhone,
+  PHONE_USER,
   phoneFolder,
+  photoBytes,
+  photoHash,
   photoHashes,
   photosOnComputer,
+  RELEASE_1_PHOTOS,
   seedFixtureCloud,
+  seedRelease1Cloud,
   shownPhotos,
+  stoppingAfter,
   stoppingAt,
+  UNSIGNED_PHOTOS,
   type CameraRoll,
   type FakeCloud,
 } from "./helpers/phone";
+
+const OLD_FOLDER = "/docs/objects/shared";
+const NEW_FOLDER = "/docs/objects/common-data";
+const ALL_UPGRADES = ["0001_baseline", "0002_common_data", "photos-mobile/0001"];
 
 let folder: ReturnType<typeof phoneFolder>;
 let roll: CameraRoll;
@@ -54,18 +65,75 @@ async function quit(node: MobileNode): Promise<void> {
   await node.close();
 }
 
+const rawOf = (node: MobileNode) => (node.databaseAdapter as SqliteDatabaseAdapter).getRawDatabase();
 const resultOf = (node: MobileNode) => (node.databaseAdapter as SqliteDatabaseAdapter).migrationResult;
 
-/** Every row of every table, as the file holds them. */
-function allRows(path: string): Record<string, unknown[]> {
+type Rows = Record<string, unknown[]>;
+
+/** Every row of every table, as the file holds them, without the record of upgrades. */
+function allRows(path: string): Rows {
   const db = new DatabaseSync(path);
   try {
     const tables = db
       .prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' ORDER BY name")
       .all() as { name: string }[];
-    return Object.fromEntries(tables.map(({ name }) => [name, db.prepare(`SELECT * FROM "${name}"`).all()]));
+    return Object.fromEntries(
+      tables
+        .filter(({ name }) => name !== "platform_schema_migrations")
+        .map(({ name }) => [name, db.prepare(`SELECT * FROM "${name}"`).all()]),
+    );
   } finally {
     db.close();
+  }
+}
+
+/** The upgrades that the file at `path` holds. */
+function ledgerOf(path: string): string[] {
+  const db = new DatabaseSync(path);
+  try {
+    return (db.prepare("SELECT id FROM platform_schema_migrations").all() as { id: string }[]).map((row) => row.id);
+  } finally {
+    db.close();
+  }
+}
+
+/** `rows` under the names of the common data layout: the same rows, with every file key rewritten. */
+function renamed(rows: Rows): Rows {
+  const tableName = (name: string) => {
+    if (/^shared_(access|app)_/.test(name)) return name.replace("shared_", "platform_");
+    if (name === "app_syncable_namespaces" || name === "retained_app_data") return `platform_${name}`;
+    return name.replace(/^shared_/, "common_data_");
+  };
+  const value = (v: unknown) => (typeof v === "string" ? v.replace(/^shared\//, "common-data/") : v);
+  return Object.fromEntries(
+    Object.entries(rows)
+      .map(([name, list]): [string, unknown[]] => [
+        tableName(name),
+        (list as Record<string, unknown>[]).map((row) =>
+          Object.assign(Object.create(null), Object.fromEntries(Object.entries(row).map(([k, v]) => [k, value(v)]))),
+        ),
+      ])
+      .sort(([a], [b]) => (a < b ? -1 : 1)),
+  );
+}
+
+/** The phone's stored files by key, with their bytes. */
+const storedFiles = () =>
+  Object.fromEntries(
+    [...roll.files]
+      .filter(([path]) => path.startsWith("/docs/objects/"))
+      .map(([path, bytes]) => [path.slice("/docs/objects/".length), Buffer.from(bytes).toString("base64")])
+      .sort(([a], [b]) => (a! < b! ? -1 : 1)),
+  );
+const renamedFiles = (files: Record<string, string>) =>
+  Object.fromEntries(Object.entries(files).map(([key, bytes]) => [key.replace(/^shared\//, "common-data/"), bytes]));
+
+/** Every photo and preview of the library opens on the phone. */
+async function expectEveryFileOpens(phone: MobileNode): Promise<void> {
+  const { records } = await phone.databaseAdapter.query({ limit: 1000 });
+  for (const record of records) {
+    expect(phone.objectStorage.localFileUriFor?.(record.objectStorageKey!), record.originalFilename ?? record.id).toBeTruthy();
+    expect((await phone.objectStorage.get(record.objectStorageKey!))!.size).toBe(record.sizeBytes);
   }
 }
 
@@ -73,13 +141,15 @@ beforeEach(() => {
   folder = phoneFolder();
   roll = cameraRoll(FIXTURE_PHOTOS.all);
   cloud = fakeCloud();
+  vi.spyOn(console, "log").mockImplementation(() => undefined);
 });
 afterEach(async () => {
   for (const node of [...open]) await quit(node);
   folder.remove();
+  vi.restoreAllMocks();
 });
 
-describe("the update that records upgrades", () => {
+describe("a library from before upgrade records", () => {
   it("keeps every photo, and sends the ones not yet synced (PHOTOS-MOBSYNC-050)", async () => {
     layDownLibrary(folder.path, "library-storage-sqlite-0.10.2");
     const phone = await launch();
@@ -91,40 +161,43 @@ describe("the update that records upgrades", () => {
     await seedFixtureCloud(cloud, phone);
     await phone.sync();
     await phone.uploads!.drain();
-    const onComputer = await photosOnComputer(cloud);
-    expect(onComputer).toEqual(photoHashes(FIXTURE_PHOTOS.all));
+    expect(await photosOnComputer(cloud)).toEqual(photoHashes(FIXTURE_PHOTOS.all));
   });
 
-  it("records the upgrades the library holds, and changes no row", async () => {
+  it("runs both releases' upgrades in one launch, and changes nothing but names (PHOTOS-MOBSYNC-063)", async () => {
     layDownLibrary(folder.path, "library-storage-sqlite-0.10.2");
     const before = allRows(folder.path);
     const lines: string[] = [];
-    const log = vi.spyOn(console, "log").mockImplementation((line: string) => void lines.push(line));
+    vi.spyOn(console, "log").mockImplementation((line: string) => void lines.push(line));
 
     const first = await launch({ cloud: undefined, more: { migrate: { build: "photos-mobile 9.9.9" } } });
     expect(resultOf(first)?.outcome).toBe("recorded");
-    const ledger = readLocalLedger((first.databaseAdapter as SqliteDatabaseAdapter).getRawDatabase());
-    expect(ledger?.map((row) => [row.id, row.build])).toEqual([["0001_baseline", "photos-mobile 9.9.9"]]);
+    expect(readLocalLedger(rawOf(first))?.map((row) => [row.id, row.build])).toEqual(
+      ALL_UPGRADES.map((id) => [id, "photos-mobile 9.9.9"]),
+    );
+    expect(await shownPhotos(first)).toEqual(photoHashes(FIXTURE_PHOTOS.all));
+    expect((await first.albums.list()).map((album) => [album.title, album.memberCount])).toEqual([["Autumn", 2]]);
+    const { records } = await first.databaseAdapter.query({ limit: 1000 });
+    const photo = records.find((r) => r.contentHash === photoHash(1))!;
+    expect(await first.captions.get(photo.id)).toBe("The bridge");
     await quit(first);
-
-    const { platform_schema_migrations: _ledger, ...after } = allRows(folder.path);
-    expect(after).toEqual(before);
+    expect(allRows(folder.path)).toEqual(renamed(before));
 
     const second = await launch({ cloud: undefined });
     expect(resultOf(second)?.outcome).toBe("current");
-    log.mockRestore();
     // The device session reads the outcome from these lines.
     expect(lines.filter((line) => line.startsWith("[library]"))).toEqual([
-      "[library] local.sqlite: upgrading to 0001_baseline.",
+      ...ALL_UPGRADES.map((id) => `[library] local.sqlite: upgrading to ${id}.`),
       "[library] local.sqlite: recorded at 0001_baseline.",
-      "[library] local.sqlite: current, 0001_baseline.",
+      "[library] local.sqlite: upgraded 0001_baseline → 0002_common_data.",
+      "[library] local.sqlite: current, 0002_common_data.",
     ]);
   });
 
   it("finds the library unchanged after the first launch stopped in the middle", async () => {
     layDownLibrary(folder.path, "library-storage-sqlite-0.10.2");
     const before = allRows(folder.path);
-    // The phone stops while Photos writes its upgrade record, the last
+    // The phone stops while Photos writes its first upgrade record, the last
     // statement before the commit.
     await expect(
       launch({ more: { sqliteDriver: createOpSqliteDriver(stoppingAt(/INSERT OR REPLACE INTO platform_schema_migrations/)) } }),
@@ -166,121 +239,312 @@ describe("the update that records upgrades", () => {
   });
 });
 
-describe("an update that changes the phone's stored data", () => {
-  /**
-   * A stand-in for a later release's upgrade, which rewrites stored values in
-   * place, as the first real one will. It renames the files, which the grid
-   * does not show, so the photos themselves must not change.
-   */
-  const rewritesNames = defineMigration({
-    id: "0002_names",
-    steps: [
-      { kind: "rewriteKeyPrefix", table: "shared_records", column: "original_filename", key: "id", from: "IMG_", to: "PIC_" },
-      { kind: "renameTable", from: "shared_app_install_steps", to: "app_install_steps" },
-    ],
-    pendingChanges: "carried",
-  });
-  const migrations = [...LOCAL_MIGRATIONS, rewritesNames];
-  const copyPath = () => `${folder.path}.before-0002_names`;
+describe("a library of release 1", () => {
+  const copyPath = () => `${folder.path}.before-0002_common_data`;
 
   /** Launch the updated Photos, in a process of its own. */
-  function launchUpdated(more: { sqliteDriver?: SqliteDriver; freeBytes?: () => number | null } = {}) {
+  function launchUpdated(
+    more: { sqlite?: OpSqliteModule; freeBytes?: () => number | null; signedOut?: boolean } = {},
+  ) {
     const copies = createUpgradeCopies({
       fs: diskExpoFs,
       databasePath: folder.uri,
       freeBytes: more.freeBytes ?? (() => Number.MAX_SAFE_INTEGER),
     });
     const node = launch({
-      more: {
-        migrate: { migrations, backupPath: copies.backupPath },
-        ...(more.sqliteDriver ? { sqliteDriver: more.sqliteDriver } : {}),
-      },
+      ...(more.signedOut ? { cloud: undefined } : {}),
+      more: { migrate: { copies }, ...(more.sqlite ? { sqliteDriver: createOpSqliteDriver(more.sqlite) } : {}) },
     });
     return { copies, node };
   }
 
-  beforeEach(() => layDownLibrary(folder.path, "library-storage-sqlite-0.10.2"));
+  beforeEach(() => {
+    roll = cameraRoll(RELEASE_1_PHOTOS.roll);
+    layDownRelease1(folder.path, roll);
+  });
+
+  it("keeps previews, albums, captions and motion photos, without a network connection (PHOTOS-MOBSYNC-060)", async () => {
+    const phone = await launchUpdated({ signedOut: true }).node;
+    expect(await shownPhotos(phone)).toEqual(photoHashes(RELEASE_1_PHOTOS.all));
+    await expectEveryFileOpens(phone);
+
+    const { records } = await phone.databaseAdapter.query({ limit: 1000 });
+    const photo = (n: number) => records.find((r) => r.contentHash === photoHash(n))!;
+    const [album] = await phone.albums.list();
+    expect(album!.title).toBe("Autumn");
+    expect((await phone.albums.members(album!.id)).map((r) => r.id).sort()).toEqual([photo(1).id, photo(2).id].sort());
+    expect(await phone.captions.get(photo(1).id)).toBe("The bridge");
+
+    const clip = await openMotionPhoto(
+      {
+        fs: roll.fs,
+        index: phone.motionIndex!,
+        objectStorage: phone.objectStorage,
+        aliases: phone.mediaAliases,
+        cachePath: (...segments) => ["/cache", ...segments].join("/"),
+      },
+      photo(MOTION_PHOTO),
+    );
+    expect(roll.files.get(clip!.uri)).toEqual(photoBytes(MOTION_PHOTO).slice(-256));
+    // From the index, without a scan of the whole photo.
+    expect(phone.motionIndex!.withMotion([photo(MOTION_PHOTO).objectStorageKey!])).toEqual(
+      new Set([photo(MOTION_PHOTO).objectStorageKey!]),
+    );
+
+    const computersPhoto = await phone.objectStorage.get(photo(RELEASE_1_PHOTOS.fromComputer).objectStorageKey!);
+    expect(computersPhoto!.data).toEqual(photoBytes(RELEASE_1_PHOTOS.fromComputer));
+  });
+
+  it("changes nothing but names, and moves the files in one step", async () => {
+    const rows = allRows(folder.path);
+    const files = storedFiles();
+    const phone = await launchUpdated({ signedOut: true }).node;
+    expect(resultOf(phone)?.ran).toEqual(ALL_UPGRADES.slice(1));
+    await quit(phone);
+
+    const after = allRows(folder.path);
+    expect(after).toEqual(renamed(rows));
+    // No table of a later build keeps an old key unseen.
+    expect(JSON.stringify(after)).not.toContain("shared/");
+    expect(storedFiles()).toEqual(renamedFiles(files));
+    expect(roll.state.renames).toEqual([{ from: OLD_FOLDER, to: NEW_FOLDER }]);
+    expect(roll.state.moves).toEqual([]);
+  });
 
   it("keeps every photo, and photos taken afterwards reach the member's computer (PHOTOS-MOBSYNC-051)", async () => {
+    const before = allRows(folder.path);
     const { node, copies } = launchUpdated();
     const phone = await node;
-    expect(resultOf(phone)?.ran).toEqual(["0001_baseline", "0002_names"]);
-    expect(await shownPhotos(phone)).toEqual(photoHashes(FIXTURE_PHOTOS.all));
+    expect(await shownPhotos(phone)).toEqual(photoHashes(RELEASE_1_PHOTOS.all));
 
+    await seedRelease1Cloud(cloud, phone);
     roll.take(6);
     await importRoll(phone, roll);
     await phone.sync();
     await phone.uploads!.drain();
-    expect(await photosOnComputer(cloud)).toEqual(photoHashes([...FIXTURE_PHOTOS.all, 6]));
+    // Photos 4 and 5 waited since before the update, and 6 came after it.
+    const onComputer = await photosOnComputer(cloud);
+    expect(onComputer).toEqual(expect.arrayContaining(photoHashes([...RELEASE_1_PHOTOS.all, 6])));
 
-    // The copy holds the library as it was, and stays for this run.
+    // One copy holds the library as it was, and stays for this run.
     copies.removeEarlier();
-    const names = (db: DatabaseSync) =>
-      (db.prepare("SELECT original_filename AS name FROM shared_records ORDER BY name").all() as { name: string }[]).map(
-        (row) => row.name,
-      );
-    const copy = new DatabaseSync(copyPath(), { readOnly: true });
-    expect(names(copy)).toEqual([1, 2, 3, 4, 5].map((n) => `IMG_000${n}.jpg`));
-    copy.close();
+    expect(allRows(copyPath())).toEqual(before);
+    expect(resultOf(phone)?.backups).toEqual([copyPath()]);
     await quit(phone);
 
     // The next launch shows the library, and then removes the copy.
     const next = launchUpdated();
-    expect(await shownPhotos(await next.node)).toHaveLength(6);
+    expect(await shownPhotos(await next.node)).toHaveLength(8);
     next.copies.removeEarlier();
     expect(existsSync(copyPath())).toBe(false);
   });
 
-  it("shows every photo once after the phone closed Photos during the upgrade (PHOTOS-MOBSYNC-052)", async () => {
-    const before = allRows(folder.path);
-    const stopped = launchUpdated({ sqliteDriver: createOpSqliteDriver(stoppingAt(/RENAME TO/)) });
-    await expect(stopped.node).rejects.toThrow(/stopped/);
-    // The photos not yet synced are still queued, and no name was rewritten.
-    const { platform_schema_migrations: _ledger, ...after } = allRows(folder.path);
-    expect(after).toEqual(before);
+  it("opens once when the screen and a background window launch it together", async () => {
+    const rows = allRows(folder.path);
+    const nodes = await Promise.all([launchUpdated({ signedOut: true }).node, launchUpdated({ signedOut: true }).node]);
+    for (const node of nodes) {
+      await expectEveryFileOpens(node);
+      await quit(node);
+    }
+    expect(allRows(folder.path)).toEqual(renamed(rows));
+  });
 
+  describe("that a stop interrupts", () => {
+    /** What every stop must leave for the next launch: the whole library, once. */
+    async function expectWholeLibraryAtNextLaunch(rows: Rows, files: Record<string, string>): Promise<void> {
+      const phone = await launchUpdated({ signedOut: true }).node;
+      await expectEveryFileOpens(phone);
+      await quit(phone);
+      expect(allRows(folder.path)).toEqual(renamed(rows));
+      expect(storedFiles()).toEqual(renamedFiles(files));
+    }
+
+    it("shows every photo once, whichever write the stop came at (PHOTOS-MOBSYNC-052)", async () => {
+      const rows = allRows(folder.path);
+      const files = storedFiles();
+      let stops = 0;
+      for (; ; stops += 1) {
+        folder.remove();
+        folder = phoneFolder();
+        roll = cameraRoll(RELEASE_1_PHOTOS.roll);
+        layDownRelease1(folder.path, roll);
+        await expect(launchUpdated({ signedOut: true, sqlite: stoppingAfter(stops) }).node).rejects.toThrow(/stopped/);
+        const upgraded = ledgerOf(folder.path).includes(ALL_UPGRADES.at(-1)!);
+        await expectWholeLibraryAtNextLaunch(rows, files);
+        if (upgraded) break;
+      }
+      // The copy and two transactions.
+      expect(stops).toBeGreaterThan(50);
+    }, 60_000);
+
+    it.each(["before", "after"])("shows every photo once after a stop right %s the files moved (PHOTOS-MOBSYNC-052)", async (when) => {
+      const rows = allRows(folder.path);
+      const files = storedFiles();
+      const { directory } = roll.fs;
+      roll.fs.directory = (path) => {
+        const dir = directory(path);
+        return {
+          ...dir,
+          exists: dir.exists,
+          uri: dir.uri,
+          rename(name) {
+            if (when === "after") dir.rename(name);
+            // Every later call fails as well, as it would in a process that ended.
+            roll.fs.directory = () => {
+              throw new Error("the phone stopped");
+            };
+            throw new Error("the phone stopped");
+          },
+        };
+      };
+      await expect(launchUpdated({ signedOut: true }).node).rejects.toThrow(/stopped/);
+      expect(allRows(folder.path)).toEqual(rows);
+
+      roll.fs.directory = directory;
+      await expectWholeLibraryAtNextLaunch(rows, files);
+    });
+
+    it("finds the files after a power cut that lost the folder's new name", async () => {
+      const rows = allRows(folder.path);
+      const files = storedFiles();
+      await quit(await launchUpdated({ signedOut: true }).node);
+      roll.fs.directory(NEW_FOLDER).rename("shared");
+      await expectWholeLibraryAtNextLaunch(rows, files);
+    });
+
+    it("opens the library even when files left behind cannot move yet", async () => {
+      await quit(await launchUpdated({ signedOut: true }).node);
+      roll.files.set(`${OLD_FOLDER}/late`, new Uint8Array(1));
+      vi.spyOn(console, "warn").mockImplementation(() => undefined);
+      const { file } = roll.fs;
+      roll.fs.file = (path) => {
+        if (path === `${NEW_FOLDER}/late`) throw new Error("no space left on device");
+        return file(path);
+      };
+      const phone = await launchUpdated({ signedOut: true }).node;
+      expect(await shownPhotos(phone)).toEqual(photoHashes(RELEASE_1_PHOTOS.all));
+      await quit(phone);
+
+      roll.fs.file = file;
+      await launchUpdated({ signedOut: true }).node;
+      expect(roll.files.has(`${NEW_FOLDER}/late`)).toBe(true);
+    });
+  });
+
+  describe("and its safety copy", () => {
+    it("lands where the folder's name holds a quote", async () => {
+      const rows = allRows(folder.path);
+      const path = join(dirname(folder.path), "it's here", "local.sqlite");
+      mkdirSync(dirname(path));
+      layDownLibrary(path, "library-release-1");
+      const copies = createUpgradeCopies({
+        fs: diskExpoFs,
+        databasePath: `file://${path}`,
+        freeBytes: () => Number.MAX_SAFE_INTEGER,
+      });
+      await launch({ databasePath: `file://${path}`, more: { migrate: { copies } } });
+      expect(allRows(`${path}.before-0002_common_data`)).toEqual(rows);
+    });
+
+    it("replaces one that the phone stopped writing, so the copy kept is whole", async () => {
+      const rows = allRows(folder.path);
+      writeFileSync(`${copyPath()}.partial`, new Uint8Array(5000).fill(7));
+      writeFileSync(copyPath(), new Uint8Array(5000).fill(7));
+      await launchUpdated().node;
+      expect(allRows(copyPath())).toEqual(rows);
+      expect(existsSync(`${copyPath()}.partial`)).toBe(false);
+    });
+
+    it("is the only one, also when the phone stopped between the platform's upgrade and the phone's own", async () => {
+      const rows = allRows(folder.path);
+      const stopped = launchUpdated({ sqlite: stoppingAt(/"device_media_aliases"/) });
+      await expect(stopped.node).rejects.toThrow(/stopped/);
+      const phone = await launchUpdated().node;
+      expect(resultOf(phone)?.ran).toEqual(["photos-mobile/0001"]);
+      expect(resultOf(phone)?.backups).toEqual([]);
+      expect(allRows(copyPath())).toEqual(rows);
+    });
+
+    it("changes nothing on a phone too full for it, and opens once there is room (PHOTOS-MOBSYNC-057)", async () => {
+      const rows = allRows(folder.path);
+      const files = storedFiles();
+      let free = 1_000_000;
+      const full = launchUpdated({ freeBytes: () => free });
+      await expect(full.node).rejects.toThrow(PhoneFullError);
+      expect(allRows(folder.path)).toEqual(rows);
+      expect(storedFiles()).toEqual(files);
+      expect(existsSync(copyPath())).toBe(false);
+
+      free = Number.MAX_SAFE_INTEGER;
+      const phone = await launchUpdated({ freeBytes: () => free }).node;
+      expect(await shownPhotos(phone)).toEqual(photoHashes(RELEASE_1_PHOTOS.all));
+    });
+
+    it("takes no more room after a stop than before it", async () => {
+      const size = (path: string) => diskExpoFs.file(`file://${path}`).size ?? 0;
+      const room = 2 * size(folder.path) + UPGRADE_HEADROOM_BYTES;
+      // What the copy writes is gone from the free space.
+      const freeBytes = () => room - size(copyPath()) - size(`${copyPath()}.partial`);
+      await expect(launchUpdated({ freeBytes, sqlite: stoppingAt(/RENAME TO/) }).node).rejects.toThrow(/stopped/);
+      expect(existsSync(copyPath())).toBe(true);
+      expect(await shownPhotos(await launchUpdated({ freeBytes }).node)).toEqual(photoHashes(RELEASE_1_PHOTOS.all));
+    });
+  });
+
+  it("waits for the cloud's update, takes in photos meanwhile, and sends everything afterwards (PHOTOS-MOBSYNC-055)", async () => {
+    cloud.state.health.version = 1;
     const phone = await launchUpdated().node;
-    expect(resultOf(phone)?.ran).toEqual(["0002_names"]);
-    expect(await shownPhotos(phone)).toEqual(photoHashes(FIXTURE_PHOTOS.all));
-    await seedFixtureCloud(cloud, phone);
+    await phone.syncVersion!.check();
+    expect(phone.syncVersion!.state()).toMatchObject({ open: false, update: "cloud" });
+    roll.take(6);
+    await importRoll(phone, roll);
+    expect(await phone.sync()).toBeNull();
+    await phone.uploads!.start();
+    expect(await shownPhotos(phone)).toEqual(photoHashes([...RELEASE_1_PHOTOS.all, 6]));
+    expect(cloud.state.requests).toBe(0);
+
+    await seedRelease1Cloud(cloud, phone);
+    cloud.state.health.version = 2;
+    await phone.sync({ trigger: "button" });
+    await phone.uploads!.drain();
+    const everything = (await phone.databaseAdapter.query({ limit: 1000 })).records.map((r) => r.contentHash!).sort();
+    expect(await photosOnComputer(cloud)).toEqual(everything);
+    for (const key of (await cloud.storage.list("")).keys) expect(key).toMatch(new RegExp(`^common-data/${PHONE_USER}/`));
+  });
+});
+
+describe("a library whose member never signed in", () => {
+  beforeEach(() => {
+    roll = cameraRoll(UNSIGNED_PHOTOS);
+    layDownRelease1(folder.path, roll, "library-release-1-local");
+  });
+
+  it("shows every photo once after the first sign-in, and sends them all (PHOTOS-MOBSYNC-061)", async () => {
+    const updated = await launch({ cloud: undefined });
+    expect(await shownPhotos(updated)).toEqual(photoHashes(UNSIGNED_PHOTOS));
+    await expectEveryFileOpens(updated);
+    await quit(updated);
+
+    const signedIn = await launch();
+    await signedIn.sync();
+    await signedIn.uploads!.drain();
+    expect(await shownPhotos(signedIn)).toEqual(photoHashes(UNSIGNED_PHOTOS));
+    await expectEveryFileOpens(signedIn);
+    expect(await photosOnComputer(cloud)).toEqual(expect.arrayContaining(photoHashes(UNSIGNED_PHOTOS)));
+    expect(Object.keys(storedFiles())).toEqual(
+      Object.keys(fixtureFiles("library-release-1-local").files).map((key) =>
+        key.replace("shared/local/", `common-data/${PHONE_USER}/`),
+      ),
+    );
+    await quit(signedIn);
+    expect(JSON.stringify(allRows(folder.path))).not.toMatch(/shared\/|common-data\/local\//);
+  });
+
+  it("upgrades and signs in within one launch", async () => {
+    const phone = await launch();
     await phone.sync();
     await phone.uploads!.drain();
-    expect(await photosOnComputer(cloud)).toEqual(photoHashes(FIXTURE_PHOTOS.all));
-  });
-
-  it("copies the library where the folder's name holds a quote", async () => {
-    const path = join(dirname(folder.path), "it's here", "local.sqlite");
-    mkdirSync(dirname(path));
-    layDownLibrary(path, "library-storage-sqlite-0.10.2");
-    const copies = createUpgradeCopies({
-      fs: diskExpoFs,
-      databasePath: `file://${path}`,
-      freeBytes: () => Number.MAX_SAFE_INTEGER,
-    });
-    const phone = await launch({ databasePath: `file://${path}`, more: { migrate: { migrations, backupPath: copies.backupPath } } });
-    expect(await shownPhotos(phone)).toEqual(photoHashes(FIXTURE_PHOTOS.all));
-    expect(allRows(`${path}.before-0002_names`).shared_records).toHaveLength(FIXTURE_PHOTOS.all.length);
-  });
-
-  it("replaces a copy that the phone stopped writing, so the copy kept is whole", async () => {
-    writeFileSync(copyPath(), new Uint8Array(5000).fill(7));
-    await launchUpdated().node;
-    const copy = new DatabaseSync(copyPath(), { readOnly: true });
-    expect(copy.prepare("SELECT count(*) AS n FROM shared_records").get()).toEqual({ n: 5 });
-    copy.close();
-  });
-
-  it("changes nothing on a phone too full for the copy, and opens once there is room", async () => {
-    const before = allRows(folder.path);
-    let free = 1_000_000;
-    const full = launchUpdated({ freeBytes: () => free });
-    await expect(full.node).rejects.toThrow(PhoneFullError);
-    const { platform_schema_migrations: _ledger, ...after } = allRows(folder.path);
-    expect(after).toEqual(before);
-    expect(existsSync(copyPath())).toBe(false);
-
-    free = Number.MAX_SAFE_INTEGER;
-    const phone = await launchUpdated({ freeBytes: () => free }).node;
-    expect(await shownPhotos(phone)).toEqual(photoHashes(FIXTURE_PHOTOS.all));
+    await expectEveryFileOpens(phone);
+    expect(await photosOnComputer(cloud)).toEqual(expect.arrayContaining(photoHashes(UNSIGNED_PHOTOS)));
   });
 });

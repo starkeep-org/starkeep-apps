@@ -30,7 +30,7 @@ function rawDb(): RawDatabase {
   };
 }
 
-const KEY = "shared/image/ab/abcdef";
+const KEY = "common-data/image/ab/abcdef";
 
 let store: MotionIndexStore;
 beforeEach(() => {

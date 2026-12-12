@@ -1,11 +1,11 @@
 /**
  * Binding this phone's library to its user.
  *
- * Every object key carries its owner's segment, `shared/<userId>/...`. A phone
+ * Every object key carries its owner's segment, `common-data/<userId>/...`. A phone
  * may import photos before it signs in, so until a cloud names the user it
  * writes under `LOCAL_USER_SEGMENT`. Before the first sync, the node reads the
  * user from its sign-in's ID token and binds: it moves the files under
- * `shared/local/` and rewrites every stored key, including the phone's own
+ * `common-data/local/` and rewrites every stored key, including the phone's own
  * alias and Motion Photo tables. The database half is `@starkeep/storage-sqlite`'s
  * `library-owner.ts`, the same code the local data server binds with, and its
  * header gives the crash and sweep rules.
@@ -16,7 +16,7 @@
  * See `~/projects/starkeep/plan-multi-user-roles-2026-10-16.md`, step 4.9.
  */
 
-import { LOCAL_USER_SEGMENT, sharedObjectPrefix } from "@starkeep/protocol-primitives";
+import { LOCAL_USER_SEGMENT, commonDataObjectPrefix } from "@starkeep/protocol-primitives";
 import type { RawDatabase } from "@starkeep/storage-adapter";
 import {
   checkLibraryBindable,
@@ -55,7 +55,7 @@ export function bindPhoneLibrary(
 ): PhoneBindReport {
   checkLibraryBindable(db, userId);
   const movedFiles = storage
-    ? storage.movePrefix(`shared/${LOCAL_USER_SEGMENT}/`, sharedObjectPrefix(userId))
+    ? storage.movePrefix(commonDataObjectPrefix(LOCAL_USER_SEGMENT), commonDataObjectPrefix(userId))
     : 0;
   const rewrittenKeys = commitLibraryBinding(db, userId, PHONE_KEY_COLUMNS);
   return { movedFiles, rewrittenKeys };

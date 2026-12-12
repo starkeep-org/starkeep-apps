@@ -84,7 +84,7 @@ async function seedCloudFile(
     deletedAt: null,
     version: 1,
     contentHash: hash,
-    objectStorageKey: `shared/${type.split("/")[0]}/${hash.slice(0, 2)}/${hash}`,
+    objectStorageKey: `common-data/${type.split("/")[0]}/${hash.slice(0, 2)}/${hash}`,
     mimeType: null,
     sizeBytes,
     originAppId: "photos",

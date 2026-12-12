@@ -18,7 +18,7 @@ function standIn(kbps: number, role: "smaller" | "canonical"): DataRecord {
       originAppId: "photos",
       parentId: "Z0RIGINAL0000000000000000" as StarkeepId,
       contentHash: String(kbps).padStart(64, "0"),
-      objectStorageKey: `shared/video/${kbps}`,
+      objectStorageKey: `common-data/video/${kbps}`,
       sizeBytes: kbps * 1000,
       originalFilename: null,
       standInRole: role,
@@ -30,7 +30,7 @@ function standIn(kbps: number, role: "smaller" | "canonical"): DataRecord {
 
 const copy = (kbps: number, longEdge: number | null, resident: boolean): VideoCopy => ({
   id: `Z${kbps}` as VideoCopy["id"],
-  objectStorageKey: `shared/video/${kbps}`,
+  objectStorageKey: `common-data/video/${kbps}`,
   kbps,
   longEdge,
   resident,

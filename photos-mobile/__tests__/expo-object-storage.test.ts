@@ -12,7 +12,7 @@
  * every assertion about *content* while turning a seek to the ten-minute mark
  * into a ten-minute read.
  */
-import { describe, it, expect, beforeEach } from "vitest";
+import { describe, it, expect, beforeEach, vi } from "vitest";
 import { ExpoObjectStorageAdapter } from "../src/storage/expo-object-storage";
 import { fakeExpoFs } from "./helpers/fake-expo-fs";
 
@@ -70,8 +70,8 @@ describe("basic storage", () => {
   });
 
   it("leaves an already-pathed key alone", async () => {
-    await adapter.put("shared/image/ab/thing", PAYLOAD);
-    expect(harness.files.has("/docs/objects/shared/image/ab/thing")).toBe(true);
+    await adapter.put("common-data/image/ab/thing", PAYLOAD);
+    expect(harness.files.has("/docs/objects/common-data/image/ab/thing")).toBe(true);
   });
 });
 
@@ -246,19 +246,19 @@ describe("what a phone cannot claim", () => {
   it("lists every stored key by walking the tree", async () => {
     await adapter.put(HASH, PAYLOAD);
     const other = "b".repeat(64);
-    await adapter.put(`shared/image/${other.slice(0, 2)}/${other}`, PAYLOAD);
+    await adapter.put(`common-data/image/${other.slice(0, 2)}/${other}`, PAYLOAD);
 
     const { keys } = await adapter.list("");
-    expect(keys).toContain(`shared/image/${other.slice(0, 2)}/${other}`);
+    expect(keys).toContain(`common-data/image/${other.slice(0, 2)}/${other}`);
     expect(keys).toContain(`${HASH.slice(0, 2)}/${HASH}`);
   });
 
   it("filters by prefix", async () => {
     await adapter.put(HASH, PAYLOAD);
-    const shared = `shared/image/aa/${"c".repeat(64)}`;
+    const shared = `common-data/image/aa/${"c".repeat(64)}`;
     await adapter.put(shared, PAYLOAD);
 
-    expect((await adapter.list("shared/")).keys).toEqual([shared]);
+    expect((await adapter.list("common-data/")).keys).toEqual([shared]);
   });
 
   // A sidecar is this adapter's own bookkeeping and a `.tmp.` file is a write
@@ -267,7 +267,7 @@ describe("what a phone cannot claim", () => {
   // a few bytes of JSON under a key no record names.
   it("does not report sidecars or half-written files as objects", async () => {
     await adapter.put(HASH, PAYLOAD, { contentType: "image/jpeg" });
-    harness.files.set(`/docs/objects/shared/image/aa/x.tmp.1`, PAYLOAD);
+    harness.files.set(`/docs/objects/common-data/image/aa/x.tmp.1`, PAYLOAD);
 
     const { keys } = await adapter.list("");
     expect(keys.some((k) => k.endsWith(".meta.json"))).toBe(false);
@@ -291,19 +291,19 @@ describe("deleting", () => {
 describe("moving a key prefix", () => {
   // Binding a library renames the `local` user segment on disk. See
   // `src/library-binding.ts`.
-  const local = (name: string) => `shared/local/image/ab/${name}`;
-  const bound = (name: string) => `shared/u1/image/ab/${name}`;
+  const local = (name: string) => `common-data/local/image/ab/${name}`;
+  const bound = (name: string) => `common-data/u1/image/ab/${name}`;
 
   it("moves every file under the prefix, sidecars with it", async () => {
     await adapter.put(local("one"), PAYLOAD, { contentType: "image/avif" });
     await adapter.put(local("two"), PAYLOAD);
 
-    expect(adapter.movePrefix("shared/local/", "shared/u1/")).toBe(3);
+    expect(adapter.movePrefix("common-data/local/", "common-data/u1/")).toBe(3);
 
     expect(await adapter.has(local("one"))).toBe(false);
     expect((await adapter.get(bound("one")))!.contentType).toBe("image/avif");
     expect(await adapter.has(bound("two"))).toBe(true);
-    expect(harness.fs.directory("/docs/objects/shared/local").exists).toBe(false);
+    expect(harness.fs.directory("/docs/objects/common-data/local").exists).toBe(false);
   });
 
   it("merges into files already there, keeping the destination's copy", async () => {
@@ -311,14 +311,47 @@ describe("moving a key prefix", () => {
     await adapter.put(local("one"), new Uint8Array([9]));
     await adapter.put(local("two"), PAYLOAD);
 
-    adapter.movePrefix("shared/local/", "shared/u1/");
+    adapter.movePrefix("common-data/local/", "common-data/u1/");
+    expect(harness.state.renames).toEqual([]);
 
     expect((await adapter.get(bound("one")))!.size).toBe(64);
     expect(await adapter.has(bound("two"))).toBe(true);
-    expect((await adapter.list("shared/")).keys.sort()).toEqual([bound("one"), bound("two")]);
+    expect((await adapter.list("common-data/")).keys.sort()).toEqual([bound("one"), bound("two")]);
+  });
+
+  it("takes one rename, however many files the folder holds", async () => {
+    await adapter.put(local("one"), PAYLOAD);
+    await adapter.put(local("two"), PAYLOAD);
+    adapter.movePrefix("common-data/local/", "common-data/u1/");
+    expect(harness.state.renames).toEqual([
+      { from: "/docs/objects/common-data/local", to: "/docs/objects/common-data/u1" },
+    ]);
+    expect(harness.state.moves).toEqual([]);
+  });
+
+  // Android 7's rename makes an empty folder under the new name, leaves the
+  // old one, and reports nothing.
+  it.each(["refuses", "leaves an empty folder"])("moves the files one by one when the rename %s", async (how) => {
+    await adapter.put(local("one"), PAYLOAD);
+    await adapter.put(local("two"), PAYLOAD);
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    const { directory } = harness.fs;
+    harness.fs.directory = (path) => {
+      const dir = directory(path);
+      Object.defineProperty(dir, "rename", {
+        value: () => {
+          if (how === "refuses") throw new Error("not permitted");
+          directory("/docs/objects/common-data/u1").create();
+        },
+      });
+      return dir;
+    };
+    expect(adapter.movePrefix("common-data/local/", "common-data/u1/")).toBe(2);
+    expect((await adapter.list("")).keys.sort()).toEqual([bound("one"), bound("two")]);
+    warn.mockRestore();
   });
 
   it("moves nothing when the prefix holds nothing", () => {
-    expect(adapter.movePrefix("shared/local/", "shared/u1/")).toBe(0);
+    expect(adapter.movePrefix("common-data/local/", "common-data/u1/")).toBe(0);
   });
 });

@@ -7,7 +7,7 @@
  */
 import { act, fireEvent, render, screen } from "@testing-library/react-native";
 import { Text } from "react-native";
-import type { AppSpecificOperations } from "@starkeep/shared-space-api";
+import type { AppSpecificOperations } from "@starkeep/common-data-api";
 import { LibraryViewer } from "../src/ui/LibraryViewer";
 import type { LibraryItem } from "../src/library";
 import { createCaptionStore, type CaptionStore } from "../src/photos/captions";

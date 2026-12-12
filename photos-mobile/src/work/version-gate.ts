@@ -5,12 +5,9 @@
  * The comparison is the platform's `createSyncVersionGate`. This module adds
  * what a phone needs around it:
  *
- * - **One check at a time.** The screen, a background window and the uploads
- *   ask at the same moment. The platform's gate answers the second caller from
- *   its old state, which is open, while the first still waits.
- * - **No sync before the cloud has answered once.** The platform's gate starts
- *   open. A phone that cannot learn the cloud's version reports that instead
- *   of syncing on a guess.
+ * - **An answer for the screen.** Until the cloud has answered once, the
+ *   platform's gate rejects with the check's own error. A sync here fails with
+ *   one sentence that a person can read, and the screen's check never fails.
  * - **A check that ends.** React Native's `fetch` has no timeout of its own,
  *   and one request that hangs would hold every sync.
  */
@@ -127,7 +124,8 @@ export function createVersionGate(options: VersionGateOptions): VersionGate {
   function checkShared(): Promise<void> {
     checking ??= (async () => {
       try {
-        await gate.refresh();
+        // Rejects until the cloud has answered once. `askHealth` logs why.
+        await gate.refresh().catch(() => false);
         checkedAt = now();
       } finally {
         checking = null;

@@ -132,7 +132,7 @@ async function seedCloud(storage: MockObjectStorageAdapter): Promise<DataRecord>
     deletedAt: null,
     version: 1,
     contentHash: hash,
-    objectStorageKey: `shared/image/${hash.slice(0, 2)}/${hash}`,
+    objectStorageKey: `common-data/image/${hash.slice(0, 2)}/${hash}`,
     mimeType: "image/jpeg",
     sizeBytes: bytes.byteLength,
     originAppId: "photos",

@@ -13,7 +13,7 @@ let mockFree: number | null;
 /** The bytes an app may still write, or null when the phone cannot say. */
 let mockUsable: number | null;
 /** Where the open library's upgrades ask for a copy's path. */
-let mockCopyFor: (id: string) => string;
+let mockCopyFor: (id: string) => string | null;
 
 jest.mock("@op-engineering/op-sqlite", () => ({ open: jest.fn() }));
 jest.mock("expo-file-system", () => ({
@@ -46,8 +46,8 @@ jest.mock("../src/auth/session", () => ({
   loadSignedIn: async () => null,
 }));
 jest.mock("../src/node", () => ({
-  createMobileNode: async (options: { migrate: { backupPath: (id: string) => string } }) => {
-    mockCopyFor = options.migrate.backupPath;
+  createMobileNode: async (options: { migrate: { copies: { path(id: string): string | null } } }) => {
+    mockCopyFor = (id) => options.migrate.copies.path(id);
     return {};
   },
 }));

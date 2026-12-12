@@ -85,6 +85,8 @@ export interface ExpoFile {
 export interface ExpoDirectory {
   create(options?: { intermediates?: boolean; idempotent?: boolean }): void;
   list(): Array<ExpoFile | ExpoDirectory>;
+  /** Give this directory another name in its parent. The contents go with it. */
+  rename(newName: string): void;
   /** Recursive. Only ever called on paths this app created. */
   delete(): void;
   readonly exists: boolean;
@@ -346,13 +348,32 @@ export class ExpoObjectStorageAdapter implements ObjectStorageAdapter {
    * the same bytes.
    *
    * Binding a library uses this to rename the `local` user segment once a
-   * cloud names the user. It runs synchronously, so no write on this thread
-   * lands between the listing and the moves.
+   * cloud names the user, and an upgrade to rename the folder of common data.
+   * It runs synchronously, so no write on this thread lands between the
+   * listing and the moves.
+   *
+   * A folder whose new name is free takes it in one step, which cannot stop
+   * halfway and takes as long for ten files as for ten thousand. The merge
+   * serves a name already taken, and a rename that did nothing: Android 7
+   * reports none as a failure.
    */
   movePrefix(fromPrefix: string, toPrefix: string): number {
     const from = `${this.basePath}/${fromPrefix.replace(/\/$/, "")}`;
     const to = `${this.basePath}/${toPrefix.replace(/\/$/, "")}`;
+    if (!this.fs.directory(from).exists) return 0;
     let moved = 0;
+
+    const parentOf = (path: string): string => path.slice(0, path.lastIndexOf("/"));
+    if (parentOf(from) === parentOf(to) && !this.fs.directory(to).exists) {
+      const files = this.countFiles(this.fs.directory(from));
+      try {
+        this.fs.directory(from).rename(to.slice(to.lastIndexOf("/") + 1));
+      } catch (err) {
+        console.warn(`[storage] could not rename ${fromPrefix}, so its files move one by one: ${String(err)}`);
+      }
+      if (!this.fs.directory(from).exists) return files;
+    }
+
     const walk = (dir: ExpoDirectory, relative: string): void => {
       for (const entry of dir.list()) {
         const name = entry.uri.replace(/\/$/, "").split("/").pop() ?? "";
@@ -373,10 +394,13 @@ export class ExpoObjectStorageAdapter implements ObjectStorageAdapter {
       }
     };
     const root = this.fs.directory(from);
-    if (!root.exists) return 0;
     walk(root, "");
     root.delete();
     return moved;
+  }
+
+  private countFiles(dir: ExpoDirectory): number {
+    return dir.list().reduce((n, entry) => n + (isDirectory(entry) ? this.countFiles(entry) : 1), 0);
   }
 
   private writeSidecar(key: string, value: unknown): void {

@@ -52,7 +52,7 @@ jest.mock("../src/ui/use-share", () => ({
   useShare: () => ({ available: false, share: () => undefined }),
 }));
 
-const KEYS = ["shared/image/1", "shared/image/2", "shared/image/3"];
+const KEYS = ["common-data/image/1", "common-data/image/2", "common-data/image/3"];
 
 beforeEach(async () => {
   mockFreeBytes = 50_000_000_000;

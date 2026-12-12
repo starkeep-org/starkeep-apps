@@ -209,10 +209,19 @@ describe("a cloud that does not answer", () => {
     expect(fetch).toHaveBeenCalledTimes(1);
   });
 
-  it("counts an answer that breaks off as no answer", async () => {
-    const { links } = client(async () => new Response('{"publicShare":{"id":', { status: 201 }));
-    expect(await links.createForAlbum(ALBUM, "Beach", "30d")).toEqual({ ok: false, problem: { kind: "offline" } });
-    expect(await links.list()).toEqual({ ok: false, problem: { kind: "offline" } });
+  it("counts an answer that breaks off as a busy cloud, and sends no new link twice", async () => {
+    vi.useFakeTimers();
+    try {
+      const { links, fetch } = client(async () => new Response('{"publicShare":{"id":', { status: 201 }));
+      expect(await links.createForAlbum(ALBUM, "Beach", "30d")).toEqual({ ok: false, problem: { kind: "busy" } });
+      expect(fetch).toHaveBeenCalledTimes(1);
+      // Never "offline": "Delete album" would then go on without the list.
+      const list = links.list();
+      await vi.advanceTimersByTimeAsync(10_000);
+      expect(await list).toEqual({ ok: false, problem: { kind: "busy" } });
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("waits for a change as long as the cloud can still make it", async () => {

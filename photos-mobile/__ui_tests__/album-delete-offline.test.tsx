@@ -337,6 +337,24 @@ describe("a shared album deleted on a phone that can reach the cloud", () => {
     expect(said.at(-1)).toBe('Could not delete "Beach": This account has no data library on this cloud');
   });
 
+  it("keeps the album when the cloud answered and its answer broke off (PHOTOS-MOB-138)", async () => {
+    jest.useFakeTimers();
+    try {
+      mockCloud.addAlbumLink(BEACH);
+      mockCloud.connection = "cut";
+      render(<HomeScreen onConnect={jest.fn()} />);
+      await act(async () => jest.advanceTimersByTimeAsync(5_000));
+
+      await deleteBeach();
+      await act(async () => jest.advanceTimersByTimeAsync(20_000));
+
+      expect(mockAlbums.has(BEACH)).toBe(true);
+      expect(said.at(-1)).toBe('Could not delete "Beach": The cloud isn\'t answering.');
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
   it("leaves another album open when a slow deletion ends", async () => {
     mockAlbums.set(FOREST, { ...mockAlbums.get(BEACH)!, id: FOREST, title: "Forest" });
     mockCloud.addAlbumLink(BEACH);

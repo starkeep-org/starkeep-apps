@@ -33,10 +33,11 @@ class FakeLinkCloud {
   shares: Share[] = [];
   /**
    * How the next requests fare: "offline" never reach the cloud, "busy" ones
-   * are turned away, "refused" ones come from an account without access, and
-   * "lost" ones take effect and lose their answer.
+   * are turned away, "refused" ones come from an account without access,
+   * "lost" ones take effect and lose their answer, and "cut" ones take effect
+   * and lose their answer after its first bytes.
    */
-  connection: "good" | "offline" | "busy" | "refused" | "lost" = "good";
+  connection: "good" | "offline" | "busy" | "refused" | "lost" | "cut" = "good";
   /** Every request, as "GET", "POST", "PATCH" or "DELETE". */
   readonly requests: string[] = [];
   private gates: { method: string; gate: Promise<void> }[] = [];
@@ -89,6 +90,9 @@ class FakeLinkCloud {
     if (this.connection === "refused") return answer(403, { error: "This account has no data library on this cloud" });
     const result = this.handle(method, new URL(url).pathname, init?.body ? JSON.parse(init.body) : {});
     if (this.connection === "lost") throw new TypeError("Network request failed");
+    if (this.connection === "cut") {
+      return { ok: result.ok, status: result.status, json: () => Promise.reject(new TypeError("Network request failed")) } as Response;
+    }
     return result;
   };
 

@@ -12,4 +12,7 @@ module.exports = {
   preset: "jest-expo/android",
   testMatch: ["<rootDir>/__ui_tests__/**/*.test.tsx"],
   setupFiles: ["<rootDir>/__ui_tests__/setup.ts"],
+  // The first test a worker runs also compiles the screens' modules. With no
+  // transform cache, as on the hosted runner, that alone passes Jest's 5 s.
+  testTimeout: 30_000,
 };

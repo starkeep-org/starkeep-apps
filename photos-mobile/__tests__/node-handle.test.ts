@@ -107,6 +107,23 @@ describe("reset", () => {
     expect(o.close).toHaveBeenCalledTimes(2);
   });
 
+  // A member's "Continue without a copy" would otherwise get the answer of a
+  // background window that makes the copy.
+  it("waits for a try that is open, and then lets the next caller open the node its own way", async () => {
+    let refuse = (_: Error): void => undefined;
+    const background = acquireNode(() => new Promise((_, reject) => (refuse = reject)));
+    const answered = expect(background).rejects.toThrow("no room");
+    const o = opener();
+    const member = closeNodeForReset().then(() => acquireNode(o.open));
+    await Promise.resolve();
+    expect(o.builds()).toBe(0);
+    refuse(new Error("no room"));
+    await answered;
+    await member;
+    expect(o.builds()).toBe(1);
+    expect(nodeHolders()).toBe(1);
+  });
+
   it("is safe when nothing is open", async () => {
     await expect(closeNodeForReset()).resolves.toBeUndefined();
   });

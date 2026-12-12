@@ -6,12 +6,12 @@
 - Ticket: STA-377
 - Size: tiny, as a fast track with one combined document for steps 1 to 3
 - Order: right after #93
-- Step: 4 in progress: the fix, its tests and the scenarios are written; the full local tiers are next
-- Next: 4 Implementation: run the unit, integration and end-to-end tiers on the code head, record the marks, and open the draft PR
+- Step: 4 done: the fix, its tests and the scenarios are on b0e8018, and the local tiers ran there (`fast-track.md`, section "Results on b0e8018")
+- Next: 5 Review A, then the cloud run of step 7 (`fast-track.md`, section "For the cloud run of step 7")
 - Blocked by: #93, which this branch starts on
-- PR: —
+- PR: #94, a draft on top of #93
 - IDs: PHOTOS-SHARE-090…099, F120…129; repository questions apps Q121…125
-- Updated: 2026-12-11 23:36
+- Updated: 2026-12-11 23:45
 
 ## Request
 

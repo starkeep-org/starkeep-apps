@@ -106,6 +106,20 @@ This branch ships no repair. The member had confirmed the deletion of each empti
 - Tier 2: `photos/e2e/photos-app.spec.ts` renames an album, sets its cover and deletes it in a browser, against a real local data server.
 - Tier 3: `photos/e2e-aws/photos-journey.test.ts` has a new step that does the same through cloud Photos on Postgres, and follows each change to the computer. No run has covered the step yet.
 
+### Results on b0e8018
+
+| Run | Result |
+| --- | --- |
+| `pnpm scenario-marks unit --workers 2` | 2404 passed, 0 failed, 5 skipped |
+| `pnpm scenario-marks integration --workers 2` | 74 passed, 0 failed, 15 skipped |
+| `pnpm scenario-marks e2e`, with starkeep-core at 05cefbdd | 22 passed, 1 failed, 2 did not run |
+| `pnpm typecheck`, the Photos build, `derive:build-worker`, `check:links` and `check:scenarios` | Passed |
+
+- The failed test is "uninstall: app data is gone, shared records survive in Drive" in `photos/e2e/photos-platform.spec.ts`. The STA-366 run at e10b4fb recorded one failure in the same tier under STA-362. The two tests after it did not run, so they are unverified.
+- The new album test passed in that run.
+- Uncommitted edits in `scenarios/` were present during the integration and end-to-end runs, and no code differed from b0e8018. The marks tool warned of changes outside `scenarios/`, because it trims the first line of `git status`.
+- No run covers Postgres. The marks of PHOTOS-SHARE-006, 011 and 019 come from a computer's database.
+
 ### For the cloud run of step 7
 
 1. The new journey step passes: "cloud Photos renames an album, sets its cover and deletes it, and each change reaches the computer".

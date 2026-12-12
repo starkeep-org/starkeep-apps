@@ -366,6 +366,78 @@
     "commit": "df32e8b",
     "date": "2026-12-11"
   },
+  "photos/__tests__/album-changes.test.tsx › changing an album > keeps the album's link and its address after a rename (PHOTOS-SHARE-040)": {
+    "status": "passing",
+    "tier": "unit",
+    "commit": "b0e8018",
+    "date": "2026-12-11"
+  },
+  "photos/__tests__/album-changes.test.tsx › changing an album > keeps the old cover and says so in one sentence when the choice fails (PHOTOS-SHARE-091)": {
+    "status": "passing",
+    "tier": "unit",
+    "commit": "b0e8018",
+    "date": "2026-12-11"
+  },
+  "photos/__tests__/album-changes.test.tsx › changing an album > keeps the old name and says so in one sentence when a rename fails (PHOTOS-SHARE-090)": {
+    "status": "passing",
+    "tier": "unit",
+    "commit": "b0e8018",
+    "date": "2026-12-11"
+  },
+  "photos/__tests__/album-changes.test.tsx › changing an album > shows the chosen cover on the album's card, also after a reload (PHOTOS-SHARE-011)": {
+    "status": "passing",
+    "tier": "unit",
+    "commit": "b0e8018",
+    "date": "2026-12-11"
+  },
+  "photos/__tests__/album-changes.test.tsx › changing an album > shows the new name in the album and on the Albums tab, also after a reload (PHOTOS-SHARE-006)": {
+    "status": "passing",
+    "tier": "unit",
+    "commit": "b0e8018",
+    "date": "2026-12-11"
+  },
+  "photos/__tests__/album-changes.test.tsx › deleting an album > finishes on the next press when its photos could not leave it (PHOTOS-SHARE-093)": {
+    "status": "passing",
+    "tier": "unit",
+    "commit": "b0e8018",
+    "date": "2026-12-11"
+  },
+  "photos/__tests__/album-changes.test.tsx › deleting an album > keeps the album with its photos when the album cannot be marked deleted, and finishes on the next press (PHOTOS-SHARE-092)": {
+    "status": "passing",
+    "tier": "unit",
+    "commit": "b0e8018",
+    "date": "2026-12-11"
+  },
+  "photos/__tests__/album-changes.test.tsx › deleting an album > takes the album off the Albums tab and keeps its photos in the library (PHOTOS-SHARE-019)": {
+    "status": "passing",
+    "tier": "unit",
+    "commit": "b0e8018",
+    "date": "2026-12-11"
+  },
+  "photos/__tests__/album-changes.test.tsx › deleting an album > warns that the link stops, and stops it (PHOTOS-SHARE-020)": {
+    "status": "passing",
+    "tier": "unit",
+    "commit": "b0e8018",
+    "date": "2026-12-11"
+  },
+  "photos/__tests__/album-changes.test.tsx › two devices that change one album > both show the later change's album once a computer that was offline syncs (PHOTOS-SHARE-096)": {
+    "status": "passing",
+    "tier": "unit",
+    "commit": "b0e8018",
+    "date": "2026-12-11"
+  },
+  "photos/__tests__/album-changes.test.tsx › two devices that change one album > keep the new name and the new cover (PHOTOS-SHARE-094)": {
+    "status": "passing",
+    "tier": "unit",
+    "commit": "b0e8018",
+    "date": "2026-12-11"
+  },
+  "photos/__tests__/album-changes.test.tsx › two devices that change one album > never bring back an album that one of them deleted (PHOTOS-SHARE-095)": {
+    "status": "passing",
+    "tier": "unit",
+    "commit": "b0e8018",
+    "date": "2026-12-11"
+  },
   "photos/__tests__/albums-in-the-cloud.test.tsx › albums when cloud Photos is too busy to answer > keeps the typed name in the form and says the album could not be saved (PHOTOS-SHARE-007)": {
     "status": "failing",
     "expected": true,
@@ -845,6 +917,12 @@
     "expected": true,
     "tier": "aws",
     "commit": "5d64659",
+    "date": "2026-12-11"
+  },
+  "photos/e2e/photos-app.spec.ts › a member renames an album, chooses its cover and deletes it (PHOTOS-SHARE-006, PHOTOS-SHARE-011, PHOTOS-SHARE-019)": {
+    "status": "passing",
+    "tier": "e2e",
+    "commit": "b0e8018",
     "date": "2026-12-11"
   },
   "photos/e2e/photos-system-flows.spec.ts › Delete data before a reinstall › leaves People with no face groups or names (PHOTOS-PEOPLE-054)": {

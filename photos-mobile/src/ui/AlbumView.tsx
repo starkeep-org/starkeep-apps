@@ -138,7 +138,7 @@ export function AlbumView({
               if (open.current) onClose();
             },
             (err: unknown) =>
-              Alert.alert("Could not delete the album", err instanceof Error ? err.message : String(err)),
+              Alert.alert(`Could not delete "${title}"`, err instanceof Error ? err.message : String(err)),
           );
         },
       },

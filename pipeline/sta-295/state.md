@@ -6,13 +6,13 @@
 - Ticket: STA-295
 - Size: normal
 - Order: 1
-- Step: 6 Reviews A, B and C are done (`review-4.md`, `review-5.md`, `review-6.md`)
-- Next: the device session E1 to E7, with E6 and E7 first, then mark #96 ready
+- Step: 7 The device session ran and found a blocking defect on Android 12 and older (`plan.md`, section "Results of the device session for release 2")
+- Next: fix the temporary files of SQLite on Android 12 and older, run E6 again with a library of more than 19 photos, then mark #96 ready
 - Blocked by: none
 - Branch: feat/sta-295-photos-mobile-release-2
 - PR: #96 (draft)
 - IDs: PHOTOS-MOBSYNC-060…069, F101…109, A104…109, apps Q112…115
-- Updated: 2026-12-12 10:07
+- Updated: 2026-12-12 11:28
 
 ## Request
 
@@ -50,9 +50,12 @@ After review C, the code head is 4255574, on main a5932ae, with core's packages 
 - `pnpm typecheck`, `pnpm check:links`, `pnpm check:icons`, `pnpm check:scenarios` and `pnpm check:scenarios:strict`: all pass.
 - `expo export --platform android` bundles the app. No device ran it.
 
+The device session of step 7 ran on 80371fd, whose app code is that of 4255574. E1, E2, E4, E5, E7 and a file that cannot move passed on Android 17. E6 failed on Android 7. `plan.md`, section "Results of the device session for release 2", gives the details.
+
 Left before the merge:
 
-- The device session E1 to E7 of `plan.md`, section "Checks on a device before the release".
+- The fix of problem 1 of that section, and E6 again.
+- E3 before the phone release, on a real phone (STA-385).
 
 # Release 1 (PR A-apps, merged as #95)
 

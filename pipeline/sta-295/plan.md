@@ -366,7 +366,7 @@ Written at step 4 on 2026-12-12 from starkeep-core's `pipeline/sta-295/plan-rele
 
 ## Checks on a device before the release
 
-No emulator ran for this PR's step 4. A device session must see these:
+No emulator ran for this PR's step 4. Section "Results of the device session for release 2" holds what the session of step 7 showed. A device session must see these:
 
 - E1. Install release 1 (c8d3772), load the test library, let the previews build, then install this build over it. Expect `upgraded 0001_baseline → 0002_common_data` in the log, no folder `objects/shared`, every preview, and a motion photo that plays. Note how long the launch takes.
 - E2. The same with `adb shell am force-stop` during the upgrade.
@@ -375,3 +375,75 @@ No emulator ran for this PR's step 4. A device session must see these:
 - E5. Cut the emulator's power (`adb emu kill` without `adb shell sync`) right after the `upgraded` line. Expect every preview at the next launch, and either no line or `moved the files that an upgrade left behind`.
 - E6. E1 on an emulator with Android 7 (API 24), the oldest version that Photos supports. Its rename does nothing, so the files move one by one.
 - E7. Fill the phone until Photos shows "Free up space on this phone.", with the largest font size and with TalkBack on. Expect both buttons whole and read as buttons. Press "Continue without a copy", and expect the library, or the same screen when the upgrade itself has no room.
+
+### Results of the device session for release 2
+
+Problems found:
+
+1. **Blocking: most libraries on Android 12 and older stay shut after the update.** Photos shows "Photos cannot open your library." at every launch, and "Try again" does not help. An Android 7 emulator showed it with 44, 69, 119, 319 and 4,019 photos; only the library of 19 photos opened.
+2. **Low: the move of single files holds about 2 KB of memory for each file until it ends.** A phone with little memory closes Photos during the move. Each launch goes on from there, and no file is lost.
+
+`ship-295r2` ran the session on 2026-12-12 with release builds of release 1 (c8d3772) and of this branch (80371fd), signed out, on `starkeep-a17` (Android 17) and on a throwaway Android 7 emulator (API 24). The screenshots, logs, scripts and test libraries lie on the operator's machine, in `coord/evidence-ship-295r2/`.
+
+| Check | Result |
+| --- | --- |
+| E1 | Passed. 19 photos and videos, 52 previews, 1 album with 2 photos, 2 captions and 2 pending uploads, all the same before and after. The upgrade took 0.2 s. |
+| E2 | Passed on Android 17, with 10 stops. |
+| E3 | Not run. It needs a real phone and a cloud on release 2 (STA-385). |
+| E4 | Passed on Android 17. With 4,019 photos and 12,052 previews, the upgrade took 0.6 s to 0.7 s, and the grid showed 3 s to 3.5 s after the start. In one more run, Photos' background task did the upgrade before anyone opened the app. |
+| E5 | Passed, twice. The folder kept its new name through both power cuts, so `moved the files that an upgrade left behind` never ran after one. |
+| E6 | **Failed** for every library above 19 photos. |
+| E7 | Passed, with the largest font and TalkBack. |
+| A file that cannot move | Passed on Android 17 and on Android 7. |
+
+**How the session counted.**
+
+- A script compared every row of every table and the hash of every file before and after, with the old names mapped to the new ones. "The same" means no row and no file lost or changed, no old key left, and `integrity_check` without a finding. Rows that Photos writes after it opens, such as the place of a sweep, count apart.
+- The builds under test were plain release builds. The script read the files through a second build that differs only in Android's debuggable flag. The stops by `kill -9` ran on that second build.
+- A signed-out phone makes no caption and no pending upload, so the session wrote these into release 1's library by SQL, with a photo that is in no camera roll and whose only copy is Photos' own file. The large library holds copies of the test photos, and each preview has bytes and a hash of its own.
+- Two counts first showed damage that the tools had made: a snapshot during Photos' background task, and a restore into a read-only folder. Both passed once the tools were right.
+
+**Problem 1, the library that stays shut.**
+
+- The log says `Upgrade 0002_common_data failed: Exception in HostFunction: [op-sqlite] statement execution error: disk I/O error`, with 5.6 GB free.
+- The cause: SQLite writes a temporary file when the upgrade changes more than a few keys. `strace` shows that it looks for `/var/tmp`, `/usr/tmp` and `/tmp`, and Android 7 has none of them. Android names a folder in `TMPDIR` for every app only since Android 13 (`ActivityThread.java` of `android12-release` and `android13-release`).
+- Android 8 to 12 did not run. The statement about them comes from Android's source.
+- A `/tmp` on the emulator, with no other change, let the same stuck library upgrade whole.
+- A probe build with `PRAGMA temp_store = MEMORY` in `applyConcurrencyPragmas` (`photos-mobile/src/db/op-sqlite-driver.ts`) opened the stuck libraries of 44, 119 and 4,019 photos, with nothing lost. The probe is not on this branch.
+- Nothing is lost while the library is shut. The database stays as release 1 left it, and the files sit in the new folder.
+
+**Problem 2, the memory of the move.**
+
+- Android 7 moves the files one by one. 24,106 files took 22 s, the screen said "Loading…", and the Java memory grew from 14 MB to 60 MB.
+- With the emulator's limit of 48 MB for an app, Android closed Photos after 22 s. The next try moved the rest. With 192 MB, the limit on `starkeep-a17`, the move finished.
+
+**E2, the stops.**
+
+| Stop | What it left |
+| --- | --- |
+| `force-stop` before the `upgrading` line | Release 1's library, untouched |
+| `kill -9` during the copy | Release 1's library and an empty partial copy |
+| `kill -9` between the copy and the rename | Release 1's library |
+| `kill -9` right after the folder's rename | The files in the new folder, the keys old |
+| Five times `force-stop` at the `upgrading` line or later, with 19 and with 4,019 photos | The upgraded library, because `force-stop` takes longer than the rest of the upgrade |
+| `kill -9` at the first write to SQLite's log | The upgraded library, because Android started Photos again at once and it finished |
+
+Each next launch held everything that E1 counts. On Android 7, a stop in the middle of the move left 8,405 files in the new folder and 15,701 in the old one, and the next launch finished with nothing lost. The emulator had a `/tmp` for that run.
+
+**E7, the full phone.**
+
+- Both buttons are whole at a font size of 200 %. TalkBack reads "Free up space on this phone.", "Try again. Button" and "Continue without a copy. Button", and a double tap presses them.
+- "Continue without a copy" with room for the upgrade opened the library with everything. Without that room, the same screen came back with both buttons, and a later try lost nothing. Android 7 with a `/tmp` did the same.
+- With no free byte at all, SQLite says only `disk I/O error`. Photos then read 0 free bytes and showed "Free up space on this phone." with "Try again", which confirms the check behind `FULL_PHONE_BYTES`.
+
+**The file system's words for a full phone.** `NO_ROOM` matches both, and the upgrade stopped with nothing lost.
+
+- Android 17: `Call to function 'FileSystemFile.moveSync' has been rejected. → Caused by: java.nio.file.FileSystemException: <old path> -> <new path>: No space left on device`
+- Android 7: `Call to function 'FileSystemFile.moveSync' has been rejected. → Caused by: java.io.IOException: write failed: ENOSPC (No space left on device)`. It left 12.9 MB of a 35 MB file at the new path. The next try replaced that part with the whole file.
+- A folder that cannot be made says `directory already exists or could not be created`, without a word about space (code reading). No run reached it, because SQLite fails first on a phone without a free block.
+
+**A file that cannot move.** A preview's folder without write permission, next to an existing `objects/common-data`, stood in for a damaged file. The library opened, the log said `shared/ still holds 2 file(s) that cannot move`, and the file moved at the first launch after the folder took writes again. When Android copied the file but could not delete the old one, both stayed, and the later launch removed the old one.
+
+**Known problems, counted apart.** STA-383 closed Photos once on Android 17, after a cleared cache, and at several launches on Android 7, with release 1 too. STA-386 left a few empty tiles.
+
+**Next.** Fix problem 1, then run E6 again, and one Android version from 8 to 12.

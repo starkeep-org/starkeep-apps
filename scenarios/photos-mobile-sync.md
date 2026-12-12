@@ -627,7 +627,7 @@ Scenario: [PHOTOS-MOBSYNC-065] A member whose phone is too full for the copy ope
   # Test: photos-mobile/__tests__/library-upgrade.test.ts › "a library of release 1 > and its safety copy > that the member goes on without > leaves the upgrade whole and makes no copy (PHOTOS-MOBSYNC-065)"
   # Test: photos-mobile/__ui_tests__/library-problem.test.tsx › "goes on without a copy once the member says so, and for that try alone (PHOTOS-MOBSYNC-065, PHOTOS-MOBSYNC-066)"
   # Result: passing since 2026-12-12 (unit, 4255574)
-  # Coverage: partial. The tests run the upgrade on Node's SQLite and a fake file system, and no device ran it.
+  # Coverage: partial. The tests run the upgrade on Node's SQLite and a fake file system. A device session on 2026-12-12 saw the outcome on an emulator with Android 17.
   # Note: The choice holds for one try. The copy guards only against an upgrade that finishes and turns out to be wrong, because the upgrade itself finishes whole or not at all.
   Given the new version of Photos holds an upgrade that changes the phone's stored data
   And Photos shows "Free up space on this phone.", because the phone has too little free space for a copy of Photos' database
@@ -643,7 +643,7 @@ Scenario: [PHOTOS-MOBSYNC-066] A member whose phone is too full even without the
   # Test: photos-mobile/__tests__/library-upgrade.test.ts › "a library of release 1 > and its safety copy > that the member goes on without > leaves the library as it was when the upgrade has no room either, and asks again (PHOTOS-MOBSYNC-066)"
   # Test: photos-mobile/__ui_tests__/library-problem.test.tsx › "goes on without a copy once the member says so, and for that try alone (PHOTOS-MOBSYNC-065, PHOTOS-MOBSYNC-066)"
   # Result: passing since 2026-12-12 (unit, 4255574)
-  # Coverage: partial. The test limits the size of the database in place of a full disk, and no device ran it.
+  # Coverage: partial. The test limits the size of the database in place of a full disk. A device session on 2026-12-12 saw the outcome on an emulator with Android 17 and a full storage.
   Given Photos shows "Free up space on this phone.", because the phone has too little free space for an upgrade
   When the member presses "Continue without a copy"
   Then Photos shows "Free up space on this phone." again, with "Try again" and "Continue without a copy"
@@ -675,7 +675,7 @@ Scenario: [PHOTOS-MOBSYNC-060] A member finds previews, albums, captions and mot
   # Intent: confirmed
   # Test: photos-mobile/__tests__/library-upgrade.test.ts › "a library of release 1 > keeps previews, albums, captions and motion photos, without a network connection (PHOTOS-MOBSYNC-060)"
   # Result: passing since 2026-12-12 (unit, 4255574)
-  # Coverage: partial. The tests run the upgrade on Node's SQLite and a fake file system, and no device ran it. The tests read the files that the screens show, and draw no screen.
+  # Coverage: partial. The tests run the upgrade on Node's SQLite and a fake file system, and draw no screen. A device session on 2026-12-12 saw the outcome on an emulator with Android 17, with 19 and with 4,019 photos, after stops and power cuts too. On Android 7, every library of more than 19 photos stayed shut after the update (`pipeline/sta-295/plan.md`, section "Results of the device session for release 2").
   # Note: The update moves Photos' files on the phone and renames what its database calls them. The photos in the camera roll stay where they are.
   Given a member's phone holds an album, a caption, a motion photo, and a photo from the member's computer
   And the phone has no network connection
@@ -748,7 +748,7 @@ Scenario: [PHOTOS-MOBSYNC-067] A member opens the library after the update that 
   # Test: photos-mobile/__tests__/library-upgrade.test.ts › "a library of release 1 > opens when one file cannot move, and moves that file once it can (PHOTOS-MOBSYNC-067)"
   # Test: photos-mobile/__tests__/library-upgrade.test.ts › "a library of release 1 > sends a preview that waited for the cloud, once its file can move (PHOTOS-MOBSYNC-067)"
   # Result: passing since 2026-12-12 (unit, 4255574)
-  # Coverage: partial. The tests refuse one file's move on a fake file system, and no device ran it. The tests read the files that the screens show, and draw no screen.
+  # Coverage: partial. The tests refuse one file's move on a fake file system, and draw no screen. A device session on 2026-12-12 refused the move of one preview on emulators with Android 17 and Android 7, and counted the files.
   Given the phone's storage fails to move the file of one preview
   When the member updates Photos to the version that renames the phone's stored data and opens it
   Then Photos shows every photo it showed before the update
@@ -764,7 +764,7 @@ Scenario: [PHOTOS-MOBSYNC-068] A member finds every photo and preview after the 
   # Test: photos-mobile/__tests__/library-upgrade.test.ts › "a library of release 1 > stays as it was while the phone has no room for a file's new name, and opens whole afterwards (PHOTOS-MOBSYNC-068)"
   # Test: photos-mobile/__tests__/library-upgrade.test.ts › "a library of release 1 > stays as it was while the phone cannot read the old folder, and opens whole afterwards (PHOTOS-MOBSYNC-068)"
   # Result: passing since 2026-12-12 (unit, 4255574)
-  # Coverage: partial. The tests break a fake file system in three ways, and no device ran them. They read the problem that the screen names, and draw no screen.
+  # Coverage: partial. The tests break a fake file system in three ways, and draw no screen. A device session on 2026-12-12 saw the full phone on emulators with Android 17 and Android 7. No device ran an unreadable folder.
   # Note: The library stays shut meanwhile, because it would otherwise open without any preview.
   Given the phone has no room to move its stored files, or cannot read their folder
   When the member updates Photos to the version that renames the phone's stored data and opens it

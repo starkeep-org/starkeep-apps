@@ -2,18 +2,6 @@
 
 ## Needs an answer
 
-### F114. May the public link fixes merge before anyone checks them on a real phone? — STA-366, Blocking
-
-Problem: Three checks of the phone's public links need a phone that is signed in to a cloud: "Stop sharing" in airplane mode, a photo that leaves a shared album, and an album's link that another device made. The cloud lets only a real phone sign in, because it asks Android to prove that the hardware is genuine. The emulator cannot prove that, so none of the three checks ran. The unit tests cover the same cases against a stand-in cloud, and four reviews read the code.
-
-- Option 1: Merge #93 without the three checks. You run them on your own phone, about five minutes, after the next Photos update reaches it. Until then a fault that only a real phone and a real cloud show together can reach members. Today's Photos has more faults of this kind, which #93 fixes.
-- Option 2: Hold #93 until someone runs the checks on a real phone against the test cloud. The phone must not hold your own Photos, because the test build replaces the app. Photos' phone update for release 2 changes two of the same files, so that work waits too or builds on #93.
-- Option 3: Give the cloud a setting that accepts emulators on test stacks. Later phone checks then run without you. The setting weakens a security check if it ever reaches a live cloud.
-- Recommendation: Option 1, because #93 removes known ways to leave a link live by mistake, and waiting keeps those faults on members' phones.
-- Scope: Blocking for the merge of #93 alone. The other work goes on.
-
-Answer:
-
 ## Proceeding on a recommendation
 
 ### F110. Should Photos keep an album when a busy cloud cannot say whether the album has a public link? — STA-366, Provisional
@@ -222,3 +210,15 @@ Scenario: [PHOTOS-SHARE-076] A member who closes the link dialog before a new li
 Answer:
 
 ## Answered
+
+### F114. May the public link fixes merge before anyone checks them on a real phone? — STA-366, Blocking
+
+Problem: Three checks of the phone's public links need a phone that is signed in to a cloud: "Stop sharing" in airplane mode, a photo that leaves a shared album, and an album's link that another device made. The cloud lets only a real phone sign in, because it asks Android to prove that the hardware is genuine. The emulator cannot prove that, so none of the three checks ran. The unit tests cover the same cases against a stand-in cloud, and four reviews read the code.
+
+- Option 1: Merge #93 without the three checks. You run them on your own phone, about five minutes, after the next Photos update reaches it. Until then a fault that only a real phone and a real cloud show together can reach members. Today's Photos has more faults of this kind, which #93 fixes.
+- Option 2: Hold #93 until someone runs the checks on a real phone against the test cloud. The phone must not hold your own Photos, because the test build replaces the app. Photos' phone update for release 2 changes two of the same files, so that work waits too or builds on #93.
+- Option 3: Give the cloud a setting that accepts emulators on test stacks. Later phone checks then run without you. The setting weakens a security check if it ever reaches a live cloud.
+- Recommendation: Option 1, because #93 removes known ways to leave a link live by mistake, and waiting keeps those faults on members' phones.
+- Scope: Blocking for the merge of #93 alone. The other work goes on.
+
+Answer: Option 1 (owner, 2026-12-11): "Yes it can merge without trying on a real phone". The checks move to the owner's phone after the next Photos update.

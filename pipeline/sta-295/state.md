@@ -6,12 +6,12 @@
 - Ticket: STA-295
 - Size: normal
 - Order: 1
-- Step: 6 Review B is done (`review-2.md`), with one change of logic (d10eac4)
-- Next: 6 Review C of d10eac4
+- Step: 6 Review C is done (`review-3.md`), with no change of code
+- Next: 7
 - Blocked by: starkeep-apps #93 (the branch stacks on its head 4624966)
 - PR: starkeep-org/starkeep-apps#95, draft
 - IDs: PHOTOS-MOBSYNC-050…069 (050…059 used), F100…109 (F100 used), A100…109 (A100…A103 used), apps Q111…115 (Q111 used)
-- Updated: 2026-12-12 06:29
+- Updated: 2026-12-12 06:33
 
 ## Request
 
@@ -53,3 +53,10 @@ The code head is d10eac4. Later commits hold the run log and this folder only.
 - `pnpm scenario-marks unit --workers 2`: 2490 passed or failing as expected, 0 failed, 5 skipped. No mark changed.
 - `pnpm --filter photos-web build` and `pnpm --filter photos-web derive:build-worker`, then `pnpm scenario-marks integration --workers 2`: 74 passed, 0 failed, 15 skipped. No mark changed.
 - `pnpm check:links`, `pnpm typecheck`, `pnpm check:scenarios` and `pnpm check:scenarios:strict`: all pass.
+
+## Runs of step 6, review C
+
+The code head is still d10eac4, so the full tiers did not run again.
+
+- `npx jest --maxWorkers=2 __ui_tests__/upgrade-space.test.tsx __ui_tests__/library-problem.test.tsx` at 981b248: 8 passed. With `platform.ts` from before d10eac4: 2 failed, 6 passed, as expected.
+- `pnpm check:scenarios` at 981b248: 462 scenarios, 0 errors.

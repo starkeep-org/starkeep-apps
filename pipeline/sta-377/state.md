@@ -6,12 +6,12 @@
 - Ticket: STA-377
 - Size: tiny, as a fast track with one combined document for steps 1 to 3
 - Order: right after #93
-- Step: 6 in progress: review B is done and changed logic in 2062727, 8e69a3b, a80180f and 523342c (`review-2.md`). Unit and integration ran on 523342c
-- Next: the coordinator decides design finding D2 of `review-2.md`, then a review C of 8012dcc..523342c, then the cloud run of step 7 (`fast-track.md`, section "For the cloud run of step 7") and tier 2 again, because the selection bar changed
+- Step: 6 in progress: review B is done, and e3b0b84 takes the cleanup on load out again, by the coordinator's ruling on design finding D2. All local tiers ran there (`fast-track.md`, section "Results on e3b0b84")
+- Next: a review C of 8012dcc..e3b0b84, then the cloud run of step 7 (`fast-track.md`, section "For the cloud run of step 7")
 - Blocked by: #93, which this branch starts on
 - PR: #94, a draft on top of #93
 - IDs: PHOTOS-SHARE-090…099, F120…129; repository questions apps Q121…125
-- Updated: 2026-12-12 00:30
+- Updated: 2026-12-12 00:40
 
 ## Request
 

@@ -7,18 +7,34 @@
 - Size: normal
 - Order: 1
 - Step: 4 Implement
-- Next: the old names in Photos web, then the marks of the scenarios and the final runs
+- Next: step 5, review A. Once starkeep-core #290's packages are on npm: `pnpm install`, commit the lockfile, and run CI
 - Blocked by: core's release 2 packages on npm (starkeep-core #290)
 - Branch: feat/sta-295-photos-mobile-release-2
 - PR: #96 (draft)
 - IDs: PHOTOS-MOBSYNC-060…069, F101…109, A104…109, apps Q112…115
-- Updated: 2026-12-12 09:20
+- Updated: 2026-12-12 09:23
 
 ## Request
 
 The requirements and the plan of release 2 live on starkeep-core's main: `pipeline/sta-295/requirements.md` and `pipeline/sta-295/plan-release-2.md`, sections "PR C-apps (starkeep-apps)" and "Steps" (A-1 to A-3). The owner approved the start of this slice on 2026-12-12, after starkeep-apps #95 merged.
 
 A phone with release 1 of Photos installs this build. At the first launch, its library moves to the common data layout, every photo, album, caption and pending upload stays, and the phone then syncs with a cloud on sync version 2.
+
+## Runs of step 4, release 2
+
+The code head is b90cb35. Later commits hold result marks and this folder only. Every run used uncommitted overrides onto packages packed from starkeep-core 1737bedb, with the versions of starkeep-core #290.
+
+- `pnpm typecheck`: pass.
+- `pnpm scenario-marks unit --workers 2`: 2525 passed or failing as expected, 0 failed, 5 skipped. PHOTOS-MOBSYNC-060 to 063 changed to passing.
+- `pnpm --filter photos-web build` and `pnpm --filter photos-web derive:build-worker`, then `pnpm scenario-marks integration --workers 2`: 74 passed, 0 failed, 15 skipped. No mark changed.
+- `expo export --platform android` bundles the app. No device ran it.
+- Without the overrides, `pnpm check:links`, `pnpm check:scenarios` and `pnpm check:scenarios:strict`: all pass.
+
+Left for after the release of core's packages:
+
+- `pnpm-lock.yaml` still names the packages of release 1, so `pnpm install --frozen-lockfile` and hosted CI fail until then.
+- The device session E1 to E3 of `plan.md`, section "Checks on a device before the release".
+- Q111 (a phone too full for the upgrade) waits for the owner. `owner-questions.md` asks for the answer before this PR ships.
 
 # Release 1 (PR A-apps, merged as #95)
 

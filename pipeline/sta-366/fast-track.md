@@ -1,0 +1,108 @@
+# STA-366, STA-367 and STA-368: public links, removals and the shrinking grid on the phone
+
+This fast-track document replaces steps 1 to 3 (requirements, scenarios, plan) for three Photos tickets, on the head of PR #92 (`8554ef7`). One PR carries all three, because each lets the phone show a state that the cloud or the library does not hold.
+
+## Problems
+
+Problems 1 to 6 come from the tickets, which a code review wrote. Problems 7 to 10 come from this step's reading of the same code. Section "Evidence" says which test showed each problem before its fix.
+
+1. A member presses "Stop sharing", the connection drops, and the link screen offers "Try again". The button creates a new link, so the album stays public at two addresses (STA-366, case 1).
+2. A member deletes an album whose link the phone has not read yet, such as a link made in web Photos after the phone opened. The dialog does not mention the link, and the link stays live (STA-366, case 2).
+3. A member whose album has two links presses "Stop sharing" or "Delete album". Photos stops the oldest link and leaves the other one live (STA-366, case 3). Web Photos does the same.
+4. A slow "Create link" for one photo fails after the member opened the link screen of an album. The album's screen shows the photo's failure, and "Try again" there publishes the album (STA-366, case 4).
+5. A member removes a photo from a shared album, and visitors still see the photo until the next full sync (STA-367). The same holds for a shared photo that the member deletes.
+6. The phone's grid loses photos at each sync while many newer photos wait for their files, down to "No photos yet." (STA-368).
+7. An open album whose photos all wait reads "0 items" and "No photos yet. …", while the Albums tab reads "2 items" (STA-368).
+8. A "Create link" whose answer gets lost has made a link. "Try again" then makes a second one.
+9. A member closes the link screen before a "Stop sharing" fails. Photos says nothing, and the link stays live.
+10. The phone treats a busy cloud like a missing connection. The screen says "Links need a connection." on a working connection, and "Delete album" deletes the album although Photos could not learn whether the album has a link.
+
+## Requirements
+
+- R1. "Try again" on the link screen repeats the action that failed, for the album or photo it failed on, and never another action.
+- R2. A repeated "Create link" makes no second link when the first attempt made one.
+- R3. The link screen of one album or photo shows no answer and no busy state of another one.
+- R4. A link change that fails after its screen closed tells the member, by name of the album or photo.
+- R5. "Stop sharing" stops every link of the album or photo. "Replace link" leaves one working address. A new lifetime applies to every link. The screen shows the link that stays open longest, so its expiry says when sharing ends (question F111).
+- R6. "Delete album" reads the links again, names the link in its question, and stops every link before it deletes the album. When a connected phone cannot read or stop a link, Photos keeps the album and says why (question F110).
+- R7. A phone with no connection or no sign-in deletes an album as before, unless Photos knows of a link it cannot stop. STA-266 owns that case.
+- R8. A photo that leaves an album, joins one or gets deleted on the phone reaches the cloud at once, on any network, without downloading files, and with one sync for many changes.
+- R9. A reload of the grid keeps every photo that has a file, however many newer photos wait, and reads a bounded number of rows.
+- R10. An album or a library whose photos all wait shows no empty message, and the open album's count matches the Albums tab (question Q94).
+
+## Scenario changes
+
+- `scenarios/photos-mobile.md`: new PHOTOS-MOB-134 to PHOTOS-MOB-146, and a wider note on PHOTOS-MOB-111.
+- `scenarios/photos-mobile-sync.md`: new PHOTOS-MOBSYNC-070 and PHOTOS-MOBSYNC-071.
+- `scenarios/photos-sharing-and-cloud.md`: new PHOTOS-SHARE-071 to PHOTOS-SHARE-073 for web Photos.
+
+### Existing scenarios and tests that assert a changed behaviour
+
+- PHOTOS-MOB-131 and its test in `photos-mobile/__ui_tests__/link-sheet.test.tsx` keep "Links need a connection." for a phone with no connection. A busy cloud gets its own words.
+- PHOTOS-MOB-112 and `photos-mobile/__ui_tests__/album-delete-offline.test.tsx` keep failing as expected under STA-266.
+- PHOTOS-SHARE-021 and its test in `photos/__tests__/albums-on-a-computer.test.tsx` keep failing as expected under STA-266.
+- The link screen's fixture in `photos-mobile/__ui_tests__/link-sheet.test.tsx` builds a `LinksState` by hand and gains the new members. Its assertions stay.
+
+## Plan
+
+### Fix 1: link changes belong to their album or photo (problems 1, 3, 4, 8, 9)
+
+- Chosen: `photos-mobile/src/ui/LinkSheet.tsx` renders one component per album or photo, keyed by it, so no state survives a change of target. A failed action keeps itself, and "Try again" runs it again. `photos-mobile/src/ui/use-links.ts` runs one change of a target at a time and reads the links afterwards. When that reading shows that the change landed after all, the change counts as done.
+- Alternative A: clear `problem` and `busy` in the open effect. Rejected, because a late answer still writes into the next target's screen after the effect ran.
+- Alternative B: keep the screen open until the answer arrives. Rejected, because the phone's `fetch` has no time limit, so a stalled connection would trap the member in the screen.
+- "Stop sharing" reads the links and stops each one of the target (`stopAll` in `photos-mobile/src/photos/public-links.ts`), so a repeated stop also finds a link that the screen never showed. A link that is already gone counts as stopped.
+- A link call that gets no answer in 20 seconds counts as a busy cloud, because the phone's `fetch` never gives up by itself.
+- The rules for several links live in `packages/photos-albums`, so the phone and web Photos share them.
+
+### Fix 2: "Delete album" (problems 2, 3, 10)
+
+- Chosen: pressing "Delete album" reads the links, at most three seconds, and then asks with the right question. Confirming reads the links again, stops each one, and deletes the album last.
+- Alternative A: read the links whenever an album opens. Rejected as the only reading, because an album can stay open for hours while another device makes a link.
+- Alternative B: offer "Delete anyway" when the cloud is busy. Rejected, because the album's link would then stay live with no screen left to stop it from (question F110).
+- `LinkProblem` gains `busy`, for an answer of 429 or 500 and above and for no answer in time. `offline` stays for a request that never reached the cloud.
+
+### Fix 3: removals go out at once (problem 5)
+
+- Chosen: the album store tells the node that labels changed, and the node runs a sync with `downloadFiles: false`. At most one such sync runs and one waits, so a removal of 500 photos and 500 removals in a row both cost two syncs at most. A sync that fails tries again after 2 and 8 seconds, because a busy cloud refuses a request now and then; the next regular sync remains the fallback.
+- A rows-only sync with one change costs one pull round and one push round on Drive's channel, one settings read, and one round on Photos' channel. It runs on any network, as captions and the automatic rows-only sync do. A signed-out phone runs none. Photos on the phone has no other switch that turns syncing off.
+- Alternative A: one `exchange()` round instead of a sync. Rejected, because a round ships 200 rows at most, so a larger removal would go out in part.
+- Alternative B: a call to the cloud's label route for each removal. Rejected, because the label would then travel twice, and a phone offline would need the sync path anyway.
+- Deleting a photo uses the same path, because visitors see a deleted photo until its row reaches the cloud.
+- `linkSeveral` in `HomeScreen.tsx` drops its own full sync, because adding the photos now sends their labels. "Create link" for a photo that is not in the cloud yet sends rows only, because the platform needs the photo's record and not its file.
+
+### Fix 4: the grid's reload (problem 6)
+
+- Chosen: the hook remembers how many photos the member loaded, not how many pages the last reload filled. A reload reads pages until it has that many photos, and reads at most 10 pages (`MAX_RELOADED_PAGES`, the limit of today). When waiting photos fill those 10 pages, the reload reads the missing photos by their IDs from the grid it replaces, with one query.
+- The first load of a launch has no grid to fall back on, so it reads on until one page of photos shows. It reads the whole library only when every photo waits, and only once per launch.
+- "Load more" reads on until a page shows a photo, because the list asks again only after its length changes.
+- Alternative A: count the pages read, as the ticket suggests. Rejected alone, because 60 waiting photos fill the first page, and a member who never scrolled sees an empty grid.
+- Alternative B: read until enough photos show, without a limit. Rejected, because each sync would read every waiting row again, which is thousands of rows after a large import.
+- Alternative C: skip waiting photos in SQL. Rejected, because "has a file" depends on the phone's object store and the stand-in rules, which the query layer does not know.
+- A limit remains. When more than 10 pages of the newest photos wait and no photo has shown since the launch, an older photo that gets its file shows only after the member scrolls or opens Photos again.
+
+### Fix 5: albums and libraries that wait (problem 7)
+
+- The open album counts its members, not its tiles, and shows the empty message only when it has no members. The library shows no message while photos wait.
+
+### Fix 6: web Photos (problems 2 and 3)
+
+- `photos/src/lib/use-albums.ts` picks the link that stays open longest, applies each change to every link, and reads the links again before it asks about and deletes an album.
+- A web page that cannot read the links deletes the album as before, because STA-266 names that case for web Photos.
+
+## Test plan
+
+- Unit, Vitest: `photos-mobile/__tests__/public-links.test.ts`, `albums.test.ts`, `delete-record.test.ts` and a new `library-reload.test.ts`; `packages/photos-albums/__tests__/albums.test.ts`; `photos/__tests__/albums-on-a-computer.test.tsx`.
+- Component, Jest: a new `photos-mobile/__ui_tests__/link-actions.test.tsx` runs the link screen over the real `useLinks` and the real link client against a fake cloud; `album-delete-offline.test.tsx` gains the connected phone; a new `library-reload.test.tsx` runs `useLibrary`; a new `album-view-waiting.test.tsx` covers the open album.
+- The full unit tier runs once at the end.
+
+### For the shipper
+
+- Device: `photos-mobile/maestro/albums.yaml` deletes an album on a signed-out phone, and must still see the question without a link. `link-signed-out.yaml` must still see the signed-out message.
+- Device, signed in: put the phone in airplane mode on the link screen, press "Stop sharing", see "Sharing may still be on.", reconnect, press "Try again", and open the link's address.
+- Cloud and device: remove a photo from a shared album, leave Photos at once, and open the link a minute later.
+- Cloud: PHOTOS-MOB-111 and PHOTOS-SHARE-020 against a real link.
+- Tier 2 (`pnpm --filter photos-web test:e2e`), because web Photos changes.
+
+## Evidence
+
+Pending: each problem is a hypothesis from code reading until its failing test runs.

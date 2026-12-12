@@ -1018,7 +1018,7 @@ Scenario: [PHOTOS-MOB-076] A member who taps "Sync now" with no network connecti
   # Test: photos-mobile/__ui_tests__/settings-screen.test.tsx › "a signed-in phone with no network connection › says that the phone has no network connection and that syncing resumes once it does (PHOTOS-MOB-076)"
   # Result: failing since 2026-12-11 (unit, df32e8b): fails as expected, STA-232
   # Fails with: photos-mobile/__ui_tests__/settings-screen.test.tsx › "a signed-in phone with no network connection › says that the phone has no network connection and that syncing resumes once it does (PHOTOS-MOB-076)": Expected value: StringMatching /^(?=.*\bno network connection\b)(?=.*\bresumes?\b)/i, Received array: ["Settings", "Account", "Signed in to d111111abcdef8.cloudfront.net as member@example.com.", "Sign out", "Sync", "Sync now", "Error: fetch failed: Unable to resolve host \"d111111abcdef8.cloudfront.net\": No address associated with hostname", "Storage"]
-  # Defect: STA-232. The Sync section shows the network library's raw error, such as "Error: fetch failed: Unable to resolve host "d111111abcdef8.cloudfront.net": No address associated with hostname".
+  # Defect: STA-232. The Sync section shows the network library's raw error, such as "Error: fetch failed: Unable to resolve host "d111111abcdef8.cloudfront.net": No address associated with hostname". Until the cloud has answered once since Photos opened, the section says "Photos cannot reach the cloud." instead.
   Given the member's phone is signed in
   And the phone has no network connection
   When the member taps "Sync now" in Settings
@@ -1032,7 +1032,7 @@ Scenario: [PHOTOS-MOB-077] A member who taps "Sync now" while the deployment is 
   # Test: photos-mobile/__tests__/mobile-node-sync.test.ts › "a deployment that is busy for a minute > finishes a sync with no error once the deployment answers again (PHOTOS-MOB-077)"
   # Result: failing since 2026-12-11 (unit, df32e8b): fails as expected, STA-240
   # Fails with: photos-mobile/__tests__/mobile-node-sync.test.ts › "a deployment that is busy for a minute > finishes a sync with no error once the deployment answers again (PHOTOS-MOB-077)": expected 'SyncError: /sync/exchange failed: 503 Service Unavailable {"message":"Service Unavailable"}' to match object { complete: true }
-  # Defect: STA-240. The sync stops at the first refused request, and the Sync section shows "SyncError: /sync/exchange failed: 503 Service Unavailable" followed by the response's body.
+  # Defect: STA-240. The sync stops at the first refused request, and the Sync section shows "SyncError: /sync/exchange failed: 503 Service Unavailable" followed by the response's body. Until the cloud has answered once since Photos opened, the phone asks for the cloud's sync version three times within a few seconds, and then the section says "Photos cannot reach the cloud."
   # Coverage: partial. The test checks the node's sync, and no test asserts that the button reads "Syncing…" while the phone tries again.
   Given the member's phone is signed in and on Wi-Fi
   And the member's deployment is busy and turns away requests for a minute

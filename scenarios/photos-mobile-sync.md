@@ -615,7 +615,36 @@ Scenario: [PHOTOS-MOBSYNC-057] A member whose phone is too full for an upgrade o
   Given the new version of Photos holds an upgrade that changes the phone's stored data
   And the phone has too little free space for a copy of Photos' database
   When the member opens Photos for the first time after the update
-  Then Photos shows "Free up space on this phone." and a "Try again" button
+  Then Photos shows "Free up space on this phone." with the buttons "Try again" and "Continue without a copy"
+  When the member frees space and presses "Try again"
+  Then Photos shows every photo it showed before the update
+```
+
+```gherkin
+@mobile
+Scenario: [PHOTOS-MOBSYNC-065] A member whose phone is too full for the copy opens the library without the copy
+  # Intent: unclear Q111
+  # Test: photos-mobile/__tests__/library-upgrade.test.ts › "a library of release 1 > and its safety copy > that the member goes on without > leaves the upgrade whole and makes no copy (PHOTOS-MOBSYNC-065)"
+  # Test: photos-mobile/__ui_tests__/library-problem.test.tsx › "goes on without a copy once the member says so, and for that try alone (PHOTOS-MOBSYNC-065, PHOTOS-MOBSYNC-066)"
+  # Coverage: partial. The tests run the upgrade on Node's SQLite and a fake file system, and no device ran it.
+  # Note: The choice holds for one try. The copy guards only against an upgrade that finishes and turns out to be wrong, because the upgrade itself finishes whole or not at all.
+  Given the new version of Photos holds an upgrade that changes the phone's stored data
+  And Photos shows "Free up space on this phone.", because the phone has too little free space for a copy of Photos' database
+  And the phone has enough free space for the upgrade itself
+  When the member presses "Continue without a copy"
+  Then Photos shows every photo, album and caption it showed before the update
+```
+
+```gherkin
+@mobile
+Scenario: [PHOTOS-MOBSYNC-066] A member whose phone is too full even without the copy keeps the library and both choices
+  # Intent: unclear Q111
+  # Test: photos-mobile/__tests__/library-upgrade.test.ts › "a library of release 1 > and its safety copy > that the member goes on without > leaves the library as it was when the upgrade has no room either, and asks again (PHOTOS-MOBSYNC-066)"
+  # Test: photos-mobile/__ui_tests__/library-problem.test.tsx › "goes on without a copy once the member says so, and for that try alone (PHOTOS-MOBSYNC-065, PHOTOS-MOBSYNC-066)"
+  # Coverage: partial. The test limits the size of the database in place of a full disk, and no device ran it.
+  Given Photos shows "Free up space on this phone.", because the phone has too little free space for an upgrade
+  When the member presses "Continue without a copy"
+  Then Photos shows "Free up space on this phone." again, with "Try again" and "Continue without a copy"
   When the member frees space and presses "Try again"
   Then Photos shows every photo it showed before the update
 ```

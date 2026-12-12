@@ -508,8 +508,11 @@ export const deviceMediaStorage = {
  * `generateId` is passed rather than called at module scope because it reaches
  * for a PRNG that Hermes only has after `react-native-get-random-values` has
  * run; see the note at the top of `index.ts`.
+ *
+ * `withoutCopy` lets this one try upgrade the library without its safety copy.
+ * Only a person's press asks for it, never a background window.
  */
-export async function bringUpNode(): Promise<{
+export async function bringUpNode({ withoutCopy = false }: { readonly withoutCopy?: boolean } = {}): Promise<{
   node: MobileNode;
   identity: NodeIdentity;
   connection: CloudConnection | null;
@@ -537,7 +540,7 @@ export async function bringUpNode(): Promise<{
     nodeId: identity.nodeId,
     databasePath: DATABASE_PATH,
     sqliteDriver: opSqliteDriver,
-    migrate: { build: BUILD, copies: upgradeCopies },
+    migrate: { build: BUILD, copies: withoutCopy ? upgradeCopies.skipped() : upgradeCopies },
     localObjectStorage: createLocalObjectStorage(),
     deviceMedia: deviceMediaStorage,
     timers: nativeTimers,

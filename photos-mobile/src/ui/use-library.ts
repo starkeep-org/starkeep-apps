@@ -47,6 +47,7 @@ import {
   deriveRecordFor,
   deriveRenditionsFor,
   backfillVideoDurationsFor,
+  bringUpNode,
   deleteRecordFor,
   deviceMedia,
   importRecentFor,
@@ -276,6 +277,8 @@ export interface NodeHandle {
    * library that did not open.
    */
   reopen: () => Promise<void>;
+  /** {@link reopen}, and let this one try upgrade the library without its safety copy. */
+  reopenWithoutCopy: () => Promise<void>;
 }
 
 export function useNode(): NodeHandle {
@@ -285,12 +288,16 @@ export function useNode(): NodeHandle {
   const current = useRef<MobileNode | null>(null);
   /** Resolved by the effect once the reopened node is up. */
   const opening = useRef<(() => void) | null>(null);
+  /** Whether the next try, and that one alone, goes on without a safety copy. */
+  const withoutCopy = useRef(false);
 
   useEffect(() => {
     let cancelled = false;
     let lease: NodeLease | null = null;
 
-    void acquireNode()
+    const opener = withoutCopy.current ? () => bringUpNode({ withoutCopy: true }) : undefined;
+    withoutCopy.current = false;
+    void acquireNode(opener)
       .then((acquired) => {
         lease = acquired;
         if (cancelled) {
@@ -334,7 +341,7 @@ export function useNode(): NodeHandle {
     };
   }, [generation]);
 
-  const reopen = useCallback(async () => {
+  const openAgain = useCallback(async (skipCopy: boolean) => {
     current.current = null;
     setState({ status: "starting" });
     // Close the shared node so the next open builds a fresh one, then let the
@@ -343,11 +350,14 @@ export function useNode(): NodeHandle {
     const built = new Promise<void>((resolve) => {
       opening.current = resolve;
     });
+    withoutCopy.current = skipCopy;
     setGeneration((n) => n + 1);
     await built;
   }, []);
+  const reopen = useCallback(() => openAgain(false), [openAgain]);
+  const reopenWithoutCopy = useCallback(() => openAgain(true), [openAgain]);
 
-  return { state, reopen };
+  return { state, reopen, reopenWithoutCopy };
 }
 
 export interface LibraryState {

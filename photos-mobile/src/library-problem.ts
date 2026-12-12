@@ -4,14 +4,24 @@
  * The screen shows the problem in place of the grid, because a failure left on
  * "Loading…" reads as a wait. The error itself goes to the device log.
  */
+import { isBreaking } from "@starkeep/storage-adapter";
+import { LOCAL_MIGRATIONS } from "@starkeep/storage-sqlite";
+import { PHONE_MIGRATIONS } from "./db/phone-migrations";
 import { PhoneFullError } from "./db/upgrade-copy";
 
 /**
- * - `full`: the phone has no room to open or upgrade the library.
+ * - `full`: the phone has no room to open the library.
+ * - `full-for-upgrade`: the phone has no room for an upgrade that copies the
+ *   library first, or for that copy. The person may go on without the copy.
  * - `update`: a newer Photos upgraded the library, and this one cannot read it.
  * - `other`: anything else.
  */
-export type LibraryProblem = "full" | "update" | "other";
+export type LibraryProblem = "full" | "full-for-upgrade" | "update" | "other";
+
+/** The upgrades that copy the library first. */
+const COPYING: ReadonlySet<unknown> = new Set(
+  [...LOCAL_MIGRATIONS, ...PHONE_MIGRATIONS].filter(isBreaking).map((migration) => migration.id),
+);
 
 /** SQLite's own words for a full disk, and the file system's. */
 const FULL = /database or disk is full|ENOSPC|no space left/i;
@@ -34,21 +44,29 @@ export async function libraryProblemOf(
   error: unknown,
   freeBytes: () => Promise<number>,
 ): Promise<LibraryProblem> {
-  if (error instanceof PhoneFullError) return "full";
-  if ((error as { code?: unknown } | null | undefined)?.code === "AHEAD_BREAKING") return "update";
+  if (error instanceof PhoneFullError) return "full-for-upgrade";
+  const { code, migrationId } = (error ?? {}) as { code?: unknown; migrationId?: unknown };
+  if (code === "AHEAD_BREAKING") return "update";
+  const full = code === "FAILED" && COPYING.has(migrationId) ? "full-for-upgrade" : "full";
   for (let cause = error; cause instanceof Error; cause = cause.cause) {
-    if (FULL.test(cause.message)) return "full";
+    if (FULL.test(cause.message)) return full;
   }
   try {
-    return (await freeBytes()) < FULL_PHONE_BYTES ? "full" : "other";
+    return (await freeBytes()) < FULL_PHONE_BYTES ? full : "other";
   } catch {
     return "other";
   }
 }
 
-/** What the screen says, and whether trying again can help. */
-export function libraryProblemText(problem: LibraryProblem): { readonly message: string; readonly retry: boolean } {
+/** What the screen says, and whether trying again or going on without a copy can help. */
+export function libraryProblemText(problem: LibraryProblem): {
+  readonly message: string;
+  readonly retry: boolean;
+  readonly withoutCopy?: true;
+} {
   switch (problem) {
+    case "full-for-upgrade":
+      return { message: "Free up space on this phone.", retry: true, withoutCopy: true };
     case "full":
       return { message: "Free up space on this phone.", retry: true };
     case "update":

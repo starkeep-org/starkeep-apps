@@ -92,7 +92,7 @@ export function HomeScreen({ onConnect }: Props) {
   const insets = useSafeAreaInsets();
   const landscape = useIsLandscape();
   useSystemBarsHidden(landscape);
-  const { state: node, reopen } = useNode();
+  const { state: node, reopen, reopenWithoutCopy } = useNode();
 
   /**
    * Why the pool ended this phone's sign-in, when it did: an admin signed the
@@ -442,8 +442,21 @@ export function HomeScreen({ onConnect }: Props) {
       <View style={styles.centered}>
         <Text style={[styles.body, { textAlign: "center" }]}>{problem.message}</Text>
         {problem.retry ? (
-          <Pressable onPress={() => void reopen()} style={[styles.button, { paddingHorizontal: 24 }]}>
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => void reopen()}
+            style={[styles.button, { paddingHorizontal: 24 }]}
+          >
             <Text style={styles.buttonLabel}>Try again</Text>
+          </Pressable>
+        ) : null}
+        {problem.withoutCopy ? (
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => void reopenWithoutCopy()}
+            style={{ minHeight: 48, justifyContent: "center", paddingVertical: 8 }}
+          >
+            <Text style={[styles.linkLabel, { textAlign: "center" }]}>Continue without a copy</Text>
           </Pressable>
         ) : null}
       </View>

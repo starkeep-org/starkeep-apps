@@ -50,7 +50,9 @@ export async function PUT(req: Request, id: string): Promise<Response> {
   // POST is a partial upsert: the platform injects a fresh updated_at so the
   // LWW conflict resolution always fires, and the ON CONFLICT SET clause only
   // covers columns present in the row (record_id, caption) — title and
-  // date_taken_override are left untouched on existing rows.
+  // date_taken_override are left untouched on existing rows. The database takes
+  // a partial row here only because every column but the key may be empty; the
+  // `albums` table's may not, so its route patches (STA-377).
   const insertRes = await authorized.fetch("/app-data/db/image_enriched", {
     method: "POST",
     headers: { "Content-Type": "application/json" },

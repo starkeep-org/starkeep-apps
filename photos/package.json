@@ -36,6 +36,10 @@
   "devDependencies": {
     "@playwright/test": "^1.51.1",
     "@starkeep/admin-manifest": "^0.10.0",
+    "@starkeep/protocol-primitives": "^0.14.0",
+    "@starkeep/shared-space-api": "^0.10.2",
+    "@starkeep/storage-adapter": "^0.11.2",
+    "@starkeep/storage-sqlite": "^0.10.2",
     "@testing-library/react": "^16.3.2",
     "@types/node": "^24.19.2",
     "@types/react": "^19.0.0",

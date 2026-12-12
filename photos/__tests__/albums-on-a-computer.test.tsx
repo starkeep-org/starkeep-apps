@@ -156,8 +156,8 @@ describe("adding photos to albums", () => {
   });
 
   // Expected to fail until STA-264 is fixed: the platform refuses the whole
-  // write, so neither photo joins, and the dialog shows the platform's raw
-  // answer.
+  // write, so neither photo joins, and the dialog says only that the album
+  // couldn't be changed.
   it.fails("adds the photos that have room and says which photo is already in 32 albums (PHOTOS-SHARE-016)", async () => {
     const full = Array.from({ length: 32 }, (_, i) => i.toString(16).padStart(32, "0"));
     full.forEach((id, i) => plane.addAlbum(id, `Album ${i}`));
@@ -476,7 +476,8 @@ describe("deleting an album while other requests are on their way", () => {
     const question = await screen.findByRole("dialog", { name: "Delete anyway?" }, { timeout: 8_000 });
     signedFetch.mockImplementation(async () => Response.json({ message: "Service Unavailable" }, { status: 503 }));
     await click(within(question).getByRole("button", { name: "Delete album" }));
-    await vi.waitFor(() => expect(alerted).toHaveBeenCalledTimes(1));
+    // Photos repeats the refused requests first.
+    await vi.waitFor(() => expect(alerted).toHaveBeenCalledTimes(1), { timeout: 8_000 });
     expect(alerted.mock.calls[0]![0]).toMatch(/^Could not delete "Beach": /);
     expect(plane.albums.get(BEACH)!.deleted).toBe(false);
   }, 15_000);

@@ -1459,6 +1459,7 @@ Scenario: [PHOTOS-MOB-141] A member who deletes an album that got two links find
 Scenario: [PHOTOS-MOB-149] A member who deletes an album right after pressing "Create link" leaves no link behind
   # Intent: confirmed
   # Test: photos-mobile/__ui_tests__/album-delete-offline.test.tsx › "a shared album deleted on a phone that can reach the cloud › stops a link whose creation was still on its way (PHOTOS-MOB-149)"
+  # Result: passing since 2026-12-11 (unit, fb7796a)
   Given the member pressed "Create link" for the album "Beach" on a slow connection and closed the link screen
   When the member deletes "Beach" on the phone and confirms, and the request for the link then reaches the cloud
   Then the Albums tab no longer lists "Beach"
@@ -1743,6 +1744,7 @@ Scenario: [PHOTOS-MOB-143] A member who closes the link screen before a stop fai
 Scenario: [PHOTOS-MOB-148] A member who closes the link screen before a new link's answer gets lost is told that the link may not have been created
   # Intent: unclear F113
   # Test: photos-mobile/__ui_tests__/link-actions.test.tsx › "an answer that arrives after the member moved on › never says for certain that a link was not created, because its answer got lost (PHOTOS-MOB-148)"
+  # Result: passing since 2026-12-11 (unit, fb7796a)
   # Coverage: partial. The test checks the message and the link in a fake cloud, not the link screen afterwards.
   Given the member has the link screen of the album "Beach" open
   And the phone loses its connection right after it sent the request for a link

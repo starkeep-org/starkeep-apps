@@ -576,9 +576,9 @@ Recommendation: Yes, and PHOTOS-MOBSYNC-026 states the delay until the next sync
 
 ### Q111. What should Photos do when the phone is too full to copy its library before an upgrade?
 
-Scenarios: [PHOTOS-MOBSYNC-057] in [photos-mobile-sync.md](photos-mobile-sync.md)
+Scenarios: [PHOTOS-MOBSYNC-057], [PHOTOS-MOBSYNC-065], [PHOTOS-MOBSYNC-066] in [photos-mobile-sync.md](photos-mobile-sync.md)
 
-Recommendation: Photos says "Free up space on this phone." with "Try again", and adds "Continue without a copy", so the member decides. Photos only waits today.
+Recommendation: Photos says "Free up space on this phone." with "Try again", and adds "Continue without a copy", so the member decides. Photos does this today.
 
 ### Q121. Which change stays when two devices change one album before they sync?
 

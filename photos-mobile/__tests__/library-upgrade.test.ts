@@ -8,11 +8,12 @@
  * keys and its folder of files.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { existsSync, mkdirSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { readLocalLedger, type SqliteDatabaseAdapter } from "@starkeep/storage-sqlite";
 import { createUpgradeCopies, PhoneFullError, UPGRADE_HEADROOM_BYTES } from "../src/db/upgrade-copy";
+import { libraryProblemOf } from "../src/library-problem";
 import { openMotionPhoto } from "../src/media/motion-photo-playback";
 import type { MobileNode } from "../src/node";
 import { createOpSqliteDriver, type OpSqliteModule } from "../src/db/op-sqlite-driver";
@@ -28,6 +29,7 @@ import {
   layDownLibrary,
   layDownRelease1,
   MOTION_PHOTO,
+  noRoomToGrow,
   openPhone,
   PHONE_USER,
   phoneFolder,
@@ -244,7 +246,7 @@ describe("a library of release 1", () => {
 
   /** Launch the updated Photos, in a process of its own. */
   function launchUpdated(
-    more: { sqlite?: OpSqliteModule; freeBytes?: () => number | null; signedOut?: boolean } = {},
+    more: { sqlite?: OpSqliteModule; freeBytes?: () => number | null; signedOut?: boolean; withoutCopy?: boolean } = {},
   ) {
     const copies = createUpgradeCopies({
       fs: diskExpoFs,
@@ -253,7 +255,10 @@ describe("a library of release 1", () => {
     });
     const node = launch({
       ...(more.signedOut ? { cloud: undefined } : {}),
-      more: { migrate: { copies }, ...(more.sqlite ? { sqliteDriver: createOpSqliteDriver(more.sqlite) } : {}) },
+      more: {
+        migrate: { copies: more.withoutCopy ? copies.skipped() : copies },
+        ...(more.sqlite ? { sqliteDriver: createOpSqliteDriver(more.sqlite) } : {}),
+      },
     });
     return { copies, node };
   }
@@ -529,6 +534,78 @@ describe("a library of release 1", () => {
       free = Number.MAX_SAFE_INTEGER;
       const phone = await launchUpdated({ freeBytes: () => free }).node;
       expect(await shownPhotos(phone)).toEqual(photoHashes(RELEASE_1_PHOTOS.all));
+    });
+
+    describe("that the member goes on without", () => {
+      const tooFull = { freeBytes: () => 1_000_000, signedOut: true };
+
+      it("leaves the upgrade whole and makes no copy (PHOTOS-MOBSYNC-065)", async () => {
+        const rows = allRows(folder.path);
+        const files = storedFiles();
+        await expect(launchUpdated(tooFull).node).rejects.toThrow(PhoneFullError);
+
+        const phone = await launchUpdated({ ...tooFull, withoutCopy: true }).node;
+        expect(resultOf(phone)?.ran).toEqual(ALL_UPGRADES.slice(1));
+        expect(resultOf(phone)?.backups).toEqual([]);
+        expect(await shownPhotos(phone)).toEqual(photoHashes(RELEASE_1_PHOTOS.all));
+        await expectEveryFileOpens(phone);
+        await quit(phone);
+        expect(allRows(folder.path)).toEqual(renamed(rows));
+        expect(storedFiles()).toEqual(renamedFiles(files));
+        expect(readdirSync(dirname(folder.path)).filter((name) => name.includes(".before-"))).toEqual([]);
+      });
+
+      it("leaves the library as it was when the upgrade has no room either, and asks again (PHOTOS-MOBSYNC-066)", async () => {
+        // A library large enough that its longer keys need more pages.
+        const db = new DatabaseSync(folder.path);
+        db.exec("BEGIN; CREATE TEMP TABLE extra AS SELECT * FROM resident_keys LIMIT 1");
+        for (let i = 0; i < 2000; i += 1) {
+          db.exec(`UPDATE extra SET object_storage_key = 'shared/more/${i}'; INSERT INTO resident_keys SELECT * FROM extra`);
+        }
+        db.exec("COMMIT");
+        db.close();
+        const rows = allRows(folder.path);
+        const files = storedFiles();
+        const refusal = await launchUpdated({ ...tooFull, withoutCopy: true, sqlite: noRoomToGrow }).node.catch((err) => err);
+        expect(String(refusal)).toMatch(/0002_common_data failed: .*full/);
+        expect(await libraryProblemOf(refusal, async () => 1_000_000)).toBe("full-for-upgrade");
+        expect(allRows(folder.path)).toEqual(rows);
+
+        // The choice held for that try alone.
+        await expect(launchUpdated(tooFull).node).rejects.toThrow(PhoneFullError);
+        const phone = await launchUpdated({ signedOut: true }).node;
+        expect(await shownPhotos(phone)).toEqual(photoHashes(RELEASE_1_PHOTOS.all));
+        await quit(phone);
+        expect(storedFiles()).toEqual(renamedFiles(files));
+      });
+
+      it("keeps a copy from an earlier launch until a later one, and drops an unfinished one", async () => {
+        const rows = allRows(folder.path);
+        await expect(launchUpdated({ signedOut: true, sqlite: stoppingAt(/RENAME TO/) }).node).rejects.toThrow(/stopped/);
+        writeFileSync(`${copyPath()}.partial`, new Uint8Array(5000));
+        const { node, copies } = launchUpdated({ ...tooFull, withoutCopy: true });
+        await quit(await node);
+        copies.removeEarlier();
+        expect(allRows(copyPath())).toEqual(rows);
+        expect(existsSync(`${copyPath()}.partial`)).toBe(false);
+
+        const next = launchUpdated({ signedOut: true });
+        await next.node;
+        next.copies.removeEarlier();
+        expect(existsSync(copyPath())).toBe(false);
+      });
+
+      it("skips no other check", async () => {
+        const db = new DatabaseSync(folder.path);
+        db.exec(
+          "INSERT INTO platform_schema_migrations (id, kind, started_at, finished_at, build) " +
+            "VALUES ('0009_later', 'breaking', '2027-01-01', '2027-01-01', 'photos-mobile 9.0.0')",
+        );
+        db.close();
+        const rows = allRows(folder.path);
+        await expect(launchUpdated({ signedOut: true, withoutCopy: true }).node).rejects.toMatchObject({ code: "AHEAD_BREAKING" });
+        expect(allRows(folder.path)).toEqual(rows);
+      });
     });
 
     it("takes no more room after a stop than before it", async () => {

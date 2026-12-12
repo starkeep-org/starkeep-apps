@@ -1,12 +1,12 @@
 /**
  * A library that does not open: what Photos shows in place of the grid, and
- * what "Try again" does (PHOTOS-MOBSYNC-057).
+ * what "Try again" and "Continue without a copy" do (PHOTOS-MOBSYNC-057, 065).
  *
  * The screen runs over the real `useNode` and `useLibrary`. Opening the node is
  * the edge, because it reaches SQLite; `__tests__/library-upgrade.test.ts`
  * covers what a full phone's upgrade does to the database.
  */
-import { act, fireEvent, render, screen } from "@testing-library/react-native";
+import { act, fireEvent, render, screen, within } from "@testing-library/react-native";
 import { Image } from "expo-image";
 import { createDataRecord, createHLCClock, DEFAULT_STAND_IN_STANDARDS } from "@starkeep/protocol-primitives";
 import { MigrationError, MockDatabaseAdapter } from "@starkeep/storage-adapter";
@@ -19,18 +19,25 @@ let mockNode: unknown;
 /** The phone's free space. */
 let mockFreeBytes: number;
 const mockClose = jest.fn(async () => undefined);
+/** What each try to open the library asked of the upgrade. */
+let mockTries: string[];
 
 jest.mock("../src/platform", () => ({
   currentLinkChannel: () => null,
   removeUpgradeCopies: () => undefined,
   usableDiskBytes: async () => mockFreeBytes,
+  bringUpNode: async (options?: { withoutCopy?: boolean }) => {
+    mockTries.push(options?.withoutCopy ? "without a copy" : "with a copy");
+    if (mockRefusal) throw mockRefusal;
+    return { node: mockNode, identity: { nodeId: "phone" }, connection: null };
+  },
   deriveRecordFor: () => new Promise(() => undefined),
 }));
 jest.mock("../src/work/node-handle", () => ({
-  acquireNode: async () => {
-    if (mockRefusal) throw mockRefusal;
-    return { node: mockNode, identity: { nodeId: "phone" }, connection: null, release: async () => undefined };
-  },
+  acquireNode: async (opener = jest.requireMock("../src/platform").bringUpNode) => ({
+    ...(await opener()),
+    release: async () => undefined,
+  }),
   closeNodeForReset: () => mockClose(),
 }));
 jest.mock("../src/auth/session", () => ({ onSessionRejected: () => () => undefined }));
@@ -56,6 +63,7 @@ const KEYS = ["common-data/image/1", "common-data/image/2", "common-data/image/3
 
 beforeEach(async () => {
   mockFreeBytes = 50_000_000_000;
+  mockTries = [];
   mockClose.mockClear();
   jest.spyOn(console, "warn").mockImplementation(() => undefined);
   const clock = createHLCClock({ nodeId: "phone" });
@@ -121,6 +129,41 @@ it("asks for space, and shows every photo after the member frees it and tries ag
   expect(screen.queryByText("Free up space on this phone.")).toBeNull();
   expect(screen.queryByText("Try again")).toBeNull();
   expect(tiles()).toBe(KEYS.length);
+});
+
+it("goes on without a copy once the member says so, and for that try alone (PHOTOS-MOBSYNC-065, PHOTOS-MOBSYNC-066)", async () => {
+  mockRefusal = new PhoneFullError(200, 100);
+  await openPhotos();
+  // As a screen reader names them, the safe way first.
+  const words = screen.getAllByRole("button").flatMap((button) => within(button).queryAllByText(/./));
+  expect(words.map((word) => word.props.children)).toEqual(["Try again", "Continue without a copy"]);
+
+  // No room for the upgrade itself: the same screen.
+  mockRefusal = new MigrationError("FAILED", "Upgrade 0002_common_data failed: database or disk is full.", "0002_common_data");
+  fireEvent.press(screen.getByRole("button", { name: "Continue without a copy" }));
+  await settle();
+  expect(screen.getByText("Free up space on this phone.")).toBeTruthy();
+  fireEvent.press(screen.getByRole("button", { name: "Try again" }));
+  await settle();
+  expect(mockTries).toEqual(["with a copy", "without a copy", "with a copy"]);
+
+  mockRefusal = null;
+  fireEvent.press(screen.getByRole("button", { name: "Continue without a copy" }));
+  await settle();
+  expect(tiles()).toBe(KEYS.length);
+  expect(screen.queryByText("Continue without a copy")).toBeNull();
+});
+
+it.each([
+  ["a phone too full to open the library", new Error("database or disk is full")],
+  ["a full phone before any copy", new MigrationError("FAILED", "Upgrade 0001_baseline failed: database or disk is full.", "0001_baseline")],
+  ["a newer library", new MigrationError("AHEAD_BREAKING", "The phone's library holds upgrade 0009_later.")],
+  ["an upgrade that failed", new MigrationError("FAILED", "Upgrade 0002_common_data failed: no such column.", "0002_common_data")],
+  ["a damaged library", new Error("database disk image is malformed")],
+])("offers no way past %s", async (_, refusal) => {
+  mockRefusal = refusal;
+  await openPhotos();
+  expect(screen.queryByText("Continue without a copy")).toBeNull();
 });
 
 it("asks for space when the phone is too full to open the library, and opens it once there is room (PHOTOS-MOBSYNC-059)", async () => {

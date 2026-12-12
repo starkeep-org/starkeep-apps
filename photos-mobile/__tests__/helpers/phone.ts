@@ -91,6 +91,16 @@ export function stoppingAfter(count: number): OpSqliteModule {
   return stoppingAt({ test: (statement) => !/^\s*(select|pragma)\b/i.test(statement) && left-- <= 0 });
 }
 
+/** {@link fileOpSqlite} on a phone with no room for the database to grow. */
+export const noRoomToGrow: OpSqliteModule = {
+  open(options) {
+    const connection = fileOpSqlite.open(options);
+    const [{ page_count: pages }] = connection.executeSync("PRAGMA page_count").rows as [{ page_count: number }];
+    connection.executeSync(`PRAGMA max_page_count = ${pages}`);
+    return connection;
+  },
+};
+
 /** A folder for one phone's database. `uri` is what `expo-file-system` names it. */
 export function phoneFolder() {
   const root = mkdtempSync(join(tmpdir(), "photos-mobile-"));

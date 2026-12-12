@@ -13,8 +13,18 @@ const notAsked = async (): Promise<number> => {
 };
 
 describe("libraryProblemOf", () => {
-  it("reads a phone without room for an upgrade as full", async () => {
-    expect(await libraryProblemOf(new PhoneFullError(100, 1), notAsked)).toBe("full");
+  it.each([
+    new PhoneFullError(100, 1),
+    new MigrationError("FAILED", "Upgrade 0002_common_data failed: database or disk is full.", "0002_common_data"),
+    new MigrationError("FAILED", "Upgrade photos-mobile/0001 failed.", "photos-mobile/0001", { cause: new Error("ENOSPC") }),
+  ])("tells a phone without room for an upgrade that copies the library first: %s", async (error) => {
+    expect(await libraryProblemOf(error, notAsked)).toBe("full-for-upgrade");
+  });
+
+  it("asks the phone when such an upgrade failed without a cause", async () => {
+    const error = new MigrationError("FAILED", "Upgrade 0002_common_data failed: disk I/O error.", "0002_common_data");
+    expect(await libraryProblemOf(error, async () => 0)).toBe("full-for-upgrade");
+    expect(await libraryProblemOf(error, roomy)).toBe("other");
   });
 
   it.each([

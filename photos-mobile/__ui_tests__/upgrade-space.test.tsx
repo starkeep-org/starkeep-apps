@@ -22,7 +22,9 @@ jest.mock("expo-file-system", () => ({
     exists = false;
     size = null;
   },
-  Directory: class {},
+  Directory: class {
+    list = () => [];
+  },
   Paths: {
     document: { uri: "file:///docs/" },
     cache: { uri: "file:///cache/" },
@@ -83,4 +85,14 @@ it("holds no upgrade back for an answer that the phone cannot give", async () =>
   expect(mockCopyFor("0002_names")).toContain("before-");
   await open(null, null);
   expect(mockCopyFor("0002_names")).toContain("before-");
+});
+
+it("asks for no copy in the one try that goes on without it", async () => {
+  await open(UPGRADE_HEADROOM_BYTES - 1, UPGRADE_HEADROOM_BYTES - 1);
+  expect(() => mockCopyFor("0002_names")).toThrow(PhoneFullError);
+  await bringUpNode({ withoutCopy: true });
+  expect(mockCopyFor("0002_names")).toBeNull();
+  expect(mockCopyFor("photos-mobile/0001")).toBeNull();
+  await bringUpNode();
+  expect(() => mockCopyFor("0002_names")).toThrow(PhoneFullError);
 });

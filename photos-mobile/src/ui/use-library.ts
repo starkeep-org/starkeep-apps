@@ -29,6 +29,7 @@ import {
   type LibraryItem,
 } from "../library";
 import { readPages, rereadLibrary } from "../library-pages";
+import { libraryProblemOf, type LibraryProblem } from "../library-problem";
 import {
   IMAGE_EXIF_BACKFILL_LIMIT,
   NULL_MODIFIED_SWEEP_LIMIT,
@@ -249,7 +250,12 @@ export type NodeState =
       /** What connects this phone to a cloud, or null when it is signed out. */
       readonly connection: CloudConnection | null;
     }
-  | { readonly status: "failed"; readonly error: string };
+  | {
+      readonly status: "failed";
+      readonly error: string;
+      /** What the screen says about it. See `library-problem.ts`. */
+      readonly problem: LibraryProblem;
+    };
 
 /**
  * Open this device's node, once.
@@ -265,7 +271,8 @@ export interface NodeHandle {
    * Close the node and open it again, keeping everything it holds.
    *
    * For signing in and out: the session decides whether the node has a cloud,
-   * and the node reads it only when it opens.
+   * and the node reads it only when it opens. Also for "Try again" after a
+   * library that did not open.
    */
   reopen: () => Promise<void>;
 }
@@ -301,7 +308,8 @@ export function useNode(): NodeHandle {
         });
       })
       .catch((err: unknown) => {
-        if (!cancelled) setState({ status: "failed", error: String(err) });
+        console.warn(`[library] the library did not open: ${String(err)}`);
+        if (!cancelled) setState({ status: "failed", error: String(err), problem: libraryProblemOf(err) });
       })
       .finally(() => {
         opening.current?.();

@@ -51,6 +51,7 @@ import {
 } from "./LibraryGrid";
 import type { ViewerMenuAction } from "./LibraryViewer";
 import type { LibraryItem } from "../library";
+import { libraryProblemText } from "../library-problem";
 import { colors, GRID_GAP, libraryColumns, styles } from "./theme";
 import { onSessionRejected } from "../auth/session";
 import { useLibrary, useNode, useStorage } from "./use-library";
@@ -422,6 +423,22 @@ export function HomeScreen({ onConnect }: Props) {
       </View>
     ) : null;
 
+  /** The library did not open, so no grid, album or tab has anything behind it. */
+  const problem = node.status === "failed" ? libraryProblemText(node.problem) : null;
+  const notOpened = problem ? (
+    <View style={[styles.content, { flex: 1, paddingBottom: insets.bottom + 8 }]}>
+      <View style={styles.centered}>
+        <Text style={[styles.body, { textAlign: "center" }]}>{problem.message}</Text>
+        {problem.retry ? (
+          <Pressable onPress={() => void reopen()} style={[styles.button, { paddingHorizontal: 24 }]}>
+            <Text style={styles.buttonLabel}>Try again</Text>
+          </Pressable>
+        ) : null}
+      </View>
+    </View>
+  ) : null;
+  const inPlaceOfTabs = notOpened ?? signInFirst;
+
   return (
     <View style={styles.safe}>
       {landscape ? null : (
@@ -433,7 +450,7 @@ export function HomeScreen({ onConnect }: Props) {
           Paging the library and virtualizing it are one change rather than
           two — a paginated grid that never releases a tile is worse than the
           ceiling it replaces. */}
-      {signInFirst ?? (tab === "albums" ? (
+      {inPlaceOfTabs ?? (tab === "albums" ? (
         <AlbumsTab
           cards={albums.cards}
           loaded={albums.loaded}
@@ -492,7 +509,7 @@ export function HomeScreen({ onConnect }: Props) {
           }
         />
       ))}
-      {landscape || signInFirst ? null : (
+      {landscape || inPlaceOfTabs ? null : (
         <View style={[styles.bottomBar, { paddingBottom: insets.bottom }]}>
           {(
             [

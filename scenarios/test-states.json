@@ -115,6 +115,12 @@
     "commit": "df32e8b",
     "date": "2026-12-11"
   },
+  "photos-mobile/__ui_tests__/album-delete-offline.test.tsx › a shared album deleted on a phone that can reach the cloud › keeps the album when the cloud answered and its answer broke off (PHOTOS-MOB-138)": {
+    "status": "passing",
+    "tier": "unit",
+    "commit": "2cc2860",
+    "date": "2026-12-11"
+  },
   "photos-mobile/__ui_tests__/album-delete-offline.test.tsx › a shared album deleted on a phone that can reach the cloud › keeps the album while the cloud is too busy to say whether it has a link (PHOTOS-MOB-138)": {
     "status": "passing",
     "tier": "unit",
@@ -207,6 +213,12 @@
     "status": "passing",
     "tier": "unit",
     "commit": "0fa3b28",
+    "date": "2026-12-11"
+  },
+  "photos-mobile/__ui_tests__/link-actions.test.tsx › an answer that arrives after the member moved on › shows the album's link although a change elsewhere fails while the screen reads it (PHOTOS-MOB-129)": {
+    "status": "passing",
+    "tier": "unit",
+    "commit": "2cc2860",
     "date": "2026-12-11"
   },
   "photos-mobile/__ui_tests__/link-actions.test.tsx › an answer that arrives after the member moved on › tells a member who closed the screen that sharing may still be on (PHOTOS-MOB-143)": {
@@ -374,10 +386,28 @@
     "commit": "400e493",
     "date": "2026-12-11"
   },
+  "photos/__tests__/albums-on-a-computer.test.tsx › a link that the page has not seen yet > keeps the dialog from offering a new link until the cloud answered (PHOTOS-SHARE-081)": {
+    "status": "passing",
+    "tier": "unit",
+    "commit": "2cc2860",
+    "date": "2026-12-11"
+  },
+  "photos/__tests__/albums-on-a-computer.test.tsx › a link that the page has not seen yet > shows in the dialog after the answer to its creation got lost (PHOTOS-SHARE-082)": {
+    "status": "passing",
+    "tier": "unit",
+    "commit": "2cc2860",
+    "date": "2026-12-11"
+  },
+  "photos/__tests__/albums-on-a-computer.test.tsx › a link that the page has not seen yet > shows in the dialog when another device made it since the page opened (PHOTOS-SHARE-081)": {
+    "status": "passing",
+    "tier": "unit",
+    "commit": "2cc2860",
+    "date": "2026-12-11"
+  },
   "photos/__tests__/albums-on-a-computer.test.tsx › a stop that fails after the member closed the link dialog > never says for certain that a link was not created, because its answer got lost (PHOTOS-SHARE-076)": {
     "status": "passing",
     "tier": "unit",
-    "commit": "fb7796a",
+    "commit": "2cc2860",
     "date": "2026-12-11"
   },
   "photos/__tests__/albums-on-a-computer.test.tsx › a stop that fails after the member closed the link dialog > tells the member that sharing may still be on (PHOTOS-SHARE-075)": {

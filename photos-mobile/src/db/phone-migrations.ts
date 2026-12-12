@@ -29,19 +29,40 @@ export const PHONE_MIGRATIONS: readonly Migration[] = [
   }),
 ];
 
+interface Mover {
+  movePrefix(from: string, to: string): boolean;
+}
+
+/**
+ * `storage` for the platform's upgrade, which a file that cannot move does not
+ * stop. The upgrade would otherwise fail at every launch, and one preview
+ * would keep the whole library shut. The library opens without such a file, as
+ * it does without any file that waits in the cloud, and
+ * {@link moveFilesLeftBehind} tries again at every launch.
+ */
+export function movingWhatItCan(storage: Mover): Mover {
+  return {
+    movePrefix(from, to) {
+      try {
+        return storage.movePrefix(from, to);
+      } catch (err) {
+        console.warn(`[library] could not move every file: ${String(err)}`);
+        return false;
+      }
+    },
+  };
+}
+
 /**
  * Move files that the platform's upgrade left under the old name.
  *
- * The upgrade renames the folder before its transaction commits, but Android
- * writes the two to the disk apart. A power cut can keep the commit and lose
- * the rename, and the upgrade then never runs again.
+ * The upgrade goes on without a file that cannot move. It also renames the
+ * folder before its transaction commits, but Android writes the two to the
+ * disk apart. A power cut can keep the commit and lose the rename, and the
+ * upgrade then never runs again.
  */
-export function moveFilesLeftBehind(storage: { movePrefix(from: string, to: string): boolean }): void {
-  try {
-    if (storage.movePrefix(OLD_PREFIX, NEW_PREFIX)) console.log("[library] moved the files that an upgrade left behind");
-  } catch (err) {
-    // The next launch tries again. The library opens without these files, as
-    // it does without any file that waits in the cloud.
-    console.warn(`[library] could not move the files that an upgrade left behind: ${String(err)}`);
+export function moveFilesLeftBehind(storage: Mover): void {
+  if (movingWhatItCan(storage).movePrefix(OLD_PREFIX, NEW_PREFIX)) {
+    console.log("[library] moved the files that an upgrade left behind");
   }
 }

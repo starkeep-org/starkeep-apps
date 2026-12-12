@@ -356,7 +356,8 @@ export class ExpoObjectStorageAdapter implements ObjectStorageAdapter {
    * halfway and takes as long for ten files as for ten thousand. That is why
    * the answer says whether anything moved, and not how many files. The merge
    * serves a name already taken, and a rename that did nothing: Android 7
-   * reports none as a failure.
+   * reports none as a failure. The merge moves every file that it can, and
+   * throws when one is left.
    */
   movePrefix(fromPrefix: string, toPrefix: string): boolean {
     const from = `${this.basePath}/${fromPrefix.replace(/\/$/, "")}`;
@@ -374,30 +375,41 @@ export class ExpoObjectStorageAdapter implements ObjectStorageAdapter {
       if (!this.fs.directory(from).exists) return true;
     }
 
+    let failure: unknown;
+    const moveEntry = (entry: ExpoFile | ExpoDirectory, rel: string): void => {
+      if (isDirectory(entry)) {
+        walk(entry, rel);
+        return;
+      }
+      const target = this.fs.file(`${to}/${rel}`);
+      if (target.exists && (target.size ?? 0) >= (entry.size ?? 0)) {
+        entry.delete();
+        return;
+      }
+      const parent = rel.includes("/") ? `${to}/${rel.slice(0, rel.lastIndexOf("/"))}` : to;
+      this.fs.directory(parent).create({ intermediates: true, idempotent: true });
+      entry.moveSync(target, { overwrite: true });
+      moved = true;
+    };
     const walk = (dir: ExpoDirectory, relative: string): void => {
       for (const entry of dir.list()) {
         const name = entry.uri.replace(/\/$/, "").split("/").pop() ?? "";
-        const rel = relative === "" ? name : `${relative}/${name}`;
-        if (isDirectory(entry)) {
-          walk(entry, rel);
-          continue;
+        try {
+          moveEntry(entry, relative === "" ? name : `${relative}/${name}`);
+        } catch (err) {
+          // One file that cannot move must not hold back the ones after it.
+          failure ??= err;
         }
-        const target = this.fs.file(`${to}/${rel}`);
-        if (target.exists && (target.size ?? 0) >= ((entry as ExpoFile).size ?? 0)) {
-          entry.delete();
-          continue;
-        }
-        const parent = rel.includes("/") ? `${to}/${rel.slice(0, rel.lastIndexOf("/"))}` : to;
-        this.fs.directory(parent).create({ intermediates: true, idempotent: true });
-        entry.moveSync(target, { overwrite: true });
-        moved = true;
       }
     };
     const root = this.fs.directory(from);
     walk(root, "");
     // Deleting takes everything below with it, and Android answers an empty
     // list for a folder that it fails to read.
-    if (this.holdsFiles(root)) throw new Error(`${fromPrefix} still holds files after its move.`);
+    if (failure !== undefined || this.holdsFiles(root)) {
+      const reason = failure === undefined ? "" : `: ${String(failure)}`;
+      throw new Error(`${fromPrefix} still holds files after its move${reason}`);
+    }
     root.delete();
     return moved;
   }

@@ -389,6 +389,19 @@ describe("moving a key prefix", () => {
     warn.mockRestore();
   });
 
+  it("moves every other file when one cannot move, and names the cause", async () => {
+    await adapter.put(bound("zero"), PAYLOAD);
+    for (const name of ["one", "two", "three"]) await adapter.put(local(name), PAYLOAD);
+    const { file } = harness.fs;
+    harness.fs.file = (path) => {
+      if (path.endsWith(bound("one"))) throw new Error("I/O error");
+      return file(path);
+    };
+    expect(() => adapter.movePrefix("common-data/local/", "common-data/u1/")).toThrow(/still holds files.*I\/O error/);
+    harness.fs.file = file;
+    expect((await adapter.list("")).keys.sort()).toEqual([local("one"), bound("three"), bound("two"), bound("zero")]);
+  });
+
   it("moves nothing when the prefix holds nothing", () => {
     expect(adapter.movePrefix("common-data/local/", "common-data/u1/")).toBe(false);
   });

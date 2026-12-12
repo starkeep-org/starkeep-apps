@@ -83,7 +83,7 @@ import {
 } from "./media/import-cursor";
 import { DeviceMediaObjectStorage } from "./storage/device-media-storage";
 import { bindPhoneLibrary, type MovableObjectStorage } from "./library-binding";
-import { moveFilesLeftBehind, PHONE_MIGRATIONS } from "./db/phone-migrations";
+import { moveFilesLeftBehind, movingWhatItCan, PHONE_MIGRATIONS } from "./db/phone-migrations";
 import { ceilingsOf, createDeviceSettingsStore, type DeviceSettings } from "./device-settings";
 import type { ExpoFileSystem } from "./storage/expo-object-storage";
 import {
@@ -596,7 +596,7 @@ export async function createMobileNode(options: MobileNodeOptions): Promise<Mobi
     driver: options.sqliteDriver,
     migrate: {
       appMigrations: PHONE_MIGRATIONS,
-      ...(files ? { objects: files } : {}),
+      ...(files ? { objects: movingWhatItCan(files) } : {}),
       ...options.migrate,
       store: { subject: "The phone's library", prefix: "local.sqlite" },
       // The device log is the only place that says what an update did.

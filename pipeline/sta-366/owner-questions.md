@@ -44,7 +44,7 @@ Photos shows one link per album and per photo, on the phone and on the web. Two 
 @mobile @cloud
 Scenario: [PHOTOS-MOB-139] A member who stops sharing an album that got two links ends both
   # Intent: unclear F111
-  Given the member made a link to the album "Beach" on the phone and, before the phone's link reached web Photos, another one in web Photos
+  Given the member made a link to the album "Beach" on the phone and another one in web Photos, before either showed the other's link
   When the member opens the link screen of "Beach" on the phone, presses "Stop sharing", and confirms
   Then the screen offers "Create link" again
   And each link's address, opened more than a minute later, shows "This link does not exist or was turned off."
@@ -63,7 +63,7 @@ Scenario: [PHOTOS-MOB-140] A member whose album got two links reads when the las
 @local @cloud
 Scenario: [PHOTOS-SHARE-071] A member who stops sharing an album that got two links ends both
   # Intent: unclear F111
-  Given the member made a link to the album "Beach" in web Photos and, before web Photos showed it on the phone, another one on the phone
+  Given the member made a link to the album "Beach" in web Photos and another one on the phone, before either showed the other's link
   When the member opens the link dialog of "Beach" in web Photos, presses "Stop sharing", and confirms
   Then the dialog offers "Create link" again
   And each link's address, opened more than a minute later, shows "This link does not exist or was turned off."

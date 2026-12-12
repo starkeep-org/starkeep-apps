@@ -32,7 +32,7 @@ Problems 1 to 6 come from the tickets, which a code review wrote. Problems 7 to 
 
 ## Scenario changes
 
-- `scenarios/photos-mobile.md`: new PHOTOS-MOB-134 to PHOTOS-MOB-146, and a wider note on PHOTOS-MOB-111.
+- `scenarios/photos-mobile.md`: new PHOTOS-MOB-134 to PHOTOS-MOB-147.
 - `scenarios/photos-mobile-sync.md`: new PHOTOS-MOBSYNC-070 and PHOTOS-MOBSYNC-071.
 - `scenarios/photos-sharing-and-cloud.md`: new PHOTOS-SHARE-071 to PHOTOS-SHARE-073 for web Photos.
 

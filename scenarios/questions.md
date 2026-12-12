@@ -564,7 +564,7 @@ Recommendation: No: the share sheet offers albums only.
 
 ### Q94. What should an album or the library show while all its photos wait for their files?
 
-Scenarios: [PHOTOS-SHARE-069], [PHOTOS-SHARE-070] in [photos-sharing-and-cloud.md](photos-sharing-and-cloud.md)
+Scenarios: [PHOTOS-SHARE-069], [PHOTOS-SHARE-070] in [photos-sharing-and-cloud.md](photos-sharing-and-cloud.md), [PHOTOS-MOB-147] in [photos-mobile.md](photos-mobile.md), [PHOTOS-MOBSYNC-071] in [photos-mobile-sync.md](photos-mobile-sync.md)
 
 Recommendation: Count every photo in the album, and show no empty message in the album or the library while photos wait.
 

@@ -233,6 +233,20 @@ describe("deleting an album", () => {
     expect(plane.albums.get(BEACH)!.deleted).toBe(true);
   });
 
+  it("says nothing of a link that expired, which opens for nobody, and stops it (PHOTOS-SHARE-080)", async () => {
+    const asked: string[] = [];
+    vi.stubGlobal("confirm", (question: string) => asked.push(question) > 0);
+    plane.addAlbum(BEACH, "Beach");
+    const link = plane.addAlbumLink(BEACH, "Beach");
+    link.expiresAtMs = Date.now() - 1_000;
+    await openPhotos();
+    await deleteBeach();
+
+    expect(asked).toEqual(['Delete the album "Beach"? The photos stay in your library.']);
+    expect(plane.stopped).toEqual([link.id]);
+    expect(plane.albums.get(BEACH)!.deleted).toBe(true);
+  });
+
   it("stops both links of an album that got two (PHOTOS-SHARE-073)", async () => {
     plane.addAlbum(BEACH, "Beach");
     const links = [plane.addAlbumLink(BEACH, "Beach"), plane.addAlbumLink(BEACH, "Beach")];
@@ -422,7 +436,7 @@ describe("a link change while the cloud turns away the read before it", () => {
     return { albums: result.current, beach: result.current.albums.find((a) => a.id === BEACH)! };
   }
 
-  it("makes no second link beside one whose answer got lost", async () => {
+  it("makes no second link beside one whose answer got lost (PHOTOS-SHARE-079)", async () => {
     plane.addAlbum(BEACH, "Beach");
     const { albums, beach } = await beachWithoutReads();
     // The first "Create link" made this one, and its answer never reached the page.

@@ -298,6 +298,21 @@ Scenario: [PHOTOS-SHARE-073] A member who deletes an album that got two links fi
 ```
 
 ```gherkin
+@local @cloud @mobile
+Scenario: [PHOTOS-SHARE-080] A member who deletes an album whose link expired reads nothing about a link
+  # Intent: confirmed
+  # Test: photos/__tests__/albums-on-a-computer.test.tsx › "deleting an album > says nothing of a link that expired, which opens for nobody, and stops it (PHOTOS-SHARE-080)"
+  # Test: photos-mobile/__ui_tests__/album-delete-offline.test.tsx › "a shared album deleted on a phone that can reach the cloud › says nothing of a link that expired, which opens for nobody, and stops it (PHOTOS-SHARE-080)"
+  # Note: An expired link opens for nobody (PHOTOS-SHARE-057), so the question of PHOTOS-SHARE-020 would be wrong here.
+  Given the member's link to the album "Beach" expired yesterday
+  When the member opens "Beach" and presses "Delete album"
+  Then Photos asks "Delete the album "Beach"? The photos stay in your library." and says nothing about a link
+  When the member confirms
+  Then the Albums tab no longer lists "Beach"
+  And "Beach" has no link
+```
+
+```gherkin
 @local @cloud
 Scenario: [PHOTOS-SHARE-077] A member who deletes an album right after pressing "Create link" leaves no link behind
   # Intent: confirmed
@@ -590,6 +605,20 @@ Scenario: [PHOTOS-SHARE-078] A member who replaces the link of an album that got
   When the member opens the link dialog of "Beach" in web Photos, presses "Replace link", and confirms
   Then the dialog shows a new address
   And each old address, opened more than a minute later, shows "This link does not exist or was turned off."
+```
+
+```gherkin
+@local @cloud
+Scenario: [PHOTOS-SHARE-079] A member whose "Create link" lost its answer in web Photos tries again and has one link
+  # Intent: unclear F111
+  # Test: photos/__tests__/albums-on-a-computer.test.tsx › "a link change while the cloud turns away the read before it > makes no second link beside one whose answer got lost (PHOTOS-SHARE-079)"
+  # Coverage: partial. The test runs the link code without the dialog.
+  # Note: Photos on the phone follows the same rule (PHOTOS-MOB-135 in photos-mobile.md).
+  Given the member pressed "Create link" in the link dialog of the album "Beach", and the answer got lost after the cloud made the link
+  And the cloud then turns some requests away because it is busy
+  When the member presses "Create link" again, as often as it takes
+  Then the dialog shows the link's address
+  And "Beach" has no other link
 ```
 
 ```gherkin

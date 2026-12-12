@@ -379,7 +379,7 @@ Scenario: [PHOTOS-SHARE-097] A member whose deletion of an album stopped halfway
 Scenario: [PHOTOS-SHARE-098] A member whose deleted album came back from another device keeps its photos when a page that was still loading finishes
   # Intent: confirmed
   # Test: photos/__tests__/album-changes.test.tsx › "deleting an album > that stopped halfway > leaves the photos in an album that came back while the page still waited for the library (PHOTOS-SHARE-098)"
-  # Result: not run yet
+  # Result: passing since 2026-12-12 (unit, 523342c)
   # Coverage: partial. The test writes the synced rows itself; no test runs the two devices.
   # Note: A later rename on an offline computer brings an album back (question Q121 and PHOTOS-SHARE-096).
   Given the member deleted the album "Beach" in cloud Photos

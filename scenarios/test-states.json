@@ -420,6 +420,12 @@
     "commit": "bd4217d",
     "date": "2026-12-12"
   },
+  "photos/__tests__/album-changes.test.tsx › deleting an album > that stopped halfway > leaves the photos in an album that came back while the page still waited for the library (PHOTOS-SHARE-098)": {
+    "status": "passing",
+    "tier": "unit",
+    "commit": "523342c",
+    "date": "2026-12-12"
+  },
   "photos/__tests__/album-changes.test.tsx › deleting an album > warns that the link stops, and stops it (PHOTOS-SHARE-020)": {
     "status": "passing",
     "tier": "unit",

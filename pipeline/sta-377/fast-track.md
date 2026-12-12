@@ -113,19 +113,17 @@ This branch ships no repair. The member had confirmed the deletion of each empti
 - Tier 2: `photos/e2e/photos-app.spec.ts` renames an album, sets its cover and deletes it in a browser, against a real local data server.
 - Tier 3: `photos/e2e-aws/photos-journey.test.ts` has a new step that does the same through cloud Photos on Postgres, and follows each change to the computer. No run has covered the step yet.
 
-### Results on bd4217d
+### Results on e3b0b84
 
 | Run | Result |
 | --- | --- |
 | `pnpm scenario-marks unit --workers 2` | 2413 passed, 0 failed, 5 skipped |
 | `pnpm scenario-marks integration --workers 2` | 74 passed, 0 failed, 15 skipped |
 | `pnpm scenario-marks e2e`, with starkeep-core at 05cefbdd | 22 passed, 1 failed, 2 did not run |
-| The Photos build and `derive:build-worker` | Passed |
+| `pnpm typecheck`, the type check of the cloud journey, the Photos build and `derive:build-worker` | Passed |
 
-- The unit run on 9814e79 before it failed 8 tests of `photos-app-waiting-photos.test.tsx`. The test file replaces the album hook, and the replacement lacked the new `deletedIds`. Commit bd4217d adds the field there and in two other test files.
 - The failed end-to-end test is "uninstall: app data is gone, shared records survive in Drive" in `photos/e2e/photos-platform.spec.ts`. The test waits for a native confirm dialog that admin-web no longer shows (STA-362).
-- The two tests after it pass once the uninstall works. A separate run of that file on bd4217d, with a temporary edit that is not committed, uninstalled Photos through admin-web's route and then used "Delete data…": 7 passed. Without "Delete data…", "reinstall re-exposes the shared photos; captions are gone" failed, because an uninstall keeps an app's data by design now. The fix of STA-362 therefore needs that step too.
-- `pnpm typecheck` passed on the code of 9814e79, and the type check of `photos` passed on bd4217d.
+- The two tests after it did not run on e3b0b84. They passed on bd4217d in a separate run of that file, with a temporary edit that is not committed: the edit uninstalled Photos through admin-web's route and then used "Delete data…". Without "Delete data…", "reinstall re-exposes the shared photos; captions are gone" failed, because an uninstall keeps an app's data by design now.
 - No run covers Postgres. The marks of PHOTOS-SHARE-006, 011 and 019 come from a computer's database.
 
 ### For the cloud run of step 7

@@ -132,3 +132,11 @@
 - Open findings: U1 (the phone shows no progress for four link actions) is STA-372. D3 (the time limit of cloud Photos) is STA-373. D2 (the platform stops and creates links by their album or photo) is a comment on STA-266.
 - Cost to reverse: low, one more review.
 - Tags: process
+
+### sta-366 · step 7 · 2026-12-11 22:58 — The album defect of web Photos gets its own change
+
+- Question: Does #93 fix STA-377, which the real-link run found?
+- Alternatives: a fix in #93; a separate PR after #93.
+- Choice: the second, as a recommendation to the coordinator. The defect is older than this branch, the links of a deleted album stop without the fix, and a fix needs its own test against a real database. #93 waits in draft for the coordinator's word, because PHOTOS-SHARE-072, PHOTOS-SHARE-073, PHOTOS-SHARE-077 and PHOTOS-SHARE-080 are new in #93 and hold only once STA-377 is fixed.
+- Cost to reverse: low, one route in `photos/src/routes/albums.ts`.
+- Tags: process

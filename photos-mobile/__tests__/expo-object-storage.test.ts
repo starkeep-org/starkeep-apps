@@ -298,7 +298,7 @@ describe("moving a key prefix", () => {
     await adapter.put(local("one"), PAYLOAD, { contentType: "image/avif" });
     await adapter.put(local("two"), PAYLOAD);
 
-    expect(adapter.movePrefix("common-data/local/", "common-data/u1/")).toBe(3);
+    expect(adapter.movePrefix("common-data/local/", "common-data/u1/")).toBe(true);
 
     expect(await adapter.has(local("one"))).toBe(false);
     expect((await adapter.get(bound("one")))!.contentType).toBe("image/avif");
@@ -350,10 +350,17 @@ describe("moving a key prefix", () => {
     expect((await adapter.list("")).keys.sort()).toEqual([bound("one"), bound("two")]);
   });
 
-  it("takes one rename, however many files the folder holds", async () => {
+  it("takes one rename, and reads no folder, however many files there are", async () => {
     await adapter.put(local("one"), PAYLOAD);
     await adapter.put(local("two"), PAYLOAD);
-    adapter.movePrefix("common-data/local/", "common-data/u1/");
+    const { directory } = harness.fs;
+    harness.fs.directory = (path) =>
+      Object.defineProperty(directory(path), "list", {
+        value: () => {
+          throw new Error(`read ${path}`);
+        },
+      });
+    expect(adapter.movePrefix("common-data/local/", "common-data/u1/")).toBe(true);
     expect(harness.state.renames).toEqual([
       { from: "/docs/objects/common-data/local", to: "/docs/objects/common-data/u1" },
     ]);
@@ -377,12 +384,12 @@ describe("moving a key prefix", () => {
       });
       return dir;
     };
-    expect(adapter.movePrefix("common-data/local/", "common-data/u1/")).toBe(2);
+    expect(adapter.movePrefix("common-data/local/", "common-data/u1/")).toBe(true);
     expect((await adapter.list("")).keys.sort()).toEqual([bound("one"), bound("two")]);
     warn.mockRestore();
   });
 
   it("moves nothing when the prefix holds nothing", () => {
-    expect(adapter.movePrefix("common-data/local/", "common-data/u1/")).toBe(0);
+    expect(adapter.movePrefix("common-data/local/", "common-data/u1/")).toBe(false);
   });
 });

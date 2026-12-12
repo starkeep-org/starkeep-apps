@@ -34,12 +34,12 @@ const PHONE_KEY_COLUMNS: readonly LibraryKeyColumn[] = [
 
 /** The part of the phone's object storage that binding needs. */
 export interface MovableObjectStorage {
-  /** Move every file under one key prefix to another. Returns how many moved. */
-  movePrefix(fromPrefix: string, toPrefix: string): number;
+  /** Move every file under one key prefix to another. Returns whether anything moved. */
+  movePrefix(fromPrefix: string, toPrefix: string): boolean;
 }
 
 export interface PhoneBindReport {
-  readonly movedFiles: number;
+  readonly movedFiles: boolean;
   readonly rewrittenKeys: number;
 }
 
@@ -56,7 +56,7 @@ export function bindPhoneLibrary(
   checkLibraryBindable(db, userId);
   const movedFiles = storage
     ? storage.movePrefix(commonDataObjectPrefix(LOCAL_USER_SEGMENT), commonDataObjectPrefix(userId))
-    : 0;
+    : false;
   const rewrittenKeys = commitLibraryBinding(db, userId, PHONE_KEY_COLUMNS);
   return { movedFiles, rewrittenKeys };
 }

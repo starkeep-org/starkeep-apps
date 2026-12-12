@@ -353,25 +353,25 @@ export class ExpoObjectStorageAdapter implements ObjectStorageAdapter {
    * listing and the moves.
    *
    * A folder whose new name is free takes it in one step, which cannot stop
-   * halfway and takes as long for ten files as for ten thousand. The merge
+   * halfway and takes as long for ten files as for ten thousand. That is why
+   * the answer says whether anything moved, and not how many files. The merge
    * serves a name already taken, and a rename that did nothing: Android 7
    * reports none as a failure.
    */
-  movePrefix(fromPrefix: string, toPrefix: string): number {
+  movePrefix(fromPrefix: string, toPrefix: string): boolean {
     const from = `${this.basePath}/${fromPrefix.replace(/\/$/, "")}`;
     const to = `${this.basePath}/${toPrefix.replace(/\/$/, "")}`;
-    if (!this.fs.directory(from).exists) return 0;
-    let moved = 0;
+    if (!this.fs.directory(from).exists) return false;
+    let moved = false;
 
     const parentOf = (path: string): string => path.slice(0, path.lastIndexOf("/"));
     if (parentOf(from) === parentOf(to) && !this.fs.directory(to).exists) {
-      const files = this.countFiles(this.fs.directory(from));
       try {
         this.fs.directory(from).rename(to.slice(to.lastIndexOf("/") + 1));
       } catch (err) {
         console.warn(`[storage] could not rename ${fromPrefix}, so its files move one by one: ${String(err)}`);
       }
-      if (!this.fs.directory(from).exists) return files;
+      if (!this.fs.directory(from).exists) return true;
     }
 
     const walk = (dir: ExpoDirectory, relative: string): void => {
@@ -390,20 +390,20 @@ export class ExpoObjectStorageAdapter implements ObjectStorageAdapter {
         const parent = rel.includes("/") ? `${to}/${rel.slice(0, rel.lastIndexOf("/"))}` : to;
         this.fs.directory(parent).create({ intermediates: true, idempotent: true });
         entry.moveSync(target, { overwrite: true });
-        moved += 1;
+        moved = true;
       }
     };
     const root = this.fs.directory(from);
     walk(root, "");
     // Deleting takes everything below with it, and Android answers an empty
     // list for a folder that it fails to read.
-    if (this.countFiles(root) > 0) throw new Error(`${fromPrefix} still holds files after its move.`);
+    if (this.holdsFiles(root)) throw new Error(`${fromPrefix} still holds files after its move.`);
     root.delete();
     return moved;
   }
 
-  private countFiles(dir: ExpoDirectory): number {
-    return dir.list().reduce((n, entry) => n + (isDirectory(entry) ? this.countFiles(entry) : 1), 0);
+  private holdsFiles(dir: ExpoDirectory): boolean {
+    return dir.list().some((entry) => !isDirectory(entry) || this.holdsFiles(entry));
   }
 
   private writeSidecar(key: string, value: unknown): void {

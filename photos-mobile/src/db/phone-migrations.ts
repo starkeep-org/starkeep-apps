@@ -36,10 +36,9 @@ export const PHONE_MIGRATIONS: readonly Migration[] = [
  * writes the two to the disk apart. A power cut can keep the commit and lose
  * the rename, and the upgrade then never runs again.
  */
-export function moveFilesLeftBehind(storage: { movePrefix(from: string, to: string): number }): void {
+export function moveFilesLeftBehind(storage: { movePrefix(from: string, to: string): boolean }): void {
   try {
-    const moved = storage.movePrefix(OLD_PREFIX, NEW_PREFIX);
-    if (moved > 0) console.log(`[library] moved ${moved} files that an upgrade left behind`);
+    if (storage.movePrefix(OLD_PREFIX, NEW_PREFIX)) console.log("[library] moved the files that an upgrade left behind");
   } catch (err) {
     // The next launch tries again. The library opens without these files, as
     // it does without any file that waits in the cloud.

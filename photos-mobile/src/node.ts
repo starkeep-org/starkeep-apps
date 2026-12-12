@@ -864,10 +864,10 @@ async function assembleNode(
       const { userId } = await cloud.readSyncUser();
       if (!userId) throw new Error("The cloud named no user for this phone. Sign in again.");
       const report = bindPhoneLibrary(databaseAdapter.getRawDatabase(), movableStorage(options), userId);
-      if (userSegment !== userId || report.movedFiles > 0 || report.rewrittenKeys > 0) {
+      if (userSegment !== userId || report.movedFiles || report.rewrittenKeys > 0) {
         console.log(
           `[starkeep:binding] bound this library to user ${userId}: ` +
-            `${report.movedFiles} files moved, ${report.rewrittenKeys} keys rewritten`,
+            `${report.movedFiles ? "files moved" : "no files to move"}, ${report.rewrittenKeys} keys rewritten`,
         );
         // The sweeps walk keys in order, and every key just changed its
         // prefix, so each sweep starts again from the top.

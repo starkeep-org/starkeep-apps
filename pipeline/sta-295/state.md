@@ -6,12 +6,12 @@
 - Ticket: STA-295
 - Size: normal
 - Order: 1
-- Step: 4 in progress (A-0 to A-3 done: upgrade records, the copy, and the messages for a library that does not open)
-- Next: A-4 of `plan.md`
+- Step: 4 in progress (A-0 to A-4 done: the node checks the sync version before every sync)
+- Next: A-5 of `plan.md`
 - Blocked by: starkeep-apps #93 (the branch stacks on its head 4624966)
 - PR: starkeep-org/starkeep-apps#95, draft
 - IDs: PHOTOS-MOBSYNC-050…069 (050…058 used), F100…109 (F100 used), A100…109 (A100…A103 used), apps Q111…115
-- Updated: 2026-12-12 05:48
+- Updated: 2026-12-12 05:52
 
 ## Request
 

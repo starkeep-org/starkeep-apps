@@ -304,6 +304,13 @@ export async function runWorkTick(deps: TickDeps, options: TickOptions): Promise
   return snapshot(null);
 }
 
+/** What a job reports while the sync versions differ, or null while they match. */
+function heldByVersion(node: TickDeps["node"]): string | null {
+  const state = node.syncVersion?.state();
+  if (!state || state.open) return null;
+  return `sync versions differ: this phone ${state.deviceVersion}, the cloud ${state.cloudVersion}`;
+}
+
 async function runJob(
   job: JobId,
   deps: TickDeps,
@@ -331,7 +338,7 @@ async function runJob(
         trigger: "background",
         ...(metered ? { downloadFiles: false } : {}),
       });
-      if (result === null) return "no cloud on this node — nothing to exchange";
+      if (result === null) return heldByVersion(node) ?? "no cloud on this node — nothing to exchange";
       return (
         `${metered ? "metered: rows only, " : ""}` +
         `rounds=${result.rounds} applied=${result.applied} shipped=${result.shipped} ` +
@@ -373,6 +380,8 @@ async function runJob(
     // well, so a stalled PUT cannot hold the window open.
     case "push-blobs": {
       if (!node.uploads) return "no cloud on this node — nothing to upload";
+      const held = heldByVersion(node);
+      if (held) return held;
       const remaining = Math.max(0, options.deadlineMs - now());
       const deadlineAt = now() + Math.floor(remaining * UPLOAD_DEADLINE_SHARE);
       const stats = await node.uploads.drain({
@@ -393,7 +402,7 @@ async function runJob(
 
     case "fetch-blobs": {
       const outcome = await node.acquireQueued();
-      if (outcome === null) return "no cloud to fetch from";
+      if (outcome === null) return heldByVersion(node) ?? "no cloud to fetch from";
       return `landed=${outcome.landed} dropped=${outcome.dropped} failed=${outcome.failed}`;
     }
 

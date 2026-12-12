@@ -32,6 +32,7 @@ import { ALBUMS_PER_PHOTO_MAX, AlbumTitleError } from "../src/photos/albums";
 import { deleteLibraryRecord } from "../src/photos/delete-record";
 import type { Timers } from "../src/deadline";
 import { fakeExpoFs } from "./helpers/fake-expo-fs";
+import { cloudHealth } from "./helpers/cloud-health";
 
 const USER = "8f1c2d3e-0000-4000-8000-0000000000aa";
 const clock = createHLCClock({ nodeId: "camera" });
@@ -290,6 +291,7 @@ describe("albums across devices", () => {
           },
         },
         remoteObjectStorage: driveStorage,
+        health: cloudHealth(),
         readSyncUser: async () => ({ userId: USER }),
         readDeploymentSettings: async () => null,
         photos: { transport: photos.transport, remoteObjectStorage: photos.storage },
@@ -375,6 +377,7 @@ describe("albums across devices", () => {
         objectStorage: driveStorage,
       }),
       remoteObjectStorage: driveStorage,
+      health: cloudHealth(),
       readSyncUser: async () => ({ userId: USER }),
       readDeploymentSettings: async () => null,
       photos: { transport: photos.transport, remoteObjectStorage: photos.storage },

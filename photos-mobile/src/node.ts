@@ -57,6 +57,7 @@ import {
   type ResidencyManager,
   type FreeUpSpaceReport,
   type HashFileParts,
+  SyncVersionMismatchError,
   type SyncEngine,
   type SyncOptions,
   type SyncResult,
@@ -93,6 +94,7 @@ import {
 import { createChannelSyncStateStore } from "./work/channel-sync-state";
 import { createChangeSender } from "./work/send-changes";
 import { REAL_TIMERS, type Timers } from "./deadline";
+import { createVersionGate, type VersionGate, type VersionGateOptions } from "./work/version-gate";
 import { createImportGateStore, importGateOf, type ImportGate } from "./media/import-gate";
 import { createCaptionStore, type CaptionStore } from "./photos/captions";
 import { createAlbumStore, type AlbumStore } from "./photos/albums";
@@ -181,6 +183,12 @@ export interface MobileNodeOptions {
   readonly cloud?: {
     readonly transport: SyncTransport;
     readonly remoteObjectStorage: ObjectStorageAdapter;
+    /**
+     * The cloud's public health route, which names its sync version. Nothing
+     * syncs before it has answered, or while the versions differ. `version`
+     * is this phone's own, which only tests set. See `work/version-gate.ts`.
+     */
+    readonly health: Pick<VersionGateOptions, "url" | "fetch" | "version">;
     /**
      * The deployment's settings document from the Drive channel's settings
      * route, or null when none is set. Throws when the cloud cannot answer.
@@ -378,6 +386,13 @@ export interface MobileNode {
    * target from the original's stamp.
    */
   readonly librarySettings: LibrarySettings;
+  /**
+   * Whether the phone and the cloud run the same sync version, or null with no
+   * cloud. While they differ, every sync and upload answers as it does with no
+   * cloud, and what waits stays queued. The next sync after the side that was
+   * behind updates finds equal versions and runs, without a restart.
+   */
+  readonly syncVersion: Pick<VersionGate, "state" | "onChange" | "check"> | null;
   /** This node's residency: its ceilings and what it holds. */
   readonly residency: ResidencyManager;
   /**
@@ -858,6 +873,28 @@ async function assembleNode(
     return binding;
   }
 
+  // One gate for both channels: they reach the same cloud.
+  const versionGate = cloud
+    ? createVersionGate({ ...cloud.health, timers: options.timers ?? REAL_TIMERS })
+    : null;
+
+  /**
+   * Run `body` if the sync versions match, or answer null as a node with no
+   * cloud does. A cloud that refuses `body` for its version closes the gate
+   * and reads the same: the screen's banner says why, so no caller has an
+   * error to report.
+   */
+  async function whileVersionsMatch<T>(body: () => Promise<T>, gateOptions?: { now: boolean }): Promise<T | null> {
+    if (!versionGate || !(await versionGate.allows(gateOptions))) return null;
+    try {
+      return await body();
+    } catch (err) {
+      if (!(err instanceof SyncVersionMismatchError)) throw err;
+      versionGate.block(err);
+      return null;
+    }
+  }
+
   /** One operation at a time on one engine, through `lock`. */
   function queue(): <T>(body: () => Promise<T>) => Promise<T> {
     let lock: Promise<unknown> = Promise.resolve();
@@ -887,16 +924,18 @@ async function assembleNode(
   ): Promise<SyncResult | null> {
     if (!photosEngine) return null;
     const { trigger = "button", ...engineOptions } = syncOptions ?? {};
-    return serializedPhotos(async () => {
-      await ensureBound();
-      const result = await photosEngine.sync(engineOptions);
-      console.log(
-        `[sync] channel=${PHOTOS_APP_ID} trigger=${trigger} rounds=${result.rounds} ` +
-          `applied=${result.applied} shipped=${result.shipped} complete=${result.complete}`,
-      );
-      if (result.complete) photosSyncState.markPulled();
-      return result;
-    });
+    return whileVersionsMatch(() =>
+      serializedPhotos(async () => {
+        await ensureBound();
+        const result = await photosEngine.sync(engineOptions);
+        console.log(
+          `[sync] channel=${PHOTOS_APP_ID} trigger=${trigger} rounds=${result.rounds} ` +
+            `applied=${result.applied} shipped=${result.shipped} complete=${result.complete}`,
+        );
+        if (result.complete) photosSyncState.markPulled();
+        return result;
+      }),
+    );
   }
 
   // Photos' app-specific view, which stamps each row it writes with this
@@ -937,22 +976,47 @@ async function assembleNode(
     },
   });
 
+  /** Counts the stops, so a start that still waits for the cloud's answer knows of one. */
+  let uploadStops = 0;
   const uploads: MobileUploads | null = engine
     ? {
         async start() {
-          await ensureBound();
-          engine.uploader.start();
+          const stops = uploadStops;
+          await whileVersionsMatch(async () => {
+            await ensureBound();
+            // The app left the foreground, or the versions stopped matching.
+            if (stops === uploadStops) engine.uploader.start();
+          });
         },
-        stop: () => engine.uploader.stop(),
+        stop() {
+          uploadStops += 1;
+          engine.uploader.stop();
+        },
         async drain(drainOptions) {
-          await ensureBound();
-          return engine.uploader.drain(drainOptions);
+          const stats = await whileVersionsMatch(async () => {
+            await ensureBound();
+            return engine.uploader.drain({
+              ...drainOptions,
+              signal: {
+                get aborted() {
+                  return (drainOptions?.signal?.aborted ?? false) || !versionGate!.state().open;
+                },
+              },
+            });
+          });
+          return stats ?? engine.uploader.stats();
         },
         stats: () => engine.uploader.stats(),
         onChange: (listener) => engine.uploader.onChange(listener),
         nudge: () => engine.uploader.nudge(),
       }
     : null;
+
+  // What waits stays in the queue, and the open app starts the uploads again
+  // with its next pass once the versions match.
+  versionGate?.onChange((state) => {
+    if (!state.open) uploads?.stop();
+  });
 
   const sendChanges = createChangeSender({
     send: () => node.sync({ trigger: "album", downloadFiles: false }),
@@ -986,6 +1050,7 @@ async function assembleNode(
     userId: () => userSegment,
     residency,
     librarySettings,
+    syncVersion: versionGate,
     deviceSettings: () => settings.get(),
     setCeilings(change) {
       const next = settings.update({
@@ -998,18 +1063,30 @@ async function assembleNode(
       return next;
     },
     exchange: async () =>
-      engine ? serialized(async () => {
-        await ensureBound();
-        const round = await engine.exchange();
-        if (!round.hasMore) importGateStore.markDrivePulled();
-        return afterRound(round);
-      }) : null,
+      engine
+        ? whileVersionsMatch(() =>
+            serialized(async () => {
+              await ensureBound();
+              const round = await engine.exchange();
+              if (!round.hasMore) importGateStore.markDrivePulled();
+              return afterRound(round);
+            }),
+          )
+        : null,
     sync: async (syncOptions) => {
       if (!engine) return null;
       const { trigger = "button", ...engineOptions } = syncOptions ?? {};
       const syncId = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
       const syncStartedAt = Date.now();
       let roundStartedAt = syncStartedAt;
+      // Before both channels, so a held sync asks the cloud once. A tap does
+      // not wait out the minute that one answer holds.
+      try {
+        if (!(await versionGate!.allows({ now: trigger === "button" }))) return null;
+      } catch (err) {
+        finishTrace(syncId, trigger, syncStartedAt, stopReasonOf(null, false, err));
+        throw err;
+      }
       try {
         return await serialized(async () => {
           try {
@@ -1037,7 +1114,9 @@ async function assembleNode(
             return afterRound(result);
           } catch (err) {
             finishTrace(syncId, trigger, syncStartedAt, stopReasonOf(null, false, err));
-            throw err;
+            if (!(err instanceof SyncVersionMismatchError)) throw err;
+            versionGate!.block(err);
+            return null;
           }
         });
       } finally {
@@ -1073,19 +1152,21 @@ async function assembleNode(
       // No cloud means nobody to fetch from.
       if (!engine) return null;
       // Serialized behind the same lock as a round: both drive the one engine.
-      return serialized(async () => {
-        await ensureBound();
-        return runAcquisition({
-          engine,
-          manager: residency,
-          databaseAdapter,
-          // One round's worth of bytes per tick, for the reason
-          // `MOBILE_MAX_BYTES` gives: the OS decides when the app stops, and a
-          // unit that takes a minute is a unit that gets abandoned partway,
-          // over and over.
-          maxBytes: acquireOptions?.maxBytes ?? MOBILE_MAX_BYTES,
-        });
-      });
+      return whileVersionsMatch(() =>
+        serialized(async () => {
+          await ensureBound();
+          return runAcquisition({
+            engine,
+            manager: residency,
+            databaseAdapter,
+            // One round's worth of bytes per tick, for the reason
+            // `MOBILE_MAX_BYTES` gives: the OS decides when the app stops, and a
+            // unit that takes a minute is a unit that gets abandoned partway,
+            // over and over.
+            maxBytes: acquireOptions?.maxBytes ?? MOBILE_MAX_BYTES,
+          });
+        }),
+      );
     },
 
     async scanForAcquirable(scanOptions) {
@@ -1116,10 +1197,14 @@ async function assembleNode(
     },
 
     verify: async () =>
-      engine ? serialized(async () => {
-        await ensureBound();
-        return engine.verify();
-      }) : null,
+      engine
+        ? whileVersionsMatch(() =>
+            serialized(async () => {
+              await ensureBound();
+              return engine.verify();
+            }),
+          )
+        : null,
     // Deliberately *not* serialized behind the engine lock. It writes no sync
     // state, and making someone wait for a multi-minute drain before their
     // photo appears would defeat the point of an on-demand fetch. The transfer
@@ -1127,6 +1212,10 @@ async function assembleNode(
     // joins that transfer rather than racing it.
     async fetchBlob(record) {
       if (!engine || !record.objectStorageKey) return false;
+      // The gate's last answer, without asking for a new one: somebody waits
+      // for this photo, and a download changes nothing in the cloud. A cloud on
+      // another sync version refuses the file, or holds it under another key.
+      if (!versionGate!.state().open) return false;
       await ensureBound();
       return engine.fetchBlob(
         {

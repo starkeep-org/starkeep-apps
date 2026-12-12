@@ -11,7 +11,7 @@ import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { createHLCClock } from "@starkeep/protocol-primitives";
+import { createHLCClock, SYNC_PROTOCOL_VERSION } from "@starkeep/protocol-primitives";
 import { MockDatabaseAdapter, MockObjectStorageAdapter } from "@starkeep/storage-adapter";
 import {
   initializeLocalSchema,
@@ -20,7 +20,7 @@ import {
   SqliteAppSyncableNamespaceStore,
   type AppSyncableDeclaration,
 } from "@starkeep/storage-sqlite";
-import { createInProcessSyncTransport } from "@starkeep/sync-engine";
+import { createInProcessSyncTransport, SyncVersionMismatchError } from "@starkeep/sync-engine";
 import { photosSyncableSchema } from "@starkeep/photos-info";
 import { createMobileNode, type MobileNode, type MobileNodeOptions } from "../../src/node";
 import { createOpSqliteDriver, type OpSqliteModule } from "../../src/db/op-sqlite-driver";
@@ -32,6 +32,7 @@ import {
 } from "../../src/storage/expo-object-storage";
 import { importDeviceMedia } from "../../src/media/import";
 import type { AssetMetadataLike, MediaQuery } from "../../src/media/device-library";
+import { cloudHealth, type HealthAnswer } from "./cloud-health";
 import { fakeExpoFs } from "./fake-expo-fs";
 
 /** The user the cloud knows this phone's member as. */
@@ -183,18 +184,49 @@ export function fakeCloud() {
       syncSharedRecords: false,
       appSyncableSource: { namespaces, applier: new SqliteAppSyncableApplier(photosDb, namespaces) },
     });
+  /** What the cloud does now. A test changes it while a node runs. */
+  const state = {
+    health: { version: SYNC_PROTOCOL_VERSION } as HealthAnswer,
+    /** The cloud's update is running: every route but `/health` answers 503. */
+    upgrading: false,
+    /** Requests that reached a sync route, refused ones included. */
+    requests: 0,
+  };
+  /** Refuse a sync route's request as the cloud does. */
+  const arrive = (phoneVersion: number) => {
+    state.requests += 1;
+    if (state.upgrading) throw new Error("failed: 503 Service Unavailable");
+    if (phoneVersion !== state.health.version) throw new SyncVersionMismatchError(phoneVersion, state.health.version);
+  };
+  /** `target`, with {@link arrive} in front of every method. */
+  const behindCloud = <T extends object>(target: T, phoneVersion: number): T =>
+    new Proxy(target, {
+      get(object, key) {
+        const value: unknown = Reflect.get(object, key, object);
+        if (typeof value !== "function") return value;
+        return async (...args: unknown[]) => {
+          arrive(phoneVersion);
+          return (value as (...a: unknown[]) => unknown).apply(object, args);
+        };
+      },
+    });
   return {
     database,
     storage,
-    transport,
-    /** The cloud as the phone's options take it. */
-    connect(): NonNullable<MobileNodeOptions["cloud"]> {
+    state,
+    /**
+     * The cloud as a node's options take it. `version` is the node's own sync
+     * version, the platform's unless the test stands in for a later release.
+     */
+    connect(version: number = SYNC_PROTOCOL_VERSION): NonNullable<MobileNodeOptions["cloud"]> {
+      const remoteObjectStorage = behindCloud(storage, version);
       return {
-        transport: transport(),
-        remoteObjectStorage: storage,
+        transport: behindCloud(transport(), version),
+        remoteObjectStorage,
+        health: cloudHealth(state.health, version),
         readSyncUser: async () => ({ userId: PHONE_USER }),
         readDeploymentSettings: async () => null,
-        photos: { transport: photosTransport(), remoteObjectStorage: storage },
+        photos: { transport: behindCloud(photosTransport(), version), remoteObjectStorage },
       };
     },
     /** Whether the cloud holds photo `n`: its record, and its bytes under the record's key. */
@@ -261,7 +293,7 @@ export async function photosOnComputer(cloud: FakeCloud): Promise<string[]> {
     databasePath: folder.path,
     sqliteDriver: createOpSqliteDriver(fileOpSqlite),
     localObjectStorage: new ExpoObjectStorageAdapter({ fs: files.fs, basePath: "/docs/objects" }),
-    cloud: cloud.connect(),
+    cloud: cloud.connect(cloud.state.health.version),
   });
   try {
     await computer.sync();

@@ -21,6 +21,7 @@ import { createMobileNode, MOBILE_MAX_BYTES, MOBILE_MAX_ITEMS, type MobileNode }
 import { createOpSqliteDriver, type OpSqliteConnection } from "../src/db/op-sqlite-driver";
 import { ExpoObjectStorageAdapter } from "../src/storage/expo-object-storage";
 import { fakeExpoFs } from "./helpers/fake-expo-fs";
+import { cloudHealth } from "./helpers/cloud-health";
 import type { DataRecord } from "@starkeep/protocol-primitives";
 import { describeUploads } from "../src/ui/upload-text";
 
@@ -112,6 +113,7 @@ beforeEach(async () => {
         clock: createHLCClock({ nodeId: "cloud" }),
         objectStorage: cloudStorage,
       }),
+      health: cloudHealth(),
       readSyncUser: async () => ({ userId: "8f1c2d3e-0000-4000-8000-0000000000aa" }),
       readDeploymentSettings: async () => {
         if (cloudSettings === "fail") throw new Error("the cloud answered 503");
@@ -444,6 +446,7 @@ describe("a deployment that is busy for a minute", () => {
             clock: createHLCClock({ nodeId: "cloud" }),
             objectStorage: cloudStorage,
           }),
+        health: cloudHealth(),
         readSyncUser: async () => ({ userId: "8f1c2d3e-0000-4000-8000-0000000000aa" }),
         readDeploymentSettings: async () => null,
       },

@@ -34,6 +34,7 @@ import type {
   MediaQuery,
 } from "../src/media/device-library";
 import { fakeExpoFs } from "./helpers/fake-expo-fs";
+import { cloudHealth } from "./helpers/cloud-health";
 import { LibraryBoundElsewhereError, type SqliteDatabaseAdapter } from "@starkeep/storage-sqlite";
 import { bindPhoneLibrary } from "../src/library-binding";
 import { deleteLibraryRecord } from "../src/photos/delete-record";
@@ -109,6 +110,7 @@ beforeEach(async () => {
     }),
     cloud: {
       remoteObjectStorage: cloudStorage,
+      health: cloudHealth(),
       readSyncUser: async () => ({ userId: PHONE_USER }),
       readDeploymentSettings: async () => null,
       transport: createInProcessSyncTransport({
@@ -253,6 +255,7 @@ describe("a phone reinstalled after its member deleted a photo", () => {
       localObjectStorage: new ExpoObjectStorageAdapter({ fs: harness.fs, basePath: "/docs/objects-reinstalled" }),
       cloud: {
         remoteObjectStorage: cloudStorage,
+        health: cloudHealth(),
         readSyncUser: async () => ({ userId: PHONE_USER }),
         readDeploymentSettings: async () => null,
         transport: createInProcessSyncTransport({

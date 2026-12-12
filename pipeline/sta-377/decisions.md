@@ -47,3 +47,35 @@
 - Choice: the method only. The member had confirmed each of those deletions, and "Delete album" now finishes them.
 - Cost to reverse: low. The removed labels stay in the database, so a later repair still finds them.
 - Tags: data
+
+### sta-377 · step 5 · 2026-12-12 00:03 — Design finding D1 is fixed in this PR
+
+- Question: Does this PR finish a deletion that stopped after the album's row, or does a ticket carry the work (`review-1.md`, design finding D1)?
+- Alternatives: a ticket after the merge; the reviewer's cleanup on load alone, which leaves the album on the page and open to a new link until the reload; both halves here.
+- Choice: both halves here, by the coordinator. A member can otherwise make a public link to an album whose row already says deleted, and after a reload nobody can stop that link.
+- Cost to reverse: low, one hook, one field of an answer and the order of three calls.
+- Tags: data, process
+
+### sta-377 · step 5 · 2026-12-12 00:03 — The row alone decides a deletion
+
+- Question: How does the page drop an album as soon as its row says deleted?
+- Alternatives: keep the list of photos before the row and ignore only a failure of the labels; write the row first and treat the list and the labels as work that may wait; send the labels in a second request from the page.
+- Choice: the row first. One write then decides the answer, and the time between the stop of the links and the row no longer includes reading the album's photos. This replaces the part of "The order of a deletion" that kept the album after a failure at the labels. The page also reads the albums again after a failed request, because the row can be written and the answer lost. A "Create link" pressed during the deletion makes no link: a test showed that it made one to the deleted album before.
+- Cost to reverse: low, one route and one function of the page.
+- Tags: data
+
+### sta-377 · step 5 · 2026-12-12 00:03 — The next load removes the labels with "Remove from album"'s route
+
+- Question: Which request takes away the labels that a deletion left?
+- Alternatives: the page's own `remove`, as the review proposed; the server, while it answers the list of albums; the route for members, with the photos that the page holds.
+- Choice: the route for members. `remove` would read the links and write the row again, which syncs to every device. The server would need one query for each album ever deleted, on every load. The page has the labels already, so it sends nothing when none are left. The route repeats a request that a busy cloud turns away, so one attempt of the page can be three requests to the data server.
+- Cost to reverse: low, one hook.
+- Tags: data
+
+### sta-377 · step 5 · 2026-12-12 00:03 — A link made during the deletion
+
+- Question: What covers a link that another tab or device makes between the stop of the links and the album's deleted row?
+- Alternatives: STA-266 covers it; an existing scenario covers it; nothing covers it.
+- Choice: nothing covers it fully, and this PR builds no fix, as the coordinator asked. STA-266 and PHOTOS-SHARE-021 describe the same result, a live link to a deleted album, but only for a cloud that Photos cannot reach. PHOTOS-SHARE-072 covers a link made before the check, and PHOTOS-SHARE-077 one made in the same tab. Review 1 of STA-366 (`pipeline/sta-366/review-1.md`, section "Declined") accepted the window because the deletion removes the labels, and the cleanup on load now makes that reason hold after a busy cloud too. A tab that still shows an album deleted elsewhere can make the same link later. Such a link shows an empty page. A fix for STA-266 that stops the links of deleted albums when Photos loads would cover every case, so the recommendation is to add the window to that ticket.
+- Cost to reverse: low, nothing is built.
+- Tags: data

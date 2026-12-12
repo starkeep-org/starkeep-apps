@@ -109,6 +109,14 @@ describe("albums", () => {
     expect(calls[1]!.path).toBe("/app-data/db/albums?limit=500&page_token=next");
   });
 
+  it("names the deleted albums apart, by the rows that say so", async () => {
+    const row = (album_id: string, deleted: unknown) => ({ album_id, title: "One", cover_record_id: null, created_at_ms: 1, deleted });
+    answers.push(() => ({ rows: [row(ID, 1), row("5".repeat(32), false), row("not an id", true)], page_token: null }));
+    const body = (await (await send("GET", "/api/albums")).json()) as { albums: Array<{ id: string }>; deletedIds: string[] };
+    expect(body.albums.map((a) => a.id)).toEqual(["5".repeat(32)]);
+    expect(body.deletedIds).toEqual([ID]);
+  });
+
   it("answers a refused read with one sentence, and logs the data server's message", async () => {
     const logged = vi.spyOn(console, "error").mockImplementation(() => {});
     signedFetch.mockImplementationOnce(async () => Response.json({ error: "limit must be at most 500" }, { status: 400 }));
@@ -142,19 +150,20 @@ describe("albums", () => {
   });
 
   it("deletes an album by marking its row, then retracting every member it found", async () => {
+    answers.push(() => ({}));
     answers.push(() => ({ records: [{ id: "r1" }], nextCursor: "next" }));
     answers.push(() => ({ records: [{ id: "r2" }], nextCursor: null }));
     const res = await send("DELETE", `/api/albums/${ID}`);
     expect(res.status).toBe(200);
     expect(calls.map((c) => c.path.split("?")[0])).toEqual([
-      "/data/records",
-      "/data/records",
       "/app-data/db/albums",
+      "/data/records",
+      "/data/records",
       "/data/labels/retract",
     ]);
-    expect(calls[0]!.path).toContain(`labelValue=${ID}`);
-    expect(calls[1]!.path).toContain("page_token=next");
-    expect(calls[2]).toMatchObject({ method: "PATCH", body: { where: { album_id: ID }, patch: { deleted: true } } });
+    expect(calls[1]!.path).toContain(`labelValue=${ID}`);
+    expect(calls[2]!.path).toContain("page_token=next");
+    expect(calls[0]).toMatchObject({ method: "PATCH", body: { where: { album_id: ID }, patch: { deleted: true } } });
     expect(calls[3]!.body).toEqual({
       labels: [{ recordId: "r1", key: "album", value: ID }, { recordId: "r2", key: "album", value: ID }],
     });

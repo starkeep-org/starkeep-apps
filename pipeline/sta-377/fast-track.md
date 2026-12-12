@@ -17,7 +17,7 @@ The cause of problem 1 lies in `photos/src/routes/albums.ts`. The route sent onl
 
 - R1. Renaming an album, setting its cover and deleting it work in cloud Photos and on a computer, and sync to the other devices.
 - R2. An album counts as deleted as soon as its row says so. A deletion that fails before that point leaves the album on the page with its photos, and pressing "Delete album" again finishes the work.
-- R7. Once the row says deleted, the page drops the album and offers no link to it. Photos takes the labels that are left off the photos when it next loads, without a message.
+- R7. Once the row says deleted, the page drops the album and offers no link to it. The photos can keep the label of the deleted album (STA-379).
 - R3. A change writes only what the member changed. Two devices that share one data server, such as two browsers on cloud Photos, keep each other's changes. A rename never brings back a deleted album.
 - R4. A change that fails says so in one short sentence. The data server's own answer goes to Photos' log.
 - R5. An album request that a busy cloud turns away runs again twice, after 0.3 and 0.9 seconds.
@@ -29,7 +29,7 @@ Question F120 covers two devices that change one album before they sync.
 
 All changes are in `scenarios/photos-sharing-and-cloud.md`.
 
-- New: PHOTOS-SHARE-090 and PHOTOS-SHARE-091 (a failed rename and a failed cover choice), PHOTOS-SHARE-092 and PHOTOS-SHARE-093 (a deletion that fails before and after the album counts as deleted), PHOTOS-SHARE-097 (the next load finishes such a deletion), PHOTOS-SHARE-098 (the next load spares an album that came back), PHOTOS-SHARE-094 to PHOTOS-SHARE-096 (two devices).
+- New: PHOTOS-SHARE-090 and PHOTOS-SHARE-091 (a failed rename and a failed cover choice), PHOTOS-SHARE-092 and PHOTOS-SHARE-093 (a deletion that fails before and after the album counts as deleted), PHOTOS-SHARE-094 to PHOTOS-SHARE-096 (two devices).
 - Each `# Defect: STA-377` line leaves its scenario: PHOTOS-SHARE-006, 011, 019, 020, 040, 072, 073, 077 and 080.
 - The `# Defect:` lines of PHOTOS-SHARE-016 (STA-264) and PHOTOS-SHARE-017 (STA-265) name the new messages. Both stay expected failures, because questions Q76 and Q77 are open.
 
@@ -47,7 +47,8 @@ All changes are in `scenarios/photos-sharing-and-cloud.md`.
 - Chosen: stop the links, mark the album deleted, then list the photos and take them out. The row alone decides the answer. A failure before the row keeps the album, and a second press runs every step again. A failure after the row only reaches the log.
 - When the answer to a deletion gets lost, the page reads the albums again and drops the album if its row says deleted.
 - A "Create link" that the member presses during a deletion waits for the deletion, as before, and then makes no link. The link dialog of the album closes with the album.
-- `GET /api/albums` also names the albums whose rows say deleted. After the first load has shown the photos, `useDeletedAlbumLabels` takes the labels of those albums off the photos that still carry them, with the route that "Remove from album" uses. The hook tries once for each load, says nothing on failure, and sends nothing when no label is left. It takes one album after another, reads the albums again right before each one, and stops at the first failure. An album without a row is in neither list, so its labels stay.
+- `GET /api/albums` also names the albums whose rows say deleted, for that check. An album without a row is in neither list.
+- The branch builds no cleanup of labels that stayed. A first version removed them when Photos loaded, and could take photos out of an album that had come back from another device (design finding D2 in `review-2.md`). STA-379 carries a safe one.
 - Alternative A: take the photos out first, as before. Rejected, because a failure then empties an album that stays.
 - Alternative B: put the album back when the photos cannot leave it. Rejected, because that write can fail too.
 - The links stop first, as PR #93 does. No reason against that order came up.
@@ -57,11 +58,11 @@ All changes are in `scenarios/photos-sharing-and-cloud.md`.
 | Before the links stop, or while Photos reads them | The album with its photos and its link | The photos |
 | After one of two links | The album with its photos and one link | The photos at one address; "This link does not exist or was turned off." at the other, within about a minute |
 | After the links, before the album counts as deleted | The album with its photos and no link | "This link does not exist or was turned off." |
-| After the album counts as deleted, before all photos left it | No album, on this page and on every device that synced. Some photos keep the album's label until Photos loads again | The same |
+| After the album counts as deleted, before all photos left it | No album, on this page and on every device that synced. Some photos keep the album's label (STA-379) | The same |
 
-Labels of a deleted album show nowhere. They count toward the 32 albums that a photo may join, until the next load of web Photos removes them.
+Labels of a deleted album show nowhere. They count toward the 32 albums that a photo may join, and nothing removes them today (STA-379).
 
-A link that another tab or device makes after the links stopped and before the row is written stays live, and Photos lists it nowhere. The link shows photos only while labels are left, and an empty page after that. The decision entry "A link made during the deletion" in `decisions.md` says what covers it.
+A link that another tab or device makes during the deletion, or later from a page that still shows the album, stays live, and Photos lists it nowhere. The link normally shows an empty page. When labels stayed, the link shows the photos that kept them, because the cloud finds a shared album's photos by the label alone. The decision entry "A link made during the deletion" in `decisions.md` says what covers it and how likely it is.
 
 ### Fix 3: busy cloud and messages (problems 1 and 3)
 
@@ -108,7 +109,7 @@ This branch ships no repair. The member had confirmed the deletion of each empti
 
 ## Test plan
 
-- Unit, Vitest: `photos/__tests__/album-changes.test.tsx` runs the three changes, each failing step, two devices, a sync between two databases, and the partial caption writes. The file also covers what design finding D1 of `review-1.md` asked for: the deletion that stops after the row, the lost answer, a link pressed during the deletion, and the next load. `album-routes.test.ts` checks the requests. `albums-on-a-computer.test.tsx` and `albums-in-the-cloud.test.tsx` run on the real tables.
+- Unit, Vitest: `photos/__tests__/album-changes.test.tsx` runs the three changes, each failing step, two devices, a sync between two databases, and the partial caption writes. The file also covers what design finding D1 of `review-1.md` asked for: the deletion that stops after the row, the lost answer and a link pressed during the deletion. `album-routes.test.ts` checks the requests. `albums-on-a-computer.test.tsx` and `albums-in-the-cloud.test.tsx` run on the real tables.
 - Tier 2: `photos/e2e/photos-app.spec.ts` renames an album, sets its cover and deletes it in a browser, against a real local data server.
 - Tier 3: `photos/e2e-aws/photos-journey.test.ts` has a new step that does the same through cloud Photos on Postgres, and follows each change to the computer. No run has covered the step yet.
 
@@ -135,7 +136,6 @@ This branch ships no repair. The member had confirmed the deletion of each empti
 4. An album that the old code emptied disappears with "Delete album". An older install of Photos on the stack can make one.
 5. Two browsers on cloud Photos change one album, one the cover and the other the name, and a reload shows both changes (PHOTOS-SHARE-094).
 6. The log of Photos' function holds no `[photos-albums]` line, or only lines that name a busy cloud.
-7. A photo that keeps the label of an album whose row says deleted loses the label when cloud Photos loads, and a second load sends no request for it (PHOTOS-SHARE-097). The run can write that label through the data server.
 
 ## Evidence
 

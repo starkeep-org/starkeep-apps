@@ -32,8 +32,6 @@ import {
 
 export interface AlbumsState {
   albums: readonly Album[];
-  /** The albums whose row said deleted when the page loaded. */
-  deletedIds: readonly string[];
   loading: boolean;
   error: string | null;
   links: PublicLinksState | null;
@@ -95,7 +93,6 @@ function stillOpens(link: PublicLink): boolean {
 
 export function useAlbums(onMembership: (ids: readonly string[], albumId: string, member: boolean) => void, onForget: (albumId: string) => void): AlbumsState {
   const [albums, setAlbums] = useState<readonly Album[]>([]);
-  const [deletedIds, setDeletedIds] = useState<readonly string[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [links, setLinks] = useState<PublicLinksState | null>(null);
@@ -138,9 +135,7 @@ export function useAlbums(onMembership: (ids: readonly string[], albumId: string
     let cancelled = false;
     listAlbums()
       .then((list) => {
-        if (cancelled) return;
-        setAlbums(list.albums);
-        setDeletedIds(list.deletedIds);
+        if (!cancelled) setAlbums(list.albums);
       })
       .catch((err: unknown) => {
         if (!cancelled) setError(err instanceof Error ? err.message : String(err));
@@ -225,7 +220,6 @@ export function useAlbums(onMembership: (ids: readonly string[], albumId: string
 
   return {
     albums,
-    deletedIds,
     loading,
     error,
     links,

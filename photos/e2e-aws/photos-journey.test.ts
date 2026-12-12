@@ -1177,7 +1177,7 @@ function photosSteps(ctx: JourneyContext): void {
       const res = await ctx.cloudApp().fetch(`/data/records?${labelled.toString()}`);
       expect(res.status).toBe(200);
       const { records } = (await res.json()) as { records: unknown[] };
-      // A busy cloud can leave labels behind a deletion. The page takes them away when it loads, and so does a repeat.
+      // A busy cloud can leave labels behind a deletion (STA-379). A repeat takes them away.
       if (records.length > 0) await call("DELETE", `api/albums/${album.id}`);
       expect(records).toEqual([]);
     });

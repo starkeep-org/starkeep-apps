@@ -6,13 +6,22 @@
  * `bringUpNode` does on the first launch after the update.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { existsSync, writeFileSync } from "node:fs";
 import { DatabaseSync } from "node:sqlite";
-import { readLocalLedger, type SqliteDatabaseAdapter } from "@starkeep/storage-sqlite";
+import { defineMigration } from "@starkeep/storage-adapter";
+import {
+  LOCAL_MIGRATIONS,
+  readLocalLedger,
+  type SqliteDatabaseAdapter,
+  type SqliteDriver,
+} from "@starkeep/storage-sqlite";
+import { createUpgradeCopies, PhoneFullError } from "../src/db/upgrade-copy";
 import type { MobileNode } from "../src/node";
 import { createOpSqliteDriver, type OpSqliteModule } from "../src/db/op-sqlite-driver";
 import { ExpoObjectStorageAdapter } from "../src/storage/expo-object-storage";
 import {
   cameraRoll,
+  diskExpoFs,
   fakeCloud,
   fileOpSqlite,
   FIXTURE_PHOTOS,
@@ -153,5 +162,110 @@ describe("the update that records upgrades", () => {
     await phone.uploads!.drain();
     expect(await shownPhotos(phone)).toEqual(photoHashes(FIXTURE_PHOTOS.all));
     expect(await cloud.holds(1)).toBe(true);
+  });
+});
+
+describe("an update that changes the phone's stored data", () => {
+  /**
+   * A stand-in for a later release's upgrade, which rewrites stored values in
+   * place, as the first real one will. It renames the files, which the grid
+   * does not show, so the photos themselves must not change.
+   */
+  const rewritesNames = defineMigration({
+    id: "0002_names",
+    steps: [
+      { kind: "rewriteKeyPrefix", table: "shared_records", column: "original_filename", key: "id", from: "IMG_", to: "PIC_" },
+      { kind: "renameTable", from: "shared_app_install_steps", to: "app_install_steps" },
+    ],
+    pendingChanges: "carried",
+  });
+  const migrations = [...LOCAL_MIGRATIONS, rewritesNames];
+  const copyPath = () => `${folder.path}.before-0002_names`;
+
+  /** Launch the updated Photos, in a process of its own. */
+  function launchUpdated(more: { sqliteDriver?: SqliteDriver; freeBytes?: () => number | null } = {}) {
+    const copies = createUpgradeCopies({
+      fs: diskExpoFs,
+      databasePath: folder.uri,
+      freeBytes: more.freeBytes ?? (() => Number.MAX_SAFE_INTEGER),
+    });
+    const node = launch({
+      more: {
+        migrate: { migrations, backupPath: copies.backupPath },
+        ...(more.sqliteDriver ? { sqliteDriver: more.sqliteDriver } : {}),
+      },
+    });
+    return { copies, node };
+  }
+
+  beforeEach(() => layDownLibrary(folder.path, "library-storage-sqlite-0.10.2"));
+
+  it("keeps every photo, and photos taken afterwards reach the member's computer (PHOTOS-MOBSYNC-051)", async () => {
+    const { node, copies } = launchUpdated();
+    const phone = await node;
+    expect(resultOf(phone)?.ran).toEqual(["0001_baseline", "0002_names"]);
+    expect(await shownPhotos(phone)).toEqual(photoHashes(FIXTURE_PHOTOS.all));
+
+    roll.take(6);
+    await importRoll(phone, roll);
+    await phone.sync();
+    await phone.uploads!.drain();
+    expect(await photosOnComputer(cloud)).toEqual(photoHashes([...FIXTURE_PHOTOS.all, 6]));
+
+    // The copy holds the library as it was, and stays for this run.
+    copies.removeEarlier();
+    const names = (db: DatabaseSync) =>
+      (db.prepare("SELECT original_filename AS name FROM shared_records ORDER BY name").all() as { name: string }[]).map(
+        (row) => row.name,
+      );
+    const copy = new DatabaseSync(copyPath(), { readOnly: true });
+    expect(names(copy)).toEqual([1, 2, 3, 4, 5].map((n) => `IMG_000${n}.jpg`));
+    copy.close();
+    await quit(phone);
+
+    // The next launch shows the library, and then removes the copy.
+    const next = launchUpdated();
+    expect(await shownPhotos(await next.node)).toHaveLength(6);
+    next.copies.removeEarlier();
+    expect(existsSync(copyPath())).toBe(false);
+  });
+
+  it("shows every photo once after the phone closed Photos during the upgrade (PHOTOS-MOBSYNC-052)", async () => {
+    const before = allRows(folder.path);
+    const stopped = launchUpdated({ sqliteDriver: createOpSqliteDriver(stoppingAt(/RENAME TO/)) });
+    await expect(stopped.node).rejects.toThrow(/stopped/);
+    // The photos not yet synced are still queued, and no name was rewritten.
+    const { platform_schema_migrations: _ledger, ...after } = allRows(folder.path);
+    expect(after).toEqual(before);
+
+    const phone = await launchUpdated().node;
+    expect(resultOf(phone)?.ran).toEqual(["0002_names"]);
+    expect(await shownPhotos(phone)).toEqual(photoHashes(FIXTURE_PHOTOS.all));
+    await seedFixtureCloud(cloud, phone);
+    await phone.sync();
+    await phone.uploads!.drain();
+    expect(await photosOnComputer(cloud)).toEqual(photoHashes(FIXTURE_PHOTOS.all));
+  });
+
+  it("replaces a copy that the phone stopped writing, so the copy kept is whole", async () => {
+    writeFileSync(copyPath(), new Uint8Array(5000).fill(7));
+    await launchUpdated().node;
+    const copy = new DatabaseSync(copyPath(), { readOnly: true });
+    expect(copy.prepare("SELECT count(*) AS n FROM shared_records").get()).toEqual({ n: 5 });
+    copy.close();
+  });
+
+  it("changes nothing on a phone too full for the copy, and opens once there is room", async () => {
+    const before = allRows(folder.path);
+    let free = 1_000_000;
+    const full = launchUpdated({ freeBytes: () => free });
+    await expect(full.node).rejects.toThrow(PhoneFullError);
+    const { platform_schema_migrations: _ledger, ...after } = allRows(folder.path);
+    expect(after).toEqual(before);
+    expect(existsSync(copyPath())).toBe(false);
+
+    free = Number.MAX_SAFE_INTEGER;
+    const phone = await launchUpdated({ freeBytes: () => free }).node;
+    expect(await shownPhotos(phone)).toEqual(photoHashes(FIXTURE_PHOTOS.all));
   });
 });

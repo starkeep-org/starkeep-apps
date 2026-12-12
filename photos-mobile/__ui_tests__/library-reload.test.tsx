@@ -8,7 +8,11 @@ import { MockDatabaseAdapter } from "@starkeep/storage-adapter";
 import { libraryPageSize, MAX_RELOADED_PAGES, useLibrary, type NodeState } from "../src/ui/use-library";
 
 // Making a preview is native work. Here it never finishes, so no tile changes by itself.
-jest.mock("../src/platform", () => ({ deriveRecordFor: () => new Promise(() => undefined) }));
+const mockRemoveUpgradeCopies = jest.fn();
+jest.mock("../src/platform", () => ({
+  deriveRecordFor: () => new Promise(() => undefined),
+  removeUpgradeCopies: () => mockRemoveUpgradeCopies(),
+}));
 jest.mock("../src/work/node-handle", () => ({}));
 
 const PAGE = libraryPageSize();
@@ -76,6 +80,26 @@ async function openLibrary() {
 }
 
 const newestFirst = (records: readonly DataRecord[]) => [...records].reverse().map((r) => r.id);
+
+describe("the copy that an upgrade made", () => {
+  beforeEach(() => mockRemoveUpgradeCopies.mockClear());
+
+  it("goes once the library shows, and not before", async () => {
+    await add(3, { files: true });
+    const query = jest.spyOn(database, "query").mockRejectedValueOnce(new Error("database disk image is malformed"));
+    const { result } = renderHook(() => useLibrary(node));
+    for (let i = 0; i < 100 && !result.current.error; i += 1) {
+      await act(async () => new Promise((resolve) => setTimeout(resolve, 5)));
+    }
+    expect(mockRemoveUpgradeCopies).not.toHaveBeenCalled();
+
+    query.mockRestore();
+    await act(async () => result.current.reload());
+    expect(result.current.items).toHaveLength(3);
+    await act(async () => result.current.reload());
+    expect(mockRemoveUpgradeCopies).toHaveBeenCalledTimes(1);
+  });
+});
 
 describe("the grid while newer photos wait for their files", () => {
   it("keeps every photo it showed, through many syncs (PHOTOS-MOBSYNC-070)", async () => {

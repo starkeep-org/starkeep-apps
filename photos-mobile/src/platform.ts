@@ -100,6 +100,7 @@ import {
 } from "./media/motion-photo-playback";
 import { loadNodeIdentity, type NodeIdentity } from "./node-identity";
 import { createOpSqliteDriver, type OpSqliteModule } from "./db/op-sqlite-driver";
+import { createUpgradeCopies } from "./db/upgrade-copy";
 import { backgroundWindow, nativeTimers } from "./work/native-timers";
 import { createFileMultipartSessions } from "./storage/multipart-sessions";
 import { requireOriginalUri } from "./media/original-uri";
@@ -236,6 +237,26 @@ const BUILD = `photos-mobile ${appConfig.expo.version}`;
 export const DATABASE_PATH = documentPath("starkeep", "local.sqlite");
 export const OBJECTS_PATH = documentPath("starkeep", "objects");
 export const NODE_IDENTITY_PATH = documentPath("starkeep", "node.json");
+
+const upgradeCopies = createUpgradeCopies({
+  fs: expoFileSystem,
+  databasePath: DATABASE_PATH,
+  freeBytes: () => Paths.availableDiskSpace,
+});
+
+/**
+ * Delete the copies of the library that upgrades in earlier runs made. The
+ * screen calls it once the library shows, and a background window never does,
+ * so the copy outlives the upgrade until the person has seen their photos.
+ * See `db/upgrade-copy.ts`.
+ */
+export function removeUpgradeCopies(): void {
+  try {
+    upgradeCopies.removeEarlier();
+  } catch (err) {
+    console.warn(`[library] could not remove an upgrade's copy: ${String(err)}`);
+  }
+}
 
 export function createLocalObjectStorage(): ExpoObjectStorageAdapter {
   return new ExpoObjectStorageAdapter({ fs: expoFileSystem, basePath: OBJECTS_PATH });
@@ -492,7 +513,7 @@ export async function bringUpNode(): Promise<{
     nodeId: identity.nodeId,
     databasePath: DATABASE_PATH,
     sqliteDriver: opSqliteDriver,
-    migrate: { build: BUILD },
+    migrate: { build: BUILD, backupPath: upgradeCopies.backupPath },
     localObjectStorage: createLocalObjectStorage(),
     deviceMedia: deviceMediaStorage,
     timers: nativeTimers,

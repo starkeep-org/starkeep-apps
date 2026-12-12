@@ -50,6 +50,7 @@ import {
   deviceMedia,
   importRecentFor,
   openMotionPhotoFor,
+  removeUpgradeCopies,
   sweepNullModifiedFor,
   trashCameraRollFiles,
 } from "../platform";
@@ -728,6 +729,12 @@ export function useLibrary(node: NodeState): LibraryState {
       setLoading(false);
     }
   }, [ready, depsFor]);
+
+  // The person sees their library, so the copy that an earlier run's upgrade
+  // kept has done its work.
+  useEffect(() => {
+    if (loaded) removeUpgradeCopies();
+  }, [loaded]);
 
   /**
    * Append the next page.

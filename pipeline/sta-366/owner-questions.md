@@ -6,6 +6,8 @@
 
 ### F110. Should Photos keep an album when a busy cloud cannot say whether the album has a public link? — STA-366, Provisional
 
+Repository question: Q116 in `scenarios/questions.md`.
+
 Problem: A member deletes an album on a connected phone or in web Photos while the cloud turns requests away. Photos cannot learn whether visitors can still open the album.
 
 A phone or a computer that cannot reach the cloud is a separate case, which STA-266 and question Q78 own. This question covers a cloud that answers with an error or does not answer in time.
@@ -19,7 +21,7 @@ A phone or a computer that cannot reach the cloud is a separate case, which STA-
 ```gherkin
 @mobile @cloud
 Scenario: [PHOTOS-MOB-138] A member who deletes an album while the cloud is busy keeps the album and reads why
-  # Intent: unclear F110
+  # Intent: unclear Q116
   Given the member's album "Beach" has a public link
   And the phone has a connection, and the cloud turns requests away because it is busy
   When the member presses "Delete album" in the album's menu and confirms
@@ -30,7 +32,7 @@ Scenario: [PHOTOS-MOB-138] A member who deletes an album while the cloud is busy
 ```gherkin
 @local @cloud
 Scenario: [PHOTOS-SHARE-074] A member who deletes an album while the cloud is busy keeps the album and reads why
-  # Intent: unclear F110
+  # Intent: unclear Q116
   Given the member's album "Beach" has a public link
   And the member's Photos reaches the cloud, and the cloud turns requests away because it is busy
   When the member opens "Beach" in web Photos, presses "Delete album", and confirms
@@ -41,6 +43,8 @@ Scenario: [PHOTOS-SHARE-074] A member who deletes an album while the cloud is bu
 Answer:
 
 ### F111. May one album or photo have several public links at once? — STA-366, Provisional
+
+Repository question: Q117 in `scenarios/questions.md`.
 
 Problem: A member whose album has two links sees one of them. "Stop sharing" ends one, and the album stays public.
 
@@ -54,7 +58,7 @@ Photos shows one link per album and per photo, on the phone and on the web. Two 
 ```gherkin
 @mobile @cloud
 Scenario: [PHOTOS-MOB-139] A member who stops sharing an album that got two links ends both
-  # Intent: unclear F111
+  # Intent: unclear Q117
   Given the member made a link to the album "Beach" on the phone and another one in web Photos, before either showed the other's link
   When the member opens the link screen of "Beach" on the phone, presses "Stop sharing", and confirms
   Then the screen offers "Create link" again
@@ -64,7 +68,7 @@ Scenario: [PHOTOS-MOB-139] A member who stops sharing an album that got two link
 ```gherkin
 @mobile @cloud
 Scenario: [PHOTOS-MOB-140] A member whose album got two links reads when the last one ends
-  # Intent: unclear F111
+  # Intent: unclear Q117
   Given the member's album "Beach" has a link that expires tomorrow and a link that never expires
   When the member opens the link screen of "Beach" on the phone
   Then the screen reads "Never expires" and shows the address of that link
@@ -73,7 +77,7 @@ Scenario: [PHOTOS-MOB-140] A member whose album got two links reads when the las
 ```gherkin
 @local @cloud
 Scenario: [PHOTOS-SHARE-071] A member who stops sharing an album that got two links ends both
-  # Intent: unclear F111
+  # Intent: unclear Q117
   Given the member made a link to the album "Beach" in web Photos and another one on the phone, before either showed the other's link
   When the member opens the link dialog of "Beach" in web Photos, presses "Stop sharing", and confirms
   Then the dialog offers "Create link" again
@@ -83,7 +87,7 @@ Scenario: [PHOTOS-SHARE-071] A member who stops sharing an album that got two li
 ```gherkin
 @mobile @cloud
 Scenario: [PHOTOS-MOB-135] A member whose "Create link" lost its answer tries again and has one link
-  # Intent: unclear F111
+  # Intent: unclear Q117
   Given the member has the link screen of the album "Beach" open
   And the phone loses its connection right after it sent the request for a link
   When the member presses "Create link", and presses "Try again" once the phone has a connection again
@@ -94,7 +98,7 @@ Scenario: [PHOTOS-MOB-135] A member whose "Create link" lost its answer tries ag
 ```gherkin
 @local @cloud
 Scenario: [PHOTOS-SHARE-078] A member who replaces the link of an album that got two links has one new address
-  # Intent: unclear F111
+  # Intent: unclear Q117
   Given the member made a link to the album "Beach" in web Photos and another one on the phone, before either showed the other's link
   When the member opens the link dialog of "Beach" in web Photos, presses "Replace link", and confirms
   Then the dialog shows a new address
@@ -104,7 +108,7 @@ Scenario: [PHOTOS-SHARE-078] A member who replaces the link of an album that got
 ```gherkin
 @local @cloud
 Scenario: [PHOTOS-SHARE-079] A member whose "Create link" lost its answer in web Photos tries again and has one link
-  # Intent: unclear F111
+  # Intent: unclear Q117
   Given the member pressed "Create link" in the link dialog of the album "Beach", and the answer got lost after the cloud made the link
   And the cloud then turns some requests away because it is busy
   When the member presses "Create link" again, as often as it takes
@@ -115,6 +119,8 @@ Scenario: [PHOTOS-SHARE-079] A member whose "Create link" lost its answer in web
 Answer:
 
 ### F112. How soon must a photo that a member removes on the phone leave a public link? — STA-367, Provisional
+
+Repository question: Q118 in `scenarios/questions.md`.
 
 Problem: A member removes a photo from a shared album, or deletes a shared photo, and visitors can still open the photo. The phone already shows the photo as gone.
 
@@ -129,7 +135,7 @@ Today the change waits for the next regular sync: up to 30 seconds while Photos 
 ```gherkin
 @mobile @cloud
 Scenario: [PHOTOS-MOB-145] A member who removes a photo from a shared album on the phone takes it from visitors at once
-  # Intent: unclear F112
+  # Intent: unclear Q118
   Given the member's album "Beach" has a public link
   And the phone can reach the cloud, on Wi-Fi or on mobile data
   When the member removes "a.jpg" from "Beach" on the phone
@@ -139,7 +145,7 @@ Scenario: [PHOTOS-MOB-145] A member who removes a photo from a shared album on t
 ```gherkin
 @mobile @cloud
 Scenario: [PHOTOS-MOB-146] A member who deletes a shared photo on the phone takes it from visitors at once
-  # Intent: unclear F112
+  # Intent: unclear Q118
   Given the member's album "Beach" has a public link and holds "a.jpg"
   And the phone can reach the cloud, on Wi-Fi or on mobile data
   When the member deletes "a.jpg" from the library on the phone
@@ -149,6 +155,8 @@ Scenario: [PHOTOS-MOB-146] A member who deletes a shared photo on the phone take
 Answer:
 
 ### F113. Should Photos tell a member that a link change failed after the member closed the link screen or dialog? — STA-366, Provisional
+
+Repository question: Q119 in `scenarios/questions.md`.
 
 Problem: A member presses "Stop sharing", closes the link screen, and the stop fails. The album stays public, and nothing says so. Web Photos has the same gap when the member closes the link dialog.
 
@@ -160,7 +168,7 @@ Problem: A member presses "Stop sharing", closes the link screen, and the stop f
 ```gherkin
 @mobile @cloud
 Scenario: [PHOTOS-MOB-143] A member who closes the link screen before a stop fails is told that sharing may still be on
-  # Intent: unclear F113
+  # Intent: unclear Q119
   Given the member's album "Beach" has a public link
   And the phone's connection is slow
   When the member presses "Stop sharing", confirms, and closes the link screen, and the phone then loses its connection
@@ -170,7 +178,7 @@ Scenario: [PHOTOS-MOB-143] A member who closes the link screen before a stop fai
 ```gherkin
 @local @cloud
 Scenario: [PHOTOS-SHARE-075] A member who closes the link dialog before a stop fails is told that sharing may still be on
-  # Intent: unclear F113
+  # Intent: unclear Q119
   Given the member's album "Beach" has a public link
   And the member's connection to the cloud is slow
   When the member presses "Stop sharing" in the link dialog of "Beach", confirms, and closes the dialog, and the connection then drops
@@ -180,7 +188,7 @@ Scenario: [PHOTOS-SHARE-075] A member who closes the link dialog before a stop f
 ```gherkin
 @mobile @cloud
 Scenario: [PHOTOS-MOB-148] A member who closes the link screen before a new link's answer gets lost is told that the link may not have been created
-  # Intent: unclear F113
+  # Intent: unclear Q119
   Given the member has the link screen of the album "Beach" open
   And the phone loses its connection right after it sent the request for a link
   When the member presses "Create link" and closes the link screen
@@ -191,7 +199,7 @@ Scenario: [PHOTOS-MOB-148] A member who closes the link screen before a new link
 ```gherkin
 @local @cloud
 Scenario: [PHOTOS-SHARE-076] A member who closes the link dialog before a new link's answer gets lost is told that the link may not have been created
-  # Intent: unclear F113
+  # Intent: unclear Q119
   Given the member has the link dialog of the album "Beach" open in web Photos
   And the connection to the cloud drops right after Photos sent the request for a link
   When the member presses "Create link" and closes the dialog

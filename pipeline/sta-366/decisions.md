@@ -119,3 +119,16 @@
 - Choice: the second. The install check fails an install above four fifths of the same value, so 30 seconds would let a start of 23 seconds pass. Section "D3: the limit of 10 seconds" of review-4.md names what D3 needs.
 - Cost to reverse: low, one value.
 - Tags: process
+
+### sta-366 · step 6 · 2026-12-11 22:08 — No fifth review
+
+- Question: Does another reviewer read the commits that the fourth review added?
+- Alternatives: a fifth review of those commits; the coordinator's own reading of them.
+- Choice: No fifth review. The commits 2808a19, b62fb5d and 50fa4d7 came from the fourth review. Each fix has a test that failed first, the unit tier passed on b62fb5d, CI passed on e10b4fb, and the coordinator read the three diffs on 2026-12-11 and found no defect. a9c068e changes one test file.
+- Review exemption: 2808a19c8bf31dd9 — a fix of the fourth review with a test that failed first; the coordinator read the diff
+- Review exemption: b62fb5de4135824789 — a fix of the fourth review with a test that failed first; the coordinator read the diff
+- Review exemption: 50fa4d7578405b1104 — a fix of the fourth review with a test that failed first; the coordinator read the diff
+- Review exemption: a9c068ee2c37eb0801 — one test file, whose first test gets a longer time limit
+- Open findings: U1 (the phone shows no progress for four link actions) is STA-372. D3 (the time limit of cloud Photos) is STA-373. D2 (the platform stops and creates links by their album or photo) is a comment on STA-266.
+- Cost to reverse: low, one more review.
+- Tags: process

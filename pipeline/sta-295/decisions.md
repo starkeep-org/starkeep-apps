@@ -230,7 +230,7 @@ Author: coordinator, 2026-12-12.
 
 - Question: Android 12 and older give SQLite no folder for temporary files. Where do these files go?
 - Alternatives: memory, with `PRAGMA temp_store = MEMORY`; a folder of the app's own, with `PRAGMA temp_store_directory`.
-- Choice: memory. The upgrade of 40,018 photos peaks at 71 MB of native memory for one statement, against 5 MB with a folder, and takes the same time. Android builds its own SQLite with the same choice (`SQLITE_TEMP_STORE=3`).
+- Choice: memory. The upgrade of 40,019 photos peaks at 71 MB of native memory for one statement, against 5 MB with a folder, and takes the same time. Android builds its own SQLite with the same choice (`SQLITE_TEMP_STORE=3`).
 - The folder works too, but SQLite calls that setting deprecated, and it holds for the whole process instead of one connection. It also takes space on a full phone that the check before the upgrade does not count.
 - Every Android version gets the setting, so that one behaviour gets tested.
 - `plan.md`, section "The fix of problem 1", holds the numbers.

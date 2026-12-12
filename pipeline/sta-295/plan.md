@@ -446,4 +446,31 @@ Each next launch held everything that E1 counts. On Android 7, a stop in the mid
 
 **Known problems, counted apart.** STA-383 closed Photos once on Android 17, after a cleared cache, and at several launches on Android 7, with release 1 too. STA-386 left a few empty tiles.
 
-**Next.** Fix problem 1, then run E6 again, and one Android version from 8 to 12.
+### The fix of problem 1
+
+Problems it solves:
+
+1. **The library stays shut on Android 12 and older after the update.** This is problem 1 above.
+2. **The first sign-in fails on the same phones, in every version of Photos up to release 1.** The sign-in rewrites every file key in one statement, and SQLite wants a temporary file for it. The phone then never syncs. The sign-in moves the files before it rewrites the keys, so previews can also stop opening. The session of 2026-12-12 could not see this, because an emulator cannot sign in.
+
+`keepTemporaryFilesInMemory` in `photos-mobile/src/db/op-sqlite-driver.ts` sets `PRAGMA temp_store = MEMORY` when the driver opens a connection. `platform.ts` holds the only driver, so the app, the background task and the safety copy all get it. A phone that refuses the setting still opens the library, and the log says why.
+
+A C program replayed the statements of the upgrade on op-sqlite's own SQLite (3.51.3, from 17.1.3), with the folders `/var/tmp`, `/usr/tmp` and `/tmp` renamed to ones that do not exist. The large library has 40,018 photos, 160,073 records and a database of 199 MB, grown from the emulator's library. The peak is SQLite's own count (`sqlite3_memory_highwater`), on a Mac.
+
+| Setting | 4,018 photos | 40,018 photos |
+| --- | --- | --- |
+| None, no folder | `disk I/O error` at the first large `CREATE INDEX` | the same |
+| None, with `/tmp` | 5 MB | 5 MB, 3.3 s |
+| Temporary files in memory | 11 MB | 71 MB, 3.1 s |
+| Temporary files in a folder of the app's own | not run | 5 MB, 3.2 s |
+
+- The peak of 71 MB lasts for one statement, the new keys of the records. The next largest is 43 MB, and the safety copy needs 5 MB with every setting. SQLite's memory is native, so Android's limit on the Java heap does not count it.
+- With memory, the first sign-in peaks at 69 MB for 40,018 photos.
+- Without a folder, the first sign-in of release 1's `@starkeep/storage-sqlite` 0.11.0 passed with 28 photos and failed with 43, 68, 118, 4,018 and 40,018. Release 1's `VACUUM INTO` passed with 40,018.
+
+**What a device must check.**
+
+- E6 again on Android 7, with the stuck libraries of 44 and of 4,019 photos: each opens whole.
+- The same on one Android version from 8 to 12.
+- The log holds no line `SQLite cannot keep its temporary files in memory`.
+- The first sign-in on an older phone, with E3, because only a real phone can sign in (STA-385).

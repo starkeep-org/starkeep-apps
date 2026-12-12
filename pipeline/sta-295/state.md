@@ -6,13 +6,13 @@
 - Ticket: STA-295
 - Size: normal
 - Order: 1
-- Step: 7 The device session ran and found a blocking defect on Android 12 and older (`plan.md`, section "Results of the device session for release 2")
-- Next: fix the temporary files of SQLite on Android 12 and older, run E6 again with a library of more than 19 photos, then mark #96 ready
+- Step: 7 The fix for Android 12 and older is in (`plan.md`, section "The fix of problem 1"). No device has run it
+- Next: run the device checks of that section on Android 7 and on one version from 8 to 12, then mark #96 ready
 - Blocked by: none
 - Branch: feat/sta-295-photos-mobile-release-2
 - PR: #96 (draft)
 - IDs: PHOTOS-MOBSYNC-060…069, F101…109, A104…109, apps Q112…115
-- Updated: 2026-12-12 11:28
+- Updated: 2026-12-12 11:40
 
 ## Request
 
@@ -52,9 +52,16 @@ After review C, the code head is 4255574, on main a5932ae, with core's packages 
 
 The device session of step 7 ran on 80371fd, whose app code is that of 4255574. E1, E2, E4, E5, E7 and a file that cannot move passed on Android 17. E6 failed on Android 7. `plan.md`, section "Results of the device session for release 2", gives the details.
 
+After the fix of problem 1 of that section, the code head is 397fa25:
+
+- `pnpm scenario-marks unit --workers 2`: 2580 passed or failing as expected, 0 failed, 5 skipped. PHOTOS-MOBSYNC-069 changed to passing.
+- `pnpm --filter photos-web build` and `pnpm --filter photos-web derive:build-worker`, then `pnpm scenario-marks integration --workers 2`: 74 passed, 0 failed, 15 skipped. No mark changed.
+- `pnpm install --frozen-lockfile`, `pnpm check:links`, `pnpm typecheck` and `pnpm check:icons`, and on the result marks `pnpm check:scenarios` and `pnpm check:scenarios:strict`: all pass.
+- Without the fix, the new test of PHOTOS-MOBSYNC-069 and two new driver tests fail.
+
 Left before the merge:
 
-- The fix of problem 1 of that section, and E6 again.
+- E6 again, and one Android version from 8 to 12.
 - E3 before the phone release, on a real phone (STA-385).
 
 # Release 1 (PR A-apps, merged as #95)

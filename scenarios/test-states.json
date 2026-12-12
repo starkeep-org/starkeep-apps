@@ -159,6 +159,12 @@
     "commit": "4255574",
     "date": "2026-12-12"
   },
+  "photos-mobile/__tests__/library-upgrade.test.ts › a library whose member never signed in > needs no folder for temporary files to upgrade, copy and sign in (PHOTOS-MOBSYNC-069)": {
+    "status": "passing",
+    "tier": "unit",
+    "commit": "397fa25",
+    "date": "2026-12-12"
+  },
   "photos-mobile/__tests__/library-upgrade.test.ts › a library whose member never signed in > shows every photo once after the first sign-in, and sends them all (PHOTOS-MOBSYNC-061)": {
     "status": "passing",
     "tier": "unit",

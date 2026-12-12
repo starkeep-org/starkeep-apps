@@ -34,7 +34,7 @@ Problems 1 to 6 come from the tickets, which a code review wrote. Problems 7 to 
 
 - `scenarios/photos-mobile.md`: new PHOTOS-MOB-134 to PHOTOS-MOB-147.
 - `scenarios/photos-mobile-sync.md`: new PHOTOS-MOBSYNC-070 and PHOTOS-MOBSYNC-071.
-- `scenarios/photos-sharing-and-cloud.md`: new PHOTOS-SHARE-071 to PHOTOS-SHARE-075 for web Photos.
+- `scenarios/photos-sharing-and-cloud.md`: new PHOTOS-SHARE-071 to PHOTOS-SHARE-080, of which PHOTOS-SHARE-080 also holds on the phone.
 
 ### Existing scenarios and tests that assert a changed behaviour
 
@@ -51,7 +51,7 @@ Problems 1 to 6 come from the tickets, which a code review wrote. Problems 7 to 
 - Alternative A: clear `problem` and `busy` in the open effect. Rejected, because a late answer still writes into the next target's screen after the effect ran.
 - Alternative B: keep the screen open until the answer arrives. Rejected, because the phone's `fetch` has no time limit, so a stalled connection would trap the member in the screen.
 - "Stop sharing" reads the links and stops each one of the target (`stopAll` in `photos-mobile/src/photos/public-links.ts`), so a repeated stop also finds a link that the screen never showed. A link that is already gone counts as stopped.
-- A link call that gets no answer in 20 seconds counts as a busy cloud, because the phone's `fetch` never gives up by itself.
+- A read of the links that gets no answer in 20 seconds counts as a busy cloud, because the phone's `fetch` never gives up by itself. A change waits 35 seconds, because the cloud can still make it for 30 (`timeout` of the `api` function in starkeep-core's `cloud-data-server-program.ts`).
 - The rules for several links live in `packages/photos-albums`, so the phone and web Photos share them.
 
 ### Fix 2: "Delete album" (problems 2, 3, 10)
@@ -91,7 +91,7 @@ Problems 1 to 6 come from the tickets, which a code review wrote. Problems 7 to 
 - `photos/src/lib/use-albums.ts` picks the link that stays open longest, applies each change to every link, and reads the links again before it asks about and deletes an album.
 - Web Photos keeps the album when the cloud answers with an error, as the phone does (question F110). `photos/src/routes/public-links.ts` sees the difference: on a computer, the local data server writes its own words when it never reached the cloud ("Cloud is not configured", "not signed in to the cloud", "cannot reach the pool", "cloud request failed", in `forwardToCloud` of starkeep-core's `apps/local-data-server/server.ts`) and passes every answer of the cloud through. The route adds that fact to its answer for the page.
 - A computer that cannot reach the cloud deletes the album as before, because STA-266 names that case.
-- A read of the links that gets no answer in 20 seconds counts as a busy cloud, so web Photos keeps the album. Link changes of one album or photo run one after another, as on the phone.
+- A read of the links that gets no answer in 20 seconds counts as a busy cloud, so web Photos keeps the album. A change of a link fails when the links cannot be read before it, as on the phone. Link changes of one album or photo run one after another, as on the phone.
 
 ## Test plan
 

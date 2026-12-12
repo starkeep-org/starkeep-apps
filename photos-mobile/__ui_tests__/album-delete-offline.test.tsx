@@ -314,7 +314,7 @@ describe("a shared album deleted on a phone that can reach the cloud", () => {
     expect(mockAlbums.has(BEACH)).toBe(false);
   });
 
-  it("says nothing of a link that expired, which opens for nobody, and stops it", async () => {
+  it("says nothing of a link that expired, which opens for nobody, and stops it (PHOTOS-SHARE-080)", async () => {
     mockCloud.addAlbumLink(BEACH, Date.now() - 1_000);
     render(<HomeScreen onConnect={jest.fn()} />);
     await settle();

@@ -101,6 +101,17 @@ Scenario: [PHOTOS-SHARE-078] A member who replaces the link of an album that got
   And each old address, opened more than a minute later, shows "This link does not exist or was turned off."
 ```
 
+```gherkin
+@local @cloud
+Scenario: [PHOTOS-SHARE-079] A member whose "Create link" lost its answer in web Photos tries again and has one link
+  # Intent: unclear F111
+  Given the member pressed "Create link" in the link dialog of the album "Beach", and the answer got lost after the cloud made the link
+  And the cloud then turns some requests away because it is busy
+  When the member presses "Create link" again, as often as it takes
+  Then the dialog shows the link's address
+  And "Beach" has no other link
+```
+
 Answer:
 
 ### F112. How soon must a photo that a member removes on the phone leave a public link? — STA-367, Provisional

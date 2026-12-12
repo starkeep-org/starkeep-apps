@@ -104,7 +104,8 @@ No new string. "The cloud isn't answering." (4 words) replaces "Cannot read prop
 
 - `pnpm scenario-marks unit --workers 2`, the full unit tier, on b62fb5d: 2387 passed, 0 failed, 5 skipped. The count of passed tests includes tests that fail as expected, 67 of them in Vitest.
 - The same command on 50fa4d7, before the last fix: 2386 passed, 0 failed, 5 skipped. The run log does not list this run.
+- CI failed on 2cc2860 and on 50fa4d7, and passed on be71487 and on b62fb5d. Both failures came from `album-delete-offline.test.tsx`: the first test, which fails as expected, ran past Jest's 5 seconds, counted as the expected failure, and rendered a second screen into the next test. A run with `--testTimeout=300` showed the same error. The test now has 30 seconds, and the same run passes. This commit follows the full unit run and changes one test file.
 - `pnpm typecheck` on the files of b62fb5d, and `pnpm check:links` and `pnpm check:scenarios` on b62fb5d: no error, 452 scenarios.
 - The apps repository has no lint script.
-- Later commits change only `scenarios/` and `pipeline/`.
+- Later commits change only that test's time limit, `scenarios/` and `pipeline/`.
 - This review ran no tier 2, device or cloud test.

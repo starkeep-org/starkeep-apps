@@ -197,7 +197,7 @@ export function useAlbums(onMembership: (ids: readonly string[], albumId: string
     });
   }
 
-  /** Albums this page deleted. A link asked for during the deletion waits its turn, and comes too late. */
+  /** Albums this page deleted. A new or replaced link asked for during the deletion waits its turn, and comes too late. */
   const gone = useRef(new Set<string | null>());
 
   async function makeLink(source: LinkSource, input: { title: string; lifetime: LinkLifetime }): Promise<void> {
@@ -292,6 +292,7 @@ export function useAlbums(onMembership: (ids: readonly string[], albumId: string
     replaceLink: (link) =>
       changeLinks(link, async (links) => {
         await stopLinks(links.filter((l) => l.id !== link.id));
+        if (gone.current.has(link.albumId)) return;
         await updatePublicLink(link.id, { rotateLink: true });
       }),
     stopLink: (link) => changeLinks(link, stopLinks),

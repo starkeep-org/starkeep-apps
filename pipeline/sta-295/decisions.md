@@ -184,3 +184,15 @@ Author: coordinator, 2026-12-12.
 - Choice: the longer file. One key names one content, so the shorter file is the start of the longer one. A hash would read every such file whole on the JavaScript thread.
 - Cost to reverse: low, one condition.
 - Tags: storage, device
+
+### STA-295 · step 4 · 2026-12-12 09:42 — "Continue without a copy" holds for one try, and shows only for an upgrade that copies
+
+- Question: F100 is provisional, and its recommendation is option 3. When does the button show, and what does a press change?
+- Alternatives for the choice: a stored setting; a flag that the copies remember; an argument of the one try that the press starts.
+- Alternatives for the button: every "Free up space on this phone."; only the refusal of the space check; every upgrade that copies the library first and finds too little room, for the copy or for itself.
+- Choice: an argument of the one try, and every such upgrade. The background task opens the library without that argument. When a background task's try is already open at the press, the screen joins that try and shows the same buttons again.
+- A phone too full to open the library, or to record its first upgrade, shows "Try again" alone, because no copy is in question there.
+- A finished copy from an earlier launch stays until a later launch shows the library. The try deletes an unfinished copy, because the upgrade needs that room.
+- "Continue without a copy" is a text button below "Try again", as "Import without signing in" is. It has a touch target of 48 points, no fixed height, and the button role for a screen reader. "Try again" gains the role too.
+- Cost to reverse: low. A revert of 8842327 restores option 1.
+- Tags: storage, device, UI

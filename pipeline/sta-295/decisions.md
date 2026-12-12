@@ -236,3 +236,14 @@ Author: coordinator, 2026-12-12.
 - `plan.md`, section "The fix of problem 1", holds the numbers.
 - Cost to reverse: low, one statement.
 - Tags: storage, device
+
+### STA-295 · step 7 · 2026-12-12 11:59 — Photos needs Android 12 or later
+
+- Question: Which is the oldest Android version that Photos supports?
+- Choice: Android 12 (API 31). The owner, on 2026-12-12: "I think we should establish a minimum supported Android version, which I think should be Android 12. Android 7 is extremely old and we don't need to support it."
+- `expo-build-properties` in `photos-mobile/app.json` sets it, and a unit test fails when the value is not 31.
+- Removed: nothing. 791acfe removed the look whether a folder's rename took place, and 1e492b5 brought it back at the coordinator's request. Nobody has shown that every Android from 12 on reports each refused rename, and the files can be a member's only copy.
+- Left for a ticket: the check for Android 10 and older in `trashMediaUris`, because no test covers that function.
+- SQLite's temporary files stay in memory, because Android 12 also names no folder for them.
+- Cost to reverse: low, one value. A phone below it keeps its installed version until then.
+- Tags: device, storage

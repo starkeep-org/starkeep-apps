@@ -95,3 +95,15 @@
 - Choice: A stop cancels it, because the check makes the wait longer and more frequent.
 - Cost to reverse: low, one counter in `node.ts`.
 - Tags: sync, device
+
+### STA-295 · step 4 · 2026-12-12 06:16 — Under 10 MB of usable space, an error without a cause counts as a full phone
+
+- Question: SQLite words a disk without a free byte as "unable to open database file" or "disk I/O error", as it words a damaged file. The coordinator ruled that Photos then asks for the free space. Which space counts, and what is the limit?
+- Alternatives for the space: `Paths.availableDiskSpace`, which reads Java's `getFreeSpace` and also counts the blocks that Android keeps for root, so it can stay above any small limit on a full phone; `getFreeDiskStorageAsync` of `expo-file-system/legacy`, which reads what an app may use.
+- Alternatives for the limit: 1 MB, 10 MB, or the 50 MB of the upgrade's headroom.
+- Choice: `getFreeDiskStorageAsync`, and 10 MB. A launch over the fixtures wrote 49 KB for the stamp, with 5 photos and with 40,005, and 0.7 MB for a new library. SQLite's log can grow to about 4 MB before it folds into the database, which can grow as much. A higher limit would blame the space for damaged files on more phones.
+- Harm of a wrong guess: none lasts. "Try again" works under both messages, and the message changes once there is room.
+- To confirm on a device (D3): how Android words the error, and the limit.
+- Known gap: the check before the safety copy still reads `Paths.availableDiskSpace`, because the runner asks for the path without waiting. It can pass on a phone that is too full. SQLite then refuses the copy before any change, and Photos shows the message for space.
+- Cost to reverse: low, one constant and one function.
+- Tags: storage, device

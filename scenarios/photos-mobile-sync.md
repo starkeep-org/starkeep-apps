@@ -617,6 +617,22 @@ Scenario: [PHOTOS-MOBSYNC-057] A member whose phone is too full for an upgrade o
   Then Photos shows every photo it showed before the update
 ```
 
+```gherkin
+@mobile
+Scenario: [PHOTOS-MOBSYNC-059] A member whose phone has no space left learns why Photos does not open, and opens it after freeing space
+  # Intent: confirmed
+  # Test: photos-mobile/__tests__/library-problem.test.ts › "libraryProblemOf > asks the phone when SQLite words a full disk as a broken file"
+  # Test: photos-mobile/__ui_tests__/library-problem.test.tsx › "asks for space when the phone is too full to open the library, and opens it once there is room (PHOTOS-MOBSYNC-059)"
+  # Result: not run yet
+  # Coverage: partial. The tests hand Photos the error of a full disk; no test fills a phone.
+  # Note: Photos cannot open its library without writing to the phone. The photos in the camera roll stay untouched.
+  Given the phone has no free space left
+  When the member opens Photos
+  Then Photos shows "Free up space on this phone." and a "Try again" button
+  When the member frees space and presses "Try again"
+  Then Photos shows every photo it showed before
+```
+
 ### Sync versions
 
 The phone and the cloud sync only when both run the same sync version. Photos shows "Update required" while they differ, and the phone's own photos stay available.

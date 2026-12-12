@@ -90,6 +90,7 @@ Alternatives for the removal: at every node open, which would delete the copy at
 ### A4. A library that does not open
 
 - A pure function maps the error to one of three problems: `full` (`PhoneFullError`, or SQLite's "database or disk is full"), `update` (`AHEAD_BREAKING`), and `other`.
+- An error that names no cause makes the function ask for the space that Photos may still use. Below 10 MB the problem is `full`, and otherwise, or when the phone cannot answer, it is `other`. SQLite words a disk without a free byte as "unable to open database file" or "disk I/O error" (`review-1.md`, section "For the user", item 1). PHOTOS-MOBSYNC-059 covers it.
 - `HomeScreen` shows the problem in place of the grid and the tabs, as the sign-in screen does: "Free up space on this phone.", "Update Photos." or "Photos cannot open your library." `full` and `other` carry a "Try again" button, which calls `reopen()`, so freeing space needs no restart. The error's text goes to the device log.
 - `update` and `other` get no scenario, because no action of a member leads there: Android refuses an older version over a newer one, and P1 found no shipped layout that stops opening. F8 and D4 cover them.
 - Alternative: an alert over "Loading…". A dismissed alert leaves the endless "Loading…".
@@ -171,6 +172,7 @@ The six core scenarios move here (decision "The phone's scenarios live in starke
 | PHOTOS-MOBSYNC-056 | SYNC-086, the phone's half | Vitest: 503 everywhere but `/health`; no closed gate; the photo arrives afterwards | none |
 | PHOTOS-MOBSYNC-057 | new, F100 | Vitest: too little space. Jest: the message and "Try again" | D3 |
 | PHOTOS-MOBSYNC-058 | new | Jest: the sentence in Settings | none |
+| PHOTOS-MOBSYNC-059 | new, review A | Vitest: the error and the free space. Jest: the message and "Try again" | D3 |
 
 No test here reaches a real cloud with another sync version, because none exists before release 2. Core's SYNC-082 tests the cloud's 426, and release 2's upgrade journey on sktest95 observes both sides together. Step A-5 gives scenarios 053 to 055 a `# Coverage: partial.` line for that gap.
 
@@ -183,7 +185,7 @@ No test here reaches a real cloud with another sync version, because none exists
 - F5. Gate: concurrent callers share one check and none passes early; the health call times out with the background window; `refresh` on the button; both channels; each path of A5 held; no request leaves while closed.
 - F6. Uploader: stops on close, keeps its queue, starts again from the next foreground pass.
 - F7. The version header survives `withUserToken` and `withMobileKeySignature`, on `/sync/exchange` and on `/files/`, at version 2.
-- F8. `library-problem`: each error code, SQLite's full message as op-sqlite words it, an unknown error.
+- F8. `library-problem`: each error code, SQLite's full message as op-sqlite words it, an unknown error with and without free space, and a phone that cannot say.
 - F9. Jest: banner on both tabs and in landscape, beside the first-pull notice; failed node shows no "Loading…"; "Try again" reopens.
 - F10. Tick report wording while closed.
 
@@ -193,7 +195,7 @@ One session on the Android emulator `starkeep-a17`, under the device lock, about
 
 - D1. Install a release build of #93's head, load the test library, import without signing in. Install this branch's build over it with `adb install -r`. Expect `local.sqlite: recorded at 0001_baseline.` in the log and the same photos in the grid.
 - D2. Settles C6. Build with an uncommitted patch that injects a breaking migration and 40,000 rows. Expect `upgraded`, a copy that op-sqlite opens with every row, and the same photos. Repeat with `adb shell am force-stop` during the upgrade, then open again.
-- D3. Fill the emulator's storage, open the patched build, read the message, free the space, press "Try again".
+- D3. Fill the emulator's storage, open the patched build, read the message, free the space, press "Try again". Then repeat it for the stamp, with no patch: install #93's build, load the library, fill the storage to the last byte, install this branch's build over it with `adb install -r`, and open Photos. Note the message, the log lines and the free bytes. If the full storage refuses the install, install first and fill the storage before the first launch.
 - D4. Install this branch's build over D2's database, which now holds an upgrade the build does not know. Expect "Update Photos."
 - D5. Run `pnpm --filter photos-mobile test:device` once, as a regression run of the launch.
 
@@ -207,6 +209,8 @@ Step 4 ran none of D1 to D5. The shipper needs these facts, which the implementa
 - D2's injected migration goes into the option `migrate.migrations` of `createMobileNode`, which `photos-mobile/src/platform.ts` passes. `photos-mobile/__tests__/library-upgrade.test.ts` holds a breaking migration to copy.
 - The copy lies beside the database as `local.sqlite.before-<id>`, with the slash in an app's upgrade ID replaced. The launch that upgraded keeps it. The next launch deletes it once the grid has loaded, so D2 must read the copy before it opens Photos again.
 - D3 needs free space below twice the size of `local.sqlite` and its WAL, plus 50 MB. The message is "Free up space on this phone." with "Try again".
+- D3's second part fills the storage before the first launch after the update, with this branch's build over #93's. Fill it from an `adb shell` without root, because root can also use the blocks that Android keeps for itself. Expect "Free up space on this phone.", the log line `[library] the library did not open: <error>`, and for an error that names no cause the line `[library] the phone has <bytes> bytes free`. Note all three. Then free the space, press "Try again", and expect every photo.
+- That run confirms two points that no test reaches: how op-sqlite on Android words a full disk, and the limit of 10 MB (`FULL_PHONE_BYTES` in `photos-mobile/src/library-problem.ts`). If the log shows more free bytes than the limit beside such an error, raise the limit.
 - D4 shows "Update Photos." with no button, because trying again cannot help.
 - D1 to D5 run signed out, so no step reaches `/health` through the address that a phone signs in to (A102). One signed-in phone must sync once with a real cloud before this release ships: every sync now waits for that answer. Expect a photo to arrive, no "Update required", and no "Photos cannot reach the cloud." in Settings.
 

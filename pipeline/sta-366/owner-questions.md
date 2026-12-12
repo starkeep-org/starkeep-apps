@@ -2,11 +2,7 @@
 
 ## Needs an answer
 
-## Proceeding on a recommendation
-
 ### F110. Should Photos keep an album when a busy cloud cannot say whether the album has a public link? — STA-366, Provisional
-
-Repository question: Q116 in `scenarios/questions.md`.
 
 Problem: A member deletes an album on a connected phone or in web Photos while the cloud turns requests away. Photos cannot learn whether visitors can still open the album.
 
@@ -17,6 +13,7 @@ A phone or a computer that cannot reach the cloud is a separate case, which STA-
 - Option 3: Photos deletes the album and stops the link later, in the background. The member waits for nothing, and Photos must remember links to stop, which is also the fix that Q78 asks for.
 - Recommendation: Option 1, because it beats option 2 by leaving no live link behind. Option 3 can replace it once STA-266 has its fix.
 - Scope: Provisional. Another answer changes "Delete album" in one function on the phone and one in web Photos, with PHOTOS-MOB-138 and PHOTOS-SHARE-074.
+- Repository question: Q116 in `scenarios/questions.md`.
 
 ```gherkin
 @mobile @cloud
@@ -44,8 +41,6 @@ Answer:
 
 ### F111. May one album or photo have several public links at once? — STA-366, Provisional
 
-Repository question: Q117 in `scenarios/questions.md`.
-
 Problem: A member whose album has two links sees one of them. "Stop sharing" ends one, and the album stays public.
 
 Photos shows one link per album and per photo, on the phone and on the web. Two links arise when two devices each make one before either sees the other's, and they arose from the fault that STA-366 fixes. The platform allows any number.
@@ -54,6 +49,7 @@ Photos shows one link per album and per photo, on the phone and on the web. Two 
 - Option 2: Photos lists every link, and each one has its own expiry and its own "Stop sharing". A member can give two groups separate links and stop one of them. Every link screen grows a list, and "Stop sharing" no longer ends sharing.
 - Recommendation: Option 1, because "Stop sharing" then always ends sharing, which option 2 gives up.
 - Scope: Provisional. Option 2 is a new feature on both link screens. The shared rules sit in `packages/photos-albums`.
+- Repository question: Q117 in `scenarios/questions.md`.
 
 ```gherkin
 @mobile @cloud
@@ -120,8 +116,6 @@ Answer:
 
 ### F112. How soon must a photo that a member removes on the phone leave a public link? — STA-367, Provisional
 
-Repository question: Q118 in `scenarios/questions.md`.
-
 Problem: A member removes a photo from a shared album, or deletes a shared photo, and visitors can still open the photo. The phone already shows the photo as gone.
 
 Today the change waits for the next regular sync: up to 30 seconds while Photos stays open, and otherwise the next background window or the next launch. No scenario states a promise, and STA-367 only recommends one.
@@ -131,6 +125,7 @@ Today the change waits for the next regular sync: up to 30 seconds while Photos 
 - Recommendation: Option 1, because a member who removes a photo from a public album wants the photo gone, and option 2 leaves the photo public for hours without a word.
 - Remaining delay under option 1: Photos cannot finish the sync when the member swipes the app away, when Android suspends it before the sync ends, or when the phone has no connection. The removal then waits for the next background window, which Android grants after 15 minutes at the earliest and after hours on an idle phone, or for the next launch.
 - Scope: Provisional. Option 2 removes the extra sync and both scenarios.
+- Repository question: Q118 in `scenarios/questions.md`.
 
 ```gherkin
 @mobile @cloud
@@ -156,14 +151,13 @@ Answer:
 
 ### F113. Should Photos tell a member that a link change failed after the member closed the link screen or dialog? — STA-366, Provisional
 
-Repository question: Q119 in `scenarios/questions.md`.
-
 Problem: A member presses "Stop sharing", closes the link screen, and the stop fails. The album stays public, and nothing says so. Web Photos has the same gap when the member closes the link dialog.
 
 - Option 1: Photos shows a dialog that names the album or photo. The member learns that the link is still on, and the dialog can interrupt something else the member does by then.
 - Option 2: Photos says nothing. The "Shared" mark on the album stays, and a single photo has no such mark.
 - Recommendation: Option 1, because a link that stays live without the member knowing is the fault STA-366 describes, and option 2 hides it.
 - Scope: Provisional. Option 2 removes one dialog on the phone and one in web Photos, with PHOTOS-MOB-143, PHOTOS-MOB-148, PHOTOS-SHARE-075 and PHOTOS-SHARE-076.
+- Repository question: Q119 in `scenarios/questions.md`.
 
 ```gherkin
 @mobile @cloud
@@ -208,6 +202,8 @@ Scenario: [PHOTOS-SHARE-076] A member who closes the link dialog before a new li
 ```
 
 Answer:
+
+## Proceeding on a recommendation
 
 ## Answered
 

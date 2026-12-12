@@ -140,3 +140,14 @@
 - Choice: the second, as a recommendation to the coordinator. The defect is older than this branch, the links of a deleted album stop without the fix, and a fix needs its own test against a real database. #93 waits in draft for the coordinator's word, because PHOTOS-SHARE-072, PHOTOS-SHARE-073, PHOTOS-SHARE-077 and PHOTOS-SHARE-080 are new in #93 and hold only once STA-377 is fixed.
 - Cost to reverse: low, one route in `photos/src/routes/albums.ts`.
 - Tags: process
+
+### sta-366 · step 8 · 2026-12-11 23:10 — The commits of the two shippers need no review
+
+- Question: Do the commits after the fourth review need another review?
+- Alternatives: a review of three commits that record runs; an exemption for each.
+- Choice: the exemptions. The three commits change only `scenarios/` and `pipeline/`, and the scenario checker passes on c54373d. The coordinator confirmed in the code that STA-377 is older than this branch, and its fix gets its own PR.
+- Cost to reverse: none.
+- Tags: process
+- Review exemption: 479db57429fe — records of a run and copies of questions, no code
+- Review exemption: ee539ec460f3 — records of a run and a handoff note, no code
+- Review exemption: c54373d5d6d7 — records of a run, defect lines and the owner's phone checks, no code

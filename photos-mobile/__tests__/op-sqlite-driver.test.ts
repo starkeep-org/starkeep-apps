@@ -166,7 +166,7 @@ describe("the driver", () => {
     expect(op.opened[0]).toEqual({ name: "local.sqlite", location: "/data/starkeep" });
   });
 
-  // Android 12 and older give SQLite no folder for temporary files, and the
+  // Android 12 gives SQLite no folder for temporary files, and the
   // library's upgrade then fails at every launch. This machine has `/tmp`, so no
   // statement fails here without the setting: only the connection shows it.
   it("keeps SQLite's temporary files in memory on every connection it opens", () => {

@@ -69,7 +69,7 @@ To open Photos on the web, click **Open Photos ↗** on the Photos card in the *
 
 The cloud accepts the mobile app only after you register Photos there. [Installing Photos in the cloud](#3-install-photos-in-the-cloud) with `--cloud` registers the app. For the mobile app without the web app, run `starkeep install photos --mobile`.
 
-Photos Mobile is an Android app. An iOS version is in progress. Until the app is in the Play Store, the [Starkeep Discord](https://discord.gg/7fKjYaCxVy) has an APK download link. You can also [build the APK from source](#optional-build-the-apk-from-source).
+Photos Mobile is an Android app and needs Android 12 or later. An iOS version is in progress. Until the app is in the Play Store, the [Starkeep Discord](https://discord.gg/7fKjYaCxVy) has an APK download link. You can also [build the APK from source](#optional-build-the-apk-from-source).
 
 1. Download the APK to your phone and install it. You may need to turn on the phone's "Install unknown apps" setting.
 2. On your computer, run `starkeep status` and copy the address on the `CLOUD` line.

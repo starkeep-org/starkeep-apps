@@ -153,8 +153,8 @@ export function applyConcurrencyPragmas(connection: OpSqliteConnection): void {
  * SQLite wants one for a statement that changes more than a few keys and for a
  * large sort. op-sqlite's build looks for a folder in `TMPDIR`, `/var/tmp`,
  * `/usr/tmp` and `/tmp`. Android sets `TMPDIR` only since version 13 and has
- * none of the others, so on an older phone such a statement fails with "disk
- * I/O error", and an upgrade of the library fails at every launch.
+ * none of the others, so on Android 12 such a statement fails with "disk I/O
+ * error", and an upgrade of the library fails at every launch.
  *
  * The cost is memory while one statement runs. The upgrade of a library of
  * 40,000 photos peaked at 71 MB, against 5 MB with files.
@@ -163,8 +163,8 @@ function keepTemporaryFilesInMemory(connection: OpSqliteConnection): void {
   try {
     connection.executeSync("PRAGMA temp_store = MEMORY");
   } catch (err) {
-    // Newer phones work without it, so the library still opens. On an older
-    // one, this line explains the "disk I/O error" that follows.
+    // Android 13 and later work without it, so the library still opens. On
+    // Android 12, this line explains the "disk I/O error" that follows.
     console.warn(`[library] SQLite cannot keep its temporary files in memory: ${String(err)}`);
   }
 }

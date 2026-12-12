@@ -64,7 +64,7 @@ import kotlin.math.roundToInt
  * node and is detected by nothing the system currently checks.
  *
  * **Bundling the encoder also removes the Android 14 floor.** avif-coder's
- * minSdk is 24, which is this app's, so every handset that runs Starkeep can
+ * minSdk is 24, below this app's, so every handset that runs Starkeep can
  * derive. The gate that remains is `requireOptionalNativeModule` returning null
  * on a development client built before this module existed.
  */

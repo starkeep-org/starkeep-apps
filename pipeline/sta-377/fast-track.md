@@ -29,7 +29,7 @@ Question F120 covers two devices that change one album before they sync.
 
 All changes are in `scenarios/photos-sharing-and-cloud.md`.
 
-- New: PHOTOS-SHARE-090 and PHOTOS-SHARE-091 (a failed rename and a failed cover choice), PHOTOS-SHARE-092 and PHOTOS-SHARE-093 (a deletion that fails before and after the album counts as deleted), PHOTOS-SHARE-097 (the next load finishes such a deletion), PHOTOS-SHARE-094 to PHOTOS-SHARE-096 (two devices).
+- New: PHOTOS-SHARE-090 and PHOTOS-SHARE-091 (a failed rename and a failed cover choice), PHOTOS-SHARE-092 and PHOTOS-SHARE-093 (a deletion that fails before and after the album counts as deleted), PHOTOS-SHARE-097 (the next load finishes such a deletion), PHOTOS-SHARE-098 (the next load spares an album that came back), PHOTOS-SHARE-094 to PHOTOS-SHARE-096 (two devices).
 - Each `# Defect: STA-377` line leaves its scenario: PHOTOS-SHARE-006, 011, 019, 020, 040, 072, 073, 077 and 080.
 - The `# Defect:` lines of PHOTOS-SHARE-016 (STA-264) and PHOTOS-SHARE-017 (STA-265) name the new messages. Both stay expected failures, because questions Q76 and Q77 are open.
 
@@ -47,7 +47,7 @@ All changes are in `scenarios/photos-sharing-and-cloud.md`.
 - Chosen: stop the links, mark the album deleted, then list the photos and take them out. The row alone decides the answer. A failure before the row keeps the album, and a second press runs every step again. A failure after the row only reaches the log.
 - When the answer to a deletion gets lost, the page reads the albums again and drops the album if its row says deleted.
 - A "Create link" that the member presses during a deletion waits for the deletion, as before, and then makes no link. The link dialog of the album closes with the album.
-- `GET /api/albums` also names the albums whose rows say deleted. After the first load has shown the photos, `useDeletedAlbumLabels` takes the labels of those albums off the photos that still carry them, with the route that "Remove from album" uses. The hook tries once for each load, says nothing on failure, and sends nothing when no label is left. An album without a row is in neither list, so its labels stay.
+- `GET /api/albums` also names the albums whose rows say deleted. After the first load has shown the photos, `useDeletedAlbumLabels` takes the labels of those albums off the photos that still carry them, with the route that "Remove from album" uses. The hook tries once for each load, says nothing on failure, and sends nothing when no label is left. It takes one album after another, reads the albums again right before each one, and stops at the first failure. An album without a row is in neither list, so its labels stay.
 - Alternative A: take the photos out first, as before. Rejected, because a failure then empties an album that stays.
 - Alternative B: put the album back when the photos cannot leave it. Rejected, because that write can fail too.
 - The links stop first, as PR #93 does. No reason against that order came up.

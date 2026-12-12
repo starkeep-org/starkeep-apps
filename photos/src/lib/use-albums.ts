@@ -149,12 +149,20 @@ export function useAlbums(onMembership: (ids: readonly string[], albumId: string
   const photoLinkOf = useCallback((photoId: string) => shownLink({ albumId: null, photoId }), [shownLink]);
 
   /**
+   * The links a read gave, or the last ones known when it gave none. A change
+   * to another link can end during the read, and {@link readLinks} then keeps
+   * the read out of `lastLinks`, so the read's own answer counts here.
+   */
+  function knownLinks(state: PublicLinksState): readonly PublicLink[] {
+    return state.available ? state.links : lastLinks.current;
+  }
+
+  /**
    * The links to an album or photo as the cloud has them now, or the last ones
    * known when the cloud cannot be read.
    */
   async function currentLinks(source: LinkSource): Promise<PublicLink[]> {
-    await readLinks();
-    return linksTo(lastLinks.current, source);
+    return linksTo(knownLinks(await readLinks()), source);
   }
 
   async function stopLinks(list: readonly PublicLink[]): Promise<void> {
@@ -223,7 +231,7 @@ export function useAlbums(onMembership: (ids: readonly string[], albumId: string
       // cannot reach the cloud stops the links it knows of, which fails, and
       // deletes an album it knows no link of, the gap PHOTOS-SHARE-021 records.
       if (!state.available && state.answered) throw new Error(CLOUD_BUSY);
-      await stopLinks(linksTo(lastLinks.current, { albumId: album.id, photoId: null }));
+      await stopLinks(linksTo(knownLinks(state), { albumId: album.id, photoId: null }));
       await deleteAlbum(album.id);
       setAlbums((list) => list.filter((a) => a.id !== album.id));
       onForget(album.id);

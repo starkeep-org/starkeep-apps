@@ -395,6 +395,39 @@ describe("an album that got two links", () => {
   });
 });
 
+describe("a link change while the cloud turns away the read before it", () => {
+  async function beachWithoutReads() {
+    const { result } = renderHook(() => useAlbums(() => undefined, () => undefined));
+    await settle();
+    signedFetch.mockImplementation(async (_creds: unknown, path: string, init?: RequestInit) =>
+      path.startsWith("/data/public-shares") && (init?.method ?? "GET") === "GET"
+        ? Response.json({ message: "Service Unavailable" }, { status: 503 })
+        : plane.signed(path, init),
+    );
+    return { albums: result.current, beach: result.current.albums.find((a) => a.id === BEACH)! };
+  }
+
+  it("makes no second link beside one whose answer got lost", async () => {
+    plane.addAlbum(BEACH, "Beach");
+    const { albums, beach } = await beachWithoutReads();
+    // The first "Create link" made this one, and its answer never reached the page.
+    const link = plane.addAlbumLink(BEACH, "Beach");
+    await act(() => albums.createLink(beach, { title: "Beach", lifetime: "30d" }).catch(() => undefined));
+    expect(plane.shares).toEqual([link]);
+  }, 15_000);
+
+  it("does not count as a stop that ended sharing", async () => {
+    plane.addAlbum(BEACH, "Beach");
+    plane.addAlbumLink(BEACH, "Beach");
+    const { albums } = await beachWithoutReads();
+    // Made on another device, and the page never read it.
+    plane.addAlbumLink(BEACH, "Beach");
+    let outcome = "stopped";
+    await act(() => albums.stopLink(albums.linkOf(BEACH)!).catch(() => void (outcome = "failed")));
+    expect(outcome).toBe("failed");
+  }, 15_000);
+});
+
 describe("a stop that fails after the member closed the link dialog", () => {
   it("tells the member that sharing may still be on (PHOTOS-SHARE-075)", async () => {
     const told: string[] = [];

@@ -395,6 +395,9 @@ export class ExpoObjectStorageAdapter implements ObjectStorageAdapter {
     };
     const root = this.fs.directory(from);
     walk(root, "");
+    // Deleting takes everything below with it, and Android answers an empty
+    // list for a folder that it fails to read.
+    if (this.countFiles(root) > 0) throw new Error(`${fromPrefix} still holds files after its move.`);
     root.delete();
     return moved;
   }

@@ -331,6 +331,25 @@ describe("moving a key prefix", () => {
     expect((await adapter.list("")).keys.sort()).toEqual([bound("one"), bound("two")]);
   });
 
+  // Android answers an empty list for a folder that it fails to read.
+  it("deletes no file that the walk did not see", async () => {
+    await adapter.put(bound("one"), PAYLOAD);
+    await adapter.put(local("two"), PAYLOAD);
+    const { directory } = harness.fs;
+    let failures = 1;
+    harness.fs.directory = (path) => {
+      const dir = directory(path);
+      if (!path.endsWith("/common-data/local")) return dir;
+      const list = dir.list.bind(dir);
+      return Object.defineProperty(dir, "list", { value: () => (failures-- > 0 ? [] : list()) });
+    };
+    expect(() => adapter.movePrefix("common-data/local/", "common-data/u1/")).toThrow(/still holds files/);
+    expect((await adapter.get(local("two")))!.data).toEqual(PAYLOAD);
+
+    adapter.movePrefix("common-data/local/", "common-data/u1/");
+    expect((await adapter.list("")).keys.sort()).toEqual([bound("one"), bound("two")]);
+  });
+
   it("takes one rename, however many files the folder holds", async () => {
     await adapter.put(local("one"), PAYLOAD);
     await adapter.put(local("two"), PAYLOAD);

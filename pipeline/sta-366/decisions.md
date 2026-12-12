@@ -47,3 +47,19 @@
 - Choice: keep them, so a failed stop shows the address beside "Sharing may still be on.", and a photo's failure does not disturb an album's screen. A change that landed clears them when the next read fails, so no stopped link stays on screen.
 - Cost to reverse: low, one argument in `use-links.ts`.
 - Tags: ui
+
+### sta-366 · step 5 · 2026-12-11 21:00 — What a late message claims about a lost answer
+
+- Question: What does Photos tell a member who closed the link screen, when a new link or a changed one lost its answer?
+- Alternatives: "The link wasn't created." and "The link didn't change."; the same sentences with "may not have".
+- Choice: the second, because the cloud can have made the link before the answer got lost, and the first claims a link is absent that visitors can open. F113 still decides whether Photos says anything.
+- Cost to reverse: low, two strings on the phone and two in web Photos.
+- Tags: ui
+
+### sta-366 · step 5 · 2026-12-11 21:00 — The grid's length after a read that passed waiting photos
+
+- Question: How many photos does a reload restore when the first read found more than one page?
+- Alternatives: the photos the member loaded by scrolling; the photos the grid shows.
+- Choice: the photos the grid shows, up to the limit of 10 pages, because the member can look at any of them. The grid can then grow by a page when the number of waiting photos changes, and a reload never reads more than its limit.
+- Cost to reverse: low, one expression in `use-library.ts`.
+- Tags: device

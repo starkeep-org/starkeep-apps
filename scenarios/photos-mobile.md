@@ -1456,6 +1456,17 @@ Scenario: [PHOTOS-MOB-141] A member who deletes an album that got two links find
 
 ```gherkin
 @mobile @cloud
+Scenario: [PHOTOS-MOB-149] A member who deletes an album right after pressing "Create link" leaves no link behind
+  # Intent: confirmed
+  # Test: photos-mobile/__ui_tests__/album-delete-offline.test.tsx › "a shared album deleted on a phone that can reach the cloud › stops a link whose creation was still on its way (PHOTOS-MOB-149)"
+  Given the member pressed "Create link" for the album "Beach" on a slow connection and closed the link screen
+  When the member deletes "Beach" on the phone and confirms, and the request for the link then reaches the cloud
+  Then the Albums tab no longer lists "Beach"
+  And "Beach" has no link
+```
+
+```gherkin
+@mobile @cloud
 Scenario: [PHOTOS-MOB-138] A member who deletes an album while the cloud is busy keeps the album and reads why
   # Intent: unclear F110
   # Test: photos-mobile/__ui_tests__/album-delete-offline.test.tsx › "a shared album deleted on a phone that can reach the cloud › keeps the album while the cloud is too busy to say whether it has a link (PHOTOS-MOB-138)"
@@ -1725,6 +1736,19 @@ Scenario: [PHOTOS-MOB-143] A member who closes the link screen before a stop fai
   And the phone's connection is slow
   When the member presses "Stop sharing", confirms, and closes the link screen, and the phone then loses its connection
   Then a message names "Beach" and says "Sharing may still be on."
+```
+
+```gherkin
+@mobile @cloud
+Scenario: [PHOTOS-MOB-148] A member who closes the link screen before a new link's answer gets lost is told that the link may not have been created
+  # Intent: unclear F113
+  # Test: photos-mobile/__ui_tests__/link-actions.test.tsx › "an answer that arrives after the member moved on › never says for certain that a link was not created, because its answer got lost (PHOTOS-MOB-148)"
+  # Coverage: partial. The test checks the message and the link in a fake cloud, not the link screen afterwards.
+  Given the member has the link screen of the album "Beach" open
+  And the phone loses its connection right after it sent the request for a link
+  When the member presses "Create link" and closes the link screen
+  Then a message names "Beach" and says "The link may not have been created."
+  And the link screen of "Beach" shows the link once the phone has a connection again
 ```
 
 ### When links are unavailable

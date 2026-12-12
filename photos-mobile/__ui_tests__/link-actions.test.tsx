@@ -168,6 +168,18 @@ describe("an answer that arrives after the member moved on", () => {
     expect(cloud.linksTo(ALBUM)).toEqual([]);
   });
 
+  it("stays off the album's screen when that screen replaces the photo's", async () => {
+    const phone = await open(PHOTO);
+    const release = cloud.hold("POST");
+    await press("Create link");
+    await phone.show(BEACH);
+    cloud.connection = "offline";
+    release();
+    await settle();
+    expect(screen.queryByText("Try again")).toBeNull();
+    expect(screen.getByText("Create link")).toBeTruthy();
+  });
+
   it("tells a member who closed the screen that sharing may still be on (PHOTOS-MOB-143)", async () => {
     cloud.addAlbumLink(ALBUM);
     const phone = await open(BEACH);
@@ -182,7 +194,7 @@ describe("an answer that arrives after the member moved on", () => {
     expect(told).toEqual(["Beach: Sharing may still be on."]);
   });
 
-  it("never says for certain that a link was not created, because its answer got lost", async () => {
+  it("never says for certain that a link was not created, because its answer got lost (PHOTOS-MOB-148)", async () => {
     const phone = await open(BEACH);
     const release = cloud.hold("POST");
     await press("Create link");

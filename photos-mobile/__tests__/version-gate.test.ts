@@ -12,7 +12,7 @@ import {
   VERSION_POLL_MS,
 } from "../src/work/version-gate";
 
-type Answer = { readonly version: number } | { readonly status: number } | "offline" | "silent";
+type Answer = { readonly version: number } | { readonly status: number } | "offline" | "silent" | "login page";
 
 /** A cloud's `/health`, with time that only the test and the gate's own pauses move. */
 function cloud(first: Answer) {
@@ -24,6 +24,7 @@ function cloud(first: Answer) {
     if (state.hold) await state.hold;
     if (answer === "offline") throw new TypeError("Network request failed");
     if (answer === "silent") return new Promise<Response>(() => undefined);
+    if (answer === "login page") return new Response("<html>Welcome to the hotel</html>");
     if ("status" in answer) return new Response("{}", { status: answer.status });
     return new Response(JSON.stringify({ status: "ok", syncProtocolVersion: answer.version }));
   }) as typeof globalThis.fetch;
@@ -116,6 +117,15 @@ describe("sync versions that differ", () => {
     expect(state.asked).toBe(1);
   });
 
+  it("are asked about again after the phone's clock went back", async () => {
+    const { gate, state, pass } = cloud({ version: 2 });
+    expect(await gate.allows()).toBe(false);
+    state.answer = { version: 1 };
+    // The network corrects a clock that ran an hour fast.
+    pass(-60 * 60_000);
+    expect(await gate.allows()).toBe(true);
+  });
+
   it("tell nobody who stopped listening", async () => {
     const { gate } = cloud({ version: 2 });
     let heard = 0;
@@ -126,7 +136,7 @@ describe("sync versions that differ", () => {
 });
 
 describe("a cloud that does not answer", () => {
-  it.each<Answer>(["offline", "silent", { status: 503 }, { status: 404 }])(
+  it.each<Answer>(["offline", "silent", "login page", { status: 429 }, { status: 503 }, { status: 403 }, { status: 404 }])(
     "lets no sync run before its first answer, and says so: %o",
     async (answer) => {
       const { gate } = cloud(answer);

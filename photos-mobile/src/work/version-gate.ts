@@ -138,7 +138,8 @@ export function createVersionGate(options: VersionGateOptions): VersionGate {
 
   return {
     async allows({ now: atOnce = false } = {}) {
-      if (checking || atOnce || !answered || now() - checkedAt >= VERSION_POLL_MS) await checkShared();
+      // Either way, because a phone's clock can go back.
+      if (checking || atOnce || !answered || Math.abs(now() - checkedAt) >= VERSION_POLL_MS) await checkShared();
       if (!answered) throw new CloudUnansweredError();
       return gate.state().open;
     },

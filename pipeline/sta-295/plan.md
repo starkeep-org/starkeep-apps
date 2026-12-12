@@ -191,11 +191,24 @@ No test here reaches a real cloud with another sync version, because none exists
 
 One session on the Android emulator `starkeep-a17`, under the device lock, about the size of STA-326's. No personal phone, and only `push-media.sh`'s library.
 
-- D1. Install a release build of #91's head, load the test library, import without signing in. Install this branch's build over it with `adb install -r`. Expect `local.sqlite: recorded at 0001_baseline.` in the log and the same photos in the grid.
+- D1. Install a release build of #93's head, load the test library, import without signing in. Install this branch's build over it with `adb install -r`. Expect `local.sqlite: recorded at 0001_baseline.` in the log and the same photos in the grid.
 - D2. Settles C6. Build with an uncommitted patch that injects a breaking migration and 40,000 rows. Expect `upgraded`, a copy that op-sqlite opens with every row, and the same photos. Repeat with `adb shell am force-stop` during the upgrade, then open again.
 - D3. Fill the emulator's storage, open the patched build, read the message, free the space, press "Try again".
 - D4. Install this branch's build over D2's database, which now holds an upgrade the build does not know. Expect "Update Photos."
 - D5. Run `pnpm --filter photos-mobile test:device` once, as a regression run of the launch.
+
+### For the device session
+
+Step 4 ran none of D1 to D5. The shipper needs these facts, which the implementation settled or changed:
+
+- D1 starts from #93's head, because the branch stacks on #93 and no longer on #91.
+- Each launch writes one line to the device log: `[library] local.sqlite: recorded at 0001_baseline.` at the first launch after the update, and a line that ends in `current, 0001_baseline.` at later ones.
+- An upgrade writes `[library] local.sqlite: upgrading to <id>.` before it starts. A library that does not open writes `[library] the library did not open: <error>`.
+- D2's injected migration goes into the option `migrate.migrations` of `createMobileNode`, which `photos-mobile/src/platform.ts` passes. `photos-mobile/__tests__/library-upgrade.test.ts` holds a breaking migration to copy.
+- The copy lies beside the database as `local.sqlite.before-<id>`, with the slash in an app's upgrade ID replaced. The launch that upgraded keeps it. The next launch deletes it once the grid has loaded, so D2 must read the copy before it opens Photos again.
+- D3 needs free space below twice the size of `local.sqlite` and its WAL, plus 50 MB. The message is "Free up space on this phone." with "Try again".
+- D4 shows "Update Photos." with no button, because trying again cannot help.
+- D1 to D5 run signed out, so no step reaches `/health` through the address that a phone signs in to (A102). One signed-in phone must sync once with a real cloud before this release ships: every sync now waits for that answer. Expect a photo to arrive, no "Update required", and no "Photos cannot reach the cloud." in Settings.
 
 ### Tiers before the PR is ready
 

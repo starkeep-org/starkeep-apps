@@ -574,6 +574,12 @@ Scenarios: [PHOTOS-MOBSYNC-026] in [photos-mobile-sync.md](photos-mobile-sync.md
 
 Recommendation: Yes, and PHOTOS-MOBSYNC-026 states the delay until the next sync pass.
 
+### Q111. What should Photos do when the phone is too full to copy its library before an upgrade?
+
+Scenarios: [PHOTOS-MOBSYNC-057] in [photos-mobile-sync.md](photos-mobile-sync.md)
+
+Recommendation: Photos waits: it says "Free up space on this phone.", and opens the library once there is room.
+
 ### Q116. Should Photos keep an album when a busy cloud cannot say whether the album has a public link?
 
 Scenarios: [PHOTOS-MOB-138] in [photos-mobile.md](photos-mobile.md), [PHOTOS-SHARE-074] in [photos-sharing-and-cloud.md](photos-sharing-and-cloud.md)

@@ -13,13 +13,13 @@ The copy needs as much space as Photos' database, not the photos: the photos sta
 - Option 1: Photos waits. It shows "Free up space on this phone." with "Try again", and opens the library once there is room. The member cannot see the library until then.
 - Option 2: Photos upgrades without the copy. The member sees the library at once, but a wrong upgrade would then leave nothing to recover albums, captions and unsynced details from. The upgrade needs about the same space for itself, so on a full phone it would often fail anyway.
 - Recommendation: Option 1, because it never puts unsynced changes at risk, and option 2 helps only the few phones with room for the upgrade but not for the copy.
+- Repository question: Q111 in `scenarios/questions.md`.
 - Scope: Merge-safe. Option 2 removes one check in `photos-mobile/src/db/upgrade-copy.ts`. The answer is due before PR C-apps ships, the first release with such an upgrade.
 
 ```gherkin
 @mobile
 Scenario: [PHOTOS-MOBSYNC-057] A member whose phone is too full for an upgrade opens the library after freeing space
-  # Intent: unclear F100
-  # Result: no test yet
+  # Intent: unclear Q111
   # Note: Photos copies its database before an upgrade that renames or moves stored data, and the copy and the upgrade each need about the database's size. The photos in the camera roll stay untouched.
   Given the new version of Photos holds an upgrade that changes the phone's stored data
   And the phone has too little free space for a copy of Photos' database

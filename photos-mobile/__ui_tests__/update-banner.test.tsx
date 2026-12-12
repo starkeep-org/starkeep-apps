@@ -304,14 +304,19 @@ describe("a phone and a cloud on different sync versions", () => {
 });
 
 describe("no banner", () => {
-  it.each(["upgrading", "offline"] as const)("shows while the cloud is %s", async (state) => {
+  async function showsNone(state: typeof cloud): Promise<void> {
     cloud = state;
     mockNode = signedInNode(1);
+    mockTaken = photos(1);
     await openPhotos();
     await advance(90_000);
     expect(screen.queryByText("Update required")).toBeNull();
-    expect(tiles()).toBe(2);
-  });
+    expect(tiles()).toBe(3);
+  }
+
+  it("shows while the cloud upgrades (PHOTOS-MOBSYNC-056)", () => showsNone("upgrading"));
+
+  it("shows on a phone with no network connection", () => showsNone("offline"));
 });
 
 describe("a cloud that has not answered yet", () => {

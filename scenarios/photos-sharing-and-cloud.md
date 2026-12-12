@@ -629,6 +629,7 @@ Scenario: [PHOTOS-SHARE-081] A member finds a link made on the phone in web Phot
   # Intent: confirmed
   # Test: photos/__tests__/albums-on-a-computer.test.tsx › "a link that the page has not seen yet > shows in the dialog when another device made it since the page opened (PHOTOS-SHARE-081)"
   # Test: photos/__tests__/albums-on-a-computer.test.tsx › "a link that the page has not seen yet > keeps the dialog from offering a new link until the cloud answered (PHOTOS-SHARE-081)"
+  # Test: photos/__tests__/albums-on-a-computer.test.tsx › "a link that the page has not seen yet > keeps the dialog from offering a new link while a newer read still runs (PHOTOS-SHARE-081)"
   # Result: passing since 2026-12-11 (unit, 2cc2860)
   # Note: Photos on the phone does the same for a link made in web Photos (PHOTOS-MOB-129 in photos-mobile.md).
   Given the member has web Photos open, and then makes a link to the album "Beach" on the phone

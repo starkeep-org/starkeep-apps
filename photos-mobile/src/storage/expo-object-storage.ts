@@ -343,9 +343,9 @@ export class ExpoObjectStorageAdapter implements ObjectStorageAdapter {
 
   /**
    * Move every file under one key prefix to another, sidecars included, and
-   * merge into whatever the destination already holds. A file already at its
-   * destination stays and the source copy goes, because the same key names
-   * the same bytes.
+   * merge into whatever the destination already holds. Of two files under one
+   * key, the longer one stays: the same key names the same bytes, so a shorter
+   * file is one that a stop cut off while {@link put} wrote it.
    *
    * Binding a library uses this to rename the `local` user segment once a
    * cloud names the user, and an upgrade to rename the folder of common data.
@@ -383,13 +383,13 @@ export class ExpoObjectStorageAdapter implements ObjectStorageAdapter {
           continue;
         }
         const target = this.fs.file(`${to}/${rel}`);
-        if (target.exists) {
+        if (target.exists && (target.size ?? 0) >= ((entry as ExpoFile).size ?? 0)) {
           entry.delete();
           continue;
         }
         const parent = rel.includes("/") ? `${to}/${rel.slice(0, rel.lastIndexOf("/"))}` : to;
         this.fs.directory(parent).create({ intermediates: true, idempotent: true });
-        entry.moveSync(target);
+        entry.moveSync(target, { overwrite: true });
         moved += 1;
       }
     };

@@ -328,7 +328,7 @@ Scenario: [PHOTOS-SHARE-077] A member who deletes an album right after pressing 
 ```gherkin
 @local @cloud
 Scenario: [PHOTOS-SHARE-074] A member who deletes an album while the cloud is busy keeps the album and reads why
-  # Intent: unclear F110
+  # Intent: unclear Q116
   # Test: photos/__tests__/albums-on-a-computer.test.tsx › "deleting an album > keeps the album while the cloud is too busy to say whether it has a link (PHOTOS-SHARE-074)"
   # Test: photos/__tests__/albums-on-a-computer.test.tsx › "deleting an album while other requests are on their way > keeps the album when the cloud does not answer in time (PHOTOS-SHARE-074)"
   # Result: passing since 2026-12-11 (unit, 0fa3b28)
@@ -584,7 +584,7 @@ Scenario: [PHOTOS-SHARE-039] A member stops sharing after confirming, and the al
 ```gherkin
 @local @cloud
 Scenario: [PHOTOS-SHARE-071] A member who stops sharing an album that got two links ends both
-  # Intent: unclear F111
+  # Intent: unclear Q117
   # Test: photos/__tests__/albums-on-a-computer.test.tsx › "an album that got two links > has none once the member stops sharing, the one this page never showed included (PHOTOS-SHARE-071)"
   # Result: passing since 2026-12-11 (unit, 0fa3b28)
   # Coverage: partial. The test reads a fake cloud's links; no test opens the link's address.
@@ -597,7 +597,7 @@ Scenario: [PHOTOS-SHARE-071] A member who stops sharing an album that got two li
 ```gherkin
 @local @cloud
 Scenario: [PHOTOS-SHARE-078] A member who replaces the link of an album that got two links has one new address
-  # Intent: unclear F111
+  # Intent: unclear Q117
   # Test: photos/__tests__/albums-on-a-computer.test.tsx › "an album that got two links > is left with one address after the member replaces the link (PHOTOS-SHARE-078)"
   # Result: passing since 2026-12-11 (unit, fb7796a)
   # Coverage: partial. The test reads a fake cloud's links; no test opens the link's address.
@@ -611,7 +611,7 @@ Scenario: [PHOTOS-SHARE-078] A member who replaces the link of an album that got
 ```gherkin
 @local @cloud
 Scenario: [PHOTOS-SHARE-079] A member whose "Create link" lost its answer in web Photos tries again and has one link
-  # Intent: unclear F111
+  # Intent: unclear Q117
   # Test: photos/__tests__/albums-on-a-computer.test.tsx › "a link change while the cloud turns away the read before it > makes no second link beside one whose answer got lost (PHOTOS-SHARE-079)"
   # Result: passing since 2026-12-11 (unit, 400e493)
   # Coverage: partial. The test runs the link code without the dialog.
@@ -654,7 +654,7 @@ Scenario: [PHOTOS-SHARE-082] A member whose "Create link" lost its answer in web
 ```gherkin
 @local @cloud
 Scenario: [PHOTOS-SHARE-075] A member who closes the link dialog before a stop fails is told that sharing may still be on
-  # Intent: unclear F113
+  # Intent: unclear Q119
   # Test: photos/__tests__/albums-on-a-computer.test.tsx › "a stop that fails after the member closed the link dialog > tells the member that sharing may still be on (PHOTOS-SHARE-075)"
   # Result: passing since 2026-12-11 (unit, 0fa3b28)
   Given the member's album "Beach" has a public link
@@ -666,7 +666,7 @@ Scenario: [PHOTOS-SHARE-075] A member who closes the link dialog before a stop f
 ```gherkin
 @local @cloud
 Scenario: [PHOTOS-SHARE-076] A member who closes the link dialog before a new link's answer gets lost is told that the link may not have been created
-  # Intent: unclear F113
+  # Intent: unclear Q119
   # Test: photos/__tests__/albums-on-a-computer.test.tsx › "a stop that fails after the member closed the link dialog > never says for certain that a link was not created, because its answer got lost (PHOTOS-SHARE-076)"
   # Result: passing since 2026-12-11 (unit, 2cc2860)
   Given the member has the link dialog of the album "Beach" open in web Photos

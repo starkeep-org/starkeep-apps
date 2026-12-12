@@ -1363,7 +1363,7 @@ Scenario: [PHOTOS-MOB-109] A member removes a photo from an album, or makes it t
 ```gherkin
 @mobile @cloud
 Scenario: [PHOTOS-MOB-145] A member who removes a photo from a shared album on the phone takes it from visitors at once
-  # Intent: unclear F112
+  # Intent: unclear Q118
   # Test: photos-mobile/__tests__/albums.test.ts › "albums across devices > takes a removed photo out of the cloud's album without waiting for the next sync (PHOTOS-MOB-145)"
   # Result: passing since 2026-12-11 (unit, 0fa3b28)
   # Coverage: partial. The test reads a fake cloud's records; no test opens the link's address.
@@ -1378,7 +1378,7 @@ Scenario: [PHOTOS-MOB-145] A member who removes a photo from a shared album on t
 ```gherkin
 @mobile @cloud
 Scenario: [PHOTOS-MOB-146] A member who deletes a shared photo on the phone takes it from visitors at once
-  # Intent: unclear F112
+  # Intent: unclear Q118
   # Test: photos-mobile/__tests__/albums.test.ts › "albums across devices > takes a deleted photo out of the cloud without waiting for the next sync (PHOTOS-MOB-146)"
   # Result: passing since 2026-12-11 (unit, 0fa3b28)
   # Coverage: partial. The test reads a fake cloud's records; no test opens the link's address.
@@ -1469,7 +1469,7 @@ Scenario: [PHOTOS-MOB-149] A member who deletes an album right after pressing "C
 ```gherkin
 @mobile @cloud
 Scenario: [PHOTOS-MOB-138] A member who deletes an album while the cloud is busy keeps the album and reads why
-  # Intent: unclear F110
+  # Intent: unclear Q116
   # Test: photos-mobile/__ui_tests__/album-delete-offline.test.tsx › "a shared album deleted on a phone that can reach the cloud › keeps the album while the cloud is too busy to say whether it has a link (PHOTOS-MOB-138)"
   # Test: photos-mobile/__ui_tests__/album-delete-offline.test.tsx › "a shared album deleted on a phone that can reach the cloud › keeps the album when the cloud answered and its answer broke off (PHOTOS-MOB-138)"
   # Result: passing since 2026-12-11 (unit, 2cc2860)
@@ -1647,7 +1647,7 @@ Scenario: [PHOTOS-MOB-129] A member finds a link made in web Photos on the phone
 ```gherkin
 @mobile @cloud
 Scenario: [PHOTOS-MOB-139] A member who stops sharing an album that got two links ends both
-  # Intent: unclear F111
+  # Intent: unclear Q117
   # Test: photos-mobile/__ui_tests__/link-actions.test.tsx › "an album that got two links › has none once the member stops sharing (PHOTOS-MOB-139)"
   # Result: passing since 2026-12-11 (unit, 0fa3b28)
   # Coverage: partial. The test reads a fake cloud's links; no test opens the link's address.
@@ -1660,7 +1660,7 @@ Scenario: [PHOTOS-MOB-139] A member who stops sharing an album that got two link
 ```gherkin
 @mobile @cloud
 Scenario: [PHOTOS-MOB-140] A member whose album got two links reads when the last one ends
-  # Intent: unclear F111
+  # Intent: unclear Q117
   # Test: photos-mobile/__ui_tests__/link-actions.test.tsx › "an album that got two links › shows the link that stays open longest (PHOTOS-MOB-140)"
   # Result: passing since 2026-12-11 (unit, 0fa3b28)
   Given the member's album "Beach" has a link that expires tomorrow and a link that never expires
@@ -1690,7 +1690,7 @@ Scenario: [PHOTOS-MOB-134] A member whose "Stop sharing" fails tries again, and 
 ```gherkin
 @mobile @cloud
 Scenario: [PHOTOS-MOB-135] A member whose "Create link" lost its answer tries again and has one link
-  # Intent: unclear F111
+  # Intent: unclear Q117
   # Test: photos-mobile/__ui_tests__/link-actions.test.tsx › "trying a failed link change again › keeps one link when the first attempt made it and lost its answer (PHOTOS-MOB-135)"
   # Result: passing since 2026-12-11 (unit, 0fa3b28)
   Given the member has the link screen of the album "Beach" open
@@ -1734,7 +1734,7 @@ Scenario: [PHOTOS-MOB-142] A member who moved on to an album's link screen does 
 ```gherkin
 @mobile @cloud
 Scenario: [PHOTOS-MOB-143] A member who closes the link screen before a stop fails is told that sharing may still be on
-  # Intent: unclear F113
+  # Intent: unclear Q119
   # Test: photos-mobile/__ui_tests__/link-actions.test.tsx › "an answer that arrives after the member moved on › tells a member who closed the screen that sharing may still be on (PHOTOS-MOB-143)"
   # Result: passing since 2026-12-11 (unit, 0fa3b28)
   Given the member's album "Beach" has a public link
@@ -1746,7 +1746,7 @@ Scenario: [PHOTOS-MOB-143] A member who closes the link screen before a stop fai
 ```gherkin
 @mobile @cloud
 Scenario: [PHOTOS-MOB-148] A member who closes the link screen before a new link's answer gets lost is told that the link may not have been created
-  # Intent: unclear F113
+  # Intent: unclear Q119
   # Test: photos-mobile/__ui_tests__/link-actions.test.tsx › "an answer that arrives after the member moved on › never says for certain that a link was not created, because its answer got lost (PHOTOS-MOB-148)"
   # Result: passing since 2026-12-11 (unit, fb7796a)
   # Coverage: partial. The test checks the message and the link in a fake cloud, not the link screen afterwards.

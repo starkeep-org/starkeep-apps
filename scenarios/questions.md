@@ -574,6 +574,30 @@ Scenarios: [PHOTOS-MOBSYNC-026] in [photos-mobile-sync.md](photos-mobile-sync.md
 
 Recommendation: Yes, and PHOTOS-MOBSYNC-026 states the delay until the next sync pass.
 
+### Q116. Should Photos keep an album when a busy cloud cannot say whether the album has a public link?
+
+Scenarios: [PHOTOS-MOB-138] in [photos-mobile.md](photos-mobile.md), [PHOTOS-SHARE-074] in [photos-sharing-and-cloud.md](photos-sharing-and-cloud.md)
+
+Recommendation: Photos keeps the album, says "The cloud isn't answering.", and the member deletes the album later.
+
+### Q117. May one album or photo have several public links at once?
+
+Scenarios: [PHOTOS-MOB-139], [PHOTOS-MOB-140], [PHOTOS-MOB-135] in [photos-mobile.md](photos-mobile.md), [PHOTOS-SHARE-071], [PHOTOS-SHARE-078], [PHOTOS-SHARE-079] in [photos-sharing-and-cloud.md](photos-sharing-and-cloud.md)
+
+Recommendation: No: one link. Photos shows the link that stays open longest, and "Stop sharing" stops all of them.
+
+### Q118. How soon must a photo that a member removes on the phone leave a public link?
+
+Scenarios: [PHOTOS-MOB-145], [PHOTOS-MOB-146] in [photos-mobile.md](photos-mobile.md)
+
+Recommendation: Photos sends the removal at once, on Wi-Fi and on mobile data, so visitors lose the photo within about a minute.
+
+### Q119. Should Photos tell a member that a link change failed after the member closed the link screen or dialog?
+
+Scenarios: [PHOTOS-MOB-143], [PHOTOS-MOB-148] in [photos-mobile.md](photos-mobile.md), [PHOTOS-SHARE-075], [PHOTOS-SHARE-076] in [photos-sharing-and-cloud.md](photos-sharing-and-cloud.md)
+
+Recommendation: Yes: a dialog names the album or photo and says what may not have happened.
+
 ## Answered
 
 None yet.

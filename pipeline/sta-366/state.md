@@ -6,12 +6,12 @@
 - Ticket: STA-366, STA-367, STA-368
 - Size: normal, as a fast track with one combined document for steps 1 to 3
 - Order: before the next phone release
-- Step: 6 done; reviewers A, B, C and D are done (review-1.md to review-4.md)
-- Next: the coordinator files D2, D3 and U1 (D3 as review-4.md describes it); then the device and cloud checks in fast-track.md, section "For the shipper". No reviewer has read the logic of 2808a19, 50fa4d7 and b62fb5d, and no fifth review is planned
+- Step: 7, shipper: tier 2 ran, and the cloud and device checks are running
+- Next: the checks of fast-track.md, section "For the shipper", on the cloud stack sktest and the emulator; then the PR description
 - Blocked by: nothing; #92 merged, and the branch starts on main at b8f4b18
 - PR: starkeep-org/starkeep-apps#93, draft
 - IDs: PHOTOS-SHARE-071…089, PHOTOS-MOB-134…149, PHOTOS-LIB-077…084, PHOTOS-MOBSYNC-070…079, F110…119, A110…119; repository questions apps Q116…120
-- Updated: 2026-12-11 21:43
+- Updated: 2026-12-11 22:08
 
 ## Request
 

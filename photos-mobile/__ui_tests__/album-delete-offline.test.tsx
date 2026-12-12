@@ -314,6 +314,17 @@ describe("a shared album deleted on a phone that can reach the cloud", () => {
     expect(mockAlbums.has(BEACH)).toBe(false);
   });
 
+  it("keeps the album, and says what the cloud said, when the cloud refuses to list the links", async () => {
+    mockCloud.connection = "refused";
+    render(<HomeScreen onConnect={jest.fn()} />);
+    await settle();
+
+    await deleteBeach();
+
+    expect(mockAlbums.has(BEACH)).toBe(true);
+    expect(said.at(-1)).toBe('Could not delete "Beach": This account has no data library on this cloud');
+  });
+
   it("leaves another album open when a slow deletion ends", async () => {
     mockAlbums.set(FOREST, { ...mockAlbums.get(BEACH)!, id: FOREST, title: "Forest" });
     mockCloud.addAlbumLink(BEACH);

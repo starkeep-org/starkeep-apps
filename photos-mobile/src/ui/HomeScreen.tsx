@@ -253,9 +253,7 @@ export function HomeScreen({ onConnect }: Props) {
         const { kind } = stopped.problem;
         if ((kind !== "offline" && kind !== "signed-out") || knownLink(source)) {
           throw new Error(
-            kind === "offline" || kind === "busy"
-              ? problemText(stopped.problem)
-              : "The album's public link could not be stopped.",
+            kind === "signed-out" ? "The album's public link could not be stopped." : problemText(stopped.problem),
           );
         }
       }

@@ -12,7 +12,7 @@
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { longestLasting } from "@starkeep/photos-albums";
+import { longestLasting, type AlbumDeletion } from "@starkeep/photos-albums";
 import type { Album } from "@/photos-lib/client";
 import { CLOUD_BUSY } from "./cloud-busy";
 import {
@@ -48,7 +48,12 @@ export interface AlbumsState {
   create(title: string): Promise<Album>;
   rename(album: Album, title: string): Promise<void>;
   setCover(album: Album, recordId: string): Promise<void>;
-  remove(album: Album): Promise<void>;
+  /**
+   * Stop the album's links and delete it. When a link may stay live, the album
+   * stays and the caller asks the member. `anyway` is the member's yes: it
+   * deletes the album first and then tries its links again, whatever comes of it.
+   */
+  remove(album: Album, options?: { anyway: boolean }): Promise<AlbumDeletion>;
   addMembers(album: Album, ids: readonly string[]): Promise<void>;
   removeMembers(album: Album, ids: readonly string[]): Promise<void>;
   createLink(album: Album, input: { title: string; lifetime: LinkLifetime }): Promise<void>;
@@ -61,12 +66,13 @@ export interface AlbumsState {
 /** How long "Delete album" waits for the links before it asks its question. */
 const LINK_CHECK_MS = 3_000;
 
-/** The pauses before a read of the links that a busy cloud turned away runs again. */
+/** The pauses before a request about links that a busy cloud turned away runs again. */
 const BUSY_RETRY_MS = [300, 900];
 
 /**
- * How long a read of the links may take, its retries included. A cloud that
- * gives no answer by then counts as busy, as on the phone.
+ * How long a read of the links may take, its retries included, and how long
+ * "Delete album" tries to stop them. A cloud that gives no answer by then
+ * counts as busy, as on the phone.
  */
 const LINK_READ_MS = 20_000;
 
@@ -89,6 +95,18 @@ function linksTo(links: readonly PublicLink[], source: LinkSource): PublicLink[]
 
 function stillOpens(link: PublicLink): boolean {
   return link.expiresAtMs === null || link.expiresAtMs > Date.now();
+}
+
+/** Whether `work` ends within `ms`, well or not. */
+function settlesWithin(ms: number, work: Promise<unknown> = Promise.resolve()): Promise<boolean> {
+  return new Promise((resolve) => {
+    const timer = setTimeout(() => resolve(false), ms);
+    const done = () => {
+      clearTimeout(timer);
+      resolve(true);
+    };
+    work.then(done, done);
+  });
 }
 
 export function useAlbums(onMembership: (ids: readonly string[], albumId: string, member: boolean) => void, onForget: (albumId: string) => void): AlbumsState {
@@ -205,6 +223,59 @@ export function useAlbums(onMembership: (ids: readonly string[], albumId: string
     });
   }
 
+  /**
+   * Stop every link of an album before its deletion. False when one may stay
+   * live: the cloud gave no list, or Photos could not stop a link that still
+   * opens. The first link that fails ends the try, so a member who then keeps
+   * the album keeps the links after it too.
+   *
+   * A computer that cannot reach the cloud knows only the links it read or made
+   * before. It deletes an album it knows no link of, the gap PHOTOS-SHARE-021
+   * records.
+   */
+  async function stopBeforeDeletion(source: LinkSource): Promise<boolean> {
+    const state = await readLinks();
+    if (!state.available && state.answered) return false;
+    // The read's own answer: `known` skips a read that ran while the page made another link.
+    const left = linksTo(state.available ? state.links : known.current.links, source);
+    if (left.length === 0) return true;
+    const limit = new AbortController();
+    const timer = setTimeout(() => limit.abort(new Error(CLOUD_BUSY)), LINK_READ_MS);
+    try {
+      for (; left.length > 0; left.shift()) await stopWithRetries(left[0]!, limit.signal);
+      return true;
+    } catch {
+      return !left.some(stillOpens);
+    } finally {
+      clearTimeout(timer);
+      void readLinks();
+    }
+  }
+
+  /** A stop that landed and lost its answer counts as done on the next try. */
+  async function stopWithRetries(link: PublicLink, signal: AbortSignal): Promise<void> {
+    for (const pause of [...BUSY_RETRY_MS, null]) {
+      try {
+        return await deletePublicLink(link.id, signal);
+      } catch (err) {
+        if (pause === null || signal.aborted) throw err;
+        await new Promise((resolve) => setTimeout(resolve, pause));
+      }
+    }
+  }
+
+  /** Try each link of a deleted album once more: the ones Photos knows, then any that a new read finds. Never throws. */
+  async function stopAfterDeletion(source: LinkSource): Promise<void> {
+    const tryEach = (list: readonly PublicLink[]) =>
+      Promise.allSettled(linksTo(list, source).map((link) => deletePublicLink(link.id)));
+    await tryEach(known.current.links);
+    const state = await readLinks();
+    if (state.available) await tryEach(state.links);
+  }
+
+  /** The albums that a deletion is at work on. A second press joins it, and Photos asks once. */
+  const removing = useRef(new Set<string>());
+
   const linkedAlbumIds = useMemo(() => {
     return new Set(
       links?.available
@@ -241,24 +312,32 @@ export function useAlbums(onMembership: (ids: readonly string[], albumId: string
       await updateAlbum(album.id, { coverRecordId: recordId });
       setAlbums((list) => list.map((a) => (a.id === album.id ? { ...a, coverRecordId: recordId } : a)));
     },
-    remove: (album) => inTurn({ albumId: album.id, photoId: null }, async () => {
-      const state = await readLinks();
-      // Nobody could stop the link of a deleted album, so the album stays while
-      // the cloud cannot say whether it has one (question F110). A computer that
-      // cannot reach the cloud stops the links it knows of, which fails, and
-      // deletes an album it knows no link of, the gap PHOTOS-SHARE-021 records.
-      if (!state.available && state.answered) throw new Error(state.reason);
-      // The read's own answer: `known` skips a read that ran while the page made another link.
-      const toStop = linksTo(state.available ? state.links : known.current.links, { albumId: album.id, photoId: null });
+    async remove(album, { anyway } = { anyway: false }) {
+      if (removing.current.has(album.id)) return "running";
+      removing.current.add(album.id);
+      const source = { albumId: album.id, photoId: null };
+      const deleteIt = async () => {
+        await deleteAlbum(album.id);
+        setAlbums((list) => list.filter((a) => a.id !== album.id));
+        onForget(album.id);
+        return "deleted" as const;
+      };
       try {
-        await stopLinks(toStop);
+        if (anyway) {
+          const outcome = await deleteIt();
+          // In turn, so a link whose creation is still on its way stops too.
+          void inTurn(source, () => stopAfterDeletion(source));
+          return outcome;
+        }
+        // A computer can wait minutes for the answer to an earlier link change.
+        if (!(await settlesWithin(LINK_READ_MS, running.current.get(album.id)))) return "link-may-stay";
+        return await inTurn(source, async () =>
+          (await stopBeforeDeletion(source)) ? await deleteIt() : "link-may-stay",
+        );
       } finally {
-        if (toStop.length > 0) void readLinks();
+        removing.current.delete(album.id);
       }
-      await deleteAlbum(album.id);
-      setAlbums((list) => list.filter((a) => a.id !== album.id));
-      onForget(album.id);
-    }),
+    },
     async addMembers(album, ids) {
       await changeAlbumMembers(album.id, { add: ids });
       onMembership(ids, album.id, true);

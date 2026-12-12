@@ -38,6 +38,8 @@ class FakeLinkCloud {
    * and lose their answer after its first bytes.
    */
   connection: "good" | "offline" | "busy" | "refused" | "lost" | "cut" = "good";
+  /** The link that the cloud fails to stop, by its ID. It answers every other request. */
+  refusesToStop: string | null = null;
   /** Every request, as "GET", "POST", "PATCH" or "DELETE". */
   readonly requests: string[] = [];
   private gates: { method: string; gate: Promise<void> }[] = [];
@@ -46,6 +48,7 @@ class FakeLinkCloud {
   reset(): void {
     this.shares = [];
     this.connection = "good";
+    this.refusesToStop = null;
     this.requests.length = 0;
     this.gates = [];
   }
@@ -109,6 +112,7 @@ class FakeLinkCloud {
     }
     const share = this.shares.find((s) => s.id === id);
     if (!share) return answer(404, { error: "Not found" });
+    if (method === "DELETE" && id === this.refusesToStop) return answer(409, { error: "Try again" });
     if (method === "DELETE") {
       this.shares = this.shares.filter((s) => s !== share);
       return answer(200, { deleted: id });

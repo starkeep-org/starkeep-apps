@@ -257,19 +257,60 @@ describe("deleting an album", () => {
     expect(plane.albums.get(BEACH)!.deleted).toBe(true);
   });
 
-  it("keeps the album while the cloud is too busy to say whether it has a link (PHOTOS-SHARE-074)", async () => {
+  /** The question that Photos asks when a link may outlive the album. */
+  const anyway = () => screen.findByRole("dialog", { name: "Delete anyway?" }, { timeout: 8_000 });
+
+  it("asks whether to delete while the cloud is busy, and keeps the album on no (PHOTOS-SHARE-074)", async () => {
     plane.addAlbum(BEACH, "Beach");
     plane.addAlbumLink(BEACH, "Beach");
     plane.cloud = "busy";
     await openPhotos();
     await deleteBeach();
 
-    // Photos asks the busy cloud again before it gives up.
-    await vi.waitFor(() => expect(messages()).toContain("The cloud isn't answering."), { timeout: 8_000 });
+    const question = await anyway();
+    expect(within(question).getByText('A public link to "Beach" may stay live.')).toBeTruthy();
     expect(plane.albums.get(BEACH)!.deleted).toBe(false);
+    await click(within(question).getByRole("button", { name: "Keep album" }));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(plane.albums.get(BEACH)!.deleted).toBe(false);
+    expect(plane.linkTo(BEACH)).toBeDefined();
     await goToAlbums();
     expect(screen.getByRole("button", { name: "Open album Beach" })).toBeTruthy();
   }, 15_000);
+
+  it("deletes the album on yes while the cloud is busy (PHOTOS-SHARE-074)", async () => {
+    plane.addAlbum(BEACH, "Beach");
+    plane.addAlbumLink(BEACH, "Beach");
+    plane.cloud = "busy";
+    await openPhotos();
+    await deleteBeach();
+
+    await click(within(await anyway()).getByRole("button", { name: "Delete album" }));
+    expect(plane.albums.get(BEACH)!.deleted).toBe(true);
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Open album Beach" })).toBeNull();
+  }, 15_000);
+
+  it("asks once, and deletes nothing before a yes, when the member left the album and deleted it again", async () => {
+    plane.addAlbum(BEACH, "Beach");
+    plane.addAlbumLink(BEACH, "Beach");
+    plane.cloud = "busy";
+    await openPhotos();
+    await deleteBeach();
+    await goToAlbums();
+    await deleteBeach();
+    await goToAlbums();
+
+    const question = await anyway();
+    await act(async () => new Promise((resolve) => setTimeout(resolve, 2_000)));
+    expect(screen.getAllByRole("dialog")).toHaveLength(1);
+    expect(plane.albums.get(BEACH)!.deleted).toBe(false);
+    // Escape answers no.
+    await act(async () => void fireEvent.keyDown(question, { key: "Escape" }));
+    await settle();
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(plane.albums.get(BEACH)!.deleted).toBe(false);
+  }, 20_000);
 
   it("deletes an album on a computer that never joined a cloud", async () => {
     plane.addAlbum(BEACH, "Beach");
@@ -334,46 +375,139 @@ describe("deleting an album while other requests are on their way", () => {
     expect(plane.linkTo(BEACH)).toBeUndefined();
   });
 
-  it("keeps the album when the cloud does not answer in time (PHOTOS-SHARE-074)", async () => {
-    plane.addAlbum(BEACH, "Beach");
-    plane.addAlbumLink(BEACH, "Beach");
+  /** The hook that holds the albums, with "Beach" on the page. */
+  async function beachOnThePage() {
     const { result } = renderHook(() => useAlbums(() => undefined, () => undefined));
     await settle();
-    const beach = result.current.albums.find((a) => a.id === BEACH)!;
+    return { result, beach: result.current.albums.find((a) => a.id === BEACH)! };
+  }
+
+  /** What a deletion comes to while the cloud never answers the requests with these methods. */
+  async function removeWhileStalled(methods: readonly string[]): Promise<unknown> {
+    plane.addAlbum(BEACH, "Beach");
+    plane.addAlbumLink(BEACH, "Beach");
+    const { result, beach } = await beachOnThePage();
+    const browser = plane.browserFetch({ runtimeConfig: {} });
     vi.useFakeTimers();
     try {
       // A request that never answers, and ends only when the page gives it up.
-      vi.stubGlobal("fetch", (_input: unknown, init?: RequestInit) =>
-        new Promise((_resolve, reject) => {
-          init?.signal?.addEventListener("abort", () => reject(init.signal!.reason));
-        }),
+      vi.stubGlobal("fetch", (input: string, init?: RequestInit) =>
+        input.includes("/public-links") && methods.includes(init?.method ?? "GET")
+          ? new Promise((_resolve, reject) => {
+              init?.signal?.addEventListener("abort", () => reject(init.signal!.reason));
+            })
+          : browser(input, init),
       );
-      const outcome = result.current.remove(beach).then(
-        () => "deleted",
-        (err: Error) => err.message,
-      );
-      await act(async () => vi.advanceTimersByTimeAsync(30_000));
-      expect(await Promise.race([outcome, "still waiting"])).toBe("The cloud isn't answering.");
+      const outcome = result.current.remove(beach);
+      await act(async () => vi.advanceTimersByTimeAsync(45_000));
+      return await Promise.race([outcome, "still waiting"]);
     } finally {
       vi.useRealTimers();
     }
+  }
+
+  it("asks when the cloud does not list the links in time (PHOTOS-SHARE-074)", async () => {
+    expect(await removeWhileStalled(["GET"])).toBe("link-may-stay");
     expect(plane.albums.get(BEACH)!.deleted).toBe(false);
   });
 
-  it("keeps the album, and says what the cloud said, when the cloud refuses to list the links", async () => {
+  it("asks when the cloud does not stop a link in time (PHOTOS-SHARE-074)", async () => {
+    expect(await removeWhileStalled(["DELETE"])).toBe("link-may-stay");
+    expect(plane.albums.get(BEACH)!.deleted).toBe(false);
+  });
+
+  it("asks when an earlier Create link never gets its answer, and stops that link after a yes", async () => {
     plane.addAlbum(BEACH, "Beach");
-    const { result } = renderHook(() => useAlbums(() => undefined, () => undefined));
+    const { result, beach } = await beachOnThePage();
+    const release = hold("POST");
+    const created = result.current.createLink(beach, { title: "Beach", lifetime: "30d" });
     await settle();
-    const refusal = "This account has no data library on this cloud";
-    signedFetch.mockImplementation(async (_creds: unknown, path: string, init?: RequestInit) =>
-      path.startsWith("/data/public-shares") ? Response.json({ error: refusal }, { status: 403 }) : plane.signed(path, init),
-    );
-    const beach = result.current.albums.find((a) => a.id === BEACH)!;
-    let said = "";
-    await act(() => result.current.remove(beach).catch((err: Error) => void (said = err.message)));
-    expect(said).toBe(refusal);
+    vi.useFakeTimers();
+    let outcome: unknown;
+    try {
+      const first = result.current.remove(beach);
+      await act(async () => vi.advanceTimersByTimeAsync(20_000));
+      outcome = await Promise.race([first, "still waiting"]);
+    } finally {
+      vi.useRealTimers();
+    }
+    expect(outcome).toBe("link-may-stay");
+    await act(async () => void (outcome = await result.current.remove(beach, { anyway: true })));
+    expect(outcome).toBe("deleted");
+    expect(plane.linkTo(BEACH)).toBeUndefined();
+
+    release();
+    await act(() => created);
+    await vi.waitFor(() => expect(plane.stopped).toHaveLength(1));
+    expect(plane.linkTo(BEACH)).toBeUndefined();
+  });
+
+  it("says that the album stayed when its deletion fails after the member left it", async () => {
+    const alerted = vi.fn();
+    vi.stubGlobal("alert", alerted);
+    plane.addAlbum(BEACH, "Beach");
+    plane.cloud = "busy";
+    await openPhotos();
+    await openAlbum("Beach");
+    await click(screen.getByRole("button", { name: "Delete album" }));
+    await goToAlbums();
+    const question = await screen.findByRole("dialog", { name: "Delete anyway?" }, { timeout: 8_000 });
+    signedFetch.mockImplementation(async () => Response.json({ message: "Service Unavailable" }, { status: 503 }));
+    await click(within(question).getByRole("button", { name: "Delete album" }));
+    await vi.waitFor(() => expect(alerted).toHaveBeenCalledTimes(1));
+    expect(alerted.mock.calls[0]![0]).toMatch(/^Could not delete "Beach": /);
     expect(plane.albums.get(BEACH)!.deleted).toBe(false);
   }, 15_000);
+
+  it("asks when the cloud refuses to list the links", async () => {
+    plane.addAlbum(BEACH, "Beach");
+    const { result, beach } = await beachOnThePage();
+    signedFetch.mockImplementation(async (_creds: unknown, path: string, init?: RequestInit) =>
+      path.startsWith("/data/public-shares")
+        ? Response.json({ error: "This account has no data library on this cloud" }, { status: 403 })
+        : plane.signed(path, init),
+    );
+    let outcome: unknown;
+    await act(async () => void (outcome = await result.current.remove(beach)));
+    expect(outcome).toBe("link-may-stay");
+    expect(plane.albums.get(BEACH)!.deleted).toBe(false);
+  }, 15_000);
+
+  it("leaves the other links alone until a yes, and then tries every one, when the cloud fails to stop one", async () => {
+    plane.addAlbum(BEACH, "Beach");
+    const links = [plane.addAlbumLink(BEACH, "Beach"), plane.addAlbumLink(BEACH, "Beach")];
+    const { result, beach } = await beachOnThePage();
+    signedFetch.mockImplementation(async (_creds: unknown, path: string, init?: RequestInit) =>
+      init?.method === "DELETE" && path.endsWith(links[0]!.id)
+        ? Response.json({ message: "Service Unavailable" }, { status: 503 })
+        : plane.signed(path, init),
+    );
+    let outcome: unknown;
+    await act(async () => void (outcome = await result.current.remove(beach)));
+    expect(outcome).toBe("link-may-stay");
+    expect(plane.shares).toEqual(links);
+
+    await act(async () => void (outcome = await result.current.remove(beach, { anyway: true })));
+    expect(outcome).toBe("deleted");
+    expect(plane.albums.get(BEACH)!.deleted).toBe(true);
+    await vi.waitFor(() => expect(plane.shares).toEqual([links[0]]));
+  }, 15_000);
+
+  it("asks nothing when the cloud turns away one request to stop a link", async () => {
+    plane.addAlbum(BEACH, "Beach");
+    plane.addAlbumLink(BEACH, "Beach");
+    const { result, beach } = await beachOnThePage();
+    let refusals = 1;
+    signedFetch.mockImplementation(async (_creds: unknown, path: string, init?: RequestInit) =>
+      init?.method === "DELETE" && refusals-- > 0
+        ? Response.json({ message: "Service Unavailable" }, { status: 503 })
+        : plane.signed(path, init),
+    );
+    let outcome: unknown;
+    await act(async () => void (outcome = await result.current.remove(beach)));
+    expect(outcome).toBe("deleted");
+    expect(plane.linkTo(BEACH)).toBeUndefined();
+  });
 
   it("leaves another album open when a slow deletion ends", async () => {
     plane.addAlbum(BEACH, "Beach");
@@ -404,16 +538,20 @@ describe("deleting an album on a computer that lost the cloud after Photos learn
     return { result, beach: result.current.albums.find((a) => a.id === BEACH)! };
   }
 
-  async function expectKept({ result, beach }: Awaited<ReturnType<typeof beachOnThePage>>) {
-    let asked: boolean | undefined;
-    let outcome = "deleted";
-    await act(async () => void (asked = await result.current.checkAlbumLink(BEACH)));
-    await act(() => result.current.remove(beach).catch(() => void (outcome = "kept")));
-    expect({ asked, outcome }).toEqual({ asked: true, outcome: "kept" });
+  async function expectAsks({ result, beach }: Awaited<ReturnType<typeof beachOnThePage>>) {
+    let hasLink: boolean | undefined;
+    let outcome: unknown;
+    await act(async () => void (hasLink = await result.current.checkAlbumLink(BEACH)));
+    await act(async () => void (outcome = await result.current.remove(beach)));
+    expect({ hasLink, outcome }).toEqual({ hasLink: true, outcome: "link-may-stay" });
     expect(plane.albums.get(BEACH)!.deleted).toBe(false);
+    // The cloud stays out of reach, and a yes deletes the album all the same.
+    await act(async () => void (outcome = await result.current.remove(beach, { anyway: true })));
+    expect(outcome).toBe("deleted");
+    expect(plane.albums.get(BEACH)!.deleted).toBe(true);
   }
 
-  it("keeps the album when the page made the link and could not read the links since", async () => {
+  it("asks when the page made the link and could not read the links since", async () => {
     const page = await beachOnThePage();
     signedFetch.mockImplementation(async (_creds: unknown, path: string, init?: RequestInit) => {
       const answer = await plane.signed(path, init);
@@ -422,10 +560,10 @@ describe("deleting an album on a computer that lost the cloud after Photos learn
     });
     await act(() => page.result.current.createLink(page.beach, { title: "Beach", lifetime: "30d" }));
     expect(plane.linkTo(BEACH)).toBeDefined();
-    await expectKept(page);
+    await expectAsks(page);
   });
 
-  it("keeps the album when the list with the link arrived after a newer read had failed", async () => {
+  it("asks when the list with the link arrived after a newer read had failed", async () => {
     const page = await beachOnThePage();
     plane.addAlbumLink(BEACH, "Beach");
     let answer = () => {};
@@ -445,7 +583,7 @@ describe("deleting an album on a computer that lost the cloud after Photos learn
     await act(() => page.result.current.reloadLinks());
     answer();
     await act(() => slow);
-    await expectKept(page);
+    await expectAsks(page);
   });
 });
 

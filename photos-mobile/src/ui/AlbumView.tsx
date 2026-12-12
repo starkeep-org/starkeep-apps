@@ -11,6 +11,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Alert, BackHandler, FlatList, Modal, Pressable, Text, useWindowDimensions, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { MaterialIcons } from "@expo/vector-icons";
+import { DELETE_ANYWAY, type AlbumDeletion } from "@starkeep/photos-albums";
 import type { LibraryItem } from "../library";
 import type { AlbumStore, AlbumSummary } from "../photos/albums";
 import { albumSizeText, deleteAlbumQuestion, EMPTY_ALBUM_TEXT } from "./album-text";
@@ -50,8 +51,8 @@ export function AlbumView({
   readonly checkLink: (album: AlbumSummary) => Promise<boolean>;
   /** "Share link…" pressed. Absent, the menu leaves it out. */
   readonly onShareLink?: ((album: AlbumSummary) => void) | undefined;
-  /** "Delete album" confirmed. Resolves once the album is gone. */
-  readonly onDelete: (album: AlbumSummary) => Promise<void>;
+  /** "Delete album" confirmed, or with `anyway`, "Delete anyway?" too. */
+  readonly onDelete: (album: AlbumSummary, anyway: boolean) => Promise<AlbumDeletion>;
   /** The album changed here, so the Albums tab should read it again. */
   readonly onChanged: () => void;
   readonly onClose: () => void;
@@ -123,26 +124,38 @@ export function AlbumView({
       open.current = false;
     };
   }, []);
+  /** Whether Photos is at work on a deletion, so a second press asks nothing. */
+  const deleting = useRef(false);
   const confirmDelete = async () => {
-    const hasLink = await checkLink(album);
+    if (deleting.current) return;
+    deleting.current = true;
+    const hasLink = await checkLink(album).finally(() => (deleting.current = false));
     if (!open.current) return;
     Alert.alert("Delete album", deleteAlbumQuestion(title, hasLink), [
       { text: "Cancel", style: "cancel" },
-      {
-        text: "Delete",
-        style: "destructive",
-        onPress: () => {
-          void onDelete({ ...album, title }).then(
-            // Only this album's view: the member may have another one open by now.
-            () => {
-              if (open.current) onClose();
-            },
-            (err: unknown) =>
-              Alert.alert(`Could not delete "${title}"`, err instanceof Error ? err.message : String(err)),
-          );
-        },
-      },
+      { text: "Delete", style: "destructive", onPress: () => void remove(false) },
     ]);
+  };
+  const remove = async (anyway: boolean) => {
+    deleting.current = true;
+    let outcome: AlbumDeletion;
+    try {
+      outcome = await onDelete({ ...album, title }, anyway);
+    } catch (err) {
+      Alert.alert(`Could not delete "${title}"`, err instanceof Error ? err.message : String(err));
+      return;
+    } finally {
+      deleting.current = false;
+    }
+    // Only this album's view: the member may have another one open by now.
+    if (outcome === "deleted" && open.current) onClose();
+    // Also after the member left the album, which would otherwise stay without a word.
+    if (outcome === "link-may-stay") {
+      Alert.alert(DELETE_ANYWAY.title, DELETE_ANYWAY.message(title), [
+        { text: DELETE_ANYWAY.keep, style: "cancel" },
+        { text: DELETE_ANYWAY.delete, style: "destructive", onPress: () => void remove(true) },
+      ]);
+    }
   };
 
   const menu: Array<{ label: string; onPress: () => void }> = [

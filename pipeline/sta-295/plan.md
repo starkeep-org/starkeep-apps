@@ -380,8 +380,9 @@ No emulator ran for this PR's step 4. Section "Results of the device session for
 
 Problems found:
 
-1. **Blocking: most libraries on Android 12 and older stay shut after the update.** Photos shows "Photos cannot open your library." at every launch, and "Try again" does not help. An Android 7 emulator showed it with 44, 69, 119, 319 and 4,019 photos; only the library of 19 photos opened.
+1. **Blocking, fixed on this branch: most libraries on Android 12 and older stay shut after the update.** Photos shows "Photos cannot open your library." at every launch, and "Try again" does not help. An Android 7 emulator showed it with 44, 69, 119, 319 and 4,019 photos; only the library of 19 photos opened. An Android 12 emulator showed it with 44 and 64 photos. Section "The fix of problem 1" holds the fix and its run on Android 12.
 2. **Low: the move of single files holds about 2 KB of memory for each file until it ends.** A phone with little memory closes Photos during the move. Each launch goes on from there, and no file is lost. Android 12 renames the folder instead, so it moves single files only when both folders hold files or the phone refuses the rename.
+3. **Low: on Android 12 the keyboard covers "Create" and "Cancel" of the sheet "New album".** The check key of the keyboard creates the album, and the Back key uncovers the buttons. Release 1 does the same, so this PR did not cause it.
 
 `ship-295r2` ran the session on 2026-12-12 with release builds of release 1 (c8d3772) and of this branch (80371fd), signed out, on `starkeep-a17` (Android 17) and on a throwaway Android 7 emulator (API 24). The screenshots, logs, scripts and test libraries lie on the operator's machine, in `coord/evidence-ship-295r2/`.
 
@@ -407,7 +408,7 @@ Problems found:
 
 - The log says `Upgrade 0002_common_data failed: Exception in HostFunction: [op-sqlite] statement execution error: disk I/O error`, with 5.6 GB free.
 - The cause: SQLite writes a temporary file when the upgrade changes more than a few keys. `strace` shows that it looks for `/var/tmp`, `/usr/tmp` and `/tmp`, and Android 7 has none of them. Android names a folder in `TMPDIR` for every app only since Android 13 (`ActivityThread.java` of `android12-release` and `android13-release`).
-- Android 8 to 12 did not run. The statement about them comes from Android's source.
+- The statement about Android 12 came from Android's source at first. The later run on Android 12 confirmed it: the folders `/tmp`, `/var/tmp` and `/usr/tmp` do not exist there, and 80371fd failed with the same log line. Android 8 to 11 did not run.
 - A `/tmp` on the emulator, with no other change, let the same stuck library upgrade whole.
 - A probe build with `PRAGMA temp_store = MEMORY` in `applyConcurrencyPragmas` (`photos-mobile/src/db/op-sqlite-driver.ts`) opened the stuck libraries of 44, 119 and 4,019 photos, with nothing lost. The probe is not on this branch.
 - Nothing is lost while the library is shut. The database stays as release 1 left it, and the files sit in the new folder.
@@ -468,11 +469,24 @@ A C program replayed the statements of the upgrade on op-sqlite's own SQLite (3.
 - With memory, the first sign-in peaks at 69 MB for 40,019 photos.
 - Without a folder, the first sign-in of release 1's `@starkeep/storage-sqlite` 0.11.0 passed with 29 photos and failed with 44, 69, 119, 4,019 and 40,019. Release 1's `VACUUM INTO` passed with 40,019.
 
-**What a device must check.**
+**What a device showed.** `ship-295r2` ran release builds of 9bb7407 on 2026-12-12, signed out, on a throwaway Android 12 emulator (API 31, 3 GB of memory) and on `starkeep-a17`. Every check passed. No run lost or changed a file, and no log holds the line `SQLite cannot keep its temporary files in memory`.
 
-- E1 on Android 12 (API 31), with more than 44 photos and with 4,019: each library opens whole.
-- The log holds no line `SQLite cannot keep its temporary files in memory`.
-- The first sign-in on a phone with Android 12, with E3, because only a real phone can sign in (STA-385).
+| Check | Result |
+| --- | --- |
+| The defect, with 80371fd on Android 12 | Shown with 44 and with 64 photos: `disk I/O error`, and the library stays shut. |
+| This build over those two stuck libraries | Both opened whole. |
+| E1 on Android 12, from release 1 | Passed with 64 and with 4,019 photos. The upgrade of 4,019 photos took 0.6 s. |
+| The camera-roll links | All 63 links of a library that release 1 built on the same emulator stayed the same. |
+| `kill -9` in the middle of the upgrade, that library with copies up to 4,019 photos | The files were in the new folder and the keys old. The next launch finished with nothing lost. |
+| Nearly full phone, the same large library | "Free up space on this phone." came without room for the copy. "Continue without a copy" showed it again without room for the upgrade, and opened the library whole with room. |
+| Memory, 4,019 photos | 195 MB before the upgrade and 226 MB at its end, the highest value until then, as Linux counts the app's resident memory (`VmHWM`). |
+| E1 on Android 17 | Passed with 19 photos, 52 previews, 1 album, 2 captions and 2 pending uploads. All 18 camera-roll links stayed the same. |
+
+- A library from another emulator changes some camera-roll links after the upgrade: 17 in the libraries of 44 and of 4,019 photos. Photos imports the camera roll after it opens, finds the same photos under the numbers of this emulator, and points the links there. The libraries built on the emulator itself show no such change.
+- After the upgrade, the app's memory rose to 507 MB while Photos took in 43 camera-roll photos that the library did not hold. The next launch, without an upgrade, stayed at 262 MB.
+- Android 12 does not let the app's own user stop the app with `kill`, so the stop ran as root on the second build of the session above.
+
+**What a device must still check.** The first sign-in on a phone with Android 12, with E3, because only a real phone can sign in (STA-385).
 
 ### The minimum Android version
 

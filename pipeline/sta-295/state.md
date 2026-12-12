@@ -6,13 +6,13 @@
 - Ticket: STA-295
 - Size: normal
 - Order: 1
-- Step: 7 Photos now needs Android 12, and the fix for Android 12 is in (`plan.md`, sections "The fix of problem 1" and "The minimum Android version"). No device has run either
-- Next: run the device checks of section "The fix of problem 1" on Android 12, then mark #96 ready
+- Step: 7 The device checks on Android 12 and on Android 17 passed with 9bb7407 (`plan.md`, section "The fix of problem 1")
+- Next: the coordinator's merge check, then mark #96 ready
 - Blocked by: none
 - Branch: feat/sta-295-photos-mobile-release-2
 - PR: #96 (draft)
 - IDs: PHOTOS-MOBSYNC-060…069, F101…109, A104…109, apps Q112…115
-- Updated: 2026-12-12 11:59
+- Updated: 2026-12-12 12:25
 
 ## Request
 
@@ -66,9 +66,11 @@ After the owner's minimum of Android 12, the code head is 1e492b5:
 - `pnpm install --frozen-lockfile`, `pnpm check:links`, `pnpm typecheck`, `pnpm check:icons`, `pnpm check:scenarios` and `pnpm check:scenarios:strict`: all pass.
 - `expo prebuild` in a scratch copy of c112de6's files wrote `android.minSdkVersion=31`, and Gradle's configuration gave 31 for the app and for every module, the six local ones included. Nothing was built.
 
+The device session on 9bb7407, whose app code is that of 1e492b5, passed on Android 12 and on Android 17. `plan.md`, section "The fix of problem 1", gives the results.
+
 Left before the merge:
 
-- E1 on Android 12, with more than 44 photos and with 4,019.
+- The coordinator's merge check.
 - E3 before the phone release, on a real phone (STA-385).
 
 # Release 1 (PR A-apps, merged as #95)

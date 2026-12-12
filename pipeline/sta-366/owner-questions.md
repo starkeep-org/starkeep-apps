@@ -2,6 +2,10 @@
 
 ## Needs an answer
 
+## Proceeding on a recommendation
+
+## Answered
+
 ### F110. Should Photos keep an album when a busy cloud cannot say whether the album has a public link? — STA-366, Provisional
 
 Problem: A member deletes an album on a connected phone or in web Photos while the cloud turns requests away. Photos cannot learn whether visitors can still open the album.
@@ -37,7 +41,7 @@ Scenario: [PHOTOS-SHARE-074] A member who deletes an album while the cloud is bu
   And the Albums tab still lists "Beach"
 ```
 
-Answer:
+Answer: Option 2 (owner, 2026-12-12): "Option 2, marked suboptimal, we will do option 3 later. The system should not block users from doing what they want because of a possible unknown side effect." STA-266 is the ticket for option 3. The scenarios above are the ones the owner read; `scenarios/` now states option 2.
 
 ### F111. May one album or photo have several public links at once? — STA-366, Provisional
 
@@ -112,7 +116,7 @@ Scenario: [PHOTOS-SHARE-079] A member whose "Create link" lost its answer in web
   And "Beach" has no other link
 ```
 
-Answer:
+Answer: Option 1 (owner, 2026-12-12): "Option 1".
 
 ### F112. How soon must a photo that a member removes on the phone leave a public link? — STA-367, Provisional
 
@@ -147,7 +151,7 @@ Scenario: [PHOTOS-MOB-146] A member who deletes a shared photo on the phone take
   Then the link's address, opened two minutes later, shows "Beach" without "a.jpg"
 ```
 
-Answer:
+Answer: Option 1 (owner, 2026-12-12): "Provided this is already built, option 1." The entry "Removals already leave the phone at once" in `decisions.md` confirms that the code holds it.
 
 ### F113. Should Photos tell a member that a link change failed after the member closed the link screen or dialog? — STA-366, Provisional
 
@@ -201,11 +205,7 @@ Scenario: [PHOTOS-SHARE-076] A member who closes the link dialog before a new li
   And the link dialog of "Beach", opened again once Photos reaches the cloud, shows the link
 ```
 
-Answer:
-
-## Proceeding on a recommendation
-
-## Answered
+Answer: Option 1 (owner, 2026-12-12): "Option 1".
 
 ### F114. May the public link fixes merge before anyone checks them on a real phone? — STA-366, Blocking
 

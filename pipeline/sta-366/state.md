@@ -6,12 +6,12 @@
 - Ticket: STA-366, STA-367, STA-368
 - Size: normal, as a fast track with one combined document for steps 1 to 3
 - Order: before the next phone release
-- Step: 1 to 3, fast-track document written
-- Next: 4, scenarios, failing tests and fixes
+- Step: 4 done, implementation
+- Next: 5, reviews; then the device and cloud checks in fast-track.md, section "For the shipper"
 - Blocked by: starkeep-org/starkeep-apps#92 merges first; this branch starts on its head 8554ef7
 - PR: none yet
 - IDs: PHOTOS-SHARE-071…089, PHOTOS-MOB-134…149, PHOTOS-LIB-077…084, PHOTOS-MOBSYNC-070…079, F110…119, A110…119; repository questions apps Q116…120
-- Updated: 2026-12-11 20:27
+- Updated: 2026-12-11 20:42
 
 ## Request
 

@@ -364,6 +364,54 @@ describe("deleting an album", () => {
       expect(freed).toEqual([]);
       expect([...plane.records.get("one")!.albums]).toEqual([TRIP, UNSYNCED]);
     });
+
+    it("leaves the photos in an album that came back while the page still waited for the library (PHOTOS-SHARE-098)", async () => {
+      plane.addAlbum(BEACH, "Beach");
+      const row = plane.tables.rows("albums")[0]!;
+      plane.tables.put("albums", { ...row, deleted: true });
+      busy = /^GET \/data\/records/;
+      await openPhotos();
+      await settle(50);
+      expect(tileIds()).toEqual([]);
+
+      // A computer that was offline syncs its later rename and a photo it added.
+      plane.tables.put("albums", { ...row, title: "Beach 2026" });
+      plane.addRecord("one", [BEACH]);
+      busy = null;
+      await announceChange();
+      await vi.waitFor(() => expect(tileIds()).toEqual(["one"]));
+      await settle();
+      expect(members()).toEqual(["one"]);
+      expect(freed).toEqual([]);
+    }, 20_000);
+
+    it("frees the photos of several albums one request at a time, and stops when the cloud is busy", async () => {
+      const ids = ["1", "2", "3", "4"].map((digit) => digit.repeat(32));
+      for (const id of ids) {
+        plane.addAlbum(id, id);
+        plane.tables.put("albums", { ...plane.tables.rows("albums").find((r) => r.album_id === id)!, deleted: true });
+      }
+      plane.addRecord("one", ids);
+      let running = 0;
+      let most = 0;
+      const answer = globalThis.fetch;
+      vi.stubGlobal("fetch", async (input: string, init?: RequestInit) => {
+        if (!input.includes("/members")) return answer(input, init);
+        most = Math.max(most, ++running);
+        await new Promise((resolve) => setTimeout(resolve, 20));
+        return answer(input, init).finally(() => running--);
+      });
+      busy = /^POST \/data\/labels\/retract/;
+      await openPhotos();
+      await settle(60);
+      expect(freed).toHaveLength(1);
+
+      cleanup();
+      busy = null;
+      await openPhotos();
+      await vi.waitFor(() => expect(plane.records.get("one")!.albums.size).toBe(0), { timeout: 5_000 });
+      expect(most).toBe(1);
+    }, 20_000);
   });
 });
 

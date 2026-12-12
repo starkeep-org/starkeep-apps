@@ -629,7 +629,7 @@ Scenario: [PHOTOS-SHARE-081] A member finds a link made on the phone in web Phot
   # Intent: confirmed
   # Test: photos/__tests__/albums-on-a-computer.test.tsx › "a link that the page has not seen yet > shows in the dialog when another device made it since the page opened (PHOTOS-SHARE-081)"
   # Test: photos/__tests__/albums-on-a-computer.test.tsx › "a link that the page has not seen yet > keeps the dialog from offering a new link until the cloud answered (PHOTOS-SHARE-081)"
-  # Result: not run yet
+  # Result: passing since 2026-12-11 (unit, 2cc2860)
   # Note: Photos on the phone does the same for a link made in web Photos (PHOTOS-MOB-129 in photos-mobile.md).
   Given the member has web Photos open, and then makes a link to the album "Beach" on the phone
   When the member opens the link dialog of "Beach" in web Photos, without reloading the page
@@ -642,7 +642,7 @@ Scenario: [PHOTOS-SHARE-081] A member finds a link made on the phone in web Phot
 Scenario: [PHOTOS-SHARE-082] A member whose "Create link" lost its answer in web Photos sees the link in the dialog
   # Intent: confirmed
   # Test: photos/__tests__/albums-on-a-computer.test.tsx › "a link that the page has not seen yet > shows in the dialog after the answer to its creation got lost (PHOTOS-SHARE-082)"
-  # Result: not run yet
+  # Result: passing since 2026-12-11 (unit, 2cc2860)
   # Note: A dialog that kept offering "Create link" would deny a link that visitors can open. PHOTOS-SHARE-079 covers a second press.
   Given the member has the link dialog of the album "Beach" open in web Photos
   And the answer to the member's next request gets lost after the cloud made the link, and Photos reaches the cloud again at once
@@ -667,7 +667,7 @@ Scenario: [PHOTOS-SHARE-075] A member who closes the link dialog before a stop f
 Scenario: [PHOTOS-SHARE-076] A member who closes the link dialog before a new link's answer gets lost is told that the link may not have been created
   # Intent: unclear F113
   # Test: photos/__tests__/albums-on-a-computer.test.tsx › "a stop that fails after the member closed the link dialog > never says for certain that a link was not created, because its answer got lost (PHOTOS-SHARE-076)"
-  # Result: passing since 2026-12-11 (unit, fb7796a)
+  # Result: passing since 2026-12-11 (unit, 2cc2860)
   Given the member has the link dialog of the album "Beach" open in web Photos
   And the connection to the cloud drops right after Photos sent the request for a link
   When the member presses "Create link" and closes the dialog

@@ -216,3 +216,12 @@ Author: coordinator, 2026-12-12.
 - Each scenario file holds every scenario ID that main has.
 - Left as it was: #94 gave web Photos' tests a stand-in over core's packages from before release 1, among them `@starkeep/shared-space-api` ^0.10.2. Those packages serve the tests alone.
 - Tags: process
+
+### STA-295 · step 6 · 2026-12-12 10:07 — Only single files may stay behind; a full phone still stops the upgrade
+
+- Question: The entry "A file that cannot move does not keep the library shut" let the upgrade finish after every failure of the mover. Which failures may it pass over?
+- Alternatives: every failure; single files that the phone refuses, and no other failure; a stop when no file moved at all.
+- Choice: single files. A full phone or an unreadable folder fails for every file, and the library would open without any preview. A stop when no file moved would shut the library at the second try with one stuck file.
+- The look at every launch still passes over every failure, because the upgrade is done by then.
+- Cost to reverse: low, one condition.
+- Tags: storage, device

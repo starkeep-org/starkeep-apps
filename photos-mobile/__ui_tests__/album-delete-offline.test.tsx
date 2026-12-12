@@ -135,6 +135,10 @@ async function settle() {
 
 /** What Photos asked and told the member in dialogs, as "title: text". */
 let said: string[];
+/** What the member presses when Photos asks "Delete anyway?". Null leaves the question open. */
+let anyway: "Keep album" | "Delete album" | null;
+/** Press a button of the open question "Delete anyway?". */
+let press: (button: string) => void;
 
 /** The member deletes the album "Beach" from its menu. */
 async function deleteBeach() {
@@ -171,10 +175,15 @@ beforeEach(() => {
     } as ReturnType<typeof AppState.addEventListener>;
   });
   said = [];
+  anyway = "Keep album";
   // The member confirms "Delete album".
   jest.spyOn(Alert, "alert").mockImplementation((title, message, buttons?: AlertButton[]) => {
     said.push(`${title}: ${message}`);
     if (title === "Delete album") buttons?.find((button) => button.text === "Delete")?.onPress?.();
+    if (title === "Delete anyway?") {
+      press = (text) => buttons!.find((button) => button.text === text)!.onPress?.();
+      if (anyway) press(anyway);
+    }
   });
 });
 afterEach(() => jest.restoreAllMocks());
@@ -213,6 +222,8 @@ describe("a shared album deleted on a phone with no network connection", () => {
 const ASKS_ABOUT_THE_LINK =
   'Delete album: Delete the album "Beach"? The photos stay in your library. Its public link stops working too.';
 
+const ASKS_ANYWAY = 'Delete anyway?: A public link to "Beach" may stay live.';
+
 describe("a shared album deleted on a phone that can reach the cloud", () => {
   it("warns about a link made on another device since Photos opened, and stops it (PHOTOS-MOB-137)", async () => {
     render(<HomeScreen onConnect={jest.fn()} />);
@@ -238,38 +249,134 @@ describe("a shared album deleted on a phone that can reach the cloud", () => {
     expect(mockAlbums.has(BEACH)).toBe(false);
   });
 
-  it("keeps the album while the cloud is too busy to say whether it has a link (PHOTOS-MOB-138)", async () => {
+  /** The member deletes "Beach" while the cloud gives no list of links. */
+  async function deleteWhile(connection: "busy" | "cut") {
     jest.useFakeTimers();
     try {
       mockCloud.addAlbumLink(BEACH);
-      mockCloud.connection = "busy";
+      mockCloud.connection = connection;
       render(<HomeScreen onConnect={jest.fn()} />);
-      await settle();
-
+      await act(async () => jest.advanceTimersByTimeAsync(5_000));
       await deleteBeach();
-      // Photos asks the busy cloud again before it gives up.
-      await act(async () => jest.advanceTimersByTimeAsync(10_000));
-
-      expect(mockAlbums.has(BEACH)).toBe(true);
-      expect(said.at(-1)).toBe("Could not delete \"Beach\": The cloud isn't answering.");
+      // Photos asks the cloud again before it asks the member.
+      await act(async () => jest.advanceTimersByTimeAsync(20_000));
     } finally {
       jest.useRealTimers();
     }
+  }
+
+  it("asks whether to delete while the cloud is busy, and keeps the album on no (PHOTOS-MOB-138)", async () => {
+    await deleteWhile("busy");
+
+    expect(said.slice(1)).toEqual([ASKS_ANYWAY]);
+    expect(mockAlbums.has(BEACH)).toBe(true);
+    expect(mockCloud.linksTo(BEACH)).toHaveLength(1);
+    expect(mockCloud.requests).not.toContain("DELETE");
   });
 
-  it("keeps the album when the connection drops and Photos knows of a link", async () => {
+  it("deletes the album on yes while the cloud is busy (PHOTOS-MOB-138)", async () => {
+    anyway = "Delete album";
+    await deleteWhile("busy");
+
+    expect(said.slice(1)).toEqual([ASKS_ANYWAY]);
+    expect(mockAlbums.has(BEACH)).toBe(false);
+    // The Albums tab shows again, without "Beach".
+    expect(screen.queryByLabelText("Album options")).toBeNull();
+    expect(screen.queryByText("Beach")).toBeNull();
+  });
+
+  it("asks the same when the cloud's answer breaks off (PHOTOS-MOB-138)", async () => {
+    await deleteWhile("cut");
+
+    expect(said.slice(1)).toEqual([ASKS_ANYWAY]);
+    expect(mockAlbums.has(BEACH)).toBe(true);
+  });
+
+  it("asks the same when the cloud refuses to list the links", async () => {
+    mockCloud.connection = "refused";
+    anyway = "Delete album";
+    render(<HomeScreen onConnect={jest.fn()} />);
+    await settle();
+
+    await deleteBeach();
+
+    expect(said.slice(1)).toEqual([ASKS_ANYWAY]);
+    expect(mockAlbums.has(BEACH)).toBe(false);
+  });
+
+  it("tries every link again after yes, although one of them fails", async () => {
+    const links = [mockCloud.addAlbumLink(BEACH), mockCloud.addAlbumLink(BEACH)];
+    render(<HomeScreen onConnect={jest.fn()} />);
+    await settle();
+    mockCloud.refusesToStop = links[0]!.id;
+    anyway = "Delete album";
+
+    await deleteBeach();
+
+    expect(said).toEqual([ASKS_ABOUT_THE_LINK, ASKS_ANYWAY]);
+    expect(mockAlbums.has(BEACH)).toBe(false);
+    expect(mockCloud.linksTo(BEACH).map((link) => link.id)).toEqual([links[0]!.id]);
+  });
+
+  it("leaves the other links alone when one fails to stop and the member says no", async () => {
+    const links = [mockCloud.addAlbumLink(BEACH), mockCloud.addAlbumLink(BEACH)];
+    render(<HomeScreen onConnect={jest.fn()} />);
+    await settle();
+    mockCloud.refusesToStop = links[0]!.id;
+
+    await deleteBeach();
+
+    expect(mockAlbums.has(BEACH)).toBe(true);
+    expect(mockCloud.linksTo(BEACH)).toHaveLength(2);
+  });
+
+  it("asks when the connection drops and Photos knows of a link, and deletes on yes", async () => {
     mockCloud.addAlbumLink(BEACH);
     render(<HomeScreen onConnect={jest.fn()} />);
     await settle();
     mockCloud.connection = "offline";
 
     await deleteBeach();
-
     expect(mockAlbums.has(BEACH)).toBe(true);
-    expect(said).toEqual([ASKS_ABOUT_THE_LINK, "Could not delete \"Beach\": Links need a connection."]);
+    expect(said).toEqual([ASKS_ABOUT_THE_LINK, ASKS_ANYWAY]);
+
+    anyway = "Delete album";
+    fireEvent.press(screen.getByLabelText("Album options"));
+    fireEvent.press(screen.getByText("Delete album"));
+    await settle();
+    expect(mockAlbums.has(BEACH)).toBe(false);
   });
 
-  it("keeps the album when the connection drops right after Photos learned of the link", async () => {
+  it("asks once, and deletes nothing before a yes, when the member pressed twice and left the album", async () => {
+    mockCloud.addAlbumLink(BEACH);
+    render(<HomeScreen onConnect={jest.fn()} />);
+    await settle();
+    mockCloud.refusesToStop = mockCloud.linksTo(BEACH)[0]!.id;
+    anyway = null;
+    const release = mockCloud.hold("DELETE");
+    await deleteBeach();
+    // Again in the same view, and again after leaving and coming back.
+    fireEvent.press(screen.getByLabelText("Album options"));
+    fireEvent.press(screen.getByText("Delete album"));
+    await settle();
+    fireEvent.press(screen.getByLabelText("Back"));
+    await settle();
+    await deleteBeach();
+    fireEvent.press(screen.getByLabelText("Back"));
+    await settle();
+
+    release();
+    await settle();
+    expect(said.filter((line) => line === ASKS_ANYWAY)).toHaveLength(1);
+    expect(mockAlbums.has(BEACH)).toBe(true);
+
+    await act(async () => press("Delete album"));
+    await settle();
+    expect(mockAlbums.has(BEACH)).toBe(false);
+    expect(said.filter((line) => line === ASKS_ANYWAY)).toHaveLength(1);
+  });
+
+  it("asks when the connection drops right after Photos learned of the link", async () => {
     render(<HomeScreen onConnect={jest.fn()} />);
     await settle();
     // Photos cannot read the links before its question, and reads them once the
@@ -289,10 +396,10 @@ describe("a shared album deleted on a phone that can reach the cloud", () => {
 
     expect(mockCloud.linksTo(BEACH)).toHaveLength(1);
     expect(mockAlbums.has(BEACH)).toBe(true);
-    expect(said.at(-1)).toBe("Could not delete \"Beach\": Links need a connection.");
+    expect(said.at(-1)).toBe(ASKS_ANYWAY);
   });
 
-  it("keeps the album when the connection drops right after Photos made the link", async () => {
+  it("asks when the connection drops right after Photos made the link", async () => {
     render(<HomeScreen onConnect={jest.fn()} />);
     await settle();
     fireEvent.press(screen.getByLabelText("Albums"));
@@ -319,7 +426,7 @@ describe("a shared album deleted on a phone that can reach the cloud", () => {
     await settle();
 
     expect(mockAlbums.has(BEACH)).toBe(true);
-    expect(said).toEqual([ASKS_ABOUT_THE_LINK, "Could not delete \"Beach\": Links need a connection."]);
+    expect(said).toEqual([ASKS_ABOUT_THE_LINK, ASKS_ANYWAY]);
   });
 
   it("stops a link whose creation was still on its way (PHOTOS-MOB-149)", async () => {
@@ -358,35 +465,6 @@ describe("a shared album deleted on a phone that can reach the cloud", () => {
     expect(said).toEqual(['Delete album: Delete the album "Beach"? The photos stay in your library.']);
     expect(mockCloud.linksTo(BEACH)).toEqual([]);
     expect(mockAlbums.has(BEACH)).toBe(false);
-  });
-
-  it("keeps the album, and says what the cloud said, when the cloud refuses to list the links", async () => {
-    mockCloud.connection = "refused";
-    render(<HomeScreen onConnect={jest.fn()} />);
-    await settle();
-
-    await deleteBeach();
-
-    expect(mockAlbums.has(BEACH)).toBe(true);
-    expect(said.at(-1)).toBe('Could not delete "Beach": This account has no data library on this cloud');
-  });
-
-  it("keeps the album when the cloud answered and its answer broke off (PHOTOS-MOB-138)", async () => {
-    jest.useFakeTimers();
-    try {
-      mockCloud.addAlbumLink(BEACH);
-      mockCloud.connection = "cut";
-      render(<HomeScreen onConnect={jest.fn()} />);
-      await act(async () => jest.advanceTimersByTimeAsync(5_000));
-
-      await deleteBeach();
-      await act(async () => jest.advanceTimersByTimeAsync(20_000));
-
-      expect(mockAlbums.has(BEACH)).toBe(true);
-      expect(said.at(-1)).toBe('Could not delete "Beach": The cloud isn\'t answering.');
-    } finally {
-      jest.useRealTimers();
-    }
   });
 
   it("leaves another album open when a slow deletion ends", async () => {

@@ -188,3 +188,19 @@ export function longestLasting<T extends { readonly createdAtMs: number; readonl
     return end(link) === end(best) && link.createdAtMs < best.createdAtMs ? link : best;
   }, null);
 }
+
+/**
+ * What a try to delete an album came to. "link-may-stay": Photos kept the
+ * album, because a public link of it may outlive it, and the member decides by
+ * {@link DELETE_ANYWAY}. "running": another try for the album is under way and
+ * answers for both.
+ */
+export type AlbumDeletion = "deleted" | "link-may-stay" | "running";
+
+/** The question that "Delete album" asks when a public link may outlive the album. */
+export const DELETE_ANYWAY = {
+  title: "Delete anyway?",
+  message: (albumTitle: string) => `A public link to "${albumTitle}" may stay live.`,
+  keep: "Keep album",
+  delete: "Delete album",
+} as const;

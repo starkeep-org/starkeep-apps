@@ -24,7 +24,7 @@
  * background window — runs in `useForegroundWork`, whatever is on screen.
  */
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ActivityIndicator,
   Alert,
@@ -62,9 +62,10 @@ import { AlbumView } from "./AlbumView";
 import { AlbumPicker } from "./AlbumPicker";
 import { TitlePrompt } from "./TitlePrompt";
 import type { AlbumSummary } from "../photos/albums";
+import type { AlbumDeletion } from "@starkeep/photos-albums";
 import type { StarkeepId } from "@starkeep/protocol-primitives";
 import { useLinks } from "./use-links";
-import { isLive, problemText } from "../photos/public-links";
+import { isLive } from "../photos/public-links";
 import { raceDeadline, REAL_TIMERS } from "../deadline";
 import { LinkSheet, type LinkTarget } from "./LinkSheet";
 import { AppBar } from "./AppBar";
@@ -238,29 +239,39 @@ export function HomeScreen({ onConnect }: Props) {
   );
   /**
    * "Delete album", as web Photos deletes one (decision D): every link of the
-   * album stops first, by a fresh read of the links, and a cloud that cannot
-   * say whether there is one keeps the album (question F110). A phone that
-   * cannot reach the cloud deletes an album it knows no link of, the gap
-   * PHOTOS-MOB-112 records.
+   * album stops first, by a fresh read of the links. When one may stay live,
+   * the album stays and the member decides (PHOTOS-MOB-138). `anyway` is the
+   * member's yes: the album goes first, and Photos then tries its links again,
+   * whatever comes of it. A phone that cannot reach the cloud deletes an album
+   * it knows no link of, the gap PHOTOS-MOB-112 records.
    */
-  const { change: changeLink, knownLinks, refresh: refreshLinks } = links;
+  const { change: changeLink, knownLinks, stopLeftovers, refresh: refreshLinks } = links;
+  const deleting = useRef(new Set<string>());
   const deleteAlbum = useCallback(
-    async (album: AlbumSummary) => {
-      if (!albumStore) return;
-      const source = { kind: "album", albumId: album.id } as const;
-      const stopped = await changeLink(source, { kind: "stop" });
-      if (!stopped.ok) {
-        const { kind } = stopped.problem;
-        if ((kind !== "offline" && kind !== "signed-out") || knownLinks(source).length > 0) {
-          throw new Error(
-            kind === "signed-out" ? "The album's public link could not be stopped." : problemText(stopped.problem),
-          );
+    async (album: AlbumSummary, anyway: boolean): Promise<AlbumDeletion> => {
+      if (!albumStore || deleting.current.has(album.id)) return "running";
+      deleting.current.add(album.id);
+      try {
+        const source = { kind: "album", albumId: album.id } as const;
+        if (!anyway) {
+          const stopped = await changeLink(source, { kind: "stop" });
+          if (!stopped.ok) {
+            const { kind } = stopped.problem;
+            const now = Date.now();
+            if ((kind !== "offline" && kind !== "signed-out") || knownLinks(source).some((link) => isLive(link, now))) {
+              return "link-may-stay";
+            }
+          }
         }
+        await albumStore.delete(album.id);
+        if (anyway) void stopLeftovers(source);
+        await reloadAlbums();
+        return "deleted";
+      } finally {
+        deleting.current.delete(album.id);
       }
-      await albumStore.delete(album.id);
-      await reloadAlbums();
     },
-    [albumStore, reloadAlbums, changeLink, knownLinks],
+    [albumStore, reloadAlbums, changeLink, knownLinks, stopLeftovers],
   );
   /** Whether "Delete album" should say that a link stops, as the cloud has it now. */
   const checkAlbumLink = useCallback(

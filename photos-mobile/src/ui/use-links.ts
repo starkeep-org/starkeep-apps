@@ -45,6 +45,11 @@ export interface LinksState {
    * unlike {@link list}.
    */
   knownLinks(source: LinkSource): readonly PhotosLink[];
+  /**
+   * Try to stop each link of a deleted album once more: the ones the phone
+   * knows, then any that a new read finds. Never rejects.
+   */
+  stopLeftovers(source: LinkSource): Promise<void>;
 }
 
 export function useLinks(node: NodeState): LinksState {
@@ -146,10 +151,22 @@ export function useLinks(node: NodeState): LinksState {
 
   const knownLinks = useCallback((source: LinkSource) => linksTo(remembering?.known() ?? [], source), [remembering]);
 
+  const stopLeftovers = useCallback(
+    async (source: LinkSource) => {
+      if (!remembering) return;
+      const tryEach = (all: readonly PhotosLink[]) =>
+        Promise.allSettled(linksTo(all, source).map((link) => remembering.stop(link.id)));
+      await tryEach(remembering.known());
+      const after = await read("keep").catch(() => null);
+      if (after?.ok) await tryEach(after.value.links);
+    },
+    [remembering, read],
+  );
+
   const sharedAlbumIds = useMemo(
     () => (list ? sharedAlbumIdsOf(list.links, Date.now()) : new Set<string>()),
     [list],
   );
 
-  return { client, list, problem, sharedAlbumIds, refresh, change, knownLinks };
+  return { client, list, problem, sharedAlbumIds, refresh, change, knownLinks, stopLeftovers };
 }

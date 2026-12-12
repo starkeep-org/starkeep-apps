@@ -127,9 +127,9 @@ export async function updatePublicLink(
 }
 
 /** Stop a link. One that another device stopped already counts as stopped. */
-export async function deletePublicLink(id: string): Promise<void> {
+export async function deletePublicLink(id: string, signal?: AbortSignal): Promise<void> {
   try {
-    await call(`/api/public-links/${id}`, { method: "DELETE" });
+    await call(`/api/public-links/${id}`, { method: "DELETE", ...(signal ? { signal } : {}) });
   } catch (err) {
     if (!(err instanceof Error && err.message === "Not found")) throw err;
   }

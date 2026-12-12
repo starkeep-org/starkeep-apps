@@ -335,17 +335,45 @@ Scenario: [PHOTOS-SHARE-077] A member who deletes an album right after pressing 
 
 ```gherkin
 @local @cloud
-Scenario: [PHOTOS-SHARE-074] A member who deletes an album while the cloud is busy keeps the album and reads why
-  # Intent: unclear Q116
-  # Test: photos/__tests__/albums-on-a-computer.test.tsx › "deleting an album > keeps the album while the cloud is too busy to say whether it has a link (PHOTOS-SHARE-074)"
-  # Test: photos/__tests__/albums-on-a-computer.test.tsx › "deleting an album while other requests are on their way > keeps the album when the cloud does not answer in time (PHOTOS-SHARE-074)"
-  # Result: passing since 2026-12-11 (unit, 0fa3b28)
-  # Note: A computer that cannot reach the cloud is PHOTOS-SHARE-021.
+Scenario: [PHOTOS-SHARE-074] A member who deletes an album while the cloud is busy chooses between keeping the album and a link that may stay live
+  # Intent: confirmed
+  # Suboptimal: Photos should delete the album without the second question, and stop the link later in the background (STA-266).
+  # Test: photos/__tests__/albums-on-a-computer.test.tsx › "deleting an album > asks whether to delete while the cloud is busy, and keeps the album on no (PHOTOS-SHARE-074)"
+  # Test: photos/__tests__/albums-on-a-computer.test.tsx › "deleting an album > deletes the album on yes while the cloud is busy (PHOTOS-SHARE-074)"
+  # Test: photos/__tests__/albums-on-a-computer.test.tsx › "deleting an album while other requests are on their way > asks when the cloud does not list the links in time (PHOTOS-SHARE-074)"
+  # Test: photos/__tests__/albums-on-a-computer.test.tsx › "deleting an album while other requests are on their way > asks when the cloud does not stop a link in time (PHOTOS-SHARE-074)"
+  # Result: not run yet
+  # Defect: STA-377. After "Delete album", the Albums tab still lists "Beach", now without its photos.
+  # Coverage: partial. The tests run Photos on a computer over a fake cloud's links; no test opens the link's address.
+  # Note: A computer that cannot reach the cloud is PHOTOS-SHARE-021, and PHOTOS-SHARE-083 once Photos knows of the link. Cloud Photos keeps its albums in the cloud, so a cloud too busy to delete the album itself keeps it, and Photos says so.
   Given the member's album "Beach" has a public link
-  And the member's Photos reaches the cloud, and the cloud turns requests away because it is busy
+  And the member's Photos reaches the cloud, and the cloud turns requests about links away because it is busy
   When the member opens "Beach" in web Photos, presses "Delete album", and confirms
-  Then Photos says "The cloud isn't answering."
-  And the Albums tab still lists "Beach"
+  Then Photos asks "Delete anyway?" and says "A public link to "Beach" may stay live."
+  When the member presses "Keep album"
+  Then the Albums tab still lists "Beach"
+  And the link's address still shows "Beach"
+  When the member deletes "Beach" again and answers "Delete anyway?" with "Delete album"
+  Then the Albums tab no longer lists "Beach"
+```
+
+```gherkin
+@local @mobile
+Scenario: [PHOTOS-SHARE-083] A member who deletes an album after the device lost its connection chooses between keeping the album and a link that Photos knows
+  # Intent: confirmed
+  # Suboptimal: Photos should delete the album without the second question, and stop the link once the device reaches the cloud again (STA-266).
+  # Test: photos/__tests__/albums-on-a-computer.test.tsx › "deleting an album on a computer that lost the cloud after Photos learned of its link > asks when the page made the link and could not read the links since"
+  # Test: photos-mobile/__ui_tests__/album-delete-offline.test.tsx › "a shared album deleted on a phone that can reach the cloud › asks when the connection drops and Photos knows of a link, and deletes on yes"
+  # Result: not run yet
+  # Defect: STA-377. In web Photos, the Albums tab still lists "Beach" after "Delete album", now without its photos.
+  # Coverage: partial. No test renders the question on a computer without a connection.
+  # Note: A device that knows of no link deletes the album without the question (PHOTOS-SHARE-021, PHOTOS-MOB-112 in photos-mobile.md).
+  Given the member made a public link to the album "Beach" on this device, and Photos is still open
+  And the device then lost its network connection
+  When the member deletes "Beach" and confirms
+  Then Photos asks "Delete anyway?" and says "A public link to "Beach" may stay live."
+  When the member presses "Delete album"
+  Then the Albums tab no longer lists "Beach"
 ```
 
 ```gherkin
@@ -592,7 +620,7 @@ Scenario: [PHOTOS-SHARE-039] A member stops sharing after confirming, and the al
 ```gherkin
 @local @cloud
 Scenario: [PHOTOS-SHARE-071] A member who stops sharing an album that got two links ends both
-  # Intent: unclear Q117
+  # Intent: confirmed
   # Test: photos/__tests__/albums-on-a-computer.test.tsx › "an album that got two links > has none once the member stops sharing, the one this page never showed included (PHOTOS-SHARE-071)"
   # Result: passing since 2026-12-11 (unit, 0fa3b28)
   # Coverage: partial. The test reads a fake cloud's links; no test opens the link's address.
@@ -605,7 +633,7 @@ Scenario: [PHOTOS-SHARE-071] A member who stops sharing an album that got two li
 ```gherkin
 @local @cloud
 Scenario: [PHOTOS-SHARE-078] A member who replaces the link of an album that got two links has one new address
-  # Intent: unclear Q117
+  # Intent: confirmed
   # Test: photos/__tests__/albums-on-a-computer.test.tsx › "an album that got two links > is left with one address after the member replaces the link (PHOTOS-SHARE-078)"
   # Result: passing since 2026-12-11 (unit, fb7796a)
   # Coverage: partial. The test reads a fake cloud's links; no test opens the link's address.
@@ -619,7 +647,7 @@ Scenario: [PHOTOS-SHARE-078] A member who replaces the link of an album that got
 ```gherkin
 @local @cloud
 Scenario: [PHOTOS-SHARE-079] A member whose "Create link" lost its answer in web Photos tries again and has one link
-  # Intent: unclear Q117
+  # Intent: confirmed
   # Test: photos/__tests__/albums-on-a-computer.test.tsx › "a link change while the cloud turns away the read before it > makes no second link beside one whose answer got lost (PHOTOS-SHARE-079)"
   # Result: passing since 2026-12-11 (unit, 400e493)
   # Coverage: partial. The test runs the link code without the dialog.
@@ -662,7 +690,7 @@ Scenario: [PHOTOS-SHARE-082] A member whose "Create link" lost its answer in web
 ```gherkin
 @local @cloud
 Scenario: [PHOTOS-SHARE-075] A member who closes the link dialog before a stop fails is told that sharing may still be on
-  # Intent: unclear Q119
+  # Intent: confirmed
   # Test: photos/__tests__/albums-on-a-computer.test.tsx › "a stop that fails after the member closed the link dialog > tells the member that sharing may still be on (PHOTOS-SHARE-075)"
   # Result: passing since 2026-12-11 (unit, 0fa3b28)
   Given the member's album "Beach" has a public link
@@ -674,7 +702,7 @@ Scenario: [PHOTOS-SHARE-075] A member who closes the link dialog before a stop f
 ```gherkin
 @local @cloud
 Scenario: [PHOTOS-SHARE-076] A member who closes the link dialog before a new link's answer gets lost is told that the link may not have been created
-  # Intent: unclear Q119
+  # Intent: confirmed
   # Test: photos/__tests__/albums-on-a-computer.test.tsx › "a stop that fails after the member closed the link dialog > never says for certain that a link was not created, because its answer got lost (PHOTOS-SHARE-076)"
   # Result: passing since 2026-12-11 (unit, 2cc2860)
   Given the member has the link dialog of the album "Beach" open in web Photos

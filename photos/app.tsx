@@ -15,6 +15,7 @@ import {
   AlbumsView,
   AlbumHeader,
   PublicLinkDialog,
+  useDeleteAnyway,
   linkDialogKey,
   type LinkSubject,
 } from "@/photos-ui";
@@ -168,6 +169,7 @@ export function PhotosAppInner() {
     (albumId) => dispatch({ type: "FORGET_ALBUM", albumId }),
   );
   const [linkDialogFor, setLinkDialogFor] = useState<LinkSubject | null>(null);
+  const deleteAnyway = useDeleteAnyway();
   const photoSubject = useCallback(
     (photoId: string): LinkSubject => ({
       kind: "photo",
@@ -497,7 +499,13 @@ export function PhotosAppInner() {
                 onRename={(title) => albums.rename(openAlbum, title)}
                 checkLink={() => albums.checkAlbumLink(openAlbum.id)}
                 onDelete={async () => {
-                  await albums.remove(openAlbum);
+                  let outcome = await albums.remove(openAlbum);
+                  if (
+                    outcome === "link-may-stay" &&
+                    (await deleteAnyway.ask(openAlbum))
+                  )
+                    outcome = await albums.remove(openAlbum, { anyway: true });
+                  if (outcome !== "deleted") return;
                   // The member may have opened something else by now.
                   setView((now) =>
                     now.kind === "album" && now.id === openAlbum.id
@@ -566,6 +574,7 @@ export function PhotosAppInner() {
             onClose={() => setLinkDialogFor(null)}
           />
         ) : null}
+        {deleteAnyway.dialog}
 
         {selectedImage && (
           <PhotoViewer

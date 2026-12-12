@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { normalizeAlbumTitle, type Album } from "@/photos-lib/client";
 import { PublicBadge } from "./albums-view";
 import { buttonStyle, inputStyle, primaryButtonStyle } from "./modal";
@@ -21,6 +21,7 @@ export function AlbumHeader({
   onRename: (title: string) => Promise<void>;
   /** Whether the album has a link that still opens, read anew for the question "Delete album" asks. */
   checkLink: () => Promise<boolean>;
+  /** "Delete album" confirmed. Resolves once the album is gone, or the member kept it. */
   onDelete: () => Promise<void>;
   onPublicLink: () => void;
 }) {
@@ -28,6 +29,14 @@ export function AlbumHeader({
   const [title, setTitle] = useState(album.title);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  const open = useRef(true);
+  useEffect(() => {
+    open.current = true;
+    return () => {
+      open.current = false;
+    };
+  }, []);
 
   const act = async (fn: () => Promise<void>) => {
     setBusy(true);
@@ -111,7 +120,13 @@ export function AlbumHeader({
               void act(async () => {
                 const link = (await checkLink()) ? " Its public link stops working too." : "";
                 if (confirm(`Delete the album "${album.title}"? The photos stay in your library.${link}`)) {
-                  await onDelete();
+                  await onDelete().catch((err: unknown) => {
+                    // The member left the album, and its view can say nothing any more.
+                    if (!open.current) {
+                      alert(`Could not delete "${album.title}": ${err instanceof Error ? err.message : String(err)}`);
+                    }
+                    throw err;
+                  });
                 }
               })
             }

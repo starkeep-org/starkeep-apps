@@ -93,6 +93,12 @@
     "commit": "b90cb35",
     "date": "2026-12-12"
   },
+  "photos-mobile/__tests__/library-upgrade.test.ts › a library of release 1 > opens when one file cannot move, and moves that file once it can (PHOTOS-MOBSYNC-067)": {
+    "status": "passing",
+    "tier": "unit",
+    "commit": "bfdc3bd",
+    "date": "2026-12-12"
+  },
   "photos-mobile/__tests__/library-upgrade.test.ts › a library of release 1 > takes a photo that was deleted before the update off the member's computer (PHOTOS-MOBSYNC-064)": {
     "status": "passing",
     "tier": "unit",

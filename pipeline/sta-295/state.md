@@ -6,13 +6,13 @@
 - Ticket: STA-295
 - Size: normal
 - Order: 1
-- Step: 5 Review A is done (`review-4.md`). Option 3 of F100 followed it
-- Next: review B, of the mover that review A changed and of 8842327. F100 waits for the owner. Once core's release 2 packages are on npm: `pnpm install`, commit the lockfile, and run CI
+- Step: 5 Reviews A and B are done (`review-4.md`, `review-5.md`)
+- Next: the owner's answer to F100. Once core's release 2 packages are on npm: `pnpm install`, commit the lockfile, run both tiers against the published packages, and run CI. Then the device session E1 to E7
 - Blocked by: core's release 2 packages on npm (starkeep-core #290 is merged)
 - Branch: feat/sta-295-photos-mobile-release-2
 - PR: #96 (draft)
 - IDs: PHOTOS-MOBSYNC-060…069, F101…109, A104…109, apps Q112…115
-- Updated: 2026-12-12 09:42
+- Updated: 2026-12-12 09:51
 
 ## Request
 
@@ -35,6 +35,12 @@ After option 3 of F100, the code head is 8842327, with the same overrides:
 - `pnpm scenario-marks unit --workers 2`: 2542 passed or failing as expected, 0 failed, 5 skipped. PHOTOS-MOBSYNC-065 and 066 changed to passing.
 - `pnpm typecheck`, and without the overrides `pnpm check:links`, `pnpm check:scenarios`, `pnpm check:scenarios:strict` and `pnpm check:icons`: all pass.
 - The integration tier did not run again, because it covers Photos web only and the change touches only `photos-mobile`.
+
+After review B, the code head is bfdc3bd, with the same overrides:
+
+- `pnpm scenario-marks unit --workers 2`: 2545 passed or failing as expected, 0 failed, 5 skipped. PHOTOS-MOBSYNC-067 changed to passing.
+- `pnpm --filter photos-web build` and `pnpm --filter photos-web derive:build-worker`, then `pnpm scenario-marks integration --workers 2`: 74 passed, 0 failed, 15 skipped. No mark changed.
+- `pnpm typecheck`, `pnpm check:links`, `pnpm check:icons`, `pnpm check:scenarios` and `pnpm check:scenarios:strict`: all pass.
 
 Left for after the release of core's packages:
 

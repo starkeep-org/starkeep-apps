@@ -350,7 +350,7 @@ Written at step 4 on 2026-12-12 from starkeep-core's `pipeline/sta-295/plan-rele
 | 2 | Opens the transaction and renames the folder `objects/shared` to `objects/common-data` | The files in the new folder, the keys old | Finds no old folder and goes on with 3 |
 | 3 | Renames the tables and rewrites the keys, in the same transaction | As 2, because the transaction rolls back | As 2 |
 | 4 | Rewrites the phone's own tables in `photos-mobile/0001`, a transaction of its own | The platform's tables new, the phone's own old; no screen reads between the two | Runs `photos-mobile/0001` alone, without a second copy |
-| 5 | Moves what still sits under `objects/shared` | As 4 | Moves it at any later launch |
+| 5 | Moves what still sits under `objects/shared`, also a file that step 2 could not move | As 4 | Moves it at any later launch |
 
 - No screen, background window or sync reads the library before step 5 ends, because all of them wait for the one node of the process (`src/work/node-handle.ts`).
 - A phone from before release 1 stamps `0001_baseline` first and then runs the same steps.
@@ -358,7 +358,7 @@ Written at step 4 on 2026-12-12 from starkeep-core's `pipeline/sta-295/plan-rele
 
 ## Design of release 2
 
-- **The mover.** `ExpoObjectStorageAdapter.movePrefix` renames the whole folder when the target does not exist, and merges file by file when it does. Of two files under one key, the longer one stays. One rename cannot stop halfway, and its time does not grow with the library.
+- **The mover.** `ExpoObjectStorageAdapter.movePrefix` renames the whole folder when the target does not exist, and merges file by file when it does. Of two files under one key, the longer one stays. A file that cannot move stays in the old folder, and the upgrade finishes without it. One rename cannot stop halfway, and its time does not grow with the library.
 - **Step 5** covers a power cut that keeps the database's commit and loses the folder's new name, because Android flushes the two apart.
 - **The phone's own migration** rewrites `device_media_aliases`, `motion_photo_index` and the three sweep positions.
 - **The copies.** `createUpgradeCopies` implements core's `StoreCopies`. The room that an earlier copy of the same upgrade holds counts as free, and the copy that replaces it deletes it first. `photos-mobile/0001` makes no copy while one from the platform's upgrade exists, because that one holds the library from before both.

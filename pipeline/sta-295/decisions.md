@@ -190,9 +190,19 @@ Author: coordinator, 2026-12-12.
 - Question: F100 is provisional, and its recommendation is option 3. When does the button show, and what does a press change?
 - Alternatives for the choice: a stored setting; a flag that the copies remember; an argument of the one try that the press starts.
 - Alternatives for the button: every "Free up space on this phone."; only the refusal of the space check; every upgrade that copies the library first and finds too little room, for the copy or for itself.
-- Choice: an argument of the one try, and every such upgrade. The background task opens the library without that argument. When a background task's try is already open at the press, the screen joins that try and shows the same buttons again.
+- Choice: an argument of the one try, and every such upgrade. The background task opens the library without that argument. When a background task's try is already open at the press, the screen waits for that try to end and then starts its own.
 - A phone too full to open the library, or to record its first upgrade, shows "Try again" alone, because no copy is in question there.
 - A finished copy from an earlier launch stays until a later launch shows the library. The try deletes an unfinished copy, because the upgrade needs that room.
 - "Continue without a copy" is a text button below "Try again", as "Import without signing in" is. It has a touch target of 48 points, no fixed height, and the button role for a screen reader. "Try again" gains the role too.
 - Cost to reverse: low. A revert of 8842327 restores option 1.
 - Tags: storage, device, UI
+
+### STA-295 · step 5 · 2026-12-12 09:51 — A file that cannot move does not keep the library shut
+
+- Question: The mover throws when a file is left in the old folder, and core then rolls the upgrade back. What does a member see when one file can never move?
+- Alternatives: fail the upgrade at each launch, as the code did; finish the upgrade without that file and try it again at each launch.
+- Choice: finish the upgrade. The file is a preview or a download, and the library already opens without a file that waits in the cloud. The look at every launch tries the file again.
+- The merge also goes on past such a file, so that it holds back no other.
+- Binding a library to its member still stops when a file cannot move, as in release 1, and the next sync tries again.
+- Cost to reverse: low, one function.
+- Tags: storage, device

@@ -746,6 +746,7 @@ Scenario: [PHOTOS-MOBSYNC-064] A member who deleted a photo on the phone before 
 Scenario: [PHOTOS-MOBSYNC-067] A member opens the library after the update that renames the phone's stored data although one preview's file cannot move
   # Intent: confirmed
   # Test: photos-mobile/__tests__/library-upgrade.test.ts › "a library of release 1 > opens when one file cannot move, and moves that file once it can (PHOTOS-MOBSYNC-067)"
+  # Result: passing since 2026-12-12 (unit, bfdc3bd)
   # Coverage: partial. The test refuses one file's move on a fake file system, and no device ran it. The test reads the files that the screens show, and draws no screen.
   Given the phone's storage fails to move the file of one preview
   When the member updates Photos to the version that renames the phone's stored data and opens it

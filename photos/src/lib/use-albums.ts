@@ -158,20 +158,14 @@ export function useAlbums(onMembership: (ids: readonly string[], albumId: string
   const photoLinkOf = useCallback((photoId: string) => shownLink({ albumId: null, photoId }), [shownLink]);
 
   /**
-   * The links a read gave, or the last ones known when it gave none. A change
-   * to another link can end during the read, and {@link readLinks} then keeps
-   * the read out of `lastLinks`, so the read's own answer counts here.
-   */
-  function knownLinks(state: PublicLinksState): readonly PublicLink[] {
-    return state.available ? state.links : lastLinks.current;
-  }
-
-  /**
-   * The links to an album or photo as the cloud has them now, or the last ones
-   * known when the cloud cannot be read.
+   * The links to an album or photo as the cloud has them now. Throws when the
+   * cloud gives none, as the phone's change fails then: a change by an older
+   * list would miss a link and still count as done.
    */
   async function currentLinks(source: LinkSource): Promise<PublicLink[]> {
-    return linksTo(knownLinks(await readLinks()), source);
+    const state = await readLinks();
+    if (!state.available) throw new Error(state.reason);
+    return linksTo(state.links, source);
   }
 
   /**
@@ -252,7 +246,9 @@ export function useAlbums(onMembership: (ids: readonly string[], albumId: string
       // cannot reach the cloud stops the links it knows of, which fails, and
       // deletes an album it knows no link of, the gap PHOTOS-SHARE-021 records.
       if (!state.available && state.answered) throw new Error(CLOUD_BUSY);
-      await stopLinks(linksTo(knownLinks(state), { albumId: album.id, photoId: null }));
+      // The read's own answer: `lastLinks` misses a read that another change overtook.
+      const known = state.available ? state.links : lastLinks.current;
+      await stopLinks(linksTo(known, { albumId: album.id, photoId: null }));
       await deleteAlbum(album.id);
       setAlbums((list) => list.filter((a) => a.id !== album.id));
       onForget(album.id);

@@ -33,6 +33,6 @@ export { FaceOverlay } from "./components/vision/face-overlay";
 export { SelectionProvider, useSelection, NoSelection } from "./context/selection-context";
 export { AlbumsView } from "./components/albums/albums-view";
 export { AlbumHeader } from "./components/albums/album-header";
-export { useDeleteAnyway } from "./components/albums/delete-anyway";
+export { useDeleteAlbum } from "./components/albums/delete-album";
 export { SelectionLayer } from "./components/albums/selection-layer";
 export { PublicLinkDialog, linkDialogKey, type LinkSubject } from "./components/albums/public-link-dialog";

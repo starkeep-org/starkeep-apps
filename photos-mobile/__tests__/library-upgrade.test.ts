@@ -807,7 +807,7 @@ describe("a library whose member never signed in", () => {
     expect(JSON.stringify(allRows(folder.path))).not.toMatch(/shared\/|common-data\/local\//);
   });
 
-  // Android 12 and older have no folder for SQLite's temporary files, and this
+  // Android 12 has no folder for SQLite's temporary files, and this
   // machine has `/tmp`. So the test reads, at each statement that can want such
   // a file, that SQLite would keep it in memory.
   it("needs no folder for temporary files to upgrade, copy and sign in (PHOTOS-MOBSYNC-069)", async () => {

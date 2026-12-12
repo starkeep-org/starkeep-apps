@@ -81,7 +81,7 @@ export function PublicLinkDialog({
     };
   }, []);
 
-  /** `late` is what Photos says when the change fails after the dialog closed (question F113). */
+  /** `late` is what Photos says when the change fails after the dialog closed (question F113). The change can have landed and lost its answer. */
   const run = async (act: () => Promise<void>, late?: string) => {
     setBusy(true);
     setError(null);
@@ -158,7 +158,7 @@ export function PublicLinkDialog({
             disabled={busy}
             onChange={(e) => {
               const value = e.target.value as LinkLifetime;
-              if (value) void run(() => actions.changeLifetime(link, value), "The link didn't change.");
+              if (value) void run(() => actions.changeLifetime(link, value), "The link may not have changed.");
             }}
             style={{ ...inputStyle, width: "auto" }}
           >
@@ -183,7 +183,7 @@ export function PublicLinkDialog({
                   `Replace the link? The current link stops working, and the ${subject.kind} is shared at a new one.`,
                 )
               ) {
-                void run(() => actions.replace(link), "The link didn't change.");
+                void run(() => actions.replace(link), "The link may not have changed.");
               }
             }}
           >
@@ -210,7 +210,7 @@ export function PublicLinkDialog({
       <form
         onSubmit={(e) => {
           e.preventDefault();
-          if (valid) void run(() => actions.create({ title: title.trim(), lifetime }), "The link wasn't created.");
+          if (valid) void run(() => actions.create({ title: title.trim(), lifetime }), "The link may not have been created.");
         }}
         style={{ display: "flex", flexDirection: "column", gap: 12 }}
       >

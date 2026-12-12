@@ -182,6 +182,18 @@ describe("an answer that arrives after the member moved on", () => {
     expect(told).toEqual(["Beach: Sharing may still be on."]);
   });
 
+  it("never says for certain that a link was not created, because its answer got lost", async () => {
+    const phone = await open(BEACH);
+    const release = cloud.hold("POST");
+    await press("Create link");
+    await phone.show(null);
+    cloud.connection = "lost";
+    release();
+    await settle();
+    expect(cloud.linksTo(ALBUM)).toHaveLength(1);
+    expect(told).toEqual(["Beach: The link may not have been created."]);
+  });
+
   it("makes one link when the member reopens the screen and presses Create link again", async () => {
     const phone = await open(BEACH);
     const release = cloud.hold("POST");

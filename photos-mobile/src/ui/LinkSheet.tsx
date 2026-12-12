@@ -47,16 +47,19 @@ function failureText({ change, problem }: FailedChange): string {
   return change.kind === "stop" ? "Sharing may still be on." : problemText(problem);
 }
 
-/** What a dialog says about a change that failed after its screen closed. */
+/**
+ * What a dialog says about a change that failed after its screen closed. The
+ * change can have landed and lost its answer, so no message claims otherwise.
+ */
 function lateFailureText(change: LinkChange): string {
   switch (change.kind) {
     case "stop":
       return "Sharing may still be on.";
     case "create":
-      return "The link wasn't created.";
+      return "The link may not have been created.";
     case "lifetime":
     case "replace":
-      return "The link didn't change.";
+      return "The link may not have changed.";
   }
 }
 

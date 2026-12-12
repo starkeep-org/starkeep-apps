@@ -314,6 +314,18 @@ describe("a shared album deleted on a phone that can reach the cloud", () => {
     expect(mockAlbums.has(BEACH)).toBe(false);
   });
 
+  it("says nothing of a link that expired, which opens for nobody, and stops it", async () => {
+    mockCloud.addAlbumLink(BEACH, Date.now() - 1_000);
+    render(<HomeScreen onConnect={jest.fn()} />);
+    await settle();
+
+    await deleteBeach();
+
+    expect(said).toEqual(['Delete album: Delete the album "Beach"? The photos stay in your library.']);
+    expect(mockCloud.linksTo(BEACH)).toEqual([]);
+    expect(mockAlbums.has(BEACH)).toBe(false);
+  });
+
   it("keeps the album, and says what the cloud said, when the cloud refuses to list the links", async () => {
     mockCloud.connection = "refused";
     render(<HomeScreen onConnect={jest.fn()} />);

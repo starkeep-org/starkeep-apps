@@ -64,7 +64,7 @@ import { TitlePrompt } from "./TitlePrompt";
 import type { AlbumSummary } from "../photos/albums";
 import type { StarkeepId } from "@starkeep/protocol-primitives";
 import { useLinks } from "./use-links";
-import { problemText } from "../photos/public-links";
+import { isLive, problemText } from "../photos/public-links";
 import { raceDeadline, REAL_TIMERS } from "../deadline";
 import { LinkSheet, type LinkTarget } from "./LinkSheet";
 import { AppBar } from "./AppBar";
@@ -243,7 +243,7 @@ export function HomeScreen({ onConnect }: Props) {
    * cannot reach the cloud deletes an album it knows no link of, the gap
    * PHOTOS-MOB-112 records.
    */
-  const { change: changeLink, knownLink, refresh: refreshLinks } = links;
+  const { change: changeLink, knownLinks, refresh: refreshLinks } = links;
   const deleteAlbum = useCallback(
     async (album: AlbumSummary) => {
       if (!albumStore) return;
@@ -251,7 +251,7 @@ export function HomeScreen({ onConnect }: Props) {
       const stopped = await changeLink(source, { kind: "stop" });
       if (!stopped.ok) {
         const { kind } = stopped.problem;
-        if ((kind !== "offline" && kind !== "signed-out") || knownLink(source)) {
+        if ((kind !== "offline" && kind !== "signed-out") || knownLinks(source).length > 0) {
           throw new Error(
             kind === "signed-out" ? "The album's public link could not be stopped." : problemText(stopped.problem),
           );
@@ -260,15 +260,16 @@ export function HomeScreen({ onConnect }: Props) {
       await albumStore.delete(album.id);
       await reloadAlbums();
     },
-    [albumStore, reloadAlbums, changeLink, knownLink],
+    [albumStore, reloadAlbums, changeLink, knownLinks],
   );
   /** Whether "Delete album" should say that a link stops, as the cloud has it now. */
   const checkAlbumLink = useCallback(
     async (album: AlbumSummary) => {
       await raceDeadline(refreshLinks(), { ms: LINK_CHECK_MS, timers: REAL_TIMERS });
-      return knownLink({ kind: "album", albumId: album.id });
+      const now = Date.now();
+      return knownLinks({ kind: "album", albumId: album.id }).some((link) => isLive(link, now));
     },
-    [refreshLinks, knownLink],
+    [refreshLinks, knownLinks],
   );
   /** The new album for a link to several photos, then its link screen. */
   const linkSeveral = useCallback(

@@ -64,7 +64,7 @@ function links(state: { list: LinkList | null; problem?: LinkProblem | null; cli
     sharedAlbumIds: new Set(),
     refresh: jest.fn(async () => undefined),
     change: (source, change) => changeLink(cloud, source, change),
-    knownLink: () => false,
+    knownLinks: () => [],
   };
 }
 

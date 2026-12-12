@@ -40,10 +40,10 @@ export interface LinksState {
    */
   change(source: LinkSource, change: LinkChange): Promise<LinkResult<null>>;
   /**
-   * Whether an album or photo has a link, live or expired, by the last read
-   * that succeeded. Outlives a read that fails, unlike {@link list}.
+   * The links of an album or photo, live or expired, by the last read that
+   * succeeded. They outlive a read that fails, unlike {@link list}.
    */
-  knownLink(source: LinkSource): boolean;
+  knownLinks(source: LinkSource): readonly PhotosLink[];
 }
 
 export function useLinks(node: NodeState): LinksState {
@@ -66,7 +66,7 @@ export function useLinks(node: NodeState): LinksState {
   const asks = useRef(0);
   const reads = useRef(0);
 
-  /** The client, with every list it reads remembered for {@link LinksState.knownLink}. */
+  /** The client, with every list it reads remembered for {@link LinksState.knownLinks}. */
   const remembering = useMemo<LinkClient | null>(
     () =>
       client && {
@@ -133,15 +133,12 @@ export function useLinks(node: NodeState): LinksState {
     [remembering, read],
   );
 
-  const knownLink = useCallback(
-    (source: LinkSource) => linksTo(lastRead.current?.links ?? [], source).length > 0,
-    [],
-  );
+  const knownLinks = useCallback((source: LinkSource) => linksTo(lastRead.current?.links ?? [], source), []);
 
   const sharedAlbumIds = useMemo(
     () => (list ? sharedAlbumIdsOf(list.links, Date.now()) : new Set<string>()),
     [list],
   );
 
-  return { client, list, problem, sharedAlbumIds, refresh, change, knownLink };
+  return { client, list, problem, sharedAlbumIds, refresh, change, knownLinks };
 }

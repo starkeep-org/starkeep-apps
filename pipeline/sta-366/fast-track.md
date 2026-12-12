@@ -108,4 +108,13 @@ Problems 1 to 6 come from the tickets, which a code review wrote. Problems 7 to 
 
 ## Evidence
 
-Pending: each problem is a hypothesis from code reading until its failing test runs.
+Each line says what a test showed on the code before its fix.
+
+- Problem 1 (STA-366, case 1): shown. `link-actions.test.tsx` recorded `GET, GET, DELETE, GET, POST, GET` for a failed stop and "Try again", so the button made a new link.
+- Problem 2 (STA-366, case 2): shown. `album-delete-offline.test.tsx` deleted the album and left the link that another device had made.
+- Problem 3 (STA-366, case 3): shown for "Stop sharing" and for "Delete album" on the phone. Each left the second link live.
+- Problem 4 (STA-366, case 4): shown. The album's screen offered "Try again" after the photo's link failed.
+- Problem 8: shown. "Try again" after a lost answer made a second link.
+- Problem 9: shown. No message followed a stop that failed after its screen closed.
+- Problem 10: shown. The phone deleted the album while the cloud answered 503.
+- The other problems are hypotheses from code reading until their failing tests run.

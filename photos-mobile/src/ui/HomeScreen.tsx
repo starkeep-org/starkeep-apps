@@ -64,10 +64,15 @@ import { TitlePrompt } from "./TitlePrompt";
 import type { AlbumSummary } from "../photos/albums";
 import type { StarkeepId } from "@starkeep/protocol-primitives";
 import { useLinks } from "./use-links";
+import { problemText } from "../photos/public-links";
+import { raceDeadline, REAL_TIMERS } from "../deadline";
 import { LinkSheet, type LinkTarget } from "./LinkSheet";
 import { AppBar } from "./AppBar";
 import { SettingsScreen } from "./SettingsScreen";
 import { useIsLandscape, useSystemBarsHidden } from "./orientation";
+
+/** How long "Delete album" waits for the links before it asks its question. */
+const LINK_CHECK_MS = 3_000;
 
 interface Props {
   /** Open the sign-in screen. */
@@ -232,24 +237,40 @@ export function HomeScreen({ onConnect }: Props) {
     [albumStore, addAndTell, reloadAlbums],
   );
   /**
-   * "Delete album", exactly as web Photos deletes one (decision D): a link the
-   * phone knows of stops first, and a failure to stop it keeps the album. A
-   * phone that cannot list its links deletes the album and leaves the link
-   * live, the gap PHOTOS-MOB-112 records for both.
+   * "Delete album", as web Photos deletes one (decision D): every link of the
+   * album stops first, by a fresh read of the links, and a cloud that cannot
+   * say whether there is one keeps the album (question F110). A phone that
+   * cannot reach the cloud deletes an album it knows no link of, the gap
+   * PHOTOS-MOB-112 records.
    */
+  const { change: changeLink, knownLink, refresh: refreshLinks } = links;
   const deleteAlbum = useCallback(
     async (album: AlbumSummary) => {
       if (!albumStore) return;
-      const link = links.list?.links.find((l) => l.albumId === album.id);
-      if (link && links.client) {
-        const stopped = await links.client.stop(link.id);
-        if (!stopped.ok) throw new Error("The album's public link could not be stopped. Try again.");
-        await links.refresh();
+      const source = { kind: "album", albumId: album.id } as const;
+      const stopped = await changeLink(source, { kind: "stop" });
+      if (!stopped.ok) {
+        const { kind } = stopped.problem;
+        if ((kind !== "offline" && kind !== "signed-out") || knownLink(source)) {
+          throw new Error(
+            kind === "offline" || kind === "busy"
+              ? problemText(stopped.problem)
+              : "The album's public link could not be stopped.",
+          );
+        }
       }
       await albumStore.delete(album.id);
       await reloadAlbums();
     },
-    [albumStore, reloadAlbums, links],
+    [albumStore, reloadAlbums, changeLink, knownLink],
+  );
+  /** Whether "Delete album" should say that a link stops, as the cloud has it now. */
+  const checkAlbumLink = useCallback(
+    async (album: AlbumSummary) => {
+      await raceDeadline(refreshLinks(), { ms: LINK_CHECK_MS, timers: REAL_TIMERS });
+      return knownLink({ kind: "album", albumId: album.id });
+    },
+    [refreshLinks, knownLink],
   );
   /** The new album for a link to several photos, then its link screen. */
   const linkSeveral = useCallback(
@@ -505,7 +526,7 @@ export function HomeScreen({ onConnect }: Props) {
           library={library}
           viewerHost={viewerHost}
           shared={sharedAlbumIds.has(openAlbum.id)}
-          hasLink={links.list?.links.some((l) => l.albumId === openAlbum.id) ?? false}
+          checkLink={checkAlbumLink}
           onShareLink={(album) => setLinkTarget({ kind: "album", albumId: album.id, title: album.title })}
           onDelete={deleteAlbum}
           onChanged={albumsChanged}

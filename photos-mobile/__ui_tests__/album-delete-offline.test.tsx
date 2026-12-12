@@ -1,55 +1,25 @@
 /**
- * Deleting a shared album on a phone with no network connection.
+ * Deleting a shared album on the phone: with no network connection, and with
+ * one.
  *
  * The screen runs with the library, the foreground work and sharing mocked, as
  * in `photos-notices.test.tsx`. The albums and the links run through the real
  * `useAlbums` and `useLinks`, over an album store in memory and a fake cloud
- * that answers the link calls `photos/public-links.ts` makes.
+ * that answers the link calls (`fake-link-cloud.ts`).
  */
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react-native";
 import { Alert, AppState, type AlertButton, type AppStateStatus } from "react-native";
-import { ALBUM_LABEL_KEY } from "@starkeep/photos-albums";
 import { HomeScreen } from "../src/ui/HomeScreen";
 import type { AlbumStore, AlbumSummary } from "../src/photos/albums";
 import type { ForegroundWork } from "../src/ui/use-foreground-work";
+// Named `mock…` for the hoisted factories.
+import { cloud as mockCloud } from "./fake-link-cloud";
 
 const BEACH = "4de58a3c4d2a33014de58a3c4d2a3301";
 
-interface Share {
-  readonly id: string;
-  readonly linkToken: string;
-  readonly source: { readonly kind: "label"; readonly key: string; readonly value: string };
-  readonly title: string;
-  readonly createdAtMs: number;
-  readonly expiresAtMs: number | null;
-}
-
-/** The cloud's public links, and whether the phone can reach it. Named `mock…` for the hoisted factories. */
-const mockCloud = { reachable: true, shares: [] as Share[] };
-
-/** A minimal answer, as `fetch` would give it. */
-function answer(status: number, body: unknown): Response {
-  return { ok: status < 400, status, json: async () => body } as unknown as Response;
-}
-
-async function mockCloudFetch(url: string, init?: { method?: string }): Promise<Response> {
-  if (!mockCloud.reachable) throw new TypeError("Network request failed");
-  const path = new URL(url).pathname;
-  const method = init?.method ?? "GET";
-  if (method === "GET" && path === "/apps/photos/data/public-shares") {
-    return answer(200, { publicShares: mockCloud.shares, mayPublish: true });
-  }
-  const stop = /^\/apps\/photos\/data\/public-shares\/([^/]+)$/.exec(path);
-  if (method === "DELETE" && stop) {
-    mockCloud.shares = mockCloud.shares.filter((share) => share.id !== stop[1]);
-    return answer(200, {});
-  }
-  return answer(404, { error: "Not found" });
-}
-
-/** The phone's network as `expo-network` reports it, from `mockCloud.reachable`. */
+/** The phone's network as `expo-network` reports it, from the fake cloud's connection. */
 function mockNetworkState() {
-  return mockCloud.reachable
+  return mockCloud.connection !== "offline"
     ? { type: "WIFI", isConnected: true, isInternetReachable: true }
     : { type: "NONE", isConnected: false, isInternetReachable: false };
 }
@@ -77,7 +47,7 @@ let appStateListeners: ((state: AppStateStatus) => void)[] = [];
 
 /** The phone reaches the cloud again: the network says so, and Photos comes back to the foreground. */
 async function reconnect() {
-  mockCloud.reachable = true;
+  mockCloud.connection = "good";
   await act(async () => {
     for (const listener of [...mockNetworkListeners]) listener(mockNetworkState());
   });
@@ -88,12 +58,7 @@ async function reconnect() {
   await settle();
 }
 
-jest.mock("../src/platform", () => ({
-  currentLinkChannel: () => ({
-    baseUrl: "https://cloud.example",
-    fetch: (url: string, init?: { method?: string }) => mockCloudFetch(url, init),
-  }),
-}));
+jest.mock("../src/platform", () => require("./fake-link-cloud").platform);
 jest.mock("../src/auth/session", () => ({ onSessionRejected: () => () => undefined }));
 
 /** The phone's albums, in memory. Named `mock…` for the hoisted factory. */
@@ -167,6 +132,20 @@ async function settle() {
   for (let round = 0; round < 5; round += 1) await act(async () => undefined);
 }
 
+/** What Photos asked and told the member in dialogs, as "title: text". */
+let said: string[];
+
+/** The member deletes the album "Beach" from its menu. */
+async function deleteBeach() {
+  fireEvent.press(screen.getByLabelText("Albums"));
+  await settle();
+  fireEvent.press(screen.getByText("Beach"));
+  await settle();
+  fireEvent.press(screen.getByLabelText("Album options"));
+  fireEvent.press(screen.getByText("Delete album"));
+  await settle();
+}
+
 beforeEach(() => {
   mockAlbums.clear();
   mockAlbums.set(BEACH, {
@@ -178,7 +157,7 @@ beforeEach(() => {
     cover: null,
     lastModifiedMs: 0,
   });
-  mockCloud.reachable = true;
+  mockCloud.reset();
   mockNetworkListeners.clear();
   appStateListeners = [];
   jest.spyOn(AppState, "addEventListener").mockImplementation((type, listener) => {
@@ -190,18 +169,10 @@ beforeEach(() => {
       },
     } as ReturnType<typeof AppState.addEventListener>;
   });
-  mockCloud.shares = [
-    {
-      id: "0b6f2a4e-1c3d-4e5f-8a9b-0c1d2e3f4a5b",
-      linkToken: "tok",
-      source: { kind: "label", key: ALBUM_LABEL_KEY, value: BEACH },
-      title: "Beach",
-      createdAtMs: 0,
-      expiresAtMs: null,
-    },
-  ];
+  said = [];
   // The member confirms "Delete album".
-  jest.spyOn(Alert, "alert").mockImplementation((title, _message, buttons?: AlertButton[]) => {
+  jest.spyOn(Alert, "alert").mockImplementation((title, message, buttons?: AlertButton[]) => {
+    said.push(`${title}: ${message}`);
     if (title === "Delete album") buttons?.find((button) => button.text === "Delete")?.onPress?.();
   });
 });
@@ -212,17 +183,12 @@ describe("a shared album deleted on a phone with no network connection", () => {
     "stops the album's link once the phone reaches the cloud again (PHOTOS-MOB-112)",
     async () => {
       // Fails as expected, STA-266: Photos deletes the album and never stops its link.
-      mockCloud.reachable = false;
+      mockCloud.addAlbumLink(BEACH);
+      mockCloud.connection = "offline";
       const first = render(<HomeScreen onConnect={jest.fn()} />);
       await settle();
 
-      fireEvent.press(screen.getByLabelText("Albums"));
-      await settle();
-      fireEvent.press(screen.getByText("Beach"));
-      await settle();
-      fireEvent.press(screen.getByLabelText("Album options"));
-      fireEvent.press(screen.getByText("Delete album"));
-      await settle();
+      await deleteBeach();
 
       // The Albums tab no longer lists "Beach".
       expect(screen.getByLabelText("Albums")).toBeTruthy();
@@ -234,7 +200,67 @@ describe("a shared album deleted on a phone with no network connection", () => {
       first.unmount();
       render(<HomeScreen onConnect={jest.fn()} />);
 
-      await waitFor(() => expect(mockCloud.shares.map((share) => share.source.value)).toEqual([]));
+      await waitFor(() => expect(mockCloud.linksTo(BEACH)).toEqual([]));
     },
   );
+});
+
+const ASKS_ABOUT_THE_LINK =
+  'Delete album: Delete the album "Beach"? The photos stay in your library. Its public link stops working too.';
+
+describe("a shared album deleted on a phone that can reach the cloud", () => {
+  it("warns about a link made on another device since Photos opened, and stops it (PHOTOS-MOB-137)", async () => {
+    render(<HomeScreen onConnect={jest.fn()} />);
+    await settle();
+    mockCloud.addAlbumLink(BEACH);
+
+    await deleteBeach();
+
+    expect(mockCloud.linksTo(BEACH)).toEqual([]);
+    expect(said).toEqual([ASKS_ABOUT_THE_LINK]);
+    expect(mockAlbums.has(BEACH)).toBe(false);
+  });
+
+  it("stops both links of an album that got two (PHOTOS-MOB-141)", async () => {
+    mockCloud.addAlbumLink(BEACH);
+    mockCloud.addAlbumLink(BEACH);
+    render(<HomeScreen onConnect={jest.fn()} />);
+    await settle();
+
+    await deleteBeach();
+
+    expect(mockCloud.linksTo(BEACH)).toEqual([]);
+    expect(mockAlbums.has(BEACH)).toBe(false);
+  });
+
+  it("keeps the album while the cloud is too busy to say whether it has a link (PHOTOS-MOB-138)", async () => {
+    jest.useFakeTimers();
+    try {
+      mockCloud.addAlbumLink(BEACH);
+      mockCloud.connection = "busy";
+      render(<HomeScreen onConnect={jest.fn()} />);
+      await settle();
+
+      await deleteBeach();
+      // Photos asks the busy cloud again before it gives up.
+      await act(async () => jest.advanceTimersByTimeAsync(10_000));
+
+      expect(mockAlbums.has(BEACH)).toBe(true);
+      expect(said.at(-1)).toBe("Could not delete the album: The cloud isn't answering.");
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it("keeps the album when the connection drops and Photos knows of a link", async () => {
+    mockCloud.addAlbumLink(BEACH);
+    render(<HomeScreen onConnect={jest.fn()} />);
+    await settle();
+    mockCloud.connection = "offline";
+
+    await deleteBeach();
+
+    expect(mockAlbums.has(BEACH)).toBe(true);
+    expect(said).toEqual([ASKS_ABOUT_THE_LINK, "Could not delete the album: Links need a connection."]);
+  });
 });

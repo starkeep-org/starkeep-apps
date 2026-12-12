@@ -4,9 +4,12 @@
  */
 import { describe, expect, it, vi } from "vitest";
 import {
+  BUSY_RETRY_MS,
   canRetry,
+  changeLink,
   createLinkClient,
   expiryText,
+  LINK_TIMEOUT_MS,
   problemText,
   sharedAlbumIdsOf,
   type PhotosLink,
@@ -175,5 +178,85 @@ describe("what the screens show", () => {
   it("explains each problem in plain words", () => {
     expect(problemText({ kind: "signed-out" })).toBe("Links need the cloud. Sign in to make one.");
     expect(problemText({ kind: "offline" })).toBe("Links need a connection.");
+  });
+});
+
+describe("a cloud that does not answer", () => {
+  it("asks a busy cloud again, and reports it busy when it stays so", async () => {
+    vi.useFakeTimers();
+    try {
+      let refusals = 1;
+      const { links, fetch } = client(async () =>
+        refusals-- > 0 ? json(503, { message: "Service Unavailable" }) : json(200, { mayPublish: true, publicShares: [] }),
+      );
+      const first = links.list();
+      await vi.advanceTimersByTimeAsync(BUSY_RETRY_MS[0]!);
+      expect((await first).ok).toBe(true);
+      expect(fetch).toHaveBeenCalledTimes(2);
+
+      refusals = Infinity;
+      const second = links.list();
+      await vi.advanceTimersByTimeAsync(10_000);
+      expect(await second).toEqual({ ok: false, problem: { kind: "busy" } });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("never sends a new link twice by itself", async () => {
+    const { links, fetch } = client(async () => json(503, { message: "Service Unavailable" }));
+    expect(await links.createForAlbum(ALBUM, "Beach", "30d")).toEqual({ ok: false, problem: { kind: "busy" } });
+    expect(fetch).toHaveBeenCalledTimes(1);
+  });
+
+  it("gives up on a request that never answers", async () => {
+    vi.useFakeTimers();
+    try {
+      const { links } = client(() => new Promise<Response>(() => undefined));
+      const created = links.createForAlbum(ALBUM, "Beach", "30d");
+      await vi.advanceTimersByTimeAsync(LINK_TIMEOUT_MS);
+      expect(await created).toEqual({ ok: false, problem: { kind: "busy" } });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});
+
+describe("changing the links of an album", () => {
+  const two = [
+    share({ kind: "label", key: "album", value: ALBUM }, { id: "a", linkToken: "a", expiresAtMs: 99 }),
+    share({ kind: "label", key: "album", value: ALBUM }, { id: "b", linkToken: "b", expiresAtMs: null }),
+  ];
+  /** The requests that change something, as "METHOD id". */
+  function recorder(shares = two, onDelete: () => Response = () => json(200, {})) {
+    const changes: string[] = [];
+    const { links } = client(async (url, init) => {
+      if (init.method === "GET") return json(200, { mayPublish: true, publicShares: shares });
+      changes.push(`${init.method} ${url.split("/").at(-1)}`);
+      return init.method === "DELETE" ? onDelete() : json(200, { publicShare: shares[0] });
+    });
+    return { links, changes };
+  }
+  const album = { kind: "album", albumId: ALBUM } as const;
+
+  it("counts a link that is already gone as stopped", async () => {
+    const { links, changes } = recorder(two, () => json(404, { error: "Not found" }));
+    expect((await changeLink(links, album, { kind: "stop" })).ok).toBe(true);
+    expect(changes).toEqual(["DELETE a", "DELETE b"]);
+  });
+
+  it("leaves one address after a replacement, and gives every link a new lifetime", async () => {
+    const { links, changes } = recorder();
+    await changeLink(links, album, { kind: "replace", linkToken: "b" });
+    expect(changes.splice(0)).toEqual(["DELETE a", "PATCH b"]);
+    await changeLink(links, album, { kind: "lifetime", lifetime: "7d" });
+    expect(changes).toEqual(["PATCH a", "PATCH b"]);
+  });
+
+  it("makes no second link, and leaves other albums' links alone", async () => {
+    const { links, changes } = recorder();
+    expect((await changeLink(links, album, { kind: "create", title: "Beach", lifetime: "30d" })).ok).toBe(true);
+    await changeLink(links, { kind: "album", albumId: "0".repeat(32) }, { kind: "stop" });
+    expect(changes).toEqual([]);
   });
 });

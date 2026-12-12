@@ -190,6 +190,20 @@ describe("sync versions that differ", () => {
     node.uploads!.stop();
   });
 
+  it("end a background window's uploads, and keep their files queued", async () => {
+    const node = await launch(1);
+    await takePhoto(node, 1);
+    await node.sync();
+    // An upload that does not end by itself.
+    const put = vi.spyOn(cloud.storage, "putStream").mockImplementation(() => new Promise(() => undefined));
+    const draining = node.uploads!.drain();
+    await vi.waitFor(() => expect(put).toHaveBeenCalled());
+
+    cloud.state.health.version = 2;
+    await node.syncVersion!.check();
+    expect((await draining).queued.full.count).toBe(1);
+  });
+
   it("are what a background window reports, instead of a missing cloud", async () => {
     cloud.state.health.version = 2;
     const node = await launch(1);
@@ -285,6 +299,34 @@ describe("an app that leaves the foreground", () => {
     node.uploads!.stop();
     await starting;
     expect(node.uploads!.stats().state).toBe("stopped");
+  });
+});
+
+describe("a member who signs out", () => {
+  it("leaves no uploads behind on the closed library, not even a start that waits for the cloud's answer", async () => {
+    const node = await launch(1);
+    await node.sync();
+    let answer!: () => void;
+    cloud.state.health.hold = new Promise((resolve) => (answer = resolve));
+    const started = vi.spyOn(node.engine!.uploader, "start");
+    const checking = node.syncVersion!.check();
+    const starting = node.uploads!.start();
+
+    await node.close();
+    phone = null;
+    answer();
+    await Promise.all([checking, starting]);
+    expect(started).not.toHaveBeenCalled();
+  });
+
+  it("stops the uploads that run", async () => {
+    const node = await launch(1);
+    await foregroundPass(node);
+    const states: string[] = [];
+    node.uploads!.onChange((stats) => states.push(stats.state));
+    await node.close();
+    phone = null;
+    expect(states.at(-1)).toBe("stopped");
   });
 });
 

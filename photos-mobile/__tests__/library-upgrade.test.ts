@@ -807,6 +807,37 @@ describe("a library whose member never signed in", () => {
     expect(JSON.stringify(allRows(folder.path))).not.toMatch(/shared\/|common-data\/local\//);
   });
 
+  // Android 12 and older have no folder for SQLite's temporary files, and this
+  // machine has `/tmp`. So the test reads, at each statement that can want such
+  // a file, that SQLite would keep it in memory.
+  it("needs no folder for temporary files to upgrade, copy and sign in (PHOTOS-MOBSYNC-069)", async () => {
+    const kinds = { copy: /^VACUUM INTO/i, index: /^CREATE (UNIQUE )?INDEX/i, keys: /^UPDATE/i };
+    const ran = new Set<string>();
+    const watching: OpSqliteModule = {
+      open(options) {
+        const connection = fileOpSqlite.open(options);
+        return {
+          executeSync(query, params) {
+            for (const [kind, pattern] of Object.entries(kinds)) {
+              if (!pattern.test(query)) continue;
+              ran.add(kind);
+              expect(connection.executeSync("PRAGMA temp_store").rows, query).toEqual([{ temp_store: 2 }]);
+            }
+            return connection.executeSync(query, params);
+          },
+          close: () => connection.close(),
+        };
+      },
+    };
+    const copies = createUpgradeCopies({ fs: diskExpoFs, databasePath: folder.uri, freeBytes: () => null });
+    const phone = await launch({ more: { migrate: { copies }, sqliteDriver: createOpSqliteDriver(watching) } });
+    expect([...ran].sort()).toEqual(Object.keys(kinds).sort());
+    await phone.sync();
+    await phone.uploads!.drain();
+    expect(await shownPhotos(phone)).toEqual(photoHashes(UNSIGNED_PHOTOS));
+    expect(await photosOnComputer(cloud)).toEqual(expect.arrayContaining(photoHashes(UNSIGNED_PHOTOS)));
+  });
+
   it("upgrades and signs in within one launch", async () => {
     const phone = await launch();
     await phone.sync();

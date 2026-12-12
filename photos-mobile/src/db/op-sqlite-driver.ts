@@ -147,6 +147,28 @@ export function applyConcurrencyPragmas(connection: OpSqliteConnection): void {
   }
 }
 
+/**
+ * Keep SQLite's temporary files in memory, as Android's own SQLite does.
+ *
+ * SQLite wants one for a statement that changes more than a few keys and for a
+ * large sort. op-sqlite's build looks for a folder in `TMPDIR`, `/var/tmp`,
+ * `/usr/tmp` and `/tmp`. Android sets `TMPDIR` only since version 13 and has
+ * none of the others, so on an older phone such a statement fails with "disk
+ * I/O error", and an upgrade of the library fails at every launch.
+ *
+ * The cost is memory while one statement runs. The upgrade of a library of
+ * 40,000 photos peaked at 71 MB, against 5 MB with files.
+ */
+function keepTemporaryFilesInMemory(connection: OpSqliteConnection): void {
+  try {
+    connection.executeSync("PRAGMA temp_store = MEMORY");
+  } catch (err) {
+    // Newer phones work without it, so the library still opens. On an older
+    // one, this line explains the "disk I/O error" that follows.
+    console.warn(`[library] SQLite cannot keep its temporary files in memory: ${String(err)}`);
+  }
+}
+
 export function createOpSqliteDriver(op: OpSqliteModule): SqliteDriver {
   const connections = new WeakMap<RawDatabase, OpSqliteConnection>();
   return {
@@ -156,6 +178,7 @@ export function createOpSqliteDriver(op: OpSqliteModule): SqliteDriver {
       const name = slash >= 0 ? path.slice(slash + 1) : path;
       const location = slash > 0 ? path.slice(0, slash) : undefined;
       const connection = op.open({ name, ...(location ? { location } : {}) });
+      keepTemporaryFilesInMemory(connection);
       applyConcurrencyPragmas(connection);
       const db = rawDatabaseFrom(connection);
       // Kept beside the wrapper rather than on it: `RawDatabase` deliberately

@@ -675,7 +675,7 @@ Scenario: [PHOTOS-MOBSYNC-060] A member finds previews, albums, captions and mot
   # Intent: confirmed
   # Test: photos-mobile/__tests__/library-upgrade.test.ts › "a library of release 1 > keeps previews, albums, captions and motion photos, without a network connection (PHOTOS-MOBSYNC-060)"
   # Result: passing since 2026-12-12 (unit, 4255574)
-  # Coverage: partial. The tests run the upgrade on Node's SQLite and a fake file system, and draw no screen. A device session on 2026-12-12 saw the outcome on an emulator with Android 17, with 19 and with 4,019 photos, after stops and power cuts too. On Android 7, every library of more than 19 photos stayed shut after the update (`pipeline/sta-295/plan.md`, section "Results of the device session for release 2").
+  # Coverage: partial. The tests run the upgrade on Node's SQLite and a fake file system, and draw no screen. A device session on 2026-12-12 saw the outcome on an emulator with Android 17, with 19 and with 4,019 photos, after stops and power cuts too. On Android 7, every library of more than 19 photos stayed shut after the update (`pipeline/sta-295/plan.md`, section "Results of the device session for release 2"). PHOTOS-MOBSYNC-069 states the fix.
   # Note: The update moves Photos' files on the phone and renames what its database calls them. The photos in the camera roll stay where they are.
   Given a member's phone holds an album, a caption, a motion photo, and a photo from the member's computer
   And the phone has no network connection
@@ -771,6 +771,21 @@ Scenario: [PHOTOS-MOBSYNC-068] A member finds every photo and preview after the 
   Then Photos says that it cannot open the library, or asks the member to free up space
   When the phone has room and reads the folder again, and the member opens Photos again
   Then Photos shows every photo and preview it showed before the update
+```
+
+```gherkin
+@mobile @local @cloud
+Scenario: [PHOTOS-MOBSYNC-069] A member with an older Android phone finds the whole library after the update that renames the phone's stored data, and can sign in
+  # Intent: confirmed
+  # Test: photos-mobile/__tests__/library-upgrade.test.ts › "a library whose member never signed in > needs no folder for temporary files to upgrade, copy and sign in (PHOTOS-MOBSYNC-069)"
+  # Coverage: partial. The test runs on Node's SQLite, which finds a folder for its temporary files, and checks that SQLite keeps them in memory instead. A fake cloud stands in for the cloud and the computer. No phone or emulator with Android 12 or older has run the fixed app yet.
+  # Note: Android 12 and older give SQLite no folder for temporary files.
+  Given a member's phone runs Android 12 or older
+  And Photos on the phone holds hundreds of photos from before any sign-in
+  When the member updates Photos to the version that renames the phone's stored data and opens it
+  Then Photos shows every photo it showed before the update
+  When the member signs in on the phone
+  Then Photos on the member's computer shows every photo after the phone and then the computer sync
 ```
 
 ### Sync versions

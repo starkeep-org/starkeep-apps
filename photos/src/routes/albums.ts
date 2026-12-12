@@ -225,8 +225,8 @@ async function changeMembers(
 /**
  * The album counts as deleted once its row says so, so the row goes first and
  * alone decides the answer. Until then a failure leaves the album with its
- * photos. After it, a failure leaves labels that no view shows, and the page
- * takes them away when it next loads (`use-deleted-album-labels.ts`).
+ * photos. After it, a failure leaves the album's label on the photos. No view
+ * shows the label, but it counts toward the albums a photo may join (STA-379).
  */
 export async function DELETE(req: Request, id: string): Promise<Response> {
   if (!isAlbumId(id)) return badRequest("Not an album id");

@@ -12,7 +12,7 @@ import { act, cleanup, fireEvent, renderHook, screen } from "@testing-library/re
 import { useAlbums } from "../src/lib/use-albums";
 import * as captionRoutes from "../src/routes/photos/captions";
 import * as photoRoutes from "../src/routes/photos/by-id";
-import { announceChange, FakeEventSource, FakePlane, MEASURED, OnScreenObserver, openPhotos, settle, tileIds } from "./album-fake-plane";
+import { FakeEventSource, FakePlane, MEASURED, OnScreenObserver, openPhotos, settle, tileIds } from "./album-fake-plane";
 import { PhotosTables } from "./photos-tables";
 
 const signedFetch = vi.fn();
@@ -355,112 +355,6 @@ describe("deleting an album", () => {
     await settle(20);
     await expectGone();
     expect(alerts).toEqual([]);
-  });
-
-  describe("that stopped halfway", () => {
-    /** The browser's requests to take photos out of an album, with the tiles on screen at that moment. */
-    let freed: Array<{ path: string; tiles: number }>;
-
-    beforeEach(() => {
-      freed = [];
-      const answer = globalThis.fetch;
-      vi.stubGlobal("fetch", async (input: string, init?: RequestInit) => {
-        if (input.includes("/members")) freed.push({ path: input, tiles: tileIds().length });
-        return answer(input, init);
-      });
-    });
-
-    it("frees the photos on the next load, after showing them (PHOTOS-SHARE-097)", async () => {
-      await openBeach();
-      busy = /^POST \/data\/labels\/retract/;
-      await press("Delete album");
-      await expectGone();
-      expect(members()).toEqual(["one", "two", "sunset"]);
-
-      cleanup();
-      busy = null;
-      await openPhotos();
-      await vi.waitFor(() => expect(members()).toEqual([]));
-      expect(freed).toEqual([{ path: `/api/albums/${BEACH}/members`, tiles: 3 }]);
-      expect(tileIds().sort()).toEqual(["one", "sunset", "two"]);
-      await press("Albums");
-      expect(card("Beach")).toBeNull();
-    }, 20_000);
-
-    it("tries once for each load, and says nothing when that fails", async () => {
-      plane.addAlbum(BEACH, "Beach");
-      plane.tables.put("albums", { ...plane.tables.rows("albums")[0]!, deleted: true });
-      plane.addRecord("one", [BEACH]);
-      busy = /^POST \/data\/labels\/retract/;
-      await openPhotos();
-      await settle(50);
-      await announceChange();
-      await settle();
-      expect(freed).toHaveLength(1);
-      expect(screen.queryAllByRole("alert")).toEqual([]);
-      expect(tileIds()).toEqual(["one"]);
-    }, 20_000);
-
-    it("leaves every album alone whose row does not say deleted, and asks nothing when no photo is left", async () => {
-      const [TRIP, UNSYNCED] = ["c".repeat(32), "d".repeat(32)];
-      plane.addAlbum(BEACH, "Beach");
-      plane.tables.put("albums", { ...plane.tables.rows("albums")[0]!, deleted: true });
-      plane.addAlbum(TRIP, "Trip");
-      // The label of an album whose row has not reached this computer yet.
-      plane.addRecord("one", [TRIP, UNSYNCED]);
-      await openPhotos();
-      await settle();
-      expect(freed).toEqual([]);
-      expect([...plane.records.get("one")!.albums]).toEqual([TRIP, UNSYNCED]);
-    });
-
-    it("leaves the photos in an album that came back while the page still waited for the library (PHOTOS-SHARE-098)", async () => {
-      plane.addAlbum(BEACH, "Beach");
-      const row = plane.tables.rows("albums")[0]!;
-      plane.tables.put("albums", { ...row, deleted: true });
-      busy = /^GET \/data\/records/;
-      await openPhotos();
-      await settle(50);
-      expect(tileIds()).toEqual([]);
-
-      // A computer that was offline syncs its later rename and a photo it added.
-      plane.tables.put("albums", { ...row, title: "Beach 2026" });
-      plane.addRecord("one", [BEACH]);
-      busy = null;
-      await announceChange();
-      await vi.waitFor(() => expect(tileIds()).toEqual(["one"]));
-      await settle();
-      expect(members()).toEqual(["one"]);
-      expect(freed).toEqual([]);
-    }, 20_000);
-
-    it("frees the photos of several albums one request at a time, and stops when the cloud is busy", async () => {
-      const ids = ["1", "2", "3", "4"].map((digit) => digit.repeat(32));
-      for (const id of ids) {
-        plane.addAlbum(id, id);
-        plane.tables.put("albums", { ...plane.tables.rows("albums").find((r) => r.album_id === id)!, deleted: true });
-      }
-      plane.addRecord("one", ids);
-      let running = 0;
-      let most = 0;
-      const answer = globalThis.fetch;
-      vi.stubGlobal("fetch", async (input: string, init?: RequestInit) => {
-        if (!input.includes("/members")) return answer(input, init);
-        most = Math.max(most, ++running);
-        await new Promise((resolve) => setTimeout(resolve, 20));
-        return answer(input, init).finally(() => running--);
-      });
-      busy = /^POST \/data\/labels\/retract/;
-      await openPhotos();
-      await settle(60);
-      expect(freed).toHaveLength(1);
-
-      cleanup();
-      busy = null;
-      await openPhotos();
-      await vi.waitFor(() => expect(plane.records.get("one")!.albums.size).toBe(0), { timeout: 5_000 });
-      expect(most).toBe(1);
-    }, 20_000);
   });
 });
 

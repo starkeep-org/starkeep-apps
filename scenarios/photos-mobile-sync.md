@@ -565,7 +565,7 @@ Scenario: [PHOTOS-MOBSYNC-039] A member finds that Photos takes far less space t
 @mobile @local @cloud
 Scenario: [PHOTOS-MOBSYNC-050] A member keeps every photo on the phone after the Photos update that records upgrades
   # Intent: confirmed
-  # Test: photos-mobile/__tests__/library-upgrade.test.ts › "the update that records upgrades > keeps every photo, and sends the ones not yet synced (PHOTOS-MOBSYNC-050)"
+  # Test: photos-mobile/__tests__/library-upgrade.test.ts › "a library from before upgrade records > keeps every photo, and sends the ones not yet synced (PHOTOS-MOBSYNC-050)"
   # Result: passing since 2026-12-12 (unit, 1233c03)
   # Coverage: partial. The tests run the upgrade on Node's SQLite. A hand run on an Android emulator kept every photo (2026-12-12, 95b6de4), signed out, so no run syncs from a phone.
   # Note: The first launch of the new version marks the phone's database with the upgrades it already holds. It changes no photo.
@@ -579,9 +579,9 @@ Scenario: [PHOTOS-MOBSYNC-050] A member keeps every photo on the phone after the
 @mobile @local @cloud
 Scenario: [PHOTOS-MOBSYNC-051] A member who opens Photos after an update that changes its stored data finds every photo
   # Intent: confirmed
-  # Test: photos-mobile/__tests__/library-upgrade.test.ts › "an update that changes the phone's stored data > keeps every photo, and photos taken afterwards reach the member's computer (PHOTOS-MOBSYNC-051)"
+  # Test: photos-mobile/__tests__/library-upgrade.test.ts › "a library of release 1 > keeps every photo, and photos taken afterwards reach the member's computer (PHOTOS-MOBSYNC-051)"
   # Result: passing since 2026-12-12 (unit, 1233c03)
-  # Coverage: partial. The tests run the upgrade on Node's SQLite. A hand run on an Android emulator kept every photo (2026-12-12, 95b6de4), signed out, so no run syncs from a phone.
+  # Coverage: partial. The tests move a library of release 1 to the common data layout on Node's SQLite and a fake file system. An Android emulator ran an injected upgrade signed out (2026-12-12, 95b6de4), and no device ran this one.
   # Note: Photos copies the phone's database before an upgrade that renames or moves stored data. The copy stays until a later launch shows the library.
   Given the new version of Photos holds an upgrade that changes the phone's stored data
   When the member opens Photos for the first time after the update
@@ -593,9 +593,11 @@ Scenario: [PHOTOS-MOBSYNC-051] A member who opens Photos after an update that ch
 @mobile
 Scenario: [PHOTOS-MOBSYNC-052] A member whose phone closed Photos during an upgrade finds every photo once at the next launch
   # Intent: confirmed
-  # Test: photos-mobile/__tests__/library-upgrade.test.ts › "an update that changes the phone's stored data > shows every photo once after the phone closed Photos during the upgrade (PHOTOS-MOBSYNC-052)"
+  # Test: photos-mobile/__tests__/library-upgrade.test.ts › "a library of release 1 > that a stop interrupts > shows every photo once, whichever write the stop came at (PHOTOS-MOBSYNC-052)"
+  # Test: photos-mobile/__tests__/library-upgrade.test.ts › "a library of release 1 > that a stop interrupts > shows every photo once after a stop right before the files moved (PHOTOS-MOBSYNC-052)"
+  # Test: photos-mobile/__tests__/library-upgrade.test.ts › "a library of release 1 > that a stop interrupts > shows every photo once after a stop right after the files moved (PHOTOS-MOBSYNC-052)"
   # Result: passing since 2026-12-12 (unit, 1233c03)
-  # Coverage: partial. The tests run the upgrade on Node's SQLite. A hand run on an Android emulator stopped Photos in the copy and in the upgrade, and showed every photo once (2026-12-12, 95b6de4).
+  # Coverage: partial. The tests stop the move to the common data layout at each write, on Node's SQLite and a fake file system. An Android emulator stopped an injected upgrade (2026-12-12, 95b6de4), and no device stopped this one.
   Given the phone closed Photos while Photos was upgrading its data
   When the member opens Photos again
   Then Photos shows every photo it showed before the update, once
@@ -605,7 +607,7 @@ Scenario: [PHOTOS-MOBSYNC-052] A member whose phone closed Photos during an upgr
 @mobile
 Scenario: [PHOTOS-MOBSYNC-057] A member whose phone is too full for an upgrade opens the library after freeing space
   # Intent: unclear Q111
-  # Test: photos-mobile/__tests__/library-upgrade.test.ts › "an update that changes the phone's stored data > changes nothing on a phone too full for the copy, and opens once there is room"
+  # Test: photos-mobile/__tests__/library-upgrade.test.ts › "a library of release 1 > and its safety copy > changes nothing on a phone too full for it, and opens once there is room (PHOTOS-MOBSYNC-057)"
   # Test: photos-mobile/__ui_tests__/library-problem.test.tsx › "asks for space, and shows every photo after the member frees it and tries again (PHOTOS-MOBSYNC-057)"
   # Result: passing since 2026-12-12 (unit, 1233c03)
   # Note: Photos copies its database before an upgrade that renames or moves stored data, and the copy and the upgrade each need about the database's size. The photos in the camera roll stay untouched.
@@ -639,6 +641,8 @@ Scenario: [PHOTOS-MOBSYNC-059] A member whose phone has no space left learns why
 @mobile
 Scenario: [PHOTOS-MOBSYNC-060] A member finds previews, albums, captions and motion photos as before after the Photos update that renames the phone's stored data
   # Intent: confirmed
+  # Test: photos-mobile/__tests__/library-upgrade.test.ts › "a library of release 1 > keeps previews, albums, captions and motion photos, without a network connection (PHOTOS-MOBSYNC-060)"
+  # Coverage: partial. The tests run the upgrade on Node's SQLite and a fake file system, and no device ran it. The tests read the files that the screens show, and draw no screen.
   # Note: The update moves Photos' files on the phone and renames what its database calls them. The photos in the camera roll stay where they are.
   Given a member's phone holds an album, a caption, a motion photo, and a photo from the member's computer
   And the phone has no network connection
@@ -653,6 +657,8 @@ Scenario: [PHOTOS-MOBSYNC-060] A member finds previews, albums, captions and mot
 @mobile @local @cloud
 Scenario: [PHOTOS-MOBSYNC-061] A member who signs in for the first time after the update that renames the phone's stored data finds the phone's photos on the computer
   # Intent: confirmed
+  # Test: photos-mobile/__tests__/library-upgrade.test.ts › "a library whose member never signed in > shows every photo once after the first sign-in, and sends them all (PHOTOS-MOBSYNC-061)"
+  # Coverage: partial. The tests run the upgrade on Node's SQLite and a fake file system, and no device ran it. A fake cloud stands in for the cloud and the computer.
   Given a member used Photos on the phone without signing in
   And the member updated Photos to the version that renames the phone's stored data
   When the member signs in on the phone
@@ -664,6 +670,8 @@ Scenario: [PHOTOS-MOBSYNC-061] A member who signs in for the first time after th
 @mobile @local @cloud
 Scenario: [PHOTOS-MOBSYNC-062] A large video that the phone had sent in part before the update reaches the member's computer whole
   # Intent: confirmed
+  # Test: photos-mobile/__tests__/multipart-sessions.test.ts › "an upload that was partly sent before the update to the common data layout > sends the whole video under its new name (PHOTOS-MOBSYNC-062)"
+  # Coverage: partial. The test uploads to a fake cloud, and no test plays the video on a computer.
   # Note: The upload starts again from the first part, because the update renames the file that the parts belong to.
   Given the phone had sent a part of a large video to the cloud
   When the member updates Photos to the version that renames the phone's stored data
@@ -676,6 +684,8 @@ Scenario: [PHOTOS-MOBSYNC-062] A large video that the phone had sent in part bef
 @mobile
 Scenario: [PHOTOS-MOBSYNC-063] A member who skipped a version of Photos finds every photo after one update
   # Intent: confirmed
+  # Test: photos-mobile/__tests__/library-upgrade.test.ts › "a library from before upgrade records > runs both releases' upgrades in one launch, and changes nothing but names (PHOTOS-MOBSYNC-063)"
+  # Coverage: partial. The tests run the upgrade on Node's SQLite and a fake file system, and no device ran it.
   # Note: The first launch runs every upgrade that the phone's library lacks, in order.
   Given a member's phone runs a version of Photos from before upgrade records
   When the member updates Photos to the version that renames the phone's stored data and opens it
@@ -693,7 +703,7 @@ Scenario: [PHOTOS-MOBSYNC-053] A member whose phone runs a newer sync version th
   # Test: photos-mobile/__tests__/sync-version.test.ts › "sync versions that differ > name the cloud when the phone is newer, and hold nothing on the phone back (PHOTOS-MOBSYNC-053)"
   # Test: photos-mobile/__ui_tests__/update-banner.test.tsx › "a phone and a cloud on different sync versions › show that the cloud needs an update, over every photo and the new ones (PHOTOS-MOBSYNC-053)"
   # Result: passing since 2026-12-12 (unit, 1233c03)
-  # Coverage: partial. The tests set the sync versions by hand, because no release runs sync version 2 yet; no test updates a real cloud or a real phone.
+  # Coverage: partial. A fake cloud names its sync version, and no test updates a real cloud or a real phone.
   # Note: Photos learns the cloud's sync version from the cloud, so a phone with no network connection shows no banner.
   Given the cloud runs sync version 1
   And the member updated Photos on the phone to a version with sync version 2
@@ -709,7 +719,7 @@ Scenario: [PHOTOS-MOBSYNC-054] A member whose phone runs an older sync version t
   # Test: photos-mobile/__tests__/sync-version.test.ts › "sync versions that differ > name Photos when the cloud is newer, and hold nothing on the phone back (PHOTOS-MOBSYNC-054)"
   # Test: photos-mobile/__ui_tests__/update-banner.test.tsx › "a phone and a cloud on different sync versions › show that Photos needs an update, over every photo and the new ones (PHOTOS-MOBSYNC-054)"
   # Result: passing since 2026-12-12 (unit, 1233c03)
-  # Coverage: partial. The tests set the sync versions by hand, because no release runs sync version 2 yet; no test updates a real cloud or a real phone.
+  # Coverage: partial. A fake cloud names its sync version, and no test updates a real cloud or a real phone.
   Given the cloud runs sync version 2
   And the member's phone runs a version of Photos with sync version 1
   When the member opens Photos with a network connection
@@ -723,9 +733,10 @@ Scenario: [PHOTOS-MOBSYNC-055] A member's photos taken while the phone waited fo
   # Intent: confirmed
   # Test: photos-mobile/__tests__/sync-version.test.ts › "sync versions that differ > send the photos taken meanwhile once the cloud updates, with Photos left open (PHOTOS-MOBSYNC-055)"
   # Test: photos-mobile/__tests__/sync-version.test.ts › "sync versions that differ > send the photos taken meanwhile once Photos updates (PHOTOS-MOBSYNC-055)"
+  # Test: photos-mobile/__tests__/library-upgrade.test.ts › "a library of release 1 > waits for the cloud's update, takes in photos meanwhile, and sends everything afterwards (PHOTOS-MOBSYNC-055)"
   # Test: photos-mobile/__ui_tests__/update-banner.test.tsx › "a phone and a cloud on different sync versions › show nothing once the cloud updates, within two minutes and with Photos left open (PHOTOS-MOBSYNC-055)"
   # Result: passing since 2026-12-12 (unit, 1233c03)
-  # Coverage: partial. The tests set the sync versions by hand, because no release runs sync version 2 yet; no test updates a real cloud or a real phone.
+  # Coverage: partial. A fake cloud names its sync version, and no test updates a real cloud or a real phone.
   # Note: When the cloud was the side to update, the banner leaves an open Photos within two minutes, without a restart.
   Given Photos on the member's phone shows "Update required"
   And the member took photos with the phone since

@@ -296,6 +296,12 @@ describe("a library of release 1", () => {
   });
 
   it("changes nothing but names, and moves the files in one step", async () => {
+    // Two sweeps that release 1 left at no file in the fixture.
+    const db = new DatabaseSync(folder.path);
+    for (const sweep of ["acquisition_scan_cursor", "full_derivation_cursor"]) {
+      db.exec(`UPDATE ${sweep} SET cursor = 'shared/${PHONE_USER}/image/ab/abcd'`);
+    }
+    db.close();
     const rows = allRows(folder.path);
     const files = storedFiles();
     const phone = await launchUpdated({ signedOut: true }).node;

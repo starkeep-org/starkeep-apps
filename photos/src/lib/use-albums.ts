@@ -64,10 +64,16 @@ const LINK_CHECK_MS = 3_000;
 /** The pauses before a read of the links that a busy cloud turned away runs again. */
 const BUSY_RETRY_MS = [300, 900];
 
+/**
+ * How long a read of the links may take, its retries included. A cloud that
+ * gives no answer by then counts as busy, as on the phone.
+ */
+const LINK_READ_MS = 20_000;
+
 /** The links, or why there are none. Never throws. */
-async function listLinks(): Promise<PublicLinksState> {
+async function listLinks(signal: AbortSignal): Promise<PublicLinksState> {
   try {
-    return await listPublicLinks();
+    return await listPublicLinks(signal);
   } catch (err) {
     // `fetch` throws a TypeError when nothing answered. Anything else is an answer.
     const answered = !(err instanceof TypeError);
@@ -97,12 +103,15 @@ export function useAlbums(onMembership: (ids: readonly string[], albumId: string
 
   const readLinks = useCallback(async (): Promise<PublicLinksState> => {
     const mine = ++reads.current;
-    let state = await listLinks();
+    const limit = new AbortController();
+    const timer = setTimeout(() => limit.abort(new Error(CLOUD_BUSY)), LINK_READ_MS);
+    let state = await listLinks(limit.signal);
     for (const pause of BUSY_RETRY_MS) {
-      if (state.available || !state.answered) break;
+      if (state.available || !state.answered || limit.signal.aborted) break;
       await new Promise((resolve) => setTimeout(resolve, pause));
-      state = await listLinks();
+      state = await listLinks(limit.signal);
     }
+    clearTimeout(timer);
     // A newer read answers for the page: this one may predate a change.
     if (mine === reads.current) {
       if (state.available) lastLinks.current = state.links;

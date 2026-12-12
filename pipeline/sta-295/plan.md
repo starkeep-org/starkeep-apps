@@ -51,7 +51,7 @@ Source reading of op-sqlite 17.1.3 (`node_modules/@op-engineering/op-sqlite`) sa
 - `executeSync` calls `opsqlite_execute` (`cpp/bridge.cpp`), which prepares, steps and finalizes on the caller's thread, with no transaction around it. `VACUUM` needs exactly that.
 - A failure throws `sqlite3_errmsg`, so the runner's "already exists" test still matches.
 
-One trap remains. `DATABASE_PATH` is a `file://` URI, and `VACUUM INTO` gets a plain path, so `backupPath` strips the scheme as the driver does. Device check D2 settles the rest. C6's fallback stays core's: a `backup(id)` callback in the runner, which needs a core release.
+One trap remains. `DATABASE_PATH` is a `file://` URI, and `VACUUM INTO` gets a plain path, so `backupPath` strips the scheme as the driver does. Device check D2 settled the rest on 2026-12-12: the copy works on Android, so core's fallback, a `backup(id)` callback, is not needed (section "Results of the device session").
 
 ## What a phone does at its first launch after the update
 
@@ -201,7 +201,7 @@ One session on the Android emulator `starkeep-a17`, under the device lock, about
 
 ### For the device session
 
-Step 4 ran none of D1 to D5. The shipper needs these facts, which the implementation settled or changed:
+Section "Results of the device session" holds what the runs showed. Step 4 ran none of D1 to D5. The shipper needed these facts, which the implementation settled or changed:
 
 - D1 starts from #93's head, because the branch stacks on #93 and no longer on #91.
 - The first launch after the update writes `[library] local.sqlite: upgrading to 0001_baseline.` and `[library] local.sqlite: recorded at 0001_baseline.` to the device log. Each later launch writes `[library] local.sqlite: current, 0001_baseline.`
@@ -213,6 +213,45 @@ Step 4 ran none of D1 to D5. The shipper needs these facts, which the implementa
 - That run confirms two points that no test reaches: how op-sqlite on Android words a full disk, and the limit of 10 MB (`FULL_PHONE_BYTES` in `photos-mobile/src/library-problem.ts`). If the log shows more free bytes than the limit beside such an error, raise the limit.
 - D4 shows "Update Photos." with no button, because trying again cannot help.
 - D1 to D5 run signed out, so no step reaches `/health` through the address that a phone signs in to (A102). One signed-in phone must sync once with a real cloud before this release ships: every sync now waits for that answer. Expect a photo to arrive, no "Update required", and no "Photos cannot reach the cloud." in Settings.
+
+### Results of the device session
+
+`ship-295a` ran D1 to D5 on 2026-12-12, on the emulator `starkeep-a17` (Android 17), with release builds of #93's head (4624966) and of this branch (95b6de4), signed out. The screenshots, the logs and D2's patch lie on the operator's machine, in `coord/evidence-ship-295a/`.
+
+| Step | Result |
+| --- | --- |
+| D1 | Passed. The log says `upgrading to 0001_baseline.` and `recorded at 0001_baseline.`, the next launch says `current, 0001_baseline.`, and the grid shows the same 12 items. |
+| D3, the stamp on a full phone | Partly passed. Photos showed the message once, and "Try again" then opened the library. Two defects appeared, and neither comes from this branch. Details follow. |
+| D2 | Passed. C6 is settled: `VACUUM INTO` works on op-sqlite. |
+| D3, the copy on a full phone | Passed in 3 of 3 runs. |
+| D4 | Passed. Photos shows "Update Photos." with no button. The newer build then opens the library again, with every row. |
+| D5 | Passed. `pnpm --filter photos-mobile test:device`: 6 of 6 flows. |
+
+**D2.**
+
+- The patch added 40,000 rows, which made a library of 55 MB, and an upgrade that rewrites them, renames the files and renames a table.
+- The copy and the upgrade took 0.3 s together on the emulator, so K3 does not apply. A phone with slower storage takes longer.
+- The copy passed `integrity_check` and held all 40,000 rows and every photo's old name. The library held the new names, and the grid showed the same 12 items.
+- The launch after the upgrade removed the copy once the grid had loaded.
+- `force-stop` hit the copy twice and the open transaction twice. A partial copy of 34 MB and one of 9 MB stayed behind, and the next launch replaced each. The library passed `integrity_check` after each stop, with no row changed. The last launch finished the upgrade and showed each photo once.
+
+**D3, the copy on a full phone.**
+
+- The log says `PhoneFullError: The library's upgrade needs 162136320 bytes, and the phone has 121741312 free.` The screen shows "Free up space on this phone." and "Try again". Pressing it on the full phone shows the same message again.
+- After the filler file was gone, "Try again" upgraded the library and showed every photo.
+- `Paths.availableDiskSpace` read 267,419,648 bytes when an app could use 121,794,560. The subtraction of Android's reserve works. Without it, the check would have let this upgrade start.
+- With 189,984,768 usable bytes, above the limit, the upgrade went through.
+
+**D3, the stamp on a full phone.**
+
+- A full storage leaves `adb install -r` hanging, so the build went on first and the storage filled up before the first launch.
+- With no free byte for apps, one launch showed "Free up space on this phone." and "Try again". The log says `[library] the library did not open: MigrationError: Upgrade 0001_baseline failed: Exception in HostFunction: [op-sqlite] statement execution error: database or disk is full.` A retry on the full phone logged the same error.
+- After the space was free, "Try again" logged `recorded at 0001_baseline.` Photos then closed, because it ran out of memory while the grid loaded (STA-383). The next launch showed the grid with its photos.
+- Android itself frees and takes a few pages all the time, so most launches on a full phone found the few pages that the stamp needs, and opened.
+- With the storage held at no free byte during the launch, Photos closed before it opened the library, because Android's WorkManager could not write its own database (STA-382). #93's build does the same.
+- No launch produced an error without a cause, so no log line gave the free bytes, and the limit of 10 MB stays unconfirmed. Nothing contradicts it.
+
+**Still open.** No emulator can sign in to a cloud, because the cloud refuses its key. A signed-in phone must sync once with a real cloud before the phone release (the last point of section "For the device session").
 
 ### Tiers before the PR is ready
 
@@ -247,10 +286,10 @@ Neither repository has a system constraints document yet, so the plan names them
 
 ## Assumptions
 
-- A100. `VACUUM INTO` works through op-sqlite's `executeSync`. Source reading (section "Contingency C6"); D2 confirms.
-- A101. An existing phone library adopts. Confirmed for storage-sqlite 0.5.0 to 0.10.2 (P1); D1 confirms on op-sqlite.
+- A100. `VACUUM INTO` works through op-sqlite's `executeSync`. Confirmed by D2 on 2026-12-12.
+- A101. An existing phone library adopts. Confirmed for storage-sqlite 0.5.0 to 0.10.2 (P1), and for #93's library on op-sqlite (D1).
 - A102. `<cloud>/health` answers through the address a phone signs in to. Source reading of core's routes. No run from a phone yet. A wrong address now stops every sync of a signed-in phone, because the phone syncs only after the cloud answered `/health`, so a signed-in phone must sync once before this release ships (section "For the device session").
-- A103. A release build writes `console` lines to the device log. D1 depends on it; a debug build with `run-as` is the fallback.
+- A103. A release build writes `console` lines to the device log. Confirmed by D1.
 
 ## Corner conditions
 

@@ -103,7 +103,7 @@
 - Alternatives for the limit: 1 MB, 10 MB, or the 50 MB of the upgrade's headroom.
 - Choice: `getFreeDiskStorageAsync`, and 10 MB. A launch over the fixtures wrote 49 KB for the stamp, with 5 photos and with 40,005, and 0.7 MB for a new library. SQLite's log can grow to about 4 MB before it folds into the database, which can grow as much. A higher limit would blame the space for damaged files on more phones.
 - Harm of a wrong guess: none lasts. "Try again" works under both messages, and the message changes once there is room.
-- To confirm on a device (D3): how Android words the error, and the limit.
+- To confirm on a device (D3): how Android words the error, and the limit. D3 on 2026-12-12 saw "database or disk is full", which names the cause. No run produced an error without a cause, so the limit stays unconfirmed.
 - The check before the safety copy read `Paths.availableDiskSpace` at that time. The entry of step 6 below changes it.
 - Cost to reverse: low, one constant and one function.
 - Tags: storage, device

@@ -1,8 +1,8 @@
-Reviewed head: bfdc3bde2337577ea508fa37e62715a89b39e52a
+Reviewed head: ae1eaeb4642e3a038a3a1f37a34d3f0c6f4e80fd
 
 # STA-295 Photos mobile, release 2: review B
 
-Reviewer: `revB-295r2`, step 5, 2026-12-12. Scope: main c8d3772 to 094495b, PR #96, and the reviewer's own two commits up to bfdc3bd. The reviewer opened the code and `review-4.md` in the same step, so this review is not fully independent of review A. Each result names its source: **observed** in a run on this machine, or **code reading**. No device and no emulator ran.
+Reviewer: `revB-295r2`, step 5, 2026-12-12. Scope: main c8d3772 to 094495b, PR #96, and the reviewer's own two commits up to ae1eaeb. The reviewer opened the code and `review-4.md` in the same step, so this review is not fully independent of review A. The branch moved onto main a5932ae after this review, and this file names the commits by their IDs after the move. Each result names its source: **observed** in a run on this machine, or **code reading**. No device and no emulator ran.
 
 Findings:
 
@@ -33,7 +33,7 @@ Two files of the same length count as the same file, and the one under the new n
 
 The mover threw when a file was left, core rolled the upgrade back, and the next launch met the same file (finding 1, observed). The stop itself is right, because the delete after it would take the file. The upgrade now goes on without the file.
 
-### "Continue without a copy" (8842327)
+### "Continue without a copy" (e77fcc4)
 
 - The choice holds for one try. It is an argument of that try, and the hook clears it before the try starts (observed in the screen test).
 - No other check is skipped. Only the copy's path changes, and a library of a newer Photos is still refused (observed).
@@ -66,17 +66,17 @@ Both checkers pass. PHOTOS-MOBSYNC-067 is new, for finding 1.
 
 | Finding | State |
 | --- | --- |
-| 1. The only whole copy could go | Resolved in f38e46c |
-| 2. Files that the mover never saw could go | Resolved in a6cdafa, and finding 1 of this review removes its side effect |
-| 3. The mover listed every file | Resolved in 419fa43 |
-| 4. The fixture lacked a deletion and four key forms | Resolved in 47a054a |
-| 5. Q111 and F100 differed, and the code held neither's final form | Resolved in 47a054a and 8842327 |
+| 1. The only whole copy could go | Resolved in 6e008d8 |
+| 2. Files that the mover never saw could go | Resolved in 109d587, and finding 1 of this review removes its side effect |
+| 3. The mover listed every file | Resolved in df12189 |
+| 4. The fixture lacked a deletion and four key forms | Resolved in 8359153 |
+| 5. Q111 and F100 differed, and the code held neither's final form | Resolved in 8359153 and e77fcc4 |
 
 ## Fixed
 
-- **Finding 1, 19581ce.** Both tests failed before the fix. The upgrade now logs the file and finishes. The merge goes on past the file, so that it holds back no other, and every later launch tries the file again.
+- **Finding 1, ba0e77b.** Both tests failed before the fix. The upgrade now logs the file and finishes. The merge goes on past the file, so that it holds back no other, and every later launch tries the file again.
   - Considered: leave the merge at its first failure, which would hide every file after the stuck one; offer a button, which asks a member about a file that the phone can make or download again.
-- **Finding 2, bfdc3bd.** The new test passed at once, so the code was right. The entry of 2026-12-12 09:42 in `decisions.md` said that the screen joins the background's try, and now says that it waits.
+- **Finding 2, ae1eaeb.** The new test passed at once, so the code was right. The entry of 2026-12-12 09:42 in `decisions.md` said that the screen joins the background's try, and now says that it waits.
 
 ## Declined
 
@@ -89,7 +89,7 @@ Nothing is open. The owner answered F100 with option 3 on 2026-12-12, and the co
 
 ## Runs
 
-All on bfdc3bd, with the packages of starkeep-core 1737bedb through uncommitted overrides, because `@starkeep/sync-engine` 0.16.0 was not on npm.
+All on bfdc3bd, which is ae1eaeb after the move onto main, with the packages of starkeep-core 1737bedb through uncommitted overrides, because `@starkeep/sync-engine` 0.16.0 was not on npm.
 
 | Command | Result |
 | --- | --- |

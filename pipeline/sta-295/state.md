@@ -6,13 +6,13 @@
 - Ticket: STA-295
 - Size: normal
 - Order: 1
-- Step: 5 Reviews A and B are done (`review-4.md`, `review-5.md`)
-- Next: once `@starkeep/common-data-api` 0.12.0 is on npm: `pnpm install`, commit the lockfile, run both tiers against the published packages, and run CI. Then the device session E1 to E7
-- Blocked by: `@starkeep/common-data-api` 0.12.0 on npm (core's other release 2 packages are there)
+- Step: 6 Reviews A, B and C are done (`review-4.md`, `review-5.md`, `review-6.md`)
+- Next: the device session E1 to E7, with E6 and E7 first, then mark #96 ready
+- Blocked by: none
 - Branch: feat/sta-295-photos-mobile-release-2
 - PR: #96 (draft)
 - IDs: PHOTOS-MOBSYNC-060…069, F101…109, A104…109, apps Q112…115
-- Updated: 2026-12-12 09:53
+- Updated: 2026-12-12 10:07
 
 ## Request
 
@@ -42,9 +42,16 @@ After review B, the code head is bfdc3bd, with the same overrides:
 - `pnpm --filter photos-web build` and `pnpm --filter photos-web derive:build-worker`, then `pnpm scenario-marks integration --workers 2`: 74 passed, 0 failed, 15 skipped. No mark changed.
 - `pnpm typecheck`, `pnpm check:links`, `pnpm check:icons`, `pnpm check:scenarios` and `pnpm check:scenarios:strict`: all pass.
 
-Left for after the release of core's packages:
+After review C, the code head is 4255574, on main a5932ae, with core's packages from npm and no override:
 
-- `pnpm-lock.yaml` still names the packages of release 1, so `pnpm install --frozen-lockfile` and hosted CI fail until then.
+- `pnpm install --frozen-lockfile`: pass. The lockfile change holds only core's five packages.
+- `pnpm scenario-marks unit --workers 2`: 2577 passed or failing as expected, 0 failed, 5 skipped. PHOTOS-MOBSYNC-068 changed to passing.
+- `pnpm --filter photos-web build` and `pnpm --filter photos-web derive:build-worker`, then `pnpm scenario-marks integration --workers 2`: 74 passed, 0 failed, 15 skipped. No mark changed.
+- `pnpm typecheck`, `pnpm check:links`, `pnpm check:icons`, `pnpm check:scenarios` and `pnpm check:scenarios:strict`: all pass.
+- `expo export --platform android` bundles the app. No device ran it.
+
+Left before the merge:
+
 - The device session E1 to E7 of `plan.md`, section "Checks on a device before the release".
 
 # Release 1 (PR A-apps, merged as #95)

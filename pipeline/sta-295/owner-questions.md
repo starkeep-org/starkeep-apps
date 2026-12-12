@@ -2,6 +2,10 @@
 
 ## Needs an answer
 
+## Proceeding on a recommendation
+
+## Answered
+
 ### F100. What does Photos do when the phone is too full to copy its library before an upgrade? — STA-295, Provisional
 
 Problem: A member whose phone is almost full updates Photos, and Photos cannot make the safety copy it makes before an upgrade that rewrites its stored data. The member either waits outside the library or goes on without the copy.
@@ -18,7 +22,7 @@ The copy needs as much space as Photos' database, not the photos: the photos sta
 ```gherkin
 @mobile
 Scenario: [PHOTOS-MOBSYNC-057] A member whose phone is too full for an upgrade opens the library after freeing space
-  # Intent: unclear Q111
+  # Intent: confirmed
   # Note: Photos copies its database before an upgrade that renames or moves stored data, and the copy and the upgrade each need about the database's size. The photos in the camera roll stay untouched.
   Given the new version of Photos holds an upgrade that changes the phone's stored data
   And the phone has too little free space for a copy of Photos' database
@@ -30,8 +34,4 @@ Scenario: [PHOTOS-MOBSYNC-057] A member whose phone is too full for an upgrade o
 
 PHOTOS-MOBSYNC-065 and 066 in `scenarios/photos-mobile-sync.md` state what "Continue without a copy" does.
 
-Answer:
-
-## Proceeding on a recommendation
-
-## Answered
+Answer: Option 3 (owner, 2026-12-12): "F100 Option 3".

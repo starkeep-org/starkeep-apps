@@ -335,7 +335,7 @@ Scenario: [PHOTOS-SHARE-092] A member whose deletion of an album fails keeps the
   # Test: photos/__tests__/album-changes.test.tsx › "deleting an album > keeps the album with its photos when the album cannot be marked deleted, and finishes on the next press (PHOTOS-SHARE-092)"
   # Result: passing since 2026-12-11 (unit, b0e8018)
   # Coverage: partial. No test runs the scenario in cloud Photos; the test runs Photos on a computer, whose routes meet the same answer.
-  # Note: Photos stops the links first, so a deletion never leaves a link that nobody can stop.
+  # Note: Photos stops the links first. When a link may stay live, Photos asks first (PHOTOS-SHARE-074).
   Given the member has the album "Beach" open in cloud Photos, with three photos and a public link
   And the cloud is too busy to save a change
   When the member presses "Delete album" and confirms
@@ -455,7 +455,6 @@ Scenario: [PHOTOS-SHARE-074] A member who deletes an album while the cloud is bu
   # Test: photos/__tests__/albums-on-a-computer.test.tsx › "deleting an album while other requests are on their way > asks when the cloud does not list the links in time (PHOTOS-SHARE-074)"
   # Test: photos/__tests__/albums-on-a-computer.test.tsx › "deleting an album while other requests are on their way > asks when the cloud does not stop a link in time (PHOTOS-SHARE-074)"
   # Result: passing since 2026-12-12 (unit, de81404)
-  # Defect: STA-377. After "Delete album", the Albums tab still lists "Beach", now without its photos.
   # Coverage: partial. The tests run Photos on a computer over a fake cloud's links; no test opens the link's address.
   # Note: A computer that cannot reach the cloud is PHOTOS-SHARE-021, and PHOTOS-SHARE-083 once Photos knows of the link. Cloud Photos keeps its albums in the cloud, so a cloud too busy to delete the album itself keeps it, and Photos says so.
   Given the member's album "Beach" has a public link
@@ -477,7 +476,6 @@ Scenario: [PHOTOS-SHARE-083] A member who deletes an album after the device lost
   # Test: photos/__tests__/albums-on-a-computer.test.tsx › "deleting an album on a computer that lost the cloud after Photos learned of its link > asks when the page made the link and could not read the links since"
   # Test: photos-mobile/__ui_tests__/album-delete-offline.test.tsx › "a shared album deleted on a phone that can reach the cloud › asks when the connection drops and Photos knows of a link, and deletes on yes"
   # Result: passing since 2026-12-12 (unit, de81404)
-  # Defect: STA-377. In web Photos, the Albums tab still lists "Beach" after "Delete album", now without its photos.
   # Coverage: partial. No test renders the question on a computer without a connection.
   # Note: A device that knows of no link deletes the album without the question (PHOTOS-SHARE-021, PHOTOS-MOB-112 in photos-mobile.md).
   Given the member made a public link to the album "Beach" on this device, and Photos is still open

@@ -103,3 +103,19 @@
 - Choice: the third. The form would deny a link that the answer can still bring, and a known link is ready to copy at once.
 - Cost to reverse: low, one condition.
 - Tags: ui
+
+### sta-366 · step 6 · 2026-12-11 21:43 — Which links Photos knows when it loses the cloud
+
+- Question: Which links count for "Delete album" when the cloud cannot be reached?
+- Alternatives: the links of the last read that succeeded; those and each link that Photos made since.
+- Choice: the second, on the phone and in web Photos. The cloud confirmed such a link, so R7 keeps its album. The first deleted the album and left the link live when the read after "Create link" failed.
+- Cost to reverse: low, one assignment on each platform.
+- Tags: data
+
+### sta-366 · step 6 · 2026-12-11 21:43 — Cloud Photos keeps its limit of 10 seconds
+
+- Question: Does this PR raise the limit of cloud Photos' handler to 30 seconds (D3)?
+- Alternatives: raise the manifest value; keep it until starkeep-core's install check has a limit of its own.
+- Choice: the second. The install check fails an install above four fifths of the same value, so 30 seconds would let a start of 23 seconds pass. Section "D3: the limit of 10 seconds" of review-4.md names what D3 needs.
+- Cost to reverse: low, one value.
+- Tags: process

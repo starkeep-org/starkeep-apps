@@ -392,6 +392,12 @@
     "commit": "2cc2860",
     "date": "2026-12-11"
   },
+  "photos/__tests__/albums-on-a-computer.test.tsx › a link that the page has not seen yet > keeps the dialog from offering a new link while a newer read still runs (PHOTOS-SHARE-081)": {
+    "status": "passing",
+    "tier": "unit",
+    "commit": "b62fb5d",
+    "date": "2026-12-11"
+  },
   "photos/__tests__/albums-on-a-computer.test.tsx › a link that the page has not seen yet > shows in the dialog after the answer to its creation got lost (PHOTOS-SHARE-082)": {
     "status": "passing",
     "tier": "unit",

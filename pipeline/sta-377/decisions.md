@@ -120,3 +120,18 @@
 - Choice: keep the stack, because the brief allows the teardown only when every check passed, and check 6 did not hold as written.
 - Cost to reverse: low, one teardown.
 - Tags: process
+
+### sta-377 · step 7 · 2026-12-12 09:10 — The branch moves onto the final version of #93, and then onto main
+
+- Question: What changed when the branch moved from 4624966, the old head of #93, onto main at c8d3772, which holds the merged #93 and #95?
+- Choice: the lost-answer check and the list `gone` moved into `deleteIt` in `photos/src/lib/use-albums.ts`. The plain deletion and the deletion after a yes to "Delete anyway?" both call that function.
+- Pre-rebase head: 6d8d246, with 19 commits after 4624966. The first move went onto 2530e1e, the head of #93, and gave 9e74f35. The same commits on main at 3485db3, whose tree equals 2530e1e, gave 3141817. The second move went onto main at c8d3772 and gave 302dcf3, the last commit with code.
+- Range-diff, `git range-diff 4624966..6d8d246 c8d3772..302dcf3`: 14 of the 19 patches did not change.
+  - b0e8018, now 69f02e7, by hand: `scenarios/questions.md` keeps Q116 to Q119 answered and lists Q121 under "Open", after #95's Q111. `pnpm install --lockfile-only` wrote `pnpm-lock.yaml` again. In `photos/__tests__/albums-on-a-computer.test.tsx`, #93's test "says that the album stayed when its deletion fails after the member left it" now waits up to 8 seconds, because this branch repeats a refused request first.
+  - 9814e79 and 8e69a3b, now 71bc142 and a76118c, by hand: `photos/src/lib/use-albums.ts`, as the choice above says.
+  - 56656ee and e3b0b84, now b33cc60 and a6c9dc4: only the lines around the patch changed.
+- New commit: 302dcf3 tests the place where the two changes meet. The test failed with the check and `gone` taken out of `deleteIt`. The commit also removes the last two `# Defect: STA-377` lines, from PHOTOS-SHARE-074 and PHOTOS-SHARE-083, and corrects the note of PHOTOS-SHARE-092.
+- Left as it was: `photos/package.json` still names core's versions from before #95 for the test stand-in, such as `@starkeep/shared-space-api` ^0.10.2. `photos-mobile` uses ^0.11.0 since #95.
+- Runs: unit passed on 302dcf3. Integration passed on 3141817, before the second move. Tier 2 and tier 3 have not run since the move, and a review of the move is pending.
+- Cost to reverse: low. The pre-rebase head stays in the local branch `backup/sta-377-before-move`.
+- Tags: process, data

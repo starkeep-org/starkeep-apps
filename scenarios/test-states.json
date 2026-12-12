@@ -121,6 +121,12 @@
     "commit": "0fa3b28",
     "date": "2026-12-11"
   },
+  "photos-mobile/__ui_tests__/album-delete-offline.test.tsx › a shared album deleted on a phone that can reach the cloud › says nothing of a link that expired, which opens for nobody, and stops it (PHOTOS-SHARE-080)": {
+    "status": "passing",
+    "tier": "unit",
+    "commit": "400e493",
+    "date": "2026-12-11"
+  },
   "photos-mobile/__ui_tests__/album-delete-offline.test.tsx › a shared album deleted on a phone that can reach the cloud › stops a link whose creation was still on its way (PHOTOS-MOB-149)": {
     "status": "passing",
     "tier": "unit",
@@ -362,6 +368,12 @@
     "commit": "df32e8b",
     "date": "2026-12-11"
   },
+  "photos/__tests__/albums-on-a-computer.test.tsx › a link change while the cloud turns away the read before it > makes no second link beside one whose answer got lost (PHOTOS-SHARE-079)": {
+    "status": "passing",
+    "tier": "unit",
+    "commit": "400e493",
+    "date": "2026-12-11"
+  },
   "photos/__tests__/albums-on-a-computer.test.tsx › a stop that fails after the member closed the link dialog > never says for certain that a link was not created, because its answer got lost (PHOTOS-SHARE-076)": {
     "status": "passing",
     "tier": "unit",
@@ -417,6 +429,12 @@
     "status": "passing",
     "tier": "unit",
     "commit": "0fa3b28",
+    "date": "2026-12-11"
+  },
+  "photos/__tests__/albums-on-a-computer.test.tsx › deleting an album > says nothing of a link that expired, which opens for nobody, and stops it (PHOTOS-SHARE-080)": {
+    "status": "passing",
+    "tier": "unit",
+    "commit": "400e493",
     "date": "2026-12-11"
   },
   "photos/__tests__/albums-on-a-computer.test.tsx › deleting an album > stops both links of an album that got two (PHOTOS-SHARE-073)": {

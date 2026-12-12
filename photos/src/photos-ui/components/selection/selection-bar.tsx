@@ -57,12 +57,12 @@ export function SelectionBar({
           {error}
         </span>
       ) : null}
-      <button type="button" style={primaryButtonStyle} disabled={busy} onClick={onAddToAlbum}>
+      <button type="button" style={primaryButtonStyle} disabled={busy || count === 0} onClick={onAddToAlbum}>
         Add to album…
       </button>
       {inAlbum ? (
         <>
-          <button type="button" style={buttonStyle} disabled={busy} onClick={onRemoveFromAlbum}>
+          <button type="button" style={buttonStyle} disabled={busy || count === 0} onClick={onRemoveFromAlbum}>
             Remove from album
           </button>
           {count === 1 ? (
@@ -72,7 +72,7 @@ export function SelectionBar({
           ) : null}
         </>
       ) : (
-        <button type="button" style={buttonStyle} disabled={busy} onClick={onShare}>
+        <button type="button" style={buttonStyle} disabled={busy || count === 0} onClick={onShare}>
           Share link…
         </button>
       )}

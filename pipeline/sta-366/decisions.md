@@ -164,7 +164,9 @@
 ### sta-366 · step 8 · 2026-12-12 08:40 — What a no and a yes do to the links
 
 - Question: What does the member find after "Keep album", and what does Photos still try after "Delete album"?
+- Alternatives: a no and a yes each have their own, below.
 - Alternatives for a no: Photos tries every link before it asks; Photos asks at the first link it cannot stop.
+- Choice: the second alternative for each.
 - Choice for a no: the second. Nothing stops when the cloud gives no list. When Photos stopped some links before one failed, the stopped ones stay stopped, because the platform cannot give a link its old address back. The failed link and the ones after it stay as they were. A request that the cloud carried out and whose answer got lost also stays done.
 - Alternatives for a yes: Photos tries the links and then deletes the album; Photos deletes the album first.
 - Choice for a yes: the second, so no answer of the cloud can hold or stop the deletion. Photos then tries each link it knows, reads the links once more, and tries what it finds. One failure leaves the others untouched. Photos says nothing about the result, and gives up when the member closes the page or the app. Option 3 (STA-266) removes this gap.
@@ -182,6 +184,8 @@
 ### sta-366 · step 8 · 2026-12-12 08:40 — Removals already leave the phone at once (F112)
 
 - Question: Does the code hold option 1 of F112, which the owner's answer requires?
+- Alternatives: send each removal with the next regular sync, which is option 2 of F112; change the code.
+- Choice: Keep the code, because it holds option 1.
 - Finding: yes. `createAlbumStore` calls `onMembers` when photos join or leave an album (`photos-mobile/src/photos/albums.ts`), and `deleteLibraryRecord` calls `onDelete` (`photos-mobile/src/photos/delete-record.ts`). Both call `sendChanges` of `photos-mobile/src/node.ts`, which `createChangeSender` in `photos-mobile/src/work/send-changes.ts` builds. It starts a sync without file downloads at once, without a check of the network's kind, and tries twice more after a failure.
 - Tests: in `photos-mobile/__tests__/albums.test.ts`, "takes a removed photo out of the cloud's album without waiting for the next sync (PHOTOS-MOB-145)", "takes a deleted photo out of the cloud without waiting for the next sync (PHOTOS-MOB-146)", "sends a large removal with a few syncs, not one per photo" and "tries a removal again when the cloud is busy"; both tests of `photos-mobile/__tests__/send-changes.test.ts`. All passed in the unit run on de81404. No test covers mobile data by name.
 - Cost to reverse: none.

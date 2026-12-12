@@ -34,7 +34,7 @@ Problems 1 to 6 come from the tickets, which a code review wrote. Problems 7 to 
 
 - `scenarios/photos-mobile.md`: new PHOTOS-MOB-134 to PHOTOS-MOB-147.
 - `scenarios/photos-mobile-sync.md`: new PHOTOS-MOBSYNC-070 and PHOTOS-MOBSYNC-071.
-- `scenarios/photos-sharing-and-cloud.md`: new PHOTOS-SHARE-071 to PHOTOS-SHARE-074 for web Photos.
+- `scenarios/photos-sharing-and-cloud.md`: new PHOTOS-SHARE-071 to PHOTOS-SHARE-075 for web Photos.
 
 ### Existing scenarios and tests that assert a changed behaviour
 
@@ -86,7 +86,7 @@ Problems 1 to 6 come from the tickets, which a code review wrote. Problems 7 to 
 
 - The open album counts its members, not its tiles, and shows the empty message only when it has no members. The library shows no message while photos wait.
 
-### Fix 6: web Photos (problems 2 and 3)
+### Fix 6: web Photos (problems 2, 3, 9 and 10)
 
 - `photos/src/lib/use-albums.ts` picks the link that stays open longest, applies each change to every link, and reads the links again before it asks about and deletes an album.
 - Web Photos keeps the album when the cloud answers with an error, as the phone does (question F110). `photos/src/routes/public-links.ts` sees the difference: on a computer, the local data server writes its own words when it never reached the cloud ("Cloud is not configured", "not signed in to the cloud", "cannot reach the pool", "cloud request failed", in `forwardToCloud` of starkeep-core's `apps/local-data-server/server.ts`) and passes every answer of the cloud through. The route adds that fact to its answer for the page.
@@ -120,4 +120,4 @@ Each line says what a test showed on the code before its fix.
 - Problem 5 (STA-367): shown for a removed and for a deleted photo. `albums.test.ts` waited one second, and the cloud's album still held the photo.
 - Problem 6 (STA-368, grid): shown. In `library-reload.test.tsx`, one reload emptied a grid of three pages while 12 pages of newer photos waited.
 - Problem 7 (STA-368, album): shown. `waiting-photos.test.tsx` found "0 items" in the open album, and "No photos yet." in a library whose photos all wait.
-- Web Photos' part of problems 2, 3 and 10 is a hypothesis from code reading until its failing tests run.
+- Web Photos' part of problems 2, 3, 9 and 10: shown. `albums-on-a-computer.test.tsx` found the second link live after "Stop sharing" and after "Delete album", a link from another device live after its album's deletion, the album deleted while the cloud answered 503, and no message for a stop that failed after the dialog closed. Problems 1 and 4 do not exist in web Photos: its dialog offers no "Try again" for a change, and React drops its state with its key.

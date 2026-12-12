@@ -495,6 +495,7 @@ export function PhotosAppInner() {
                 linked={albums.linkedAlbumIds.has(openAlbum.id)}
                 onBack={() => setView({ kind: "albums" })}
                 onRename={(title) => albums.rename(openAlbum, title)}
+                checkLink={() => albums.checkAlbumLink(openAlbum.id)}
                 onDelete={async () => {
                   await albums.remove(openAlbum);
                   setView({ kind: "albums" });

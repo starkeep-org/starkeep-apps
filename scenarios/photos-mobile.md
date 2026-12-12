@@ -1433,6 +1433,7 @@ Scenario: [PHOTOS-MOB-137] A member who deletes an album whose link another devi
   # Intent: confirmed
   # Test: photos-mobile/__ui_tests__/album-delete-offline.test.tsx › "a shared album deleted on a phone that can reach the cloud › warns about a link made on another device since Photos opened, and stops it (PHOTOS-MOB-137)"
   # Result: not run yet
+  # Coverage: partial. The test reads a fake cloud's links; no test opens the link's address.
   Given the member has Photos open on the phone
   And the member then made a link to the album "Beach" in web Photos
   When the member presses "Delete album" in the menu of "Beach" on the phone and confirms "Delete the album "Beach"? The photos stay in your library. Its public link stops working too."
@@ -1446,6 +1447,7 @@ Scenario: [PHOTOS-MOB-141] A member who deletes an album that got two links find
   # Intent: confirmed
   # Test: photos-mobile/__ui_tests__/album-delete-offline.test.tsx › "a shared album deleted on a phone that can reach the cloud › stops both links of an album that got two (PHOTOS-MOB-141)"
   # Result: not run yet
+  # Coverage: partial. The test reads a fake cloud's links; no test opens the link's address.
   Given the member made a link to the album "Beach" on the phone and another one in web Photos, before either showed the other's link
   When the member deletes "Beach" on the phone and confirms
   Then the Albums tab no longer lists "Beach"
@@ -1632,6 +1634,7 @@ Scenario: [PHOTOS-MOB-139] A member who stops sharing an album that got two link
   # Intent: unclear F111
   # Test: photos-mobile/__ui_tests__/link-actions.test.tsx › "an album that got two links › has none once the member stops sharing (PHOTOS-MOB-139)"
   # Result: not run yet
+  # Coverage: partial. The test reads a fake cloud's links; no test opens the link's address.
   Given the member made a link to the album "Beach" on the phone and another one in web Photos, before either showed the other's link
   When the member opens the link screen of "Beach" on the phone, presses "Stop sharing", and confirms
   Then the screen offers "Create link" again
@@ -1658,6 +1661,7 @@ Scenario: [PHOTOS-MOB-134] A member whose "Stop sharing" fails tries again, and 
   # Test: photos-mobile/__ui_tests__/link-actions.test.tsx › "trying a failed link change again › stops the link, and makes no new one, after a failed stop (PHOTOS-MOB-134)"
   # Test: photos-mobile/__ui_tests__/link-actions.test.tsx › "trying a failed link change again › says after a failed stop that sharing may still be on, and never that it stopped (PHOTOS-MOB-134)"
   # Result: not run yet
+  # Coverage: partial. The test reads a fake cloud's links; no test opens the link's address.
   Given the member's album "Beach" has a public link
   And the phone loses its connection while the link screen of "Beach" is open
   When the member presses "Stop sharing" and confirms

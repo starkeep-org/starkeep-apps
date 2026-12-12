@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { ALBUM_TITLE_MAX, normalizeAlbumTitle, type Album } from "@/photos-lib/client";
 import {
   DEFAULT_LINK_LIFETIME,
@@ -73,12 +73,22 @@ export function PublicLinkDialog({
   const [error, setError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
 
-  const run = async (act: () => Promise<void>) => {
+  const open = useRef(true);
+  useEffect(() => {
+    open.current = true;
+    return () => {
+      open.current = false;
+    };
+  }, []);
+
+  /** `late` is what Photos says when the change fails after the dialog closed (question F113). */
+  const run = async (act: () => Promise<void>, late?: string) => {
     setBusy(true);
     setError(null);
     try {
       await act();
     } catch (err) {
+      if (!open.current && late) alert(`${name}: ${late}`);
       setError(err instanceof Error ? err.message : String(err));
     } finally {
       setBusy(false);
@@ -148,7 +158,7 @@ export function PublicLinkDialog({
             disabled={busy}
             onChange={(e) => {
               const value = e.target.value as LinkLifetime;
-              if (value) void run(() => actions.changeLifetime(link, value));
+              if (value) void run(() => actions.changeLifetime(link, value), "The link didn't change.");
             }}
             style={{ ...inputStyle, width: "auto" }}
           >
@@ -173,7 +183,7 @@ export function PublicLinkDialog({
                   `Replace the link? The current link stops working, and the ${subject.kind} is shared at a new one.`,
                 )
               ) {
-                void run(() => actions.replace(link));
+                void run(() => actions.replace(link), "The link didn't change.");
               }
             }}
           >
@@ -185,7 +195,7 @@ export function PublicLinkDialog({
             disabled={busy}
             onClick={() => {
               if (confirm("Stop sharing? Anyone holding the link loses access.")) {
-                void run(() => actions.stop(link));
+                void run(() => actions.stop(link), "Sharing may still be on.");
               }
             }}
           >
@@ -200,7 +210,7 @@ export function PublicLinkDialog({
       <form
         onSubmit={(e) => {
           e.preventDefault();
-          if (valid) void run(() => actions.create({ title: title.trim(), lifetime }));
+          if (valid) void run(() => actions.create({ title: title.trim(), lifetime }), "The link wasn't created.");
         }}
         style={{ display: "flex", flexDirection: "column", gap: 12 }}
       >

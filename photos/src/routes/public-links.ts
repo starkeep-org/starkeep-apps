@@ -4,6 +4,7 @@ import { starkeepDir } from "@starkeep/app-client";
 import { authorizePhotosRoute, withRefreshedSession } from "@/lib/photos-route-server";
 import { isAlbumId, normalizeAlbumTitle } from "@/photos-lib/albums";
 import { PHOTOS_LABEL_KEYS } from "@/photos-lib/labels";
+import { CLOUD_BUSY } from "@/lib/cloud-busy";
 
 /**
  * Public links to albums and to single photos: thin mediations of the
@@ -86,10 +87,22 @@ function linkView(share: PlatformShare) {
   };
 }
 
+/** What an answer without words of its own says. A gateway writes none when it turns a request away. */
+function silentAnswer(status: number): string {
+  return status === 429 || status >= 500 ? CLOUD_BUSY : `Request failed: ${status}`;
+}
+
 async function passError(res: Response): Promise<Response> {
   const body = (await res.json().catch(() => null)) as { error?: string } | null;
-  return Response.json({ error: body?.error ?? `Request failed: ${res.status}` }, { status: res.status });
+  return Response.json({ error: body?.error ?? silentAnswer(res.status) }, { status: res.status });
 }
+
+/**
+ * What the local data server says when it never reached the cloud
+ * (`forwardToCloud` in starkeep-core's `apps/local-data-server/server.ts`). It
+ * passes every answer of the cloud through, so anything else is the cloud's.
+ */
+const NEVER_REACHED = /^(Cloud is not configured|This machine is not signed in|This machine cannot reach|cloud request failed)/;
 
 export async function GET(req: Request): Promise<Response> {
   const authorized = await authorizePhotosRoute(req);
@@ -99,10 +112,13 @@ export async function GET(req: Request): Promise<Response> {
     // Signed out, offline, or a cloud that refused: the dialog shows why, and
     // the albums work on without links.
     const body = (await res.json().catch(() => null)) as { error?: string } | null;
+    const reason = body?.error ?? silentAnswer(res.status);
     return withRefreshedSession(
       Response.json({
         available: false,
-        reason: body?.error ?? `Public links are unavailable (${res.status})`,
+        reason,
+        // A 401 ends the sign-in, so there is no cloud to ask until the next one.
+        answered: res.status !== 401 && !NEVER_REACHED.test(reason),
       }),
       authorized.refreshedCookie,
     );

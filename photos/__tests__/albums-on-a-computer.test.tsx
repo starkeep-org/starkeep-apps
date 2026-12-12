@@ -572,6 +572,7 @@ describe("deleting an album on a computer that lost the cloud after Photos learn
     await act(async () => void (outcome = await result.current.remove(beach, { anyway: true })));
     expect(outcome).toBe("deleted");
     expect(plane.albums.get(BEACH)!.deleted).toBe(true);
+    expect(result.current.albums).toEqual([]);
   }
 
   it("asks when the page made the link and could not read the links since", async () => {

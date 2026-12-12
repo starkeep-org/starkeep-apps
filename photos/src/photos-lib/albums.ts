@@ -12,6 +12,7 @@ export {
   chunk,
   coverOf,
   isAlbumId,
+  isDeletedAlbumRow,
   MEMBERS_PER_REQUEST,
   newAlbumId,
   normalizeAlbumTitle,

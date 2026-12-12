@@ -32,6 +32,8 @@ import {
 
 export interface AlbumsState {
   albums: readonly Album[];
+  /** The albums whose row said deleted when the page loaded. */
+  deletedIds: readonly string[];
   loading: boolean;
   error: string | null;
   links: PublicLinksState | null;
@@ -93,6 +95,7 @@ function stillOpens(link: PublicLink): boolean {
 
 export function useAlbums(onMembership: (ids: readonly string[], albumId: string, member: boolean) => void, onForget: (albumId: string) => void): AlbumsState {
   const [albums, setAlbums] = useState<readonly Album[]>([]);
+  const [deletedIds, setDeletedIds] = useState<readonly string[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [links, setLinks] = useState<PublicLinksState | null>(null);
@@ -135,7 +138,9 @@ export function useAlbums(onMembership: (ids: readonly string[], albumId: string
     let cancelled = false;
     listAlbums()
       .then((list) => {
-        if (!cancelled) setAlbums(list);
+        if (cancelled) return;
+        setAlbums(list.albums);
+        setDeletedIds(list.deletedIds);
       })
       .catch((err: unknown) => {
         if (!cancelled) setError(err instanceof Error ? err.message : String(err));
@@ -192,11 +197,14 @@ export function useAlbums(onMembership: (ids: readonly string[], albumId: string
     });
   }
 
+  /** Albums this page deleted. A link asked for during the deletion waits its turn, and comes too late. */
+  const gone = useRef(new Set<string | null>());
+
   async function makeLink(source: LinkSource, input: { title: string; lifetime: LinkLifetime }): Promise<void> {
     const { albumId, photoId } = source;
     await changeLinks(source, async (links) => {
       // Another device may have made one since the page read the links.
-      if (links.length > 0) return;
+      if (links.length > 0 || gone.current.has(albumId)) return;
       const link = await createPublicLink(
         albumId !== null ? { albumId, ...input } : { photoId: photoId as string, ...input },
       );
@@ -217,6 +225,7 @@ export function useAlbums(onMembership: (ids: readonly string[], albumId: string
 
   return {
     albums,
+    deletedIds,
     loading,
     error,
     links,
@@ -255,7 +264,14 @@ export function useAlbums(onMembership: (ids: readonly string[], albumId: string
       } finally {
         if (toStop.length > 0) void readLinks();
       }
-      await deleteAlbum(album.id);
+      try {
+        await deleteAlbum(album.id);
+      } catch (err) {
+        // The answer can get lost after the row was written. The row decides.
+        const deleted = await listAlbums().then((list) => list.deletedIds.includes(album.id), () => false);
+        if (!deleted) throw err;
+      }
+      gone.current.add(album.id);
       setAlbums((list) => list.filter((a) => a.id !== album.id));
       onForget(album.id);
     }),

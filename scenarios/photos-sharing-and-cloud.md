@@ -345,18 +345,33 @@ Scenario: [PHOTOS-SHARE-092] A member whose deletion of an album fails keeps the
 
 ```gherkin
 @cloud
-Scenario: [PHOTOS-SHARE-093] A member whose deletion of an album stops halfway finishes it with a second press
+Scenario: [PHOTOS-SHARE-093] A member whose deletion of an album stops halfway finds the album gone, with nothing left to share
   # Intent: confirmed
-  # Test: photos/__tests__/album-changes.test.tsx › "deleting an album > finishes on the next press when its photos could not leave it (PHOTOS-SHARE-093)"
-  # Result: passing since 2026-12-11 (unit, b0e8018)
+  # Test: photos/__tests__/album-changes.test.tsx › "deleting an album > takes the album away when its photos could not leave it (PHOTOS-SHARE-093)"
+  # Result: not run yet
   # Coverage: partial. No test runs the scenario in cloud Photos; the test runs Photos on a computer, whose routes meet the same answer.
-  # Note: Photos already counts the album as deleted here, so a member who reloads the page instead no longer finds "Beach".
-  Given the member pressed "Delete album" for "Beach", which holds three photos, in cloud Photos
-  And the cloud became too busy to take the photos out of the album
-  And Photos says "The album couldn't be deleted." and still shows "Beach" with its three photos
-  When the cloud answers again, and the member presses "Delete album" and confirms
-  Then the Albums tab no longer lists "Beach"
+  # Note: Some photos still count the album toward their 32 until the next load (PHOTOS-SHARE-097).
+  Given the member has the album "Beach" open in cloud Photos, with three photos and a public link
+  And the cloud saves the deletion and is then too busy to take the photos out of the album
+  When the member presses "Delete album" and confirms
+  Then the Albums tab no longer lists "Beach", also after a reload
+  And Photos offers no "Public link…" for "Beach"
+  And the link's address, opened more than a minute later, shows "This link does not exist or was turned off."
   And the library still shows the three photos
+```
+
+```gherkin
+@cloud
+Scenario: [PHOTOS-SHARE-097] A member whose deletion of an album stopped halfway gets the album's place on each photo back by opening Photos again
+  # Intent: confirmed
+  # Test: photos/__tests__/album-changes.test.tsx › "deleting an album > that stopped halfway > frees the photos on the next load, after showing them (PHOTOS-SHARE-097)"
+  # Result: not run yet
+  # Coverage: partial. The test reads the photo's albums from the data server; no test fills a photo's 32 albums, and none runs in cloud Photos.
+  Given "sunset.jpg" is in 32 albums, and one of them is "Beach"
+  And the member deleted "Beach" in cloud Photos, and the cloud was too busy to take the photos out of the album
+  When the cloud answers again, and the member reloads Photos
+  Then the library shows "sunset.jpg"
+  And the member can add "sunset.jpg" to another album
 ```
 
 ```gherkin

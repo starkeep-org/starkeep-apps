@@ -12,7 +12,7 @@ import { act, cleanup, fireEvent, renderHook, screen } from "@testing-library/re
 import { useAlbums } from "../src/lib/use-albums";
 import * as captionRoutes from "../src/routes/photos/captions";
 import * as photoRoutes from "../src/routes/photos/by-id";
-import { FakeEventSource, FakePlane, MEASURED, OnScreenObserver, openPhotos, settle, tileIds } from "./album-fake-plane";
+import { announceChange, FakeEventSource, FakePlane, MEASURED, OnScreenObserver, openPhotos, settle, tileIds } from "./album-fake-plane";
 import { PhotosTables } from "./photos-tables";
 
 const signedFetch = vi.fn();
@@ -233,12 +233,10 @@ describe("deleting an album", () => {
     expect(plane.stopped).toEqual([link.id]);
   });
 
-  // Each test stops the deletion at one step. The link is gone every time,
-  // because the page stops the links before it deletes the album.
-  async function failThenPressAgain(step: RegExp): Promise<void> {
+  it("keeps the album with its photos when the album cannot be marked deleted, and finishes on the next press (PHOTOS-SHARE-092)", async () => {
     plane.addAlbumLink(BEACH, "Beach");
     await openBeach();
-    busy = step;
+    busy = /^(POST|PATCH) \/app-data\/db\/albums/;
     await press("Delete album");
     expect(await said()).toBe("The album couldn't be deleted.");
     expect(plane.linkTo(BEACH)).toBeUndefined();
@@ -249,21 +247,124 @@ describe("deleting an album", () => {
     await press("Delete album");
     await vi.waitFor(() => expect(card("Beach")).toBeNull());
     expect(plane.albums.get(BEACH)!.deleted).toBe(true);
+    expect(plane.albums.size).toBe(1);
     expect(members()).toEqual([]);
+  }, 20_000);
+
+  /** The album is gone for the member, with no message and no way to share it. */
+  async function expectGone(): Promise<void> {
+    await vi.waitFor(() => expect(screen.getByRole("button", { name: "New album" })).toBeTruthy(), { timeout: 8_000 });
+    expect(card("Beach")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Public link…" })).toBeNull();
+    expect(screen.queryAllByRole("alert")).toEqual([]);
+    expect(plane.albums.get(BEACH)!.deleted).toBe(true);
+    expect(plane.linkTo(BEACH)).toBeUndefined();
   }
 
-  it("keeps the album with its photos when its photos cannot be listed, and finishes on the next press", async () => {
-    await failThenPressAgain(/^GET \/data\/records\?.*labelValue/);
+  it("takes the album away when its photos could not leave it (PHOTOS-SHARE-093)", async () => {
+    plane.addAlbumLink(BEACH, "Beach");
+    await openBeach();
+    busy = /^POST \/data\/labels\/retract/;
+    await press("Delete album");
+    await expectGone();
+    await press("Photos");
+    expect(tileIds().sort()).toEqual(["one", "sunset", "two"]);
   }, 20_000);
 
-  it("keeps the album with its photos when the album cannot be marked deleted, and finishes on the next press (PHOTOS-SHARE-092)", async () => {
-    await failThenPressAgain(/^(POST|PATCH) \/app-data\/db\/albums/);
-    expect(plane.albums.size).toBe(1);
+  it("takes the album away when its photos cannot be listed", async () => {
+    await openBeach();
+    busy = /^GET \/data\/records\?.*labelValue/;
+    await press("Delete album");
+    await expectGone();
   }, 20_000);
 
-  it("finishes on the next press when its photos could not leave it (PHOTOS-SHARE-093)", async () => {
-    await failThenPressAgain(/^POST \/data\/labels\/retract/);
+  it("takes the album away when the answer to the deletion gets lost", async () => {
+    await openBeach();
+    const answer = globalThis.fetch;
+    vi.stubGlobal("fetch", async (input: string, init?: RequestInit) => {
+      const res = await answer(input, init);
+      if (init?.method === "DELETE" && input.includes("/api/albums/")) throw new TypeError("Failed to fetch");
+      return res;
+    });
+    await press("Delete album");
+    await expectGone();
   }, 20_000);
+
+  it("makes no link for a member who presses Create link while the album goes", async () => {
+    await openBeach();
+    let release = () => {};
+    const gate = new Promise<void>((resolve) => (release = resolve));
+    const answer = globalThis.fetch;
+    vi.stubGlobal("fetch", async (input: string, init?: RequestInit) => {
+      if (init?.method === "DELETE" && input.includes("/api/albums/")) await gate;
+      return answer(input, init);
+    });
+    await press("Delete album");
+    await press("Public link…");
+    await press("Create link");
+    release();
+    await settle();
+    await expectGone();
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  describe("that stopped halfway", () => {
+    /** The browser's requests to take photos out of an album, with the tiles on screen at that moment. */
+    let freed: Array<{ path: string; tiles: number }>;
+
+    beforeEach(() => {
+      freed = [];
+      const answer = globalThis.fetch;
+      vi.stubGlobal("fetch", async (input: string, init?: RequestInit) => {
+        if (input.includes("/members")) freed.push({ path: input, tiles: tileIds().length });
+        return answer(input, init);
+      });
+    });
+
+    it("frees the photos on the next load, after showing them (PHOTOS-SHARE-097)", async () => {
+      await openBeach();
+      busy = /^POST \/data\/labels\/retract/;
+      await press("Delete album");
+      await expectGone();
+      expect(members()).toEqual(["one", "two", "sunset"]);
+
+      cleanup();
+      busy = null;
+      await openPhotos();
+      await vi.waitFor(() => expect(members()).toEqual([]));
+      expect(freed).toEqual([{ path: `/api/albums/${BEACH}/members`, tiles: 3 }]);
+      expect(tileIds().sort()).toEqual(["one", "sunset", "two"]);
+      await press("Albums");
+      expect(card("Beach")).toBeNull();
+    }, 20_000);
+
+    it("tries once for each load, and says nothing when that fails", async () => {
+      plane.addAlbum(BEACH, "Beach");
+      plane.tables.put("albums", { ...plane.tables.rows("albums")[0]!, deleted: true });
+      plane.addRecord("one", [BEACH]);
+      busy = /^POST \/data\/labels\/retract/;
+      await openPhotos();
+      await settle(50);
+      await announceChange();
+      await settle();
+      expect(freed).toHaveLength(1);
+      expect(screen.queryAllByRole("alert")).toEqual([]);
+      expect(tileIds()).toEqual(["one"]);
+    }, 20_000);
+
+    it("leaves every album alone whose row does not say deleted, and asks nothing when no photo is left", async () => {
+      const [TRIP, UNSYNCED] = ["c".repeat(32), "d".repeat(32)];
+      plane.addAlbum(BEACH, "Beach");
+      plane.tables.put("albums", { ...plane.tables.rows("albums")[0]!, deleted: true });
+      plane.addAlbum(TRIP, "Trip");
+      // The label of an album whose row has not reached this computer yet.
+      plane.addRecord("one", [TRIP, UNSYNCED]);
+      await openPhotos();
+      await settle();
+      expect(freed).toEqual([]);
+      expect([...plane.records.get("one")!.albums]).toEqual([TRIP, UNSYNCED]);
+    });
+  });
 });
 
 describe("two devices that change one album", () => {

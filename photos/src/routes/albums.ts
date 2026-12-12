@@ -3,6 +3,7 @@ import {
   albumsFromRows,
   chunk,
   isAlbumId,
+  isDeletedAlbumRow,
   newAlbumId,
   normalizeAlbumTitle,
   type AlbumRow,
@@ -14,7 +15,7 @@ import type { SignedFetchInit } from "@starkeep/app-client";
  * Photos' album routes. The browser sees albums and members; the table name,
  * its row shape and the label key stay internal to this app.
  *
- *   GET    /api/albums                      every live album
+ *   GET    /api/albums                      every live album, and the ids of the deleted ones
  *   POST   /api/albums           { title }  create one
  *   PATCH  /api/albums/:id       { title?, coverRecordId? }
  *   DELETE /api/albums/:id                  mark it deleted, then retract every member
@@ -125,7 +126,10 @@ export async function GET(req: Request): Promise<Response> {
   const rows = await readAlbumRows(authorized);
   if (!rows.ok) return rows.error;
   return withRefreshedSession(
-    Response.json({ albums: albumsFromRows(rows.value) }),
+    Response.json({
+      albums: albumsFromRows(rows.value),
+      deletedIds: rows.value.filter(isDeletedAlbumRow).map((row) => row.album_id).filter(isAlbumId),
+    }),
     authorized.refreshedCookie,
   );
 }
@@ -179,9 +183,10 @@ export async function PATCH(req: Request, id: string): Promise<Response> {
   return withRefreshedSession(Response.json({ ok: true }), authorized.refreshedCookie);
 }
 
-const NOT_DELETED = "The album couldn't be deleted.";
+/** For the log only: the member's album is gone. */
+const LABELS_LEFT = "Some photos keep the label of a deleted album.";
 
-/** Every record carrying the label of an album to delete, from the reverse index, paged to the end. */
+/** Every record carrying the label of a deleted album, from the reverse index, paged to the end. */
 async function memberIds(authorized: AuthorizedPhotosFetch, id: string): Promise<Read<string[]>> {
   const ids: string[] = [];
   let cursor: string | null = null;
@@ -193,7 +198,7 @@ async function memberIds(authorized: AuthorizedPhotosFetch, id: string): Promise
     });
     if (cursor) params.set("page_token", cursor);
     const res = await ask(authorized, `/data/records?${params.toString()}`);
-    if (!res.ok) return { ok: false, error: await upstreamError(res, NOT_DELETED) };
+    if (!res.ok) return { ok: false, error: await upstreamError(res, LABELS_LEFT) };
     const page = (await res.json()) as { records: Array<{ id: string }>; nextCursor?: string | null };
     for (const r of page.records) ids.push(r.id);
     cursor = page.nextCursor ?? null;
@@ -218,26 +223,20 @@ async function changeMembers(
 }
 
 /**
- * The row goes before the members. A deletion that stops before the row is
- * written leaves the album with its photos. One that stops later leaves labels
- * of a deleted album, which no view shows. The page keeps the album in both
- * cases, and a second request finishes the work, so each step may run twice.
- * The other order emptied an album that then stayed (STA-377).
+ * The album counts as deleted once its row says so, so the row goes first and
+ * alone decides the answer. Until then a failure leaves the album with its
+ * photos. After it, a failure leaves labels that no view shows, and the page
+ * takes them away when it next loads (`use-deleted-album-labels.ts`).
  */
 export async function DELETE(req: Request, id: string): Promise<Response> {
   if (!isAlbumId(id)) return badRequest("Not an album id");
   const authorized = await authorizePhotosRoute(req);
   if (authorized instanceof Response) return authorized;
-  const ids = await memberIds(authorized, id);
-  if (!ids.ok) return ids.error;
   const res = await patchAlbumRow(authorized, id, { deleted: true });
-  if (!res.ok) return upstreamError(res, NOT_DELETED);
-  const retractFailed = await changeMembers(authorized, id, "/data/labels/retract", ids.value, NOT_DELETED);
-  if (retractFailed) return retractFailed;
-  return withRefreshedSession(
-    Response.json({ deleted: id, removed: ids.value.length }),
-    authorized.refreshedCookie,
-  );
+  if (!res.ok) return upstreamError(res, "The album couldn't be deleted.");
+  const ids = await memberIds(authorized, id);
+  if (ids.ok) await changeMembers(authorized, id, "/data/labels/retract", ids.value, LABELS_LEFT);
+  return withRefreshedSession(Response.json({ deleted: id }), authorized.refreshedCookie);
 }
 
 const NOT_CHANGED = "The album couldn't be changed.";

@@ -24,8 +24,14 @@ async function call<T>(path: string, init?: RequestInit): Promise<T> {
   return body as T;
 }
 
-export async function listAlbums(): Promise<Album[]> {
-  return (await call<{ albums: Album[] }>("/api/albums")).albums;
+export interface AlbumList {
+  readonly albums: readonly Album[];
+  /** Albums whose row says deleted. An album with no row yet is in neither list. */
+  readonly deletedIds: readonly string[];
+}
+
+export async function listAlbums(): Promise<AlbumList> {
+  return call<AlbumList>("/api/albums");
 }
 
 export async function createAlbum(title: string): Promise<Album> {

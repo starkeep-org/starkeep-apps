@@ -44,6 +44,7 @@ import {
 import { useHideOnScrollDown } from "./src/lib/use-hide-on-scroll-down";
 import { compareCaptureOrder, type Album } from "@/photos-lib/client";
 import { useAlbums } from "./src/lib/use-albums";
+import { useDeletedAlbumLabels } from "./src/lib/use-deleted-album-labels";
 
 function useFullSizeUrlCache() {
   const [urlMap, setUrlMap] = useState<ReadonlyMap<string, string>>(new Map());
@@ -166,6 +167,11 @@ export function PhotosAppInner() {
     (ids, albumId, member) =>
       dispatch({ type: "SET_ALBUM_MEMBERSHIP", ids, albumId, member }),
     (albumId) => dispatch({ type: "FORGET_ALBUM", albumId }),
+  );
+  useDeletedAlbumLabels(
+    state.loaded && !albums.loading,
+    albums.deletedIds,
+    libraryImages,
   );
   const [linkDialogFor, setLinkDialogFor] = useState<LinkSubject | null>(null);
   const photoSubject = useCallback(
@@ -502,6 +508,11 @@ export function PhotosAppInner() {
                   setView((now) =>
                     now.kind === "album" && now.id === openAlbum.id
                       ? { kind: "albums" }
+                      : now,
+                  );
+                  setLinkDialogFor((now) =>
+                    now?.kind === "album" && now.album.id === openAlbum.id
+                      ? null
                       : now,
                   );
                 }}

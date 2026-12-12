@@ -59,7 +59,7 @@ One trap remains. `DATABASE_PATH` is a `file://` URI, and `VACUUM INTO` gets a p
 2. The runner finds tables and no ledger. It checks the layout, adds the columns a phone that skipped releases may lack, and writes `0001_baseline`, in one transaction. No row of a photo, a label, the sync state or the upload queue changes, so unsynced photos stay queued.
 3. The runner makes no copy, because the stamp only adds.
 4. A launch that stops in the middle rolls back, so the next launch finds no ledger and stamps again. SQLite's WAL gives this; nothing on the phone has to repair it.
-5. A disk with no free page fails the stamp, and the transaction rolls back. The library stays as it was, but Photos does not open it until there is room for a few pages. Photos says so and offers "Try again" (design A4). Today's launch needs no such write, so this case is new with this release.
+5. A disk with no free page fails the stamp, and the transaction rolls back. The library stays as it was, but Photos does not open it until there is room for a few pages. Photos says so and offers "Try again" (design A4). Today's launch fails as well on a disk with no free page or one free page, so only a phone with a few free pages is new in this case (`review-1.md`, section "For the user", item 1, gives the runs and the messages).
 
 At a later breaking upgrade, the phone first checks for free space, then copies the database, then migrates in one transaction. A stop during the copy leaves the original untouched; a stop during the migration rolls back. The camera roll's own files are never part of either.
 

@@ -6,12 +6,12 @@
 - Ticket: STA-295
 - Size: normal
 - Order: 1
-- Step: 4 Implementation done (A-0 to A-6)
-- Next: 5 Reviews
+- Step: 5 Review A done (`review-1.md`)
+- Next: 4 The implementer resolves the two findings of `review-1.md`, section "For the user"; then 5 Review B
 - Blocked by: starkeep-apps #93 (the branch stacks on its head 4624966)
 - PR: starkeep-org/starkeep-apps#95, draft
 - IDs: PHOTOS-MOBSYNC-050…069 (050…058 used), F100…109 (F100 used), A100…109 (A100…A103 used), apps Q111…115 (Q111 used)
-- Updated: 2026-12-12 06:00
+- Updated: 2026-12-12 06:14
 
 ## Request
 
@@ -28,3 +28,11 @@ The code head is 1233c03. Commit 26d963c adds only result marks, and the checks 
 - `pnpm test:integration` at 26d963c: 74 passed, 15 skipped. An earlier run failed 6 tests because Photos web's client and derivation worker were not built yet; CI builds both first.
 - `pnpm install --frozen-lockfile`, `pnpm check:links` and `pnpm typecheck` at 1233c03, and `pnpm check:scenarios`, `pnpm check:scenarios:strict`, `pnpm --filter photos-web build` and `pnpm --filter photos-web derive:build-worker` at 26d963c: all pass.
 - The device session (D1 to D5) has not run. `plan.md`, section "For the device session", lists what it needs.
+
+## Runs of step 5, review A
+
+Review A changed logic, so both tiers ran again on the final code head, edd2b00. Later commits hold the run log and this folder only.
+
+- `pnpm check:links` and `pnpm typecheck`: pass.
+- `pnpm scenario-marks unit --workers 2`: 2483 passed or failing as expected, 0 failed, 5 skipped. No mark changed.
+- `pnpm --filter photos-web build` and `pnpm --filter photos-web derive:build-worker`, then `pnpm scenario-marks integration --workers 2`: 74 passed, 0 failed, 15 skipped. No mark changed.

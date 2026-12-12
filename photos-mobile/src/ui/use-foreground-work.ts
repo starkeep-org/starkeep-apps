@@ -30,6 +30,8 @@ import {
   uploadsMayRun,
 } from "../work/foreground-sync";
 import type { SyncTrigger } from "../work/sync-trace";
+import { CloudUnansweredError } from "../work/version-gate";
+import type { UpdateNeeded } from "./UpdateBanner";
 import type { UploaderStats } from "@starkeep/sync-engine";
 import { readRealDeviceState, registerBackgroundWork } from "../work/background-task";
 import type { LibraryState, NodeState, StorageState } from "./use-library";
@@ -39,6 +41,12 @@ export interface ForegroundWork {
   readonly syncing: boolean;
   /** Why the last sync stopped short of finishing, or null when it did not. */
   readonly syncError: string | null;
+  /**
+   * The side that must update before anything syncs, or null while the phone
+   * and the cloud run the same sync version, or while neither is known to be
+   * behind.
+   */
+  readonly updateNeeded: UpdateNeeded | null;
   /** What the uploader has left, or null with no cloud. Refreshed at most once a second. */
   readonly uploads: UploaderStats | null;
   /**
@@ -263,7 +271,7 @@ export function useForegroundWork(
         await library.reload();
         storage.refresh();
       })
-      .catch((err: unknown) => setSyncError(String(err)))
+      .catch((err: unknown) => setSyncError(err instanceof CloudUnansweredError ? err.message : String(err)))
       .finally(() => {
         syncingRef.current = false;
         setSyncing(false);
@@ -708,6 +716,31 @@ export function useForegroundWork(
     );
   }, []);
 
+  // Asked when the node opens and on every return to the app, beside the
+  // catch-up: its sync asks too, but waits for an import that can take long.
+  const [updateNeeded, setUpdateNeeded] = useState<UpdateNeeded | null>(null);
+  useEffect(() => {
+    const version = node.status === "ready" ? node.node.syncVersion : null;
+    if (!version) {
+      setUpdateNeeded(null);
+      return;
+    }
+    const read = (): void => {
+      const state = version.state();
+      setUpdateNeeded(state.open ? null : state.update);
+    };
+    read();
+    const unsubscribe = version.onChange(read);
+    if (AppState.currentState === "active") void version.check();
+    const subscription = AppState.addEventListener("change", (state) => {
+      if (state === "active") void version.check();
+    });
+    return () => {
+      unsubscribe();
+      subscription.remove();
+    };
+  }, [node]);
+
   // The uploader reports every transfer; the screen needs a second's worth.
   const [uploadStats, setUploadStats] = useState<UploaderStats | null>(null);
   useEffect(() => {
@@ -736,6 +769,7 @@ export function useForegroundWork(
   return {
     syncing,
     syncError,
+    updateNeeded,
     uploads: uploadStats,
     syncNow,
     catchUpNow,

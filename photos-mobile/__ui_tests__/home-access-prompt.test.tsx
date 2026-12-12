@@ -41,6 +41,7 @@ function workWith(mediaAccess: MediaAccess | null): ForegroundWork {
   return {
     syncing: false,
     syncError: null,
+    updateNeeded: null,
     uploads: null,
     syncNow: jest.fn(),
     catchUpNow: jest.fn(async () => undefined),

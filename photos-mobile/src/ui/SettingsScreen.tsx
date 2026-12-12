@@ -19,6 +19,7 @@ import { describeStorageGroup } from "./storage-text";
 import { describeUploads } from "./upload-text";
 import { formatBytes } from "./format";
 import { colors, CONTENT_PADDING, styles } from "./theme";
+import { updateText } from "./UpdateBanner";
 import type { ForegroundWork } from "./use-foreground-work";
 import type { NodeState, StorageState } from "./use-library";
 
@@ -168,6 +169,7 @@ function AccountSection({
  * spend their own data.
  */
 function SyncSection({ work }: { readonly work: ForegroundWork }) {
+  const uploads = describeUploads(work.uploads, work.updateNeeded !== null);
   return (
     <Section title="Sync">
       <Pressable
@@ -179,12 +181,14 @@ function SyncSection({ work }: { readonly work: ForegroundWork }) {
       </Pressable>
       {/* Only a failure says anything. A sync that stopped short with no line
           under the button would look like a button that does nothing. */}
-      {!work.syncing && work.syncError ? <Text style={styles.error}>{work.syncError}</Text> : null}
+      {work.updateNeeded ? (
+        <Text style={styles.error}>{updateText(work.updateNeeded)}</Text>
+      ) : !work.syncing && work.syncError ? (
+        <Text style={styles.error}>{work.syncError}</Text>
+      ) : null}
       {/* Uploads run beside the syncs, so the button finishing says nothing
           about the files. This line does. */}
-      {describeUploads(work.uploads) ? (
-        <Text style={styles.muted}>{describeUploads(work.uploads)}</Text>
-      ) : null}
+      {uploads ? <Text style={styles.muted}>{uploads}</Text> : null}
     </Section>
   );
 }

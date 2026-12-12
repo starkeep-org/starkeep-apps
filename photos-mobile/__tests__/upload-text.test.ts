@@ -46,6 +46,11 @@ describe("describeUploads", () => {
     expect(describeUploads(stats({ state: "stopped", queued }))).toBe("2 files (195 kB) to upload on Wi-Fi");
   });
 
+  it("does not name Wi-Fi while the files wait for an update", () => {
+    const queued = { fast: { count: 2, bytes: 200_000 }, full: { count: 0, bytes: 0 } };
+    expect(describeUploads(stats({ state: "stopped", queued }), true)).toBe("2 files (195 kB) to upload");
+  });
+
   it("says nothing when there is nothing to say", () => {
     expect(describeUploads(stats())).toBeNull();
     expect(describeUploads(null)).toBeNull();

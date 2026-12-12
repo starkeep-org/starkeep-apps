@@ -1471,7 +1471,8 @@ Scenario: [PHOTOS-MOB-149] A member who deletes an album right after pressing "C
 Scenario: [PHOTOS-MOB-138] A member who deletes an album while the cloud is busy keeps the album and reads why
   # Intent: unclear F110
   # Test: photos-mobile/__ui_tests__/album-delete-offline.test.tsx › "a shared album deleted on a phone that can reach the cloud › keeps the album while the cloud is too busy to say whether it has a link (PHOTOS-MOB-138)"
-  # Result: passing since 2026-12-11 (unit, 0fa3b28)
+  # Test: photos-mobile/__ui_tests__/album-delete-offline.test.tsx › "a shared album deleted on a phone that can reach the cloud › keeps the album when the cloud answered and its answer broke off (PHOTOS-MOB-138)"
+  # Result: not run yet
   # Note: A phone with no connection is PHOTOS-MOB-112.
   Given the member's album "Beach" has a public link
   And the phone has a connection, and the cloud turns requests away because it is busy
@@ -1635,6 +1636,9 @@ Scenario: [PHOTOS-MOB-128] A member stops sharing after confirming, and the albu
 @mobile @cloud
 Scenario: [PHOTOS-MOB-129] A member finds a link made in web Photos on the phone
   # Intent: confirmed
+  # Test: photos-mobile/__ui_tests__/link-actions.test.tsx › "an answer that arrives after the member moved on › shows the album's link although a change elsewhere fails while the screen reads it (PHOTOS-MOB-129)"
+  # Result: not run yet
+  # Coverage: partial. The test adds the link to a fake cloud and checks its address, not its expiry.
   Given the member made a link to the album "Beach" in web Photos
   When the member opens "Beach" on the phone and presses "Share link…"
   Then the link screen shows the same address and expiry as web Photos

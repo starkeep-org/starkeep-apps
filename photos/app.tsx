@@ -504,6 +504,11 @@ export function PhotosAppInner() {
                       ? { kind: "albums" }
                       : now,
                   );
+                  setLinkDialogFor((now) =>
+                    now?.kind === "album" && now.album.id === openAlbum.id
+                      ? null
+                      : now,
+                  );
                 }}
                 onPublicLink={() =>
                   setLinkDialogFor({ kind: "album", album: openAlbum })

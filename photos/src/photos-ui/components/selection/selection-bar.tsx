@@ -9,6 +9,7 @@ export function SelectionBar({
   count,
   inAlbum,
   busy,
+  error,
   onAddToAlbum,
   onRemoveFromAlbum,
   onSetCover,
@@ -19,6 +20,8 @@ export function SelectionBar({
   /** Inside an album, the bar offers removal and the cover. */
   inAlbum: boolean;
   busy: boolean;
+  /** Why the last change failed. */
+  error: string | null;
   onAddToAlbum: () => void;
   onRemoveFromAlbum: () => void;
   onSetCover: () => void;
@@ -49,12 +52,17 @@ export function SelectionBar({
       <span style={{ marginRight: "auto", fontWeight: 600 }}>
         {count} selected
       </span>
-      <button type="button" style={primaryButtonStyle} disabled={busy} onClick={onAddToAlbum}>
+      {error ? (
+        <span role="alert" style={{ color: "#f88" }}>
+          {error}
+        </span>
+      ) : null}
+      <button type="button" style={primaryButtonStyle} disabled={busy || count === 0} onClick={onAddToAlbum}>
         Add to album…
       </button>
       {inAlbum ? (
         <>
-          <button type="button" style={buttonStyle} disabled={busy} onClick={onRemoveFromAlbum}>
+          <button type="button" style={buttonStyle} disabled={busy || count === 0} onClick={onRemoveFromAlbum}>
             Remove from album
           </button>
           {count === 1 ? (
@@ -64,7 +72,7 @@ export function SelectionBar({
           ) : null}
         </>
       ) : (
-        <button type="button" style={buttonStyle} disabled={busy} onClick={onShare}>
+        <button type="button" style={buttonStyle} disabled={busy || count === 0} onClick={onShare}>
           Share link…
         </button>
       )}

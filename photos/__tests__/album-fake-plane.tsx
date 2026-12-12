@@ -5,9 +5,10 @@
  * The page, its data client and Photos' own album, public-link and library
  * routes all run for real. The browser's `fetch` reaches those routes in
  * process, and the routes' signed calls (`signedFetch`, which each test file
- * mocks) reach {@link FakePlane}, which keeps records, album labels, the
- * `albums` table and the cloud's public links in memory. The plane follows the
- * platform's rules that matter here:
+ * mocks) reach {@link FakePlane}, which keeps records, album labels and the
+ * cloud's public links in memory. Photos' private tables are the platform's own
+ * code over a real database (`photos-tables.ts`). The rest of the plane follows
+ * the platform's rules that matter here:
  *
  * - A label write never moves the record's `updated_at`
  *   (starkeep-core's label conformance test "does not touch the records table
@@ -34,6 +35,7 @@ import { CoverImageProvider } from "../src/lib/CoverImage";
 import * as albumRoutes from "../src/routes/albums";
 import * as publicLinkRoutes from "../src/routes/public-links";
 import * as libraryRoute from "../src/routes/photos/library";
+import { PhotosTables } from "./photos-tables";
 import { canonicalTarget, currentRenditionPolicies } from "../src/photos-lib/rendition-policy";
 
 const POLICIES = currentRenditionPolicies();
@@ -61,11 +63,23 @@ export interface FakeShare {
 /** Whether this computer reaches the cloud: Photos in the cloud always does. A busy one turns requests away. */
 export type CloudState = "never-joined" | "offline" | "busy" | "online";
 
+/** One album as its row holds it. */
+export interface AlbumRow {
+  readonly title: unknown;
+  readonly coverRecordId: unknown;
+  readonly deleted: boolean;
+}
+
+/** SQLite keeps a boolean as 0 or 1. */
+function albumRow(row: Record<string, unknown>): AlbumRow {
+  return { title: row.title, coverRecordId: row.cover_record_id, deleted: row.deleted === 1 };
+}
+
 let shareSeq = 0;
 
 export class FakePlane {
   readonly records = new Map<string, FakeRecord>();
-  readonly albums = new Map<string, Record<string, unknown>>();
+  readonly tables = new PhotosTables();
   readonly shares: FakeShare[] = [];
   /** Shares stopped through the platform, by id. */
   readonly stopped: string[] = [];
@@ -87,7 +101,13 @@ export class FakePlane {
   }
 
   addAlbum(id: string, title: string, createdAtMs = 1): void {
-    this.albums.set(id, { album_id: id, title, cover_record_id: null, created_at_ms: createdAtMs, deleted: false });
+    const row = { album_id: id, title, cover_record_id: null, created_at_ms: createdAtMs, deleted: false };
+    this.tables.put("albums", row);
+  }
+
+  /** The rows of the `albums` table, by album id. */
+  get albums(): ReadonlyMap<string, AlbumRow> {
+    return new Map(this.tables.rows("albums").map((row) => [String(row.album_id), albumRow(row)]));
   }
 
   addAlbumLink(albumId: string, title: string): FakeShare {
@@ -172,13 +192,7 @@ export class FakePlane {
       return Response.json({ ok: true });
     }
 
-    if (url.pathname === "/app-data/db/albums") {
-      if (method === "GET") return Response.json({ rows: [...this.albums.values()], page_token: null });
-      const row = body!.row as Record<string, unknown>;
-      const id = String(row.album_id);
-      this.albums.set(id, { ...(this.albums.get(id) ?? {}), ...row });
-      return Response.json({ ok: true });
-    }
+    if (url.pathname.startsWith("/app-data/db/")) return this.tables.respond(url, method, body);
 
     if (url.pathname.startsWith("/data/public-shares")) {
       if (this.cloud === "never-joined") {

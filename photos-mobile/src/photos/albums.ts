@@ -90,7 +90,7 @@ export interface AlbumStore {
   remove(albumId: string, recordIds: readonly string[]): Promise<void>;
   /**
    * Delete an album: every member leaves it first, then its row is marked
-   * deleted, as web Photos deletes one. The photos stay in the library.
+   * deleted. The photos stay in the library.
    */
   delete(albumId: string): Promise<void>;
   /** The albums a record belongs to. */
@@ -358,8 +358,10 @@ export function createAlbumStore(options: {
 
     async delete(albumId) {
       await requireAlbum(albumId);
-      // Members first, as web Photos does, so a failure part way leaves an
-      // album the person can still see and delete again.
+      // Members first, so a failure part way leaves an album the person can
+      // still see and delete again. Web Photos writes the row first, because a
+      // request of its own can fail between the two. Here both writes go to the
+      // phone's own database, one right after the other.
       const labels = await albumLabels(albumId);
       if (labels.length > 0) {
         await database.retractLabels(

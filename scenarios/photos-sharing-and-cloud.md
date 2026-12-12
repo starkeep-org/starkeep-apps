@@ -90,7 +90,11 @@ Scenario: [PHOTOS-SHARE-005] A member who pastes an album name longer than 200 c
 @local @cloud
 Scenario: [PHOTOS-SHARE-006] A member renames an album and sees the new name in the album and on the Albums tab
   # Intent: confirmed
-  # Defect: STA-377. The album keeps its old name, and Photos shows the database's raw answer.
+  # Test: photos/__tests__/album-changes.test.tsx › "changing an album > shows the new name in the album and on the Albums tab, also after a reload (PHOTOS-SHARE-006)"
+  # Test: photos/e2e/photos-app.spec.ts › "a member renames an album, chooses its cover and deletes it (PHOTOS-SHARE-006, PHOTOS-SHARE-011, PHOTOS-SHARE-019)"
+  # Test: photos/e2e-aws/photos-journey.test.ts › "tier-3 cloud journey: photos, on a real AWS account > cloud Photos renames an album, sets its cover and deletes it, and each change reaches the computer (PHOTOS-SHARE-006, PHOTOS-SHARE-011, PHOTOS-SHARE-019)"
+  # Result: passing since 2026-12-11 (unit, b0e8018)
+  # Coverage: partial. The cloud journey checks what cloud Photos' routes answer and what reaches the computer, not the page of cloud Photos.
   # Note: Renaming an album changes no photo, and a public link to the album keeps working (PHOTOS-SHARE-040).
   Given the member has the album "Beach"
   When the member opens "Beach", presses "Rename", types "Beach 2026", and presses "Save"
@@ -111,6 +115,47 @@ Scenario: [PHOTOS-SHARE-007] A member whose new album cannot be saved reads why,
   When the member presses "New album", types "Summer 2026", and presses "Create"
   Then the form stays open with "Summer 2026" in the name field
   And the form says that the album could not be saved and that the member can try again
+```
+
+```gherkin
+@cloud
+Scenario: [PHOTOS-SHARE-090] A member whose rename fails reads so in one sentence, and keeps the typed name
+  # Intent: confirmed
+  # Test: photos/__tests__/album-changes.test.tsx › "changing an album > keeps the old name and says so in one sentence when a rename fails (PHOTOS-SHARE-090)"
+  # Result: passing since 2026-12-11 (unit, b0e8018)
+  # Coverage: partial. No test runs the scenario in cloud Photos; the test runs Photos on a computer, whose routes meet the same answer.
+  Given the member has the album "Beach" open in cloud Photos
+  And the cloud is too busy to save a change
+  When the member presses "Rename", types "Beach 2026", and presses "Save"
+  Then Photos says "The album couldn't be renamed."
+  And the name field keeps "Beach 2026"
+  And the Albums tab still lists "Beach"
+```
+
+```gherkin
+@local @cloud
+Scenario: [PHOTOS-SHARE-094] A member who renames an album on one device and sets its cover on another keeps both changes
+  # Intent: confirmed
+  # Test: photos/__tests__/album-changes.test.tsx › "two devices that change one album > keep the new name and the new cover (PHOTOS-SHARE-094)"
+  # Result: passing since 2026-12-11 (unit, b0e8018)
+  # Note: A device that was offline is PHOTOS-SHARE-096.
+  Given the member has the album "Beach" open in cloud Photos on a laptop and on a tablet
+  When the member sets "sunset.jpg" as the cover on the laptop and then renames the album to "Beach 2026" on the tablet
+  Then both devices, after a reload, show the album "Beach 2026" with the cover "sunset.jpg"
+```
+
+```gherkin
+@local @cloud
+Scenario: [PHOTOS-SHARE-096] A member who renamed an album on an offline computer and then set its cover in cloud Photos finds the later change everywhere
+  # Intent: unclear Q121
+  # Test: photos/__tests__/album-changes.test.tsx › "two devices that change one album > both show the later change's album once a computer that was offline syncs (PHOTOS-SHARE-096)"
+  # Result: passing since 2026-12-11 (unit, b0e8018)
+  # Coverage: partial. The test syncs the rows of two databases; no test runs the two devices.
+  # Note: Starkeep syncs an album's name, cover and deletion as one row, and the later change wins (SYNC-015 in starkeep-core's sync.md (https://github.com/starkeep-org/starkeep-core/blob/main/scenarios/sync.md)).
+  Given the member renamed the album "Beach" to "Beach 2026" on a computer with no network connection
+  And the member then set "sunset.jpg" as the cover of "Beach" in cloud Photos
+  When the computer reconnects and syncs, and the member reopens Photos on both
+  Then both show the album "Beach" with the cover "sunset.jpg"
 ```
 
 ### Adding and removing photos
@@ -153,11 +198,29 @@ Scenario: [PHOTOS-SHARE-010] A member removes selected photos from an album and 
 @local @cloud
 Scenario: [PHOTOS-SHARE-011] A member sets one photo as an album's cover
   # Intent: confirmed
-  # Defect: STA-377. The album keeps its old cover.
+  # Test: photos/__tests__/album-changes.test.tsx › "changing an album > shows the chosen cover on the album's card, also after a reload (PHOTOS-SHARE-011)"
+  # Test: photos/e2e/photos-app.spec.ts › "a member renames an album, chooses its cover and deletes it (PHOTOS-SHARE-006, PHOTOS-SHARE-011, PHOTOS-SHARE-019)"
+  # Test: photos/e2e-aws/photos-journey.test.ts › "tier-3 cloud journey: photos, on a real AWS account > cloud Photos renames an album, sets its cover and deletes it, and each change reaches the computer (PHOTOS-SHARE-006, PHOTOS-SHARE-011, PHOTOS-SHARE-019)"
+  # Result: passing since 2026-12-11 (unit, b0e8018)
+  # Coverage: partial. The cloud journey checks what cloud Photos' routes answer and what reaches the computer, not the page of cloud Photos.
   # Note: "Set as cover" appears only while exactly one photo is selected inside an album. An album with no chosen cover shows its newest photo, in the library's order (PHOTOS-SHARE-012).
   Given the member's album "Beach" holds three photos, one of them "sunset.jpg"
   When the member opens "Beach", selects "sunset.jpg", and presses "Set as cover"
   Then the Albums tab shows "sunset.jpg" on the card of "Beach"
+```
+
+```gherkin
+@cloud
+Scenario: [PHOTOS-SHARE-091] A member whose choice of a cover fails reads so in one sentence
+  # Intent: confirmed
+  # Test: photos/__tests__/album-changes.test.tsx › "changing an album > keeps the old cover and says so in one sentence when the choice fails (PHOTOS-SHARE-091)"
+  # Result: passing since 2026-12-11 (unit, b0e8018)
+  # Coverage: partial. No test runs the scenario in cloud Photos; the test runs Photos on a computer, whose routes meet the same answer.
+  Given the member has the album "Beach" open in cloud Photos
+  And the cloud is too busy to save a change
+  When the member selects "sunset.jpg" and presses "Set as cover"
+  Then Photos says "The cover couldn't be set."
+  And the Albums tab still shows the album's old cover
 ```
 
 ```gherkin
@@ -209,7 +272,7 @@ Scenario: [PHOTOS-SHARE-016] A member whose photo is already in 32 albums learns
   # Test: photos/__tests__/albums-on-a-computer.test.tsx › "adding photos to albums > adds the photos that have room and says which photo is already in 32 albums (PHOTOS-SHARE-016)"
   # Result: failing since 2026-12-11 (unit, df32e8b): fails as expected, STA-264
   # Fails with: photos/__tests__/albums-on-a-computer.test.tsx › "adding photos to albums > adds the photos that have room and says which photo is already in 32 albums (PHOTOS-SHARE-016)": expected 'Add 2 photos to an albumExtraAlbum 0A…' to contain 'beach.jpg'
-  # Defect: STA-264. Neither photo joins "Extra", and the dialog shows the platform's raw answer, `Failed to change the album: {"error":"InvalidLabelWrite","detail":"more than 32 values for key \"album\" on record …"}`.
+  # Defect: STA-264. Neither photo joins "Extra", and the dialog says only "The album couldn't be changed."
   # Coverage: partial. No test runs the scenario in cloud Photos; the test runs Photos on a computer.
   # Note: The platform caps one key's values on one record at 32 (SHARED-059 in starkeep-core's common-data.md (https://github.com/starkeep-org/starkeep-core/blob/main/scenarios/common-data.md)).
   Given the member's photo "beach.jpg" belongs to 32 albums
@@ -226,7 +289,7 @@ Scenario: [PHOTOS-SHARE-017] A member whose removal from an album fails is told 
   # Test: photos/__tests__/albums-in-the-cloud.test.tsx › "albums when cloud Photos is too busy to answer > says the photo could not be removed, and keeps it in the album (PHOTOS-SHARE-017)"
   # Result: failing since 2026-12-11 (unit, df32e8b): fails as expected, STA-265
   # Fails with: photos/__tests__/albums-in-the-cloud.test.tsx › "albums when cloud Photos is too busy to answer > says the photo could not be removed, and keeps it in the album (PHOTOS-SHARE-017)": expected '' to match /could ?n[o']t be removed|was ?n[o']t…/i
-  # Defect: STA-265. A failed "Remove from album" shows no message, so the member cannot tell that nothing changed.
+  # Defect: STA-265. A failed "Remove from album" says only "The cloud isn't answering.", which does not tell the member that the photo stayed.
   Given the member has cloud Photos open on the album "Beach", which holds "a.jpg"
   And the deployment is too busy to answer at the moment
   When the member selects "a.jpg" and presses "Remove from album"
@@ -253,7 +316,11 @@ Scenario: [PHOTOS-SHARE-018] A member who adds one photo to two albums on two de
 @local @cloud
 Scenario: [PHOTOS-SHARE-019] A member deletes an album after confirming and still finds its photos in the library
   # Intent: confirmed
-  # Defect: STA-377. The Albums tab still lists "Beach", now without its photos, and Photos shows the database's raw answer.
+  # Test: photos/__tests__/album-changes.test.tsx › "deleting an album > takes the album off the Albums tab and keeps its photos in the library (PHOTOS-SHARE-019)"
+  # Test: photos/e2e/photos-app.spec.ts › "a member renames an album, chooses its cover and deletes it (PHOTOS-SHARE-006, PHOTOS-SHARE-011, PHOTOS-SHARE-019)"
+  # Test: photos/e2e-aws/photos-journey.test.ts › "tier-3 cloud journey: photos, on a real AWS account > cloud Photos renames an album, sets its cover and deletes it, and each change reaches the computer (PHOTOS-SHARE-006, PHOTOS-SHARE-011, PHOTOS-SHARE-019)"
+  # Result: passing since 2026-12-11 (unit, b0e8018)
+  # Coverage: partial. The cloud journey checks what cloud Photos' routes answer and what reaches the computer, not the page of cloud Photos.
   # Note: Cancelling the question keeps the album.
   Given the member's album "Beach" holds three photos and has no public link
   When the member opens "Beach", presses "Delete album", and confirms "Delete the album "Beach"? The photos stay in your library."
@@ -262,10 +329,59 @@ Scenario: [PHOTOS-SHARE-019] A member deletes an album after confirming and stil
 ```
 
 ```gherkin
+@cloud
+Scenario: [PHOTOS-SHARE-092] A member whose deletion of an album fails keeps the album with its photos, and deletes it with a second press
+  # Intent: confirmed
+  # Test: photos/__tests__/album-changes.test.tsx › "deleting an album > keeps the album with its photos when the album cannot be marked deleted, and finishes on the next press (PHOTOS-SHARE-092)"
+  # Result: passing since 2026-12-11 (unit, b0e8018)
+  # Coverage: partial. No test runs the scenario in cloud Photos; the test runs Photos on a computer, whose routes meet the same answer.
+  # Note: Photos stops the links first, so a deletion never leaves a link that nobody can stop.
+  Given the member has the album "Beach" open in cloud Photos, with three photos and a public link
+  And the cloud is too busy to save a change
+  When the member presses "Delete album" and confirms
+  Then Photos says "The album couldn't be deleted."
+  And the album still shows its three photos, and has no public link
+  When the cloud answers again, and the member presses "Delete album" and confirms
+  Then the Albums tab no longer lists "Beach"
+  And the library still shows the three photos
+```
+
+```gherkin
+@cloud
+Scenario: [PHOTOS-SHARE-093] A member whose deletion of an album stops halfway finds the album gone, with nothing left to share
+  # Intent: confirmed
+  # Test: photos/__tests__/album-changes.test.tsx › "deleting an album > takes the album away when its photos could not leave it (PHOTOS-SHARE-093)"
+  # Result: passing since 2026-12-12 (unit, bd4217d)
+  # Coverage: partial. No test runs the scenario in cloud Photos; the test runs Photos on a computer, whose routes meet the same answer.
+  # Note: The photos keep the label of the deleted album, which counts toward the 32 albums that a photo may join (STA-379).
+  Given the member has the album "Beach" open in cloud Photos, with three photos and a public link
+  And the cloud saves the deletion and is then too busy to take the photos out of the album
+  When the member presses "Delete album" and confirms
+  Then the Albums tab no longer lists "Beach", also after a reload
+  And Photos offers no "Public link…" for "Beach"
+  And the link's address, opened more than a minute later, shows "This link does not exist or was turned off."
+  And the library still shows the three photos
+```
+
+```gherkin
+@local @cloud
+Scenario: [PHOTOS-SHARE-095] A member who renames an album that another device deleted does not bring the album back
+  # Intent: confirmed
+  # Test: photos/__tests__/album-changes.test.tsx › "two devices that change one album > never bring back an album that one of them deleted (PHOTOS-SHARE-095)"
+  # Result: passing since 2026-12-11 (unit, b0e8018)
+  Given the member has the album "Beach" open in cloud Photos on a tablet
+  And the member then deleted "Beach" in cloud Photos on a laptop
+  When the member renames the album to "Beach 2026" on the tablet and reloads both pages
+  Then neither Albums tab lists "Beach" or "Beach 2026"
+```
+
+```gherkin
 @local @cloud
 Scenario: [PHOTOS-SHARE-020] A member who deletes a shared album is warned that its link stops, and finds the link stopped
   # Intent: confirmed
-  # Defect: STA-377. The link stops, but the Albums tab still lists "Beach", now without its photos, and Photos shows the database's raw answer.
+  # Test: photos/__tests__/album-changes.test.tsx › "deleting an album > warns that the link stops, and stops it (PHOTOS-SHARE-020)"
+  # Result: passing since 2026-12-11 (unit, b0e8018)
+  # Coverage: partial. The test reads a fake cloud's links; no test opens the link's address.
   # Note: The edge cache can answer a stopped link for up to a minute (SHARED-177 in starkeep-core's common-data.md (https://github.com/starkeep-org/starkeep-core/blob/main/scenarios/common-data.md)). Photos stops the link before it deletes the album.
   Given the member's album "Beach" has a public link
   And the member's Photos can reach the cloud
@@ -280,7 +396,6 @@ Scenario: [PHOTOS-SHARE-072] A member who deletes an album whose link another de
   # Intent: confirmed
   # Test: photos/__tests__/albums-on-a-computer.test.tsx › "deleting an album > warns about a link made on another device since the page opened, and stops it (PHOTOS-SHARE-072)"
   # Result: passing since 2026-12-11 (unit, 0fa3b28)
-  # Defect: STA-377. The link stops, but the Albums tab still lists "Beach", now without its photos, and Photos shows the database's raw answer.
   # Coverage: partial. The test reads a fake cloud's links; no test opens the link's address.
   Given the member has web Photos open
   And the member then made a link to the album "Beach" on the phone
@@ -295,7 +410,6 @@ Scenario: [PHOTOS-SHARE-073] A member who deletes an album that got two links fi
   # Intent: confirmed
   # Test: photos/__tests__/albums-on-a-computer.test.tsx › "deleting an album > stops both links of an album that got two (PHOTOS-SHARE-073)"
   # Result: passing since 2026-12-11 (unit, 0fa3b28)
-  # Defect: STA-377. The links stop, but the Albums tab still lists "Beach", now without its photos.
   # Coverage: partial. The test reads a fake cloud's links; no test opens the link's address.
   Given the member made a link to the album "Beach" in web Photos and another one on the phone, before either showed the other's link
   When the member deletes "Beach" in web Photos and confirms
@@ -310,7 +424,6 @@ Scenario: [PHOTOS-SHARE-080] A member who deletes an album whose link expired re
   # Test: photos/__tests__/albums-on-a-computer.test.tsx › "deleting an album > says nothing of a link that expired, which opens for nobody, and stops it (PHOTOS-SHARE-080)"
   # Test: photos-mobile/__ui_tests__/album-delete-offline.test.tsx › "a shared album deleted on a phone that can reach the cloud › says nothing of a link that expired, which opens for nobody, and stops it (PHOTOS-SHARE-080)"
   # Result: passing since 2026-12-11 (unit, 400e493)
-  # Defect: STA-377. In web Photos, the Albums tab still lists "Beach", now without its photos.
   # Note: An expired link opens for nobody (PHOTOS-SHARE-057), so the question of PHOTOS-SHARE-020 would be wrong here.
   Given the member's link to the album "Beach" expired yesterday
   When the member opens "Beach" and presses "Delete album"
@@ -326,7 +439,6 @@ Scenario: [PHOTOS-SHARE-077] A member who deletes an album right after pressing 
   # Intent: confirmed
   # Test: photos/__tests__/albums-on-a-computer.test.tsx › "deleting an album while other requests are on their way > stops a link whose creation was still on its way (PHOTOS-SHARE-077)"
   # Result: passing since 2026-12-11 (unit, fb7796a)
-  # Defect: STA-377. The Albums tab still lists "Beach", now without its photos.
   Given the member pressed "Create link" for the album "Beach" in web Photos on a slow connection and closed the link dialog
   When the member deletes "Beach" and confirms, and the request for the link then reaches the cloud
   Then the Albums tab no longer lists "Beach"
@@ -688,7 +800,9 @@ Scenario: [PHOTOS-SHARE-076] A member who closes the link dialog before a new li
 @local @cloud
 Scenario: [PHOTOS-SHARE-040] A member who renames a shared album keeps the link working
   # Intent: confirmed
-  # Defect: STA-377. The album keeps its old name, and Photos shows the database's raw answer.
+  # Test: photos/__tests__/album-changes.test.tsx › "changing an album > keeps the album's link and its address after a rename (PHOTOS-SHARE-040)"
+  # Result: passing since 2026-12-11 (unit, b0e8018)
+  # Coverage: partial. The test reads a fake cloud's links and the album's photos; no test opens the link's address.
   # Note: A link follows the album itself, not its name, so a rename never breaks a link. Visitors keep seeing the title the link was given (PHOTOS-SHARE-041).
   Given the member's album "Beach" has a public link
   When the member renames the album to "Beach 2026"

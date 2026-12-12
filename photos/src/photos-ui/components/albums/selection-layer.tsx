@@ -38,17 +38,30 @@ export function SelectionLayer({
     if (kept !== selection.selection) selection.set(kept);
   }, [shownIds, selection]);
 
-  // Escape ends a selection, when no dialog is open to take the key first.
+  // The bar outlives its selection during a change and while it says why one
+  // failed: the member can take the last photo out in the meantime.
+  const shown = selection.selecting || busy || error !== null;
+  const clear = () => {
+    selection.clear();
+    setError(null);
+  };
+
+  // Escape ends a selection, when no dialog is open to take the key first. Not
+  // during a change, as with "Clear": the bar must still say if it failed.
   useEffect(() => {
-    if (!selection.selecting || picker) return;
+    if (!shown || picker || busy) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") selection.clear();
+      if (e.key === "Escape") clear();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [selection, picker]);
+  }, [shown, selection, picker, busy]);
 
-  if (!selection.selecting) return null;
+  // A message belongs to the selection it is about. It can arrive after that
+  // selection ended, so a new one clears it too.
+  useEffect(() => setError(null), [selection.selecting]);
+
+  if (!shown) return null;
   const ids = [...selection.selection.ids];
 
   const run = async (fn: () => Promise<void>) => {
@@ -73,6 +86,7 @@ export function SelectionLayer({
         count={ids.length}
         inAlbum={album !== null}
         busy={busy}
+        error={picker ? null : error}
         onAddToAlbum={() => {
           setError(null);
           setPicker("add");
@@ -89,7 +103,7 @@ export function SelectionLayer({
           }
           setPicker("share");
         }}
-        onClear={selection.clear}
+        onClear={clear}
       />
       {picker ? (
         <AlbumPicker

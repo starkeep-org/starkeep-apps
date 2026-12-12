@@ -131,8 +131,8 @@ describe("albums when cloud Photos is too busy to answer", () => {
     expect(plane.albums.size).toBe(0);
   });
 
-  // Expected to fail until STA-265 is fixed: the selection bar keeps the
-  // failure to itself, so nothing on screen says the photo is still there.
+  // Expected to fail until STA-265 is fixed: the selection bar says only that
+  // the cloud isn't answering, so nothing on screen says the photo is still there.
   it.fails("says the photo could not be removed, and keeps it in the album (PHOTOS-SHARE-017)", async () => {
     plane.addAlbum(BEACH, "Beach");
     plane.addRecord("a", [BEACH]);

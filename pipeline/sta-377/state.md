@@ -6,12 +6,12 @@
 - Ticket: STA-377
 - Size: tiny, as a fast track with one combined document for steps 1 to 3
 - Order: next; #93 merged on 2026-12-12
-- Step: 7: the branch moved onto main at c8d3772, which holds the final #93 (`decisions.md`, "The branch moves onto the final version of #93, and then onto main"). Unit passed on 302dcf3, the last commit with code, and integration passed on 3141817, before the second move. The cloud run and the browser checks ran on 9d91b2f, before both moves
-- Next: a review of the move, then the merge gate. Tier 2 and tier 3 have not run since the move. The coordinator decides whether `sktest`, which still stood on 2026-12-12 at 01:37, comes down
+- Step: 7: the branch moved onto main at c8d3772, which holds the final #93 (`decisions.md`, "The branch moves onto the final version of #93, and then onto main"). Review D read the move (`review-4.md`). Unit, integration and tier 2 ran on 770b337, the last commit with code; tier 2 failed only the uninstall test of STA-362. The cloud run and the browser checks ran on 9d91b2f, before the move
+- Next: the merge gate. The coordinator rules on question D4 of `review-4.md`, and decides whether tier 3 runs again and whether `sktest`, which still stood on 2026-12-12 at 01:37, comes down
 - Blocked by: nothing; #93 merged
 - PR: #94, a draft on main
 - IDs: PHOTOS-SHARE-090…099, F120…129; repository questions apps Q121…125
-- Updated: 2026-12-12 09:10
+- Updated: 2026-12-12 09:25
 
 ## Request
 

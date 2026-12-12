@@ -1060,8 +1060,8 @@
   "photos/e2e/photos-app.spec.ts › a member renames an album, chooses its cover and deletes it (PHOTOS-SHARE-006, PHOTOS-SHARE-011, PHOTOS-SHARE-019)": {
     "status": "passing",
     "tier": "e2e",
-    "commit": "b0e8018",
-    "date": "2026-12-11"
+    "commit": "770b337",
+    "date": "2026-12-12"
   },
   "photos/e2e/photos-system-flows.spec.ts › Delete data before a reinstall › leaves People with no face groups or names (PHOTOS-PEOPLE-054)": {
     "status": "failing",

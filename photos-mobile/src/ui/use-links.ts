@@ -65,6 +65,8 @@ export function useLinks(node: NodeState): LinksState {
   const lastRead = useRef<{ readonly at: number; readonly links: readonly PhotosLink[] } | null>(null);
   const asks = useRef(0);
   const reads = useRef(0);
+  /** The newest read that the screens answer by. A failed read that keeps the list does not count. */
+  const shown = useRef(0);
 
   /** The client, with every list it reads remembered for {@link LinksState.knownLinks}. */
   const remembering = useMemo<LinkClient | null>(
@@ -85,8 +87,9 @@ export function useLinks(node: NodeState): LinksState {
     if (!remembering) return null;
     const mine = ++reads.current;
     const result = await remembering.list();
-    // A newer read answers for the screen: this one may predate a change.
-    if (mine !== reads.current) return result;
+    // A newer read has answered for the screen: this one may predate a change.
+    if (mine <= shown.current) return result;
+    if (result.ok || onFailure === "clear") shown.current = mine;
     if (result.ok) {
       setList(result.value);
       setProblem(null);
@@ -104,6 +107,8 @@ export function useLinks(node: NodeState): LinksState {
 
   useEffect(() => {
     lastRead.current = null;
+    // A read of the sign-in before this one never shows.
+    shown.current = reads.current;
     void refresh();
   }, [refresh]);
 

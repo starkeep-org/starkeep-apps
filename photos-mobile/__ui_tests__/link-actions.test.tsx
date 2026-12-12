@@ -180,6 +180,25 @@ describe("an answer that arrives after the member moved on", () => {
     expect(screen.getByText("Create link")).toBeTruthy();
   });
 
+  it("shows the album's link although a change elsewhere fails while the screen reads it (PHOTOS-MOB-129)", async () => {
+    const phone = await open(PHOTO);
+    const failPhoto = cloud.hold("POST");
+    await press("Create link");
+    // Made in web Photos, after the phone last read the links.
+    const link = cloud.addAlbumLink(ALBUM);
+    const answerAlbum = cloud.hold("GET");
+    await phone.show(BEACH);
+
+    cloud.connection = "offline";
+    failPhoto();
+    await settle();
+    cloud.connection = "good";
+    answerAlbum();
+    await settle();
+    expect(screen.queryByText("Create link")).toBeNull();
+    expect(screen.getByText(address(link.linkToken))).toBeTruthy();
+  });
+
   it("tells a member who closed the screen that sharing may still be on (PHOTOS-MOB-143)", async () => {
     cloud.addAlbumLink(ALBUM);
     const phone = await open(BEACH);

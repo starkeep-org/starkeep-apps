@@ -1,0 +1,247 @@
+/**
+ * A whole phone in Node: the real node over a real SQLite file, a camera roll
+ * of made-up photos, and a cloud that is an in-process peer.
+ *
+ * The database is a file, not `:memory:`, because the tests that use this
+ * close Photos, stop an upgrade in the middle, or copy the database, and each
+ * of those needs something on disk to come back to.
+ */
+import { DatabaseSync } from "node:sqlite";
+import { createHash } from "node:crypto";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
+import { createHLCClock } from "@starkeep/protocol-primitives";
+import { MockDatabaseAdapter, MockObjectStorageAdapter } from "@starkeep/storage-adapter";
+import {
+  initializeLocalSchema,
+  registerAppSyncableNamespace,
+  SqliteAppSyncableApplier,
+  SqliteAppSyncableNamespaceStore,
+  type AppSyncableDeclaration,
+} from "@starkeep/storage-sqlite";
+import { createInProcessSyncTransport } from "@starkeep/sync-engine";
+import { photosSyncableSchema } from "@starkeep/photos-info";
+import { createMobileNode, type MobileNode, type MobileNodeOptions } from "../../src/node";
+import { createOpSqliteDriver, type OpSqliteModule } from "../../src/db/op-sqlite-driver";
+import { ExpoObjectStorageAdapter } from "../../src/storage/expo-object-storage";
+import { importDeviceMedia } from "../../src/media/import";
+import type { AssetMetadataLike, MediaQuery } from "../../src/media/device-library";
+import { fakeExpoFs } from "./fake-expo-fs";
+
+/** The user the cloud knows this phone's member as. */
+export const PHONE_USER = "8f1c2d3e-0000-4000-8000-0000000000aa";
+export const PHONE_NODE_ID = "phone-a";
+
+/**
+ * op-sqlite over files: `executeSync` runs the first statement of its string
+ * on the caller's thread, outside any transaction, as the native module does.
+ */
+export const fileOpSqlite: OpSqliteModule = {
+  open({ name, location }) {
+    const db = new DatabaseSync(location ? join(location, name) : name);
+    return {
+      executeSync(query: string, params?: unknown[]) {
+        const stmt = db.prepare(query);
+        if (stmt.columns().length > 0) {
+          return { rows: stmt.all(...((params ?? []) as never[])) as unknown[] };
+        }
+        stmt.run(...((params ?? []) as never[]));
+        return { rows: [] };
+      },
+      close() {
+        db.close();
+      },
+    };
+  },
+};
+
+/** A folder for one phone's database. `uri` is what `expo-file-system` names it. */
+export function phoneFolder() {
+  const root = mkdtempSync(join(tmpdir(), "photos-mobile-"));
+  const path = join(root, "starkeep", "local.sqlite");
+  mkdirSync(dirname(path));
+  return { path, uri: `file://${path}`, remove: () => rmSync(root, { recursive: true, force: true }) };
+}
+
+const photoUri = (n: number) => `content://media/external/images/media/${n}`;
+export const photoBytes = (n: number) =>
+  new Uint8Array(Array.from({ length: 4096 + n }, (_, i) => (i * 7 + n) % 256));
+export const photoHash = (n: number) => createHash("sha256").update(photoBytes(n)).digest("hex");
+const photoTime = (n: number) => Date.UTC(2026, 10, 1) + n * 60_000;
+
+/** The phone's files and camera roll. They outlive the node, as they do on a phone. */
+export function cameraRoll(photos: readonly number[]) {
+  const harness = fakeExpoFs();
+  const rows: AssetMetadataLike[] = [];
+  const take = (n: number) => {
+    const file = harness.fs.file(photoUri(n));
+    file.create({ intermediates: true, overwrite: true });
+    file.write(photoBytes(n));
+    rows.push({
+      id: photoUri(n),
+      filename: `IMG_${String(n).padStart(4, "0")}.jpg`,
+      mediaType: "image",
+      width: 4032,
+      height: 3024,
+      duration: null,
+      creationTime: photoTime(n),
+      modificationTime: photoTime(n),
+    });
+  };
+  photos.forEach(take);
+  const query = (): MediaQuery => ({
+    orderBy: () => query(),
+    limit: () => query(),
+    gte: () => query(),
+    within: () => query(),
+    exeForMetadata: async () => rows,
+  });
+  return {
+    ...harness,
+    take,
+    media: {
+      getPermissions: async () => ({ granted: true, canAskAgain: true }),
+      requestPermissions: async () => ({ granted: true, canAskAgain: true }),
+      newQuery: query,
+      uriFor: async (id: string) => id,
+    },
+  };
+}
+export type CameraRoll = ReturnType<typeof cameraRoll>;
+
+/** The member's cloud: Drive's channel and Photos' own, each an in-process peer. */
+export function fakeCloud() {
+  const database = new MockDatabaseAdapter();
+  const storage = new MockObjectStorageAdapter();
+  const clock = createHLCClock({ nodeId: "cloud" });
+  const photosDb = new DatabaseSync(":memory:");
+  initializeLocalSchema(photosDb);
+  registerAppSyncableNamespace(photosDb, "photos", photosSyncableSchema as AppSyncableDeclaration);
+  const namespaces = new SqliteAppSyncableNamespaceStore(photosDb);
+  const transport = () => createInProcessSyncTransport({ databaseAdapter: database, clock, objectStorage: storage });
+  const photosTransport = () =>
+    createInProcessSyncTransport({
+      databaseAdapter: new MockDatabaseAdapter(),
+      clock,
+      objectStorage: storage,
+      syncSharedRecords: false,
+      appSyncableSource: { namespaces, applier: new SqliteAppSyncableApplier(photosDb, namespaces) },
+    });
+  return {
+    database,
+    storage,
+    transport,
+    /** The cloud as the phone's options take it. */
+    connect(): NonNullable<MobileNodeOptions["cloud"]> {
+      return {
+        transport: transport(),
+        remoteObjectStorage: storage,
+        readSyncUser: async () => ({ userId: PHONE_USER }),
+        readDeploymentSettings: async () => null,
+        photos: { transport: photosTransport(), remoteObjectStorage: storage },
+      };
+    },
+    /** Whether the cloud holds photo `n`: its record, and its bytes under the record's key. */
+    async holds(n: number): Promise<boolean> {
+      const { records } = await database.query({ limit: 1000 });
+      const record = records.find((r) => r.contentHash === photoHash(n) && r.deletedAt === null);
+      return record !== undefined && (await storage.has(record.objectStorageKey!));
+    },
+  };
+}
+export type FakeCloud = ReturnType<typeof fakeCloud>;
+
+/** Open Photos' node on `databasePath`, as `bringUpNode` does. */
+export function openPhone(options: {
+  readonly databasePath: string;
+  readonly roll: CameraRoll;
+  readonly cloud?: MobileNodeOptions["cloud"];
+  readonly more?: Partial<MobileNodeOptions>;
+}): Promise<MobileNode> {
+  return createMobileNode({
+    nodeId: PHONE_NODE_ID,
+    databasePath: options.databasePath,
+    sqliteDriver: createOpSqliteDriver(fileOpSqlite),
+    localObjectStorage: new ExpoObjectStorageAdapter({ fs: options.roll.fs, basePath: "/docs/objects" }),
+    deviceMedia: { fs: options.roll.fs },
+    ...(options.cloud ? { cloud: options.cloud } : {}),
+    ...options.more,
+  });
+}
+
+/** Take in what the camera roll holds and the library does not. */
+export function importRoll(node: MobileNode, roll: CameraRoll) {
+  return importDeviceMedia(
+    {
+      media: roll.media,
+      aliases: node.mediaAliases!,
+      database: node.databaseAdapter,
+      clock: createHLCClock({ nodeId: PHONE_NODE_ID }),
+      fs: roll.fs,
+      hash: async (bytes) => createHash("sha256").update(bytes).digest("hex"),
+      userId: () => node.userId(),
+      yieldToUi: () => Promise.resolve(),
+    },
+    { limit: 100 },
+  );
+}
+
+/** The photos the library shows, as content hashes, in a fixed order. */
+export async function shownPhotos(node: MobileNode): Promise<string[]> {
+  const { records } = await node.databaseAdapter.query({ limit: 1000 });
+  return records.filter((r) => r.deletedAt === null && r.parentId === null).map((r) => r.contentHash!).sort();
+}
+export const photoHashes = (ns: readonly number[]) => ns.map(photoHash).sort();
+
+/**
+ * The member's computer, after it syncs: another node on the same cloud with
+ * its own database and files. Answers the photos whose file it can open.
+ */
+export async function photosOnComputer(cloud: FakeCloud): Promise<string[]> {
+  const folder = phoneFolder();
+  const files = fakeExpoFs();
+  const computer = await createMobileNode({
+    nodeId: "computer",
+    databasePath: folder.path,
+    sqliteDriver: createOpSqliteDriver(fileOpSqlite),
+    localObjectStorage: new ExpoObjectStorageAdapter({ fs: files.fs, basePath: "/docs/objects" }),
+    cloud: cloud.connect(),
+  });
+  try {
+    await computer.sync();
+    const { records } = await computer.databaseAdapter.query({ limit: 1000 });
+    const held: string[] = [];
+    for (const r of records) {
+      // An original waits in the cloud until somebody opens it.
+      if (r.deletedAt === null && (await computer.fetchBlob(r))) held.push(r.contentHash!);
+    }
+    return held.sort();
+  } finally {
+    await computer.close();
+    folder.remove();
+  }
+}
+
+/** The photos in `library-storage-sqlite-0.10.2.sql`, by what the cloud had of them. */
+export const FIXTURE_PHOTOS = { synced: [1, 2, 3], fileWaiting: 4, neverSynced: 5, all: [1, 2, 3, 4, 5] } as const;
+
+/** Give the cloud what `library-storage-sqlite-0.10.2.sql` says it holds already. */
+export async function seedFixtureCloud(cloud: FakeCloud, phone: MobileNode): Promise<void> {
+  const { records } = await phone.databaseAdapter.query({ limit: 1000 });
+  for (const n of [...FIXTURE_PHOTOS.synced, FIXTURE_PHOTOS.fileWaiting]) {
+    const record = records.find((r) => r.contentHash === photoHash(n))!;
+    await cloud.database.put(record);
+    if (n !== FIXTURE_PHOTOS.fileWaiting) await cloud.storage.put(record.objectStorageKey!, photoBytes(n));
+  }
+}
+
+/** Write one of `__tests__/fixtures/` to `path`, as the phone's database from before an update. */
+export function layDownLibrary(
+  path: string,
+  fixture: "library-storage-sqlite-0.10.2" | "empty-storage-sqlite-0.5.0",
+): void {
+  const db = new DatabaseSync(path);
+  db.exec(readFileSync(join(import.meta.dirname, "..", "fixtures", `${fixture}.sql`), "utf8"));
+  db.close();
+}

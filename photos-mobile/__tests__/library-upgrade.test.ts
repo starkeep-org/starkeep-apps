@@ -437,6 +437,7 @@ describe("a library of release 1", () => {
       const rows = allRows(folder.path);
       const files = storedFiles();
       const { directory } = roll.fs;
+      let stopped = false;
       roll.fs.directory = (path) => {
         const dir = directory(path);
         return {
@@ -445,7 +446,8 @@ describe("a library of release 1", () => {
           uri: dir.uri,
           rename(name) {
             if (when === "after") dir.rename(name);
-            // Every later call fails as well, as it would in a process that ended.
+            // No later call reaches the files or the database, as in a process that ended.
+            stopped = true;
             roll.fs.directory = () => {
               throw new Error("the phone stopped");
             };
@@ -453,7 +455,8 @@ describe("a library of release 1", () => {
           },
         };
       };
-      await expect(launchUpdated({ signedOut: true }).node).rejects.toThrow(/stopped/);
+      const phone = launchUpdated({ signedOut: true, sqlite: stoppingAt({ test: () => stopped }) });
+      await expect(phone.node).rejects.toThrow(/stopped/);
       expect(allRows(folder.path)).toEqual(rows);
 
       roll.fs.directory = directory;
@@ -485,6 +488,39 @@ describe("a library of release 1", () => {
       await launchUpdated({ signedOut: true }).node;
       expect(roll.files.has(`${NEW_FOLDER}/late`)).toBe(true);
     });
+  });
+
+  it("opens when one file cannot move, and moves that file once it can (PHOTOS-MOBSYNC-067)", async () => {
+    const files = storedFiles();
+    const stuck = Object.keys(files).find((key) => !key.endsWith(".meta.json"))!.replace("shared/", "common-data/");
+    vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    const { file, directory } = roll.fs;
+    roll.fs.directory = (path) =>
+      Object.defineProperty(directory(path), "rename", {
+        value: () => {
+          throw new Error("not permitted");
+        },
+      });
+    roll.fs.file = (path) =>
+      path === `/docs/objects/${stuck}`
+        ? Object.defineProperty(file(path), "uri", {
+            get: () => {
+              throw new Error("I/O error");
+            },
+          })
+        : file(path);
+
+    const { [stuck]: missing, ...others } = renamedFiles(files);
+    for (const launched of ["the upgrade's launch", "the next launch"]) {
+      const phone = await launchUpdated({ signedOut: true }).node;
+      expect(await shownPhotos(phone), launched).toEqual(photoHashes(RELEASE_1_PHOTOS.all));
+      await quit(phone);
+      expect(storedFiles(), launched).toEqual({ ...others, [stuck.replace("common-data/", "shared/")]: missing });
+    }
+
+    Object.assign(roll.fs, { file, directory });
+    await expectEveryFileOpens(await launchUpdated({ signedOut: true }).node);
+    expect(storedFiles()).toEqual(renamedFiles(files));
   });
 
   describe("and its safety copy", () => {

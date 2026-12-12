@@ -1,6 +1,6 @@
 # STA-366, STA-367 and STA-368: public links, removals and the shrinking grid on the phone
 
-This fast-track document replaces steps 1 to 3 (requirements, scenarios, plan) for three Photos tickets, on the head of PR #92 (`8554ef7`). One PR carries all three, because each lets the phone show a state that the cloud or the library does not hold.
+This fast-track document replaces steps 1 to 3 (requirements, scenarios, plan) for three Photos tickets, on main at `b8f4b18`, which holds PR #92. One PR carries all three, because each lets the phone show a state that the cloud or the library does not hold.
 
 ## Problems
 

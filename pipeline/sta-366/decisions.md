@@ -23,3 +23,11 @@
 - Choice: the native timers that the app already ships. A service would need a new native module and a permanent notification.
 - Cost to reverse: low, one option of the node.
 - Tags: device
+
+### sta-366 · step 4 · 2026-12-11 20:28 — Rebase onto main after #92
+
+- Question: Where does the branch start now that #92 merged?
+- Alternatives: stay on #92's old head; rebase onto main.
+- Choice: main at b8f4b18, with `git rebase --onto origin/main 8554ef7`. The coordinator directed it, and the rebase changed no file, because both commits have the same tree.
+- Cost to reverse: low.
+- Tags: process

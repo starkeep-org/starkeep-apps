@@ -498,7 +498,12 @@ export function PhotosAppInner() {
                 checkLink={() => albums.checkAlbumLink(openAlbum.id)}
                 onDelete={async () => {
                   await albums.remove(openAlbum);
-                  setView({ kind: "albums" });
+                  // The member may have opened something else by now.
+                  setView((now) =>
+                    now.kind === "album" && now.id === openAlbum.id
+                      ? { kind: "albums" }
+                      : now,
+                  );
                 }}
                 onPublicLink={() =>
                   setLinkDialogFor({ kind: "album", album: openAlbum })

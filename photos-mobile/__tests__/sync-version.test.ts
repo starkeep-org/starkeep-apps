@@ -133,6 +133,39 @@ describe("sync versions that differ", () => {
     expect(await photosOnComputer(cloud)).toEqual(photoHashes([1]));
   });
 
+  it("send an album made meanwhile, with its photo, once the versions match", async () => {
+    const node = await launch(1);
+    await takePhoto(node, 1);
+    await node.sync();
+    cloud.state.health.version = 2;
+    await node.syncVersion!.check();
+
+    const [photo] = (await node.databaseAdapter.query({ limit: 1 })).records;
+    const album = await node.albums.create("Trip");
+    await node.albums.add(album.id, [photo!.id]);
+    expect((await node.albums.members(album.id)).map((r) => r.id)).toEqual([photo!.id]);
+
+    cloud.state.health.version = 1;
+    aMinuteLater();
+    await node.sync({ trigger: "timer" });
+
+    const other = phoneFolder();
+    const tablet = await openPhone({
+      databasePath: other.uri,
+      roll: cameraRoll([]),
+      cloud: cloud.connect(1),
+      more: { nodeId: "tablet" },
+    });
+    try {
+      await tablet.sync();
+      expect((await tablet.albums.list()).map((a) => a.title)).toEqual(["Trip"]);
+      expect((await tablet.albums.members(album.id)).map((r) => r.contentHash)).toEqual([photoHash(1)]);
+    } finally {
+      await tablet.close();
+      other.remove();
+    }
+  });
+
   it("hold every path that syncs, and leave each queue as it was", async () => {
     const node = await launch(1);
     await takePhoto(node, 1);

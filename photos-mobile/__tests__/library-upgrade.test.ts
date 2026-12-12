@@ -6,7 +6,8 @@
  * `bringUpNode` does on the first launch after the update.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { existsSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { defineMigration } from "@starkeep/storage-adapter";
 import {
@@ -245,6 +246,20 @@ describe("an update that changes the phone's stored data", () => {
     await phone.sync();
     await phone.uploads!.drain();
     expect(await photosOnComputer(cloud)).toEqual(photoHashes(FIXTURE_PHOTOS.all));
+  });
+
+  it("copies the library where the folder's name holds a quote", async () => {
+    const path = join(dirname(folder.path), "it's here", "local.sqlite");
+    mkdirSync(dirname(path));
+    layDownLibrary(path, "library-storage-sqlite-0.10.2");
+    const copies = createUpgradeCopies({
+      fs: diskExpoFs,
+      databasePath: `file://${path}`,
+      freeBytes: () => Number.MAX_SAFE_INTEGER,
+    });
+    const phone = await launch({ databasePath: `file://${path}`, more: { migrate: { migrations, backupPath: copies.backupPath } } });
+    expect(await shownPhotos(phone)).toEqual(photoHashes(FIXTURE_PHOTOS.all));
+    expect(allRows(`${path}.before-0002_names`).shared_records).toHaveLength(FIXTURE_PHOTOS.all.length);
   });
 
   it("replaces a copy that the phone stopped writing, so the copy kept is whole", async () => {

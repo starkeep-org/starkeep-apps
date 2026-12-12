@@ -1252,6 +1252,8 @@ async function assembleNode(
     },
 
     async close() {
+      // Also ends a start that still waits for the cloud's answer.
+      uploads?.stop();
       await databaseAdapter.close();
       await localObjectStorage.close();
     },

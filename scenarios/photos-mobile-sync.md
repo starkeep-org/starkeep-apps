@@ -596,6 +596,7 @@ Scenario: [PHOTOS-MOBSYNC-052] A member whose phone closed Photos during an upgr
   # Test: photos-mobile/__tests__/library-upgrade.test.ts › "a library of release 1 > that a stop interrupts > shows every photo once, whichever write the stop came at (PHOTOS-MOBSYNC-052)"
   # Test: photos-mobile/__tests__/library-upgrade.test.ts › "a library of release 1 > that a stop interrupts > shows every photo once after a stop right before the files moved (PHOTOS-MOBSYNC-052)"
   # Test: photos-mobile/__tests__/library-upgrade.test.ts › "a library of release 1 > that a stop interrupts > shows every photo once after a stop right after the files moved (PHOTOS-MOBSYNC-052)"
+  # Test: photos-mobile/__tests__/library-upgrade.test.ts › "a library of release 1 > that a stop interrupts > finds the files after a power cut that lost the folder's new name (PHOTOS-MOBSYNC-052)"
   # Result: passing since 2026-12-12 (unit, 1233c03)
   # Coverage: partial. The tests stop the move to the common data layout at each write, on Node's SQLite and a fake file system. An Android emulator stopped an injected upgrade (2026-12-12, 95b6de4), and no device stopped this one.
   Given the phone closed Photos while Photos was upgrading its data
@@ -694,6 +695,18 @@ Scenario: [PHOTOS-MOBSYNC-063] A member who skipped a version of Photos finds ev
   Given a member's phone runs a version of Photos from before upgrade records
   When the member updates Photos to the version that renames the phone's stored data and opens it
   Then Photos shows every photo, album and caption it showed before
+```
+
+```gherkin
+@mobile @local @cloud
+Scenario: [PHOTOS-MOBSYNC-064] A member who deleted a photo on the phone before the update that renames the phone's stored data finds it gone on the computer too
+  # Intent: confirmed
+  # Test: photos-mobile/__tests__/library-upgrade.test.ts › "a library of release 1 > takes a photo that was deleted before the update off the member's computer (PHOTOS-MOBSYNC-064)"
+  # Coverage: partial. The test writes the deletion into a library of release 1 and runs the upgrade on Node's SQLite. A fake cloud stands in for the cloud and the computer, and no device ran it.
+  Given a member deleted a synced photo on the phone, and the phone has not synced since
+  When the member updates Photos to the version that renames the phone's stored data
+  And the phone and then the computer sync
+  Then Photos on the phone and on the computer shows every photo but the deleted one
 ```
 
 ### Sync versions

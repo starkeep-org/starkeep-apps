@@ -578,7 +578,7 @@ Recommendation: Yes, and PHOTOS-MOBSYNC-026 states the delay until the next sync
 
 Scenarios: [PHOTOS-MOBSYNC-057] in [photos-mobile-sync.md](photos-mobile-sync.md)
 
-Recommendation: Photos waits: it says "Free up space on this phone.", and opens the library once there is room.
+Recommendation: Photos says "Free up space on this phone." with "Try again", and adds "Continue without a copy", so the member decides. Photos only waits today.
 
 ### Q121. Which change stays when two devices change one album before they sync?
 

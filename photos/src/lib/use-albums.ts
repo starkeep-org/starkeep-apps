@@ -53,7 +53,7 @@ export interface AlbumsState {
    * stays and the caller asks the member. `anyway` is the member's yes: it
    * deletes the album first and then tries its links again, whatever comes of it.
    */
-  remove(album: Album, options?: { anyway: boolean }): Promise<AlbumDeletion>;
+  remove(album: Album, options?: { anyway: boolean }): Promise<Exclude<AlbumDeletion, "running">>;
   addMembers(album: Album, ids: readonly string[]): Promise<void>;
   removeMembers(album: Album, ids: readonly string[]): Promise<void>;
   createLink(album: Album, input: { title: string; lifetime: LinkLifetime }): Promise<void>;
@@ -273,9 +273,6 @@ export function useAlbums(onMembership: (ids: readonly string[], albumId: string
     if (state.available) await tryEach(state.links);
   }
 
-  /** The albums that a deletion is at work on. A second press joins it, and Photos asks once. */
-  const removing = useRef(new Set<string>());
-
   const linkedAlbumIds = useMemo(() => {
     return new Set(
       links?.available
@@ -313,8 +310,6 @@ export function useAlbums(onMembership: (ids: readonly string[], albumId: string
       setAlbums((list) => list.map((a) => (a.id === album.id ? { ...a, coverRecordId: recordId } : a)));
     },
     async remove(album, { anyway } = { anyway: false }) {
-      if (removing.current.has(album.id)) return "running";
-      removing.current.add(album.id);
       const source = { albumId: album.id, photoId: null };
       const deleteIt = async () => {
         await deleteAlbum(album.id);
@@ -322,21 +317,15 @@ export function useAlbums(onMembership: (ids: readonly string[], albumId: string
         onForget(album.id);
         return "deleted" as const;
       };
-      try {
-        if (anyway) {
-          const outcome = await deleteIt();
-          // In turn, so a link whose creation is still on its way stops too.
-          void inTurn(source, () => stopAfterDeletion(source));
-          return outcome;
-        }
-        // A computer can wait minutes for the answer to an earlier link change.
-        if (!(await settlesWithin(LINK_READ_MS, running.current.get(album.id)))) return "link-may-stay";
-        return await inTurn(source, async () =>
-          (await stopBeforeDeletion(source)) ? await deleteIt() : "link-may-stay",
-        );
-      } finally {
-        removing.current.delete(album.id);
+      if (anyway) {
+        const outcome = await deleteIt();
+        // In turn, so a link whose creation is still on its way stops too.
+        void inTurn(source, () => stopAfterDeletion(source));
+        return outcome;
       }
+      // A computer can wait minutes for the answer to an earlier link change.
+      if (!(await settlesWithin(LINK_READ_MS, running.current.get(album.id)))) return "link-may-stay";
+      return inTurn(source, async () => ((await stopBeforeDeletion(source)) ? deleteIt() : "link-may-stay"));
     },
     async addMembers(album, ids) {
       await changeAlbumMembers(album.id, { add: ids });

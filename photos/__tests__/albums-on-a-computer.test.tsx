@@ -312,6 +312,28 @@ describe("deleting an album", () => {
     expect(plane.albums.get(BEACH)!.deleted).toBe(false);
   }, 20_000);
 
+  it("asks once, and takes the yes, when the member deletes the album again while the question opens", async () => {
+    plane.addAlbum(BEACH, "Beach");
+    plane.addAlbumLink(BEACH, "Beach");
+    plane.cloud = "busy";
+    const confirmed = vi.fn(() => true);
+    vi.stubGlobal("confirm", confirmed);
+    await openPhotos();
+    await deleteBeach();
+    await vi.waitFor(() => expect(confirmed).toHaveBeenCalledTimes(1), { timeout: 5_000 });
+    // The first deletion asks its question while the second one still checks the links.
+    await act(async () => new Promise((resolve) => setTimeout(resolve, 500)));
+    await deleteBeach();
+    await goToAlbums();
+    await anyway();
+    await vi.waitFor(() => expect(confirmed).toHaveBeenCalledTimes(2), { timeout: 5_000 });
+    await act(async () => new Promise((resolve) => setTimeout(resolve, 2_000)));
+
+    await click(within(await anyway()).getByRole("button", { name: "Delete album" }));
+    expect(plane.albums.get(BEACH)!.deleted).toBe(true);
+    expect(screen.queryByRole("dialog")).toBeNull();
+  }, 20_000);
+
   it("deletes an album on a computer that never joined a cloud", async () => {
     plane.addAlbum(BEACH, "Beach");
     plane.cloud = "never-joined";

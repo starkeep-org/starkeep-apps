@@ -108,6 +108,17 @@ describe("the grid while newer photos wait for their files", () => {
     expect(library.ids()).toEqual(newestFirst(older));
   });
 
+  it("scrolls on to the next photo past a page that all waits", async () => {
+    const older = await add(5, { files: true });
+    await add(2 * PAGE, { files: false });
+    const newest = await add(PAGE, { files: true });
+    const library = await openLibrary();
+    expect(library.ids()).toEqual(newestFirst(newest));
+    // The list asks once, and again only after its length changed.
+    await library.loadMore();
+    expect(library.ids()).toEqual([...newestFirst(newest), ...newestFirst(older)]);
+  });
+
   it("shows older photos when Photos opens while the newest ones wait", async () => {
     const older = await add(2 * PAGE, { files: true });
     await add((MAX_RELOADED_PAGES + 2) * PAGE, { files: false });
@@ -125,7 +136,7 @@ describe("the grid while newer photos wait for their files", () => {
     expect(library.ids()).toEqual(before);
   });
 
-  it("keeps every photo it showed when the files of the newest ones arrive", async () => {
+  it("keeps every photo it showed when the files of the newest ones arrive (PHOTOS-MOBSYNC-070)", async () => {
     await add(3 * PAGE, { files: true });
     const waiting = await add(5, { files: false });
     const library = await openLibrary();

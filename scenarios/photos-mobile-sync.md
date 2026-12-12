@@ -402,6 +402,7 @@ Scenario: [PHOTOS-MOBSYNC-041] A member with Photos open on mobile data does not
 Scenario: [PHOTOS-MOBSYNC-070] A member who adds many photos on the computer keeps the phone's grid while they are on their way
   # Intent: confirmed
   # Test: photos-mobile/__ui_tests__/library-reload.test.tsx › "the grid while newer photos wait for their files › keeps every photo it showed, through many syncs (PHOTOS-MOBSYNC-070)"
+  # Test: photos-mobile/__ui_tests__/library-reload.test.tsx › "the grid while newer photos wait for their files › keeps every photo it showed when the files of the newest ones arrive (PHOTOS-MOBSYNC-070)"
   # Result: passing since 2026-12-11 (unit, 0fa3b28)
   # Note: The new photos stay off the grid until one of their files can show (PHOTOS-MOBSYNC-041).
   Given the member has Photos open on the phone, and the grid shows the member's library

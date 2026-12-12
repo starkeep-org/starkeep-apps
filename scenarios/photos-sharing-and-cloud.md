@@ -299,9 +299,21 @@ Scenario: [PHOTOS-SHARE-073] A member who deletes an album that got two links fi
 
 ```gherkin
 @local @cloud
+Scenario: [PHOTOS-SHARE-077] A member who deletes an album right after pressing "Create link" leaves no link behind
+  # Intent: confirmed
+  # Test: photos/__tests__/albums-on-a-computer.test.tsx › "deleting an album while other requests are on their way > stops a link whose creation was still on its way (PHOTOS-SHARE-077)"
+  Given the member pressed "Create link" for the album "Beach" in web Photos on a slow connection and closed the link dialog
+  When the member deletes "Beach" and confirms, and the request for the link then reaches the cloud
+  Then the Albums tab no longer lists "Beach"
+  And "Beach" has no link
+```
+
+```gherkin
+@local @cloud
 Scenario: [PHOTOS-SHARE-074] A member who deletes an album while the cloud is busy keeps the album and reads why
   # Intent: unclear F110
   # Test: photos/__tests__/albums-on-a-computer.test.tsx › "deleting an album > keeps the album while the cloud is too busy to say whether it has a link (PHOTOS-SHARE-074)"
+  # Test: photos/__tests__/albums-on-a-computer.test.tsx › "deleting an album while other requests are on their way > keeps the album when the cloud does not answer in time (PHOTOS-SHARE-074)"
   # Result: passing since 2026-12-11 (unit, 0fa3b28)
   # Note: A computer that cannot reach the cloud is PHOTOS-SHARE-021.
   Given the member's album "Beach" has a public link
@@ -567,6 +579,19 @@ Scenario: [PHOTOS-SHARE-071] A member who stops sharing an album that got two li
 
 ```gherkin
 @local @cloud
+Scenario: [PHOTOS-SHARE-078] A member who replaces the link of an album that got two links has one new address
+  # Intent: unclear F111
+  # Test: photos/__tests__/albums-on-a-computer.test.tsx › "an album that got two links > is left with one address after the member replaces the link (PHOTOS-SHARE-078)"
+  # Coverage: partial. The test reads a fake cloud's links; no test opens the link's address.
+  # Note: Photos on the phone follows the same rule.
+  Given the member made a link to the album "Beach" in web Photos and another one on the phone, before either showed the other's link
+  When the member opens the link dialog of "Beach" in web Photos, presses "Replace link", and confirms
+  Then the dialog shows a new address
+  And each old address, opened more than a minute later, shows "This link does not exist or was turned off."
+```
+
+```gherkin
+@local @cloud
 Scenario: [PHOTOS-SHARE-075] A member who closes the link dialog before a stop fails is told that sharing may still be on
   # Intent: unclear F113
   # Test: photos/__tests__/albums-on-a-computer.test.tsx › "a stop that fails after the member closed the link dialog > tells the member that sharing may still be on (PHOTOS-SHARE-075)"
@@ -575,6 +600,19 @@ Scenario: [PHOTOS-SHARE-075] A member who closes the link dialog before a stop f
   And the member's connection to the cloud is slow
   When the member presses "Stop sharing" in the link dialog of "Beach", confirms, and closes the dialog, and the connection then drops
   Then a message names "Beach" and says "Sharing may still be on."
+```
+
+```gherkin
+@local @cloud
+Scenario: [PHOTOS-SHARE-076] A member who closes the link dialog before a new link's answer gets lost is told that the link may not have been created
+  # Intent: unclear F113
+  # Test: photos/__tests__/albums-on-a-computer.test.tsx › "a stop that fails after the member closed the link dialog > never says for certain that a link was not created, because its answer got lost (PHOTOS-SHARE-076)"
+  # Coverage: partial. The test checks the message and the link in a fake cloud, not the dialog afterwards.
+  Given the member has the link dialog of the album "Beach" open in web Photos
+  And the connection to the cloud drops right after Photos sent the request for a link
+  When the member presses "Create link" and closes the dialog
+  Then a message names "Beach" and says "The link may not have been created."
+  And the link dialog of "Beach" shows the link once Photos reaches the cloud again and the member reloads the page
 ```
 
 ```gherkin

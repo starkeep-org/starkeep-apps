@@ -91,6 +91,7 @@ Problems 1 to 6 come from the tickets, which a code review wrote. Problems 7 to 
 - `photos/src/lib/use-albums.ts` picks the link that stays open longest, applies each change to every link, and reads the links again before it asks about and deletes an album.
 - Web Photos keeps the album when the cloud answers with an error, as the phone does (question F110). `photos/src/routes/public-links.ts` sees the difference: on a computer, the local data server writes its own words when it never reached the cloud ("Cloud is not configured", "not signed in to the cloud", "cannot reach the pool", "cloud request failed", in `forwardToCloud` of starkeep-core's `apps/local-data-server/server.ts`) and passes every answer of the cloud through. The route adds that fact to its answer for the page.
 - A computer that cannot reach the cloud deletes the album as before, because STA-266 names that case.
+- A read of the links that gets no answer in 20 seconds counts as a busy cloud, so web Photos keeps the album. Link changes of one album or photo run one after another, as on the phone.
 
 ## Test plan
 
@@ -102,7 +103,7 @@ Problems 1 to 6 come from the tickets, which a code review wrote. Problems 7 to 
 
 - Device: `photos-mobile/maestro/albums.yaml` deletes an album on a signed-out phone, and must still see the question without a link. `link-signed-out.yaml` must still see the signed-out message.
 - Device, signed in: put the phone in airplane mode on the link screen, press "Stop sharing", see "Sharing may still be on.", reconnect, press "Try again", and open the link's address.
-- Cloud and device: remove a photo from a shared album, and open the link two minutes later. Repeat and press Home right after the removal, and record what the link shows; no scenario promises that case.
+- Cloud and device: remove a photo from a shared album, delete another one from the library, and open the link two minutes later. No unit test covers the wiring of the deletion in `photos-mobile/src/platform.ts`. Repeat and press Home right after the removal, and record what the link shows; no scenario promises that case.
 - Cloud: PHOTOS-MOB-111 and PHOTOS-SHARE-020 against a real link.
 - Tier 2 (`pnpm --filter photos-web test:e2e`), because web Photos changes.
 

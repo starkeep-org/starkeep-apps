@@ -282,7 +282,7 @@ describe("deleting an album while other requests are on their way", () => {
     return release;
   }
 
-  it("stops a link whose creation was still on its way", async () => {
+  it("stops a link whose creation was still on its way (PHOTOS-SHARE-077)", async () => {
     plane.addAlbum(BEACH, "Beach");
     const dialog = await openLinkDialog("Beach");
     const release = hold("POST");
@@ -320,7 +320,7 @@ describe("deleting an album while other requests are on their way", () => {
     expect(plane.linkTo(BEACH)).toBeUndefined();
   });
 
-  it("keeps the album when the cloud does not answer in time", async () => {
+  it("keeps the album when the cloud does not answer in time (PHOTOS-SHARE-074)", async () => {
     plane.addAlbum(BEACH, "Beach");
     plane.addAlbumLink(BEACH, "Beach");
     const { result } = renderHook(() => useAlbums(() => undefined, () => undefined));
@@ -376,7 +376,7 @@ describe("an album that got two links", () => {
     expect(within(screen.getByRole("dialog")).getByRole("button", { name: "Create link" })).toBeTruthy();
   });
 
-  it("is left with one address after the member replaces the link", async () => {
+  it("is left with one address after the member replaces the link (PHOTOS-SHARE-078)", async () => {
     plane.addAlbum(BEACH, "Beach");
     const tokens = [plane.addAlbumLink(BEACH, "Beach"), plane.addAlbumLink(BEACH, "Beach")].map((l) => l.linkToken);
     const dialog = await openLinkDialog("Beach");
@@ -411,7 +411,7 @@ describe("a stop that fails after the member closed the link dialog", () => {
     expect(told).toEqual(["Beach: Sharing may still be on."]);
   });
 
-  it("never says for certain that a link was not created, because its answer got lost", async () => {
+  it("never says for certain that a link was not created, because its answer got lost (PHOTOS-SHARE-076)", async () => {
     const told: string[] = [];
     vi.stubGlobal("alert", (message: string) => void told.push(message));
     plane.addAlbum(BEACH, "Beach");

@@ -91,6 +91,16 @@ Scenario: [PHOTOS-MOB-135] A member whose "Create link" lost its answer tries ag
   And "Beach" has no other link
 ```
 
+```gherkin
+@local @cloud
+Scenario: [PHOTOS-SHARE-078] A member who replaces the link of an album that got two links has one new address
+  # Intent: unclear F111
+  Given the member made a link to the album "Beach" in web Photos and another one on the phone, before either showed the other's link
+  When the member opens the link dialog of "Beach" in web Photos, presses "Replace link", and confirms
+  Then the dialog shows a new address
+  And each old address, opened more than a minute later, shows "This link does not exist or was turned off."
+```
+
 Answer:
 
 ### F112. How soon must a photo that a member removes on the phone leave a public link? — STA-367, Provisional
@@ -134,7 +144,7 @@ Problem: A member presses "Stop sharing", closes the link screen, and the stop f
 - Option 1: Photos shows a dialog that names the album or photo. The member learns that the link is still on, and the dialog can interrupt something else the member does by then.
 - Option 2: Photos says nothing. The "Shared" mark on the album stays, and a single photo has no such mark.
 - Recommendation: Option 1, because a link that stays live without the member knowing is the fault STA-366 describes, and option 2 hides it.
-- Scope: Provisional. Option 2 removes one dialog on the phone and one in web Photos, with PHOTOS-MOB-143 and PHOTOS-SHARE-075.
+- Scope: Provisional. Option 2 removes one dialog on the phone and one in web Photos, with PHOTOS-MOB-143, PHOTOS-MOB-148, PHOTOS-SHARE-075 and PHOTOS-SHARE-076.
 
 ```gherkin
 @mobile @cloud
@@ -154,6 +164,28 @@ Scenario: [PHOTOS-SHARE-075] A member who closes the link dialog before a stop f
   And the member's connection to the cloud is slow
   When the member presses "Stop sharing" in the link dialog of "Beach", confirms, and closes the dialog, and the connection then drops
   Then a message names "Beach" and says "Sharing may still be on."
+```
+
+```gherkin
+@mobile @cloud
+Scenario: [PHOTOS-MOB-148] A member who closes the link screen before a new link's answer gets lost is told that the link may not have been created
+  # Intent: unclear F113
+  Given the member has the link screen of the album "Beach" open
+  And the phone loses its connection right after it sent the request for a link
+  When the member presses "Create link" and closes the link screen
+  Then a message names "Beach" and says "The link may not have been created."
+  And the link screen of "Beach" shows the link once the phone has a connection again
+```
+
+```gherkin
+@local @cloud
+Scenario: [PHOTOS-SHARE-076] A member who closes the link dialog before a new link's answer gets lost is told that the link may not have been created
+  # Intent: unclear F113
+  Given the member has the link dialog of the album "Beach" open in web Photos
+  And the connection to the cloud drops right after Photos sent the request for a link
+  When the member presses "Create link" and closes the dialog
+  Then a message names "Beach" and says "The link may not have been created."
+  And the link dialog of "Beach" shows the link once Photos reaches the cloud again and the member reloads the page
 ```
 
 Answer:

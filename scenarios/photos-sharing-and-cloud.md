@@ -122,7 +122,7 @@ Scenario: [PHOTOS-SHARE-007] A member whose new album cannot be saved reads why,
 Scenario: [PHOTOS-SHARE-090] A member whose rename fails reads so in one sentence, and keeps the typed name
   # Intent: confirmed
   # Test: photos/__tests__/album-changes.test.tsx › "changing an album > keeps the old name and says so in one sentence when a rename fails (PHOTOS-SHARE-090)"
-  # Result: passing since 2026-12-11 (unit, b0e8018)
+  # Result: passing since 2026-12-12 (unit, 302dcf3)
   # Coverage: partial. No test runs the scenario in cloud Photos; the test runs Photos on a computer, whose routes meet the same answer.
   Given the member has the album "Beach" open in cloud Photos
   And the cloud is too busy to save a change
@@ -137,7 +137,7 @@ Scenario: [PHOTOS-SHARE-090] A member whose rename fails reads so in one sentenc
 Scenario: [PHOTOS-SHARE-094] A member who renames an album on one device and sets its cover on another keeps both changes
   # Intent: confirmed
   # Test: photos/__tests__/album-changes.test.tsx › "two devices that change one album > keep the new name and the new cover (PHOTOS-SHARE-094)"
-  # Result: passing since 2026-12-11 (unit, b0e8018)
+  # Result: passing since 2026-12-12 (unit, 302dcf3)
   # Note: A device that was offline is PHOTOS-SHARE-096.
   Given the member has the album "Beach" open in cloud Photos on a laptop and on a tablet
   When the member sets "sunset.jpg" as the cover on the laptop and then renames the album to "Beach 2026" on the tablet
@@ -149,7 +149,7 @@ Scenario: [PHOTOS-SHARE-094] A member who renames an album on one device and set
 Scenario: [PHOTOS-SHARE-096] A member who renamed an album on an offline computer and then set its cover in cloud Photos finds the later change everywhere
   # Intent: unclear Q121
   # Test: photos/__tests__/album-changes.test.tsx › "two devices that change one album > both show the later change's album once a computer that was offline syncs (PHOTOS-SHARE-096)"
-  # Result: passing since 2026-12-11 (unit, b0e8018)
+  # Result: passing since 2026-12-12 (unit, 302dcf3)
   # Coverage: partial. The test syncs the rows of two databases; no test runs the two devices.
   # Note: Starkeep syncs an album's name, cover and deletion as one row, and the later change wins (SYNC-015 in starkeep-core's sync.md (https://github.com/starkeep-org/starkeep-core/blob/main/scenarios/sync.md)).
   Given the member renamed the album "Beach" to "Beach 2026" on a computer with no network connection
@@ -214,7 +214,7 @@ Scenario: [PHOTOS-SHARE-011] A member sets one photo as an album's cover
 Scenario: [PHOTOS-SHARE-091] A member whose choice of a cover fails reads so in one sentence
   # Intent: confirmed
   # Test: photos/__tests__/album-changes.test.tsx › "changing an album > keeps the old cover and says so in one sentence when the choice fails (PHOTOS-SHARE-091)"
-  # Result: passing since 2026-12-11 (unit, b0e8018)
+  # Result: passing since 2026-12-12 (unit, 302dcf3)
   # Coverage: partial. No test runs the scenario in cloud Photos; the test runs Photos on a computer, whose routes meet the same answer.
   Given the member has the album "Beach" open in cloud Photos
   And the cloud is too busy to save a change
@@ -333,7 +333,7 @@ Scenario: [PHOTOS-SHARE-019] A member deletes an album after confirming and stil
 Scenario: [PHOTOS-SHARE-092] A member whose deletion of an album fails keeps the album with its photos, and deletes it with a second press
   # Intent: confirmed
   # Test: photos/__tests__/album-changes.test.tsx › "deleting an album > keeps the album with its photos when the album cannot be marked deleted, and finishes on the next press (PHOTOS-SHARE-092)"
-  # Result: passing since 2026-12-11 (unit, b0e8018)
+  # Result: passing since 2026-12-12 (unit, 302dcf3)
   # Coverage: partial. No test runs the scenario in cloud Photos; the test runs Photos on a computer, whose routes meet the same answer.
   # Note: Photos stops the links first. When a link may stay live, Photos asks first (PHOTOS-SHARE-074).
   Given the member has the album "Beach" open in cloud Photos, with three photos and a public link
@@ -351,7 +351,7 @@ Scenario: [PHOTOS-SHARE-092] A member whose deletion of an album fails keeps the
 Scenario: [PHOTOS-SHARE-093] A member whose deletion of an album stops halfway finds the album gone, with nothing left to share
   # Intent: confirmed
   # Test: photos/__tests__/album-changes.test.tsx › "deleting an album > takes the album away when its photos could not leave it (PHOTOS-SHARE-093)"
-  # Result: passing since 2026-12-12 (unit, bd4217d)
+  # Result: passing since 2026-12-12 (unit, 302dcf3)
   # Coverage: partial. No test runs the scenario in cloud Photos; the test runs Photos on a computer, whose routes meet the same answer.
   # Note: The photos keep the label of the deleted album, which counts toward the 32 albums that a photo may join (STA-379).
   Given the member has the album "Beach" open in cloud Photos, with three photos and a public link
@@ -368,7 +368,7 @@ Scenario: [PHOTOS-SHARE-093] A member whose deletion of an album stops halfway f
 Scenario: [PHOTOS-SHARE-095] A member who renames an album that another device deleted does not bring the album back
   # Intent: confirmed
   # Test: photos/__tests__/album-changes.test.tsx › "two devices that change one album > never bring back an album that one of them deleted (PHOTOS-SHARE-095)"
-  # Result: passing since 2026-12-11 (unit, b0e8018)
+  # Result: passing since 2026-12-12 (unit, 302dcf3)
   Given the member has the album "Beach" open in cloud Photos on a tablet
   And the member then deleted "Beach" in cloud Photos on a laptop
   When the member renames the album to "Beach 2026" on the tablet and reloads both pages
@@ -380,7 +380,7 @@ Scenario: [PHOTOS-SHARE-095] A member who renames an album that another device d
 Scenario: [PHOTOS-SHARE-020] A member who deletes a shared album is warned that its link stops, and finds the link stopped
   # Intent: confirmed
   # Test: photos/__tests__/album-changes.test.tsx › "deleting an album > warns that the link stops, and stops it (PHOTOS-SHARE-020)"
-  # Result: passing since 2026-12-11 (unit, b0e8018)
+  # Result: passing since 2026-12-12 (unit, 302dcf3)
   # Coverage: partial. The test reads a fake cloud's links; no test opens the link's address.
   # Note: The edge cache can answer a stopped link for up to a minute (SHARED-177 in starkeep-core's common-data.md (https://github.com/starkeep-org/starkeep-core/blob/main/scenarios/common-data.md)). Photos stops the link before it deletes the album.
   Given the member's album "Beach" has a public link
@@ -827,7 +827,7 @@ Scenario: [PHOTOS-SHARE-076] A member who closes the link dialog before a new li
 Scenario: [PHOTOS-SHARE-040] A member who renames a shared album keeps the link working
   # Intent: confirmed
   # Test: photos/__tests__/album-changes.test.tsx › "changing an album > keeps the album's link and its address after a rename (PHOTOS-SHARE-040)"
-  # Result: passing since 2026-12-11 (unit, b0e8018)
+  # Result: passing since 2026-12-12 (unit, 302dcf3)
   # Coverage: partial. The test reads a fake cloud's links and the album's photos; no test opens the link's address.
   # Note: A link follows the album itself, not its name, so a rename never breaks a link. Visitors keep seeing the title the link was given (PHOTOS-SHARE-041).
   Given the member's album "Beach" has a public link

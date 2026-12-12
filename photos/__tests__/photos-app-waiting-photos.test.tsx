@@ -88,7 +88,7 @@ function photo(id: string, day: string, albumIds: string[] = []): AppImage {
   return {
     id,
     mimeType: "image/jpeg",
-    objectStorageKey: `shared/image/${id}`,
+    objectStorageKey: `common-data/image/${id}`,
     sizeBytes: 8 * 1024 * 1024,
     createdAt: `${day}T10:00:00.000Z`,
     updatedAt: `${day}T10:00:00.000Z`,

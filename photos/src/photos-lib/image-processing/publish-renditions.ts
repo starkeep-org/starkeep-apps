@@ -9,7 +9,7 @@
  *
  * ## Renditions are platform stand-ins
  *
- * Each rung is a shared record whose `parent_id` names the original and whose
+ * Each rung is a common record whose `parent_id` names the original and whose
  * `standIn` says what it is — the canonical stand-in or a smaller one, at a
  * standard size. After originals are archived the stand-ins *are* the
  * accessible form of the library, so any image-granted app reads them, and the

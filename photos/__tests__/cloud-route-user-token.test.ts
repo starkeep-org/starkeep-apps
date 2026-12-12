@@ -36,7 +36,7 @@ const RECORD = {
   parent_id: null,
   original_filename: "IMG_0001.jpg",
   mime_type: "image/jpeg",
-  object_storage_key: "shared/image/abc",
+  object_storage_key: "common-data/image/abc",
   created_at: "2026-10-28T00:00:00.000Z",
   updated_at: "2026-10-28T00:00:00.000Z",
 };

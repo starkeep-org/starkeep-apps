@@ -221,7 +221,7 @@ function record(id: string, createdAt: string): PhotoRecord {
     updated_at: createdAt,
     sync_status: "synced",
     content_hash: id,
-    object_storage_key: `shared/image/${id}`,
+    object_storage_key: `common-data/image/${id}`,
     original_filename: `${id}.jpg`,
     parent_id: null,
   };

@@ -119,7 +119,7 @@ async function main(): Promise<void> {
   } as ConstructorParameters<typeof DatabaseSync>[1]);
 
   const secret = (
-    db.prepare(`SELECT hmac_secret FROM shared_app_registry WHERE app_id = ?`).get(APP_ID) as
+    db.prepare(`SELECT hmac_secret FROM platform_app_registry WHERE app_id = ?`).get(APP_ID) as
       | { hmac_secret: string }
       | undefined
   )?.hmac_secret;
@@ -130,8 +130,8 @@ async function main(): Promise<void> {
   const originals = db
     .prepare(
       `SELECT r.id, r.type, r.object_storage_key, r.original_filename, m.captured_at
-         FROM shared_records r
-         LEFT JOIN shared_record_image_metadata m ON m.record_id = r.id
+         FROM common_data_records r
+         LEFT JOIN common_data_record_image_metadata m ON m.record_id = r.id
         WHERE r.parent_id IS NULL
           AND r.deleted_at IS NULL
           AND r.type LIKE 'image/%'

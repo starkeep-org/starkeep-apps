@@ -28,7 +28,7 @@ function record(overrides: Partial<PhotoRecord> = {}): PhotoRecord {
     updated_at: "2026-11-30T08:15:00.000Z",
     sync_status: "synced",
     content_hash: "abc",
-    object_storage_key: "shared/image/ab/abc",
+    object_storage_key: "common-data/image/ab/abc",
     original_filename: "photo.jpg",
     parent_id: null,
     ...overrides,

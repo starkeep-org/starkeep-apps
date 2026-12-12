@@ -96,7 +96,7 @@ function record(id: string, day: string): PhotoRecord {
     updated_at: `${day}T10:00:00.000Z`,
     sync_status: "synced",
     content_hash: id,
-    object_storage_key: `shared/image/${id}`,
+    object_storage_key: `common-data/image/${id}`,
     original_filename: `${id}.jpg`,
     parent_id: null,
     metadata: { recordId: id, width: 4000, height: 3000, captured_at: `${day}T10:00:00.000Z` },

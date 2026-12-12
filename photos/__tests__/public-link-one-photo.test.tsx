@@ -60,7 +60,7 @@ const item = {
   category: "image",
   width: 2560,
   height: 1920,
-  sizes: [{ longEdge: 2560, url: "https://cdn.example/shared/u/image/bb/hash?Signature=x" }],
+  sizes: [{ longEdge: 2560, url: "https://cdn.example/common-data/u/image/bb/hash?Signature=x" }],
   playback: null,
 };
 

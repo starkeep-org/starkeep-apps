@@ -131,7 +131,7 @@ export interface AppImage {
    */
   thumbHash: string | null;
 
-  // From shared_record_image_metadata
+  // From common_data_record_image_metadata
   width: number;
   height: number;
   exif: AppImageExif;

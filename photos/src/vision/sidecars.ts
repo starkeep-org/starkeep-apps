@@ -87,7 +87,7 @@ export function processedRecordIds(): Set<string> {
  * Drop sidecars whose record is no longer in the scan set, and report what went.
  *
  * Nothing else reconciles this store with the library. A directory of files has
- * no foreign key to `shared_records` and no cascade to hang off, so a record
+ * no foreign key to `common_data_records` and no cascade to hang off, so a record
  * that goes away leaves its faces behind forever — inflating every count the
  * status route folds (`processed`, `imagesWithFaces`, `facesFound`) and, worse,
  * feeding dead embeddings to `assignUnclusteredFaces`, which clusters over the

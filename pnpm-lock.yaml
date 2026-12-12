@@ -155,20 +155,20 @@ importers:
         specifier: workspace:*
         version: link:../packages/photos-ladder
       '@starkeep/protocol-primitives':
-        specifier: ^0.14.0
-        version: 0.14.0(typescript@6.0.3)
+        specifier: ^0.15.0
+        version: 0.15.0(typescript@6.0.3)
       '@starkeep/shared-space-api':
-        specifier: ^0.10.2
-        version: 0.10.2(typescript@6.0.3)
+        specifier: ^0.11.0
+        version: 0.11.0(typescript@6.0.3)
       '@starkeep/storage-adapter':
-        specifier: ^0.11.2
-        version: 0.11.2(typescript@6.0.3)
+        specifier: ^0.12.0
+        version: 0.12.0(typescript@6.0.3)
       '@starkeep/storage-sqlite':
-        specifier: ^0.10.2
-        version: 0.10.2(typescript@6.0.3)
+        specifier: ^0.11.0
+        version: 0.11.0(typescript@6.0.3)
       '@starkeep/sync-engine':
-        specifier: ^0.14.0
-        version: 0.14.0(typescript@6.0.3)
+        specifier: ^0.15.0
+        version: 0.15.0(typescript@6.0.3)
       expo:
         specifier: ^57.0.31
         version: 57.0.31(@babel/core@7.29.7)(@expo/dom-webview@57.0.1)(react-dom@19.2.7(react@19.2.7))(react-native@0.86.3(@babel/core@7.29.7)(@react-native/jest-preset@0.86.3(@babel/core@7.29.7)(react@19.2.7))(@types/react@19.2.17)(react@19.2.7))(react@19.2.7)(typescript@6.0.3)
@@ -1861,20 +1861,25 @@ packages:
   '@starkeep/protocol-primitives@0.11.0':
     resolution: {integrity: sha512-I+uok6Gjydd8dzk0t6RhhH+ZCxWZl4fWH6zJQNldAfz2OxXFwddOYmuYQi29YIpl24LMQnzPCYrCtb96zJK1SA==}
 
-  '@starkeep/protocol-primitives@0.14.0':
-    resolution: {integrity: sha512-yaabAnAy2RLIklUxC/GLU6XUfkr5xcsHHrCi7HyrFcBruz2My1KXQWzPqA2eq+f2OTj3t/F/NIqLypf/CsVV/Q==}
+  '@starkeep/protocol-primitives@0.15.0':
+    resolution: {integrity: sha512-Jv6+AvXZSmMnHckvs1I3VfMMWGDkuHBU5FftYl/RPbLHkh1qr4iuSen0DA0AALLKF34tVIRuUcw7LPiVAbntnA==}
 
-  '@starkeep/shared-space-api@0.10.2':
-    resolution: {integrity: sha512-62QbDPfXpJqroZ8lyF2RR1mqpMUozQsimXqzW6fRy/O4BeJzc0ndOV6x2KWchv5KFChW+kVhyMuukCIxEDeHEg==}
+  '@starkeep/shared-space-api@0.11.0':
+    resolution: {integrity: sha512-iEXgQQMV4DmDe6E1bapUSEnhosFWCRQXxz4HtWs/mdIKRHm7xa8IBh8+GTgqKutEK07Ow/5WmYp6bnwjlBFAFg==}
 
-  '@starkeep/storage-adapter@0.11.2':
-    resolution: {integrity: sha512-hpovb3K7WzOcmD7x7vl1OtAh+4H8dpUpwXCQ/eDjYzaW1l5Cn/lCTftrSBB5LF5IMIDfNW7oYBG3KXUzfoE2Pg==}
+  '@starkeep/storage-adapter@0.12.0':
+    resolution: {integrity: sha512-L3zXBimLjeA8Dxq2H28Pw6OxEuVzCZx7WtvreDare2o9upZDTWR2Hlitm1SI+kc2wpnU6uzINj/RdS38HB25Pw==}
 
-  '@starkeep/storage-sqlite@0.10.2':
-    resolution: {integrity: sha512-Qejpe3+DPRm59t4y1InULFkDq0pcjMwldTG4sMs06xmOLGuCr8piVWA6kLYXRGVYryonmaSc8blIwDV1/0crlg==}
+  '@starkeep/storage-sqlite@0.11.0':
+    resolution: {integrity: sha512-umCLFZTPK+8HiBPCNqC5q/INsM0N1q4qsFk5Cm9d+NhnbJ1TGTtWR4eTcqVrsMkDQIznL4y5tDvx0B3CIxPkJg==}
+    peerDependencies:
+      '@sqlite.org/sqlite-wasm': ^3.54.1-build1
+    peerDependenciesMeta:
+      '@sqlite.org/sqlite-wasm':
+        optional: true
 
-  '@starkeep/sync-engine@0.14.0':
-    resolution: {integrity: sha512-iI533Acm8xr80OwzQMzBmP5/xC8e8d+oTgRUg/Ktp3YAz83/YIkawrkxaD5lWOmk6QamiMksDILAe8m0fuNpGw==}
+  '@starkeep/sync-engine@0.15.0':
+    resolution: {integrity: sha512-nFOM8wPAt67FFhNTsUkS33o7kbNbkwelhBR7rLHXx4YY8BrzWlw1/aosO/MI6a2J1mOZ+4+NTd9U/bj+Q9GG5Q==}
 
   '@testing-library/dom@10.4.1':
     resolution: {integrity: sha512-o4PXJQidqJl82ckFaXUeoAW+XysPLauYI43Abki5hABd853iMhitooc6znOnczgbTYmEP6U6/y1ZyKAIsvMKGg==}
@@ -6756,7 +6761,7 @@ snapshots:
     transitivePeerDependencies:
       - typescript
 
-  '@starkeep/protocol-primitives@0.14.0(typescript@6.0.3)':
+  '@starkeep/protocol-primitives@0.15.0(typescript@6.0.3)':
     dependencies:
       '@noble/hashes': 1.8.0
       ulidx: 2.4.1
@@ -6764,35 +6769,35 @@ snapshots:
     transitivePeerDependencies:
       - typescript
 
-  '@starkeep/shared-space-api@0.10.2(typescript@6.0.3)':
+  '@starkeep/shared-space-api@0.11.0(typescript@6.0.3)':
     dependencies:
-      '@starkeep/protocol-primitives': 0.14.0(typescript@6.0.3)
-      '@starkeep/storage-adapter': 0.11.2(typescript@6.0.3)
-      '@starkeep/sync-engine': 0.14.0(typescript@6.0.3)
+      '@starkeep/protocol-primitives': 0.15.0(typescript@6.0.3)
+      '@starkeep/storage-adapter': 0.12.0(typescript@6.0.3)
+      '@starkeep/sync-engine': 0.15.0(typescript@6.0.3)
     transitivePeerDependencies:
       - typescript
 
-  '@starkeep/storage-adapter@0.11.2(typescript@6.0.3)':
+  '@starkeep/storage-adapter@0.12.0(typescript@6.0.3)':
     dependencies:
-      '@starkeep/protocol-primitives': 0.14.0(typescript@6.0.3)
+      '@starkeep/protocol-primitives': 0.15.0(typescript@6.0.3)
       js-sha256: 1.0.0
       kysely: 0.28.17
     transitivePeerDependencies:
       - typescript
 
-  '@starkeep/storage-sqlite@0.10.2(typescript@6.0.3)':
+  '@starkeep/storage-sqlite@0.11.0(typescript@6.0.3)':
     dependencies:
-      '@starkeep/protocol-primitives': 0.14.0(typescript@6.0.3)
-      '@starkeep/shared-space-api': 0.10.2(typescript@6.0.3)
-      '@starkeep/storage-adapter': 0.11.2(typescript@6.0.3)
+      '@starkeep/protocol-primitives': 0.15.0(typescript@6.0.3)
+      '@starkeep/shared-space-api': 0.11.0(typescript@6.0.3)
+      '@starkeep/storage-adapter': 0.12.0(typescript@6.0.3)
       kysely: 0.28.17
     transitivePeerDependencies:
       - typescript
 
-  '@starkeep/sync-engine@0.14.0(typescript@6.0.3)':
+  '@starkeep/sync-engine@0.15.0(typescript@6.0.3)':
     dependencies:
-      '@starkeep/protocol-primitives': 0.14.0(typescript@6.0.3)
-      '@starkeep/storage-adapter': 0.11.2(typescript@6.0.3)
+      '@starkeep/protocol-primitives': 0.15.0(typescript@6.0.3)
+      '@starkeep/storage-adapter': 0.12.0(typescript@6.0.3)
       kysely: 0.28.17
     transitivePeerDependencies:
       - typescript

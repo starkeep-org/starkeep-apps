@@ -56,6 +56,28 @@ export const fileOpSqlite: OpSqliteModule = {
   },
 };
 
+/**
+ * {@link fileOpSqlite} on a phone that stops at the first statement matching
+ * `statement`: the statement and everything after it never run, and SQLite
+ * finds the file as the stop left it.
+ */
+export function stoppingAt(statement: RegExp): OpSqliteModule {
+  return {
+    open(options) {
+      const connection = fileOpSqlite.open(options);
+      let stopped = false;
+      return {
+        executeSync(query, params) {
+          stopped ||= statement.test(query);
+          if (stopped) throw new Error("the phone stopped");
+          return connection.executeSync(query, params);
+        },
+        close: () => connection.close(),
+      };
+    },
+  };
+}
+
 /** A folder for one phone's database. `uri` is what `expo-file-system` names it. */
 export function phoneFolder() {
   const root = mkdtempSync(join(tmpdir(), "photos-mobile-"));

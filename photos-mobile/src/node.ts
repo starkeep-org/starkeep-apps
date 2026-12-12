@@ -35,6 +35,7 @@ import {
   SqliteAppSyncableNamespaceStore,
   SqliteDatabaseAdapter,
   type AppSyncableDeclaration,
+  type LocalMigrateOptions,
   type SqliteDriver,
 } from "@starkeep/storage-sqlite";
 import { createAppSpecificFactory } from "@starkeep/shared-space-api";
@@ -150,6 +151,13 @@ export interface MobileNodeOptions {
   /** Where op-sqlite should put the database. */
   readonly databasePath: string;
   readonly sqliteDriver: SqliteDriver;
+  /**
+   * How opening the database brings it up to what this build reads. The app
+   * passes its build, which the database records beside each upgrade, and
+   * where to copy the database before an upgrade that changes stored data.
+   * Tests inject upgrades that no release holds yet.
+   */
+  readonly migrate?: Pick<LocalMigrateOptions, "build" | "backupPath" | "migrations" | "appMigrations">;
   /**
    * This node's own files. One that can move a key prefix lets binding rename
    * the `local` user segment on disk; one that cannot holds nothing binding
@@ -568,9 +576,30 @@ export async function createMobileNode(options: MobileNodeOptions): Promise<Mobi
   const databaseAdapter = new SqliteDatabaseAdapter({
     path: options.databasePath,
     driver: options.sqliteDriver,
+    migrate: {
+      ...options.migrate,
+      store: { subject: "The phone's library", prefix: "local.sqlite" },
+      // The device log is the only place that says what an update did.
+      onEvent: (event) => {
+        if (event.type === "line") console.log(`[library] ${event.message}`);
+        else console.log(`[library] local.sqlite: upgrading to ${event.migration}.`);
+      },
+    },
   });
   await databaseAdapter.init();
+  try {
+    return await assembleNode(options, databaseAdapter);
+  } catch (err) {
+    // The caller may try again, on a connection of its own.
+    await databaseAdapter.close();
+    throw err;
+  }
+}
 
+async function assembleNode(
+  options: MobileNodeOptions,
+  databaseAdapter: SqliteDatabaseAdapter,
+): Promise<MobileNode> {
   // Photos' private tables, from the manifest the web app installs with, so the
   // phone and the desktop sync into identical tables. Idempotent, so every
   // launch runs it, and a column the manifest gains arrives with the build.

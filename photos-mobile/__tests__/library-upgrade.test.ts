@@ -5,11 +5,16 @@
  * (`__tests__/fixtures/`) and opens it through `createMobileNode`, as
  * `bringUpNode` does on the first launch after the update.
  */
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { DatabaseSync } from "node:sqlite";
+import { readLocalLedger, type SqliteDatabaseAdapter } from "@starkeep/storage-sqlite";
 import type { MobileNode } from "../src/node";
+import { createOpSqliteDriver, type OpSqliteModule } from "../src/db/op-sqlite-driver";
+import { ExpoObjectStorageAdapter } from "../src/storage/expo-object-storage";
 import {
   cameraRoll,
   fakeCloud,
+  fileOpSqlite,
   FIXTURE_PHOTOS,
   importRoll,
   layDownLibrary,
@@ -19,6 +24,7 @@ import {
   photosOnComputer,
   seedFixtureCloud,
   shownPhotos,
+  stoppingAt,
   type CameraRoll,
   type FakeCloud,
 } from "./helpers/phone";
@@ -36,6 +42,21 @@ async function launch(more: Partial<Parameters<typeof openPhone>[0]> = {}): Prom
 async function quit(node: MobileNode): Promise<void> {
   open.delete(node);
   await node.close();
+}
+
+const resultOf = (node: MobileNode) => (node.databaseAdapter as SqliteDatabaseAdapter).migrationResult;
+
+/** Every row of every table, as the file holds them. */
+function allRows(path: string): Record<string, unknown[]> {
+  const db = new DatabaseSync(path);
+  try {
+    const tables = db
+      .prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' ORDER BY name")
+      .all() as { name: string }[];
+    return Object.fromEntries(tables.map(({ name }) => [name, db.prepare(`SELECT * FROM "${name}"`).all()]));
+  } finally {
+    db.close();
+  }
 }
 
 beforeEach(() => {
@@ -62,6 +83,65 @@ describe("the update that records upgrades", () => {
     await phone.uploads!.drain();
     const onComputer = await photosOnComputer(cloud);
     expect(onComputer).toEqual(photoHashes(FIXTURE_PHOTOS.all));
+  });
+
+  it("records the upgrades the library holds, and changes no row", async () => {
+    layDownLibrary(folder.path, "library-storage-sqlite-0.10.2");
+    const before = allRows(folder.path);
+    const lines: string[] = [];
+    const log = vi.spyOn(console, "log").mockImplementation((line: string) => void lines.push(line));
+
+    const first = await launch({ cloud: undefined, more: { migrate: { build: "photos-mobile 9.9.9" } } });
+    expect(resultOf(first)?.outcome).toBe("recorded");
+    const ledger = readLocalLedger((first.databaseAdapter as SqliteDatabaseAdapter).getRawDatabase());
+    expect(ledger?.map((row) => [row.id, row.build])).toEqual([["0001_baseline", "photos-mobile 9.9.9"]]);
+    await quit(first);
+
+    const { platform_schema_migrations: _ledger, ...after } = allRows(folder.path);
+    expect(after).toEqual(before);
+
+    const second = await launch({ cloud: undefined });
+    expect(resultOf(second)?.outcome).toBe("current");
+    log.mockRestore();
+    // The device session reads the outcome from these lines.
+    expect(lines.filter((line) => line.startsWith("[library]"))).toEqual([
+      "[library] local.sqlite: upgrading to 0001_baseline.",
+      "[library] local.sqlite: recorded at 0001_baseline.",
+      "[library] local.sqlite: current, 0001_baseline.",
+    ]);
+  });
+
+  it("finds the library unchanged after the first launch stopped in the middle", async () => {
+    layDownLibrary(folder.path, "library-storage-sqlite-0.10.2");
+    const before = allRows(folder.path);
+    // The phone stops while Photos writes its upgrade record, the last
+    // statement before the commit.
+    await expect(
+      launch({ more: { sqliteDriver: createOpSqliteDriver(stoppingAt(/INSERT OR REPLACE INTO platform_schema_migrations/)) } }),
+    ).rejects.toThrow(/stopped/);
+    expect(allRows(folder.path)).toEqual(before);
+
+    const phone = await launch();
+    expect(resultOf(phone)?.outcome).toBe("recorded");
+    expect(await shownPhotos(phone)).toEqual(photoHashes(FIXTURE_PHOTOS.all));
+  });
+
+  it("closes the database when the node cannot come up, so another try starts clean", async () => {
+    let closed = 0;
+    const counting: OpSqliteModule = {
+      open(options) {
+        const connection = fileOpSqlite.open(options);
+        return { ...connection, close: () => ((closed += 1), connection.close()) };
+      },
+    };
+    const files = new ExpoObjectStorageAdapter({ fs: roll.fs, basePath: "/docs/objects" });
+    files.init = async () => {
+      throw new Error("no space left on device");
+    };
+    await expect(
+      launch({ more: { sqliteDriver: createOpSqliteDriver(counting), localObjectStorage: files } }),
+    ).rejects.toThrow(/no space left/);
+    expect(closed).toBe(1);
   });
 
   it("opens the oldest layout in use, and takes in and sends photos with it", async () => {

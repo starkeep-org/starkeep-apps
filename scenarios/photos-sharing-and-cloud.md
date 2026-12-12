@@ -303,6 +303,7 @@ Scenario: [PHOTOS-SHARE-080] A member who deletes an album whose link expired re
   # Intent: confirmed
   # Test: photos/__tests__/albums-on-a-computer.test.tsx › "deleting an album > says nothing of a link that expired, which opens for nobody, and stops it (PHOTOS-SHARE-080)"
   # Test: photos-mobile/__ui_tests__/album-delete-offline.test.tsx › "a shared album deleted on a phone that can reach the cloud › says nothing of a link that expired, which opens for nobody, and stops it (PHOTOS-SHARE-080)"
+  # Result: passing since 2026-12-11 (unit, 400e493)
   # Note: An expired link opens for nobody (PHOTOS-SHARE-057), so the question of PHOTOS-SHARE-020 would be wrong here.
   Given the member's link to the album "Beach" expired yesterday
   When the member opens "Beach" and presses "Delete album"
@@ -612,6 +613,7 @@ Scenario: [PHOTOS-SHARE-078] A member who replaces the link of an album that got
 Scenario: [PHOTOS-SHARE-079] A member whose "Create link" lost its answer in web Photos tries again and has one link
   # Intent: unclear F111
   # Test: photos/__tests__/albums-on-a-computer.test.tsx › "a link change while the cloud turns away the read before it > makes no second link beside one whose answer got lost (PHOTOS-SHARE-079)"
+  # Result: passing since 2026-12-11 (unit, 400e493)
   # Coverage: partial. The test runs the link code without the dialog.
   # Note: Photos on the phone follows the same rule (PHOTOS-MOB-135 in photos-mobile.md).
   Given the member pressed "Create link" in the link dialog of the album "Beach", and the answer got lost after the cloud made the link

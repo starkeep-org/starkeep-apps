@@ -63,3 +63,19 @@
 - Choice: the photos the grid shows, up to the limit of 10 pages, because the member can look at any of them. The grid can then grow by a page when the number of waiting photos changes, and a reload never reads more than its limit.
 - Cost to reverse: low, one expression in `use-library.ts`.
 - Tags: device
+
+### sta-366 · step 5 · 2026-12-11 21:15 — How long the phone waits for a link change
+
+- Question: When does the phone give up on a link change that gets no answer?
+- Alternatives: 20 seconds, as for a read; longer than the 30 seconds that the cloud works on a request.
+- Choice: 35 seconds for a change, and 20 for a read. A change that the cloud makes after Photos gave up leaves a link that no screen shows. A member on a stalled connection waits 15 seconds longer, and can close the screen meanwhile. This entry replaces the 20 seconds of the entry "Limits on link requests and on the grid's reload" for changes.
+- Cost to reverse: low, one constant.
+- Tags: device
+
+### sta-366 · step 5 · 2026-12-11 21:15 — What "Delete album" says when the cloud refuses to list the links
+
+- Question: What does Photos say when the cloud answers, refuses to list the links, and the album therefore stays?
+- Alternatives: "The cloud isn't answering." for every answer; the cloud's own words.
+- Choice: the cloud's own words, as the link screen shows them, because the fixed sentence is false for a refusal such as a removed account. A busy cloud sends no words, and Photos still says "The cloud isn't answering." F110 still decides whether the album stays.
+- Cost to reverse: low, one expression on each platform.
+- Tags: ui

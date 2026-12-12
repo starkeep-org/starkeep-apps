@@ -79,3 +79,19 @@
 - Choice: Read the state, by the coordinator's ruling 3 that nothing here holds back the viewer. A download changes nothing in the cloud, so it needs no answer first.
 - Cost to reverse: low, one line.
 - Tags: sync, device
+
+### STA-295 · step 4 · 2026-12-12 05:52 — The version check ends after ten seconds, and asks a busy cloud again
+
+- Question: React Native's `fetch` has no timeout, and the account's Lambda limit answers 503 now and then. Every sync waits for the first check, so one hung or refused request could hold them all. What bounds the check?
+- Alternatives: no bound, as the sync requests have none; a bound alone; a bound, and two more tries after a 429 or a 503.
+- Choice: Ten seconds for each request, and two more tries after one and three seconds until the cloud has answered once. After the first answer a failed check keeps the last state, so it needs no second try.
+- Cost to reverse: low, two constants in `work/version-gate.ts`.
+- Tags: sync, device
+
+### STA-295 · step 4 · 2026-12-12 05:52 — A start of the uploads gives up when a stop follows it
+
+- Question: Starting the uploads now waits for the version check. The app can leave the foreground meanwhile, and the uploads would then start in the background.
+- Alternatives: accept it, as the wait for the sign-in token already allowed it; let a stop cancel a start that waits.
+- Choice: A stop cancels it, because the check makes the wait longer and more frequent.
+- Cost to reverse: low, one counter in `node.ts`.
+- Tags: sync, device

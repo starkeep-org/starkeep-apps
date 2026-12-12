@@ -17,6 +17,7 @@ import { createMobileNode, type MobileNode } from "../src/node";
 import { createOpSqliteDriver, type OpSqliteConnection } from "../src/db/op-sqlite-driver";
 import { ExpoObjectStorageAdapter } from "../src/storage/expo-object-storage";
 import { fakeExpoFs } from "./helpers/fake-expo-fs";
+import { cloudHealth } from "./helpers/cloud-health";
 
 const FRESH: ImportGateFacts = {
   imported: false,
@@ -169,6 +170,7 @@ async function openNode(
               clock: createHLCClock({ nodeId: "cloud" }),
               objectStorage: cloudStorage,
             }),
+            health: cloudHealth(),
             readSyncUser: async () => ({ userId: "8f1c2d3e-0000-4000-8000-0000000000aa" }),
             readDeploymentSettings: async () => null,
           },

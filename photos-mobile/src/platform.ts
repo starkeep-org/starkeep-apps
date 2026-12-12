@@ -565,7 +565,9 @@ function sessionChannel(cloud: SessionCloud) {
   });
   // The same signed fetch on Photos' channel carries its public-link calls.
   linkChannel = { baseUrl, fetch: channelFetch(`${baseUrl}/apps/${PHOTOS_APP_ID}`) };
-  return { ...drive, photos: photosChannel(`${baseUrl}/apps/${PHOTOS_APP_ID}`, channelFetch) };
+  // Public, so the request carries neither the token nor a signature.
+  const health = { url: `${baseUrl}/health`, fetch: boundedFetch() };
+  return { ...drive, health, photos: photosChannel(`${baseUrl}/apps/${PHOTOS_APP_ID}`, channelFetch) };
 }
 
 /**

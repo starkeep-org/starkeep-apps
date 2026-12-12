@@ -334,6 +334,29 @@ describe("deleting an album", () => {
     expect(screen.queryByRole("dialog")).toBeNull();
   });
 
+  it("warns of no link once the album is gone, when the member presses Replace link while it goes", async () => {
+    plane.addAlbumLink(BEACH, "Beach");
+    await openBeach();
+    const alerts: string[] = [];
+    vi.stubGlobal("alert", (text: string) => alerts.push(text));
+    let release = () => {};
+    const gate = new Promise<void>((resolve) => (release = resolve));
+    const answer = globalThis.fetch;
+    vi.stubGlobal("fetch", async (input: string, init?: RequestInit) => {
+      if (init?.method === "DELETE" && input.includes("/api/public-links/")) await gate;
+      // The page gets time to drop the album first.
+      if (init?.method === "PATCH") await new Promise((resolve) => setTimeout(resolve, 100));
+      return answer(input, init);
+    });
+    await press("Public link…");
+    await press("Delete album");
+    await press("Replace link");
+    release();
+    await settle(20);
+    await expectGone();
+    expect(alerts).toEqual([]);
+  });
+
   describe("that stopped halfway", () => {
     /** The browser's requests to take photos out of an album, with the tiles on screen at that moment. */
     let freed: Array<{ path: string; tiles: number }>;

@@ -16,6 +16,7 @@ import type { ForegroundWork } from "../src/ui/use-foreground-work";
 import { cloud as mockCloud } from "./fake-link-cloud";
 
 const BEACH = "4de58a3c4d2a33014de58a3c4d2a3301";
+const FOREST = "0f0e57a3c4d2a33014de58a3c4d2a330";
 
 /** The phone's network as `expo-network` reports it, from the fake cloud's connection. */
 function mockNetworkState() {
@@ -285,5 +286,23 @@ describe("a shared album deleted on a phone that can reach the cloud", () => {
     expect(mockCloud.linksTo(BEACH)).toHaveLength(1);
     expect(mockAlbums.has(BEACH)).toBe(true);
     expect(said.at(-1)).toBe("Could not delete the album: Links need a connection.");
+  });
+
+  it("leaves another album open when a slow deletion ends", async () => {
+    mockAlbums.set(FOREST, { ...mockAlbums.get(BEACH)!, id: FOREST, title: "Forest" });
+    mockCloud.addAlbumLink(BEACH);
+    render(<HomeScreen onConnect={jest.fn()} />);
+    await settle();
+    const release = mockCloud.hold("DELETE");
+    await deleteBeach();
+    fireEvent.press(screen.getByLabelText("Back"));
+    await settle();
+    fireEvent.press(screen.getByText("Forest"));
+    await settle();
+
+    release();
+    await settle();
+    expect(mockAlbums.has(BEACH)).toBe(false);
+    expect(screen.getByLabelText("Album options")).toBeTruthy();
   });
 });

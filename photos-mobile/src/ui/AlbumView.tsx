@@ -132,8 +132,13 @@ export function AlbumView({
         text: "Delete",
         style: "destructive",
         onPress: () => {
-          void onDelete({ ...album, title }).then(onClose, (err: unknown) =>
-            Alert.alert("Could not delete the album", err instanceof Error ? err.message : String(err)),
+          void onDelete({ ...album, title }).then(
+            // Only this album's view: the member may have another one open by now.
+            () => {
+              if (open.current) onClose();
+            },
+            (err: unknown) =>
+              Alert.alert("Could not delete the album", err instanceof Error ? err.message : String(err)),
           );
         },
       },

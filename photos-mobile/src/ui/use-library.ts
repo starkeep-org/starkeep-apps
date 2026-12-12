@@ -54,6 +54,7 @@ import {
   removeUpgradeCopies,
   sweepNullModifiedFor,
   trashCameraRollFiles,
+  usableDiskBytes,
 } from "../platform";
 import type { OpenMotionPhoto } from "../media/motion-photo-playback";
 import { acquireNode, closeNodeForReset, type NodeLease } from "../work/node-handle";
@@ -307,9 +308,14 @@ export function useNode(): NodeHandle {
           connection: acquired.connection,
         });
       })
-      .catch((err: unknown) => {
+      .catch(async (err: unknown) => {
         console.warn(`[library] the library did not open: ${String(err)}`);
-        if (!cancelled) setState({ status: "failed", error: String(err), problem: libraryProblemOf(err) });
+        const problem = await libraryProblemOf(err, async () => {
+          const free = await usableDiskBytes();
+          console.warn(`[library] the phone has ${free} bytes free`);
+          return free;
+        });
+        if (!cancelled) setState({ status: "failed", error: String(err), problem });
       })
       .finally(() => {
         opening.current?.();

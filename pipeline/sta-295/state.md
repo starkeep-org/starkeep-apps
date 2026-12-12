@@ -6,12 +6,12 @@
 - Ticket: STA-295
 - Size: normal
 - Order: 1
-- Step: 5 Review A done (`review-1.md`)
-- Next: 4 The implementer resolves the two findings of `review-1.md`, section "For the user"; then 5 Review B
+- Step: 4 The two findings of `review-1.md`, section "For the user", are resolved
+- Next: 5 Review B
 - Blocked by: starkeep-apps #93 (the branch stacks on its head 4624966)
 - PR: starkeep-org/starkeep-apps#95, draft
-- IDs: PHOTOS-MOBSYNC-050…069 (050…058 used), F100…109 (F100 used), A100…109 (A100…A103 used), apps Q111…115 (Q111 used)
-- Updated: 2026-12-12 06:14
+- IDs: PHOTOS-MOBSYNC-050…069 (050…059 used), F100…109 (F100 used), A100…109 (A100…A103 used), apps Q111…115 (Q111 used)
+- Updated: 2026-12-12 06:16
 
 ## Request
 

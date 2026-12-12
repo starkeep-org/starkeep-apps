@@ -4,11 +4,17 @@ import { DatabaseSync } from "node:sqlite";
 import { MigrationError } from "@starkeep/storage-adapter";
 import { migrateLocalStore } from "@starkeep/storage-sqlite";
 import { PhoneFullError } from "../src/db/upgrade-copy";
-import { libraryProblemOf, libraryProblemText } from "../src/library-problem";
+import { FULL_PHONE_BYTES, libraryProblemOf, libraryProblemText } from "../src/library-problem";
+
+const roomy = async () => 50_000_000_000;
+/** For an error that names its own cause, so nobody asks the phone. */
+const notAsked = async (): Promise<number> => {
+  throw new Error("asked for the free space");
+};
 
 describe("libraryProblemOf", () => {
-  it("reads a phone without room for an upgrade as full", () => {
-    expect(libraryProblemOf(new PhoneFullError(100, 1))).toBe("full");
+  it("reads a phone without room for an upgrade as full", async () => {
+    expect(await libraryProblemOf(new PhoneFullError(100, 1), notAsked)).toBe("full");
   });
 
   it.each([
@@ -17,11 +23,11 @@ describe("libraryProblemOf", () => {
     new MigrationError("FAILED", "Upgrade 0001_baseline failed: [op-sqlite] sqlite query error: database or disk is full.", "0001_baseline"),
     new MigrationError("FAILED", "Upgrade 0002_names failed.", "0002_names", { cause: new Error("database or disk is full") }),
     new Error("java.io.IOException: write failed: ENOSPC (No space left on device)"),
-  ])("reads a full disk as full: %s", (error) => {
-    expect(libraryProblemOf(error)).toBe("full");
+  ])("reads a full disk as full: %s", async (error) => {
+    expect(await libraryProblemOf(error, notAsked)).toBe("full");
   });
 
-  it("reads a library that a newer Photos upgraded as one that needs an update", () => {
+  it("reads a library that a newer Photos upgraded as one that needs an update", async () => {
     // The runner's own refusal, not a hand-made error.
     const db = new DatabaseSync(":memory:");
     migrateLocalStore(db);
@@ -36,7 +42,8 @@ describe("libraryProblemOf", () => {
       refusal = err;
     }
     expect(refusal).toBeInstanceOf(MigrationError);
-    expect(libraryProblemOf(refusal)).toBe("update");
+    // On a full phone too: more room would not help.
+    expect(await libraryProblemOf(refusal, async () => 0)).toBe("update");
   });
 
   it.each([
@@ -45,8 +52,21 @@ describe("libraryProblemOf", () => {
     new Error("database disk image is malformed"),
     "a thrown string",
     undefined,
-  ])("reads anything else as a library that cannot open: %s", (error) => {
-    expect(libraryProblemOf(error)).toBe("other");
+  ])("reads anything else as a library that cannot open: %s", async (error) => {
+    expect(await libraryProblemOf(error, roomy)).toBe("other");
+  });
+
+  it("asks the phone when SQLite words a full disk as a broken file", async () => {
+    for (const message of ["unable to open database file", "disk I/O error"]) {
+      const error = new Error(`[op-sqlite] statement execution error: ${message}`);
+      expect(await libraryProblemOf(error, async () => 0)).toBe("full");
+      expect(await libraryProblemOf(error, async () => FULL_PHONE_BYTES - 1)).toBe("full");
+      expect(await libraryProblemOf(error, async () => FULL_PHONE_BYTES)).toBe("other");
+    }
+  });
+
+  it("names no lack of space when the phone cannot say how much it has", async () => {
+    expect(await libraryProblemOf(new Error("disk I/O error"), notAsked)).toBe("other");
   });
 });
 

@@ -16,11 +16,14 @@ import { HomeScreen } from "../src/ui/HomeScreen";
 /** What opening the node does next: an error to throw, or null to open it. */
 let mockRefusal: Error | null;
 let mockNode: unknown;
+/** The phone's free space. */
+let mockFreeBytes: number;
 const mockClose = jest.fn(async () => undefined);
 
 jest.mock("../src/platform", () => ({
   currentLinkChannel: () => null,
   removeUpgradeCopies: () => undefined,
+  usableDiskBytes: async () => mockFreeBytes,
   deriveRecordFor: () => new Promise(() => undefined),
 }));
 jest.mock("../src/work/node-handle", () => ({
@@ -52,6 +55,7 @@ jest.mock("../src/ui/use-share", () => ({
 const KEYS = ["shared/image/1", "shared/image/2", "shared/image/3"];
 
 beforeEach(async () => {
+  mockFreeBytes = 50_000_000_000;
   mockClose.mockClear();
   jest.spyOn(console, "warn").mockImplementation(() => undefined);
   const clock = createHLCClock({ nodeId: "phone" });
@@ -117,6 +121,35 @@ it("asks for space, and shows every photo after the member frees it and tries ag
   expect(screen.queryByText("Free up space on this phone.")).toBeNull();
   expect(screen.queryByText("Try again")).toBeNull();
   expect(tiles()).toBe(KEYS.length);
+});
+
+it("asks for space when the phone is too full to open the library, and opens it once there is room (PHOTOS-MOBSYNC-059)", async () => {
+  // SQLite's words on a disk with no free byte, which name no lack of space.
+  mockRefusal = new Error("[op-sqlite] unable to open database file");
+  mockFreeBytes = 0;
+  await openPhotos();
+  expect(screen.getByText("Free up space on this phone.")).toBeTruthy();
+  expect(screen.queryByText("Loading…")).toBeNull();
+
+  mockFreeBytes = 50_000_000_000;
+  mockRefusal = null;
+  fireEvent.press(screen.getByText("Try again"));
+  await settle();
+  expect(screen.queryByText("Free up space on this phone.")).toBeNull();
+  expect(tiles()).toBe(KEYS.length);
+});
+
+it("stops asking for space when there is room and the library still does not open", async () => {
+  mockRefusal = new Error("database disk image is malformed");
+  mockFreeBytes = 0;
+  await openPhotos();
+  expect(screen.getByText("Free up space on this phone.")).toBeTruthy();
+
+  mockFreeBytes = 50_000_000_000;
+  fireEvent.press(screen.getByText("Try again"));
+  await settle();
+  expect(screen.queryByText("Free up space on this phone.")).toBeNull();
+  expect(screen.getByText("Photos cannot open your library.")).toBeTruthy();
 });
 
 it("asks for an update when a newer Photos upgraded the library, with no button that cannot help", async () => {

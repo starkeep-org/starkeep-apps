@@ -46,7 +46,7 @@ export function AlbumView({
   readonly viewerHost: ViewerHost;
   /** Whether the album's link still opens. */
   readonly shared: boolean;
-  /** Whether the album has a link at all, live or expired, which deleting it stops. Read anew on each call. */
+  /** Whether the album has a link that still opens, read anew for the question "Delete album" asks. */
   readonly checkLink: (album: AlbumSummary) => Promise<boolean>;
   /** "Share link…" pressed. Absent, the menu leaves it out. */
   readonly onShareLink?: ((album: AlbumSummary) => void) | undefined;

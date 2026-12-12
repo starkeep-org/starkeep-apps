@@ -2,7 +2,7 @@ Reviewed head: bfdc3bde2337577ea508fa37e62715a89b39e52a
 
 # STA-295 Photos mobile, release 2: review B
 
-Reviewer: `revB-295r2`, step 5, 2026-12-12. Scope: main c8d3772 to 094495b, PR #96, and the reviewer's own two commits up to bfdc3bd. The reviewer read the code before `review-4.md`. Each result names its source: **observed** in a run on this machine, or **code reading**. No device and no emulator ran.
+Reviewer: `revB-295r2`, step 5, 2026-12-12. Scope: main c8d3772 to 094495b, PR #96, and the reviewer's own two commits up to bfdc3bd. The reviewer opened the code and `review-4.md` in the same step, so this review is not fully independent of review A. Each result names its source: **observed** in a run on this machine, or **code reading**. No device and no emulator ran.
 
 Findings:
 

@@ -242,11 +242,11 @@ async function uploadFile(app: LdsApp, file: HeldFile): Promise<void> {
 type Locator = ReturnType<Page["locator"]>;
 
 /**
- * The URL path a CloudFront-signed file URL names for a shared file's key.
+ * The URL path a CloudFront-signed file URL names for a common data file's key.
  *
  * Since STA-118 the URL leaves out the key's two-character shard: a key
- * `shared/<user>/<category>/<hash[0:2]>/<hash>` is served at
- * `/shared/<user>/<category>/<hash>`, and a CloudFront Function puts the shard
+ * `common-data/<user>/<category>/<hash[0:2]>/<hash>` is served at
+ * `/common-data/<user>/<category>/<hash>`, and a CloudFront Function puts the shard
  * back before S3. This mirrors core's `shardlessUrlPathFromDataRecordObjectKey`
  * (protocol-primitives), which Photos web does not depend on. Any other key
  * shape throws, so a step can never pass by matching nothing.
@@ -256,15 +256,15 @@ function signedUrlPathForKey(key: string): string {
   const [namespace, userId, category, shard, hash] = segments;
   if (
     segments.length !== 5 ||
-    namespace !== "shared" ||
+    namespace !== "common-data" ||
     !userId ||
     !category ||
     !hash ||
     shard !== hash.slice(0, 2)
   ) {
-    throw new Error(`not a sharded shared-file key: ${key}`);
+    throw new Error(`not a sharded common data key: ${key}`);
   }
-  return `/shared/${userId}/${category}/${hash}`;
+  return `/common-data/${userId}/${category}/${hash}`;
 }
 
 /** What one `<img>` puts on screen, read off the DOM. */

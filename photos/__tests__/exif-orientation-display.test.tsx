@@ -31,7 +31,7 @@ function appImage(over: Partial<AppImage> & { orientation?: number | null } = {}
   return {
     id: "orig-1",
     mimeType: "image/jpeg",
-    objectStorageKey: "shared/image/aa/hash",
+    objectStorageKey: "common-data/image/aa/hash",
     sizeBytes: 100,
     createdAt: "2026-01-01T00:00:00.000Z",
     updatedAt: "2026-01-01T00:00:00.000Z",

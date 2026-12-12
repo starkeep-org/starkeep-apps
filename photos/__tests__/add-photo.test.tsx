@@ -148,7 +148,7 @@ beforeEach(() => {
               updated_at: "2026-12-11T09:00:00.000Z",
               sync_status: "synced",
               content_hash: body.contentHash,
-              object_storage_key: "shared/video/new",
+              object_storage_key: "common-data/video/new",
               original_filename: body.fileName,
               parent_id: null,
             },

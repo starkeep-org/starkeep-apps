@@ -11,7 +11,7 @@ import { startPlatformStack } from "@starkeep/e2e";
  * the photos app exactly as it would on an operator's machine.
  *
  * Drive's UI is booted because the platform-flows suite reads cross-app
- * visibility through it — what a *different* app sees of Photos' shared records
+ * visibility through it — what a *different* app sees of Photos' common records
  * is a claim best made against the real second app rather than against the data
  * plane underneath it. The app-functionality suite goes to the LDS directly and
  * does not need it.

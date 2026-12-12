@@ -45,7 +45,7 @@ const policies = {
 const video: AppImage = {
   id: "clip",
   mimeType: "video/mp4",
-  objectStorageKey: "shared/video/clip",
+  objectStorageKey: "common-data/video/clip",
   sizeBytes: 391_684_623,
   createdAt: "2026-10-21T16:20:00.000Z",
   updatedAt: "2026-10-21T16:20:00.000Z",

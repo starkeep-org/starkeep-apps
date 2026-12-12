@@ -55,10 +55,10 @@ let jpgPath: string;
 let photosUrl: string;
 /** signedFetch as the photos app — its own view of the data plane. */
 let photosApp: LdsApp;
-/** The PNG original's shared record id, set by the upload test. */
+/** The PNG original's common record id, set by the upload test. */
 let pngRecordId: string;
 
-interface SharedRecord {
+interface CommonRecord {
   id: string;
   type: string;
   parent_id: string | null;
@@ -79,11 +79,11 @@ async function imageMetadata(recordId: string): Promise<Record<string, unknown> 
   return metadata;
 }
 
-async function findRecord(fileName: string): Promise<SharedRecord> {
+async function findRecord(fileName: string): Promise<CommonRecord> {
   const records = (await listRecords(
     photosApp,
     "?include=labels&limit=1000",
-  )) as unknown as SharedRecord[];
+  )) as unknown as CommonRecord[];
   const match = records.find((r) => r.original_filename === fileName && r.parent_id === null);
   if (!match) throw new Error(`no original record for ${fileName} yet`);
   return match;
@@ -163,7 +163,7 @@ test("an undeclared path 404s rather than falling back to the shell", async ({ p
   expect(res?.status()).toBe(404);
 });
 
-test("an uploaded photo appears in the grid as a shared record", async ({ page }) => {
+test("an uploaded photo appears in the grid as a common record", async ({ page }) => {
   await page.goto(photosUrl);
   await page.locator('input[type="file"]').first().setInputFiles(pngPath);
   await expect(page.getByAltText(PNG_NAME).first()).toBeVisible({ timeout: 60_000 });
@@ -230,7 +230,7 @@ test("a small original takes no stand-ins, and the platform says it stands in fo
       const records = (await listRecords(
         photosApp,
         `?where=${encodeURIComponent(JSON.stringify({ id: pngRecordId }))}&include=metadata`,
-      )) as unknown as Array<SharedRecord & { stand_ins?: { status: string; top: number | null; sizes: Array<{ role: string; record_id: string | null }> } }>;
+      )) as unknown as Array<CommonRecord & { stand_ins?: { status: string; top: number | null; sizes: Array<{ role: string; record_id: string | null }> } }>;
       const record = records[0];
       // The sweep reports the original's fidelity with its first write; until
       // then the summary cannot place the original.
@@ -245,7 +245,7 @@ test("a small original takes no stand-ins, and the platform says it stands in fo
   const children = (await listRecords(
     photosApp,
     `?where=${encodeURIComponent(JSON.stringify({ parent_id: pngRecordId }))}&include=stand-ins&limit=100`,
-  )) as unknown as SharedRecord[];
+  )) as unknown as CommonRecord[];
   expect(children).toHaveLength(0);
 
   // When the sweep did report the fidelity, the platform names the original
@@ -358,7 +358,7 @@ test("a member renames an album, chooses its cover and deletes it (PHOTOS-SHARE-
 test("opening an image with no metadata row lazily extracts and persists it", async ({ page }) => {
   // Images can enter the system through paths that don't extract metadata — the
   // LDS folder watcher, by design. createRecordWithBytes mimics that: it uploads
-  // bytes and registers the shared record, but writes no image metadata row.
+  // bytes and registers the common record, but writes no image metadata row.
   const { record } = await createRecordWithBytes(photosApp, {
     type: "image/jpeg",
     contentType: "image/jpeg",

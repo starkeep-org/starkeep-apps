@@ -74,7 +74,7 @@ export async function PATCH(req: Request, id: string): Promise<Response> {
 }
 
 /**
- * Delete a photograph: the shared record, and this app's own row about it.
+ * Delete a photograph: the common record, and this app's own row about it.
  *
  * The platform deletes the record, its stand-ins, its derived children and every
  * app's labels on any of them, because the item is going away. It does not touch an

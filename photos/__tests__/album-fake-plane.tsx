@@ -139,7 +139,7 @@ export class FakePlane {
       updated_at: record.updatedAt,
       sync_status: "synced",
       content_hash: sha256(record.bytes),
-      object_storage_key: `shared/image/${record.id}`,
+      object_storage_key: `common-data/image/${record.id}`,
       original_filename: record.fileName,
       parent_id: null,
       metadata: { recordId: record.id, width: 4000, height: 3000, captured_at: record.updatedAt },

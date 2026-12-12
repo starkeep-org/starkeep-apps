@@ -95,7 +95,7 @@ export interface PhotoLabel {
 
 /**
  * Image metadata row returned alongside a PhotoRecord (mirrors the columns
- * on shared_record_image_metadata).
+ * on common_data_record_image_metadata).
  */
 export interface PhotoMetadataRow {
   recordId: string;
@@ -314,7 +314,7 @@ export async function addPhotoFromPath(
 
 /**
  * Extract image dimensions + EXIF in the browser and map them to the
- * shared_record_image_metadata columns. Null/undefined fields are omitted so
+ * common_data_record_image_metadata columns. Null/undefined fields are omitted so
  * the row only carries what was actually read.
  */
 async function extractImageMetadata(
@@ -431,7 +431,7 @@ export async function requestOwnApi<T>(path: string, init?: RequestInit): Promis
  * Delete one photograph.
  *
  * Through this app's own route rather than the data server's, because deleting a
- * photograph is two things: the shared record, which the platform cascades, and this
+ * photograph is two things: the common record, which the platform cascades, and this
  * app's `image_enriched` row, which it cannot know about. The route does both.
  *
  * The item is not destroyed. It becomes a tombstone the person can restore from

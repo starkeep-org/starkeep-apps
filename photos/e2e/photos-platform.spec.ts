@@ -182,7 +182,7 @@ test("a photo uploaded in photos appears in Drive; its caption does not", async 
   await caption.blur();
   expect((await saved).ok()).toBe(true);
 
-  // Drive sees the shared record, attributed to photos — but not the
+  // Drive sees the common record, attributed to photos — but not the
   // app-specific caption.
   await page.goto(driveUrl());
   const row = page.getByRole("row").filter({ hasText: "sunset.png" }).first();
@@ -207,7 +207,7 @@ test("re-uploading the same photo dedups at the platform layer", async ({
   expect(await page.getByAltText("sunset.png").count()).toBe(countBefore);
 });
 
-test("uninstall: app data is gone, shared records survive in Drive", async ({
+test("uninstall: app data is gone, common records survive in Drive", async ({
   page,
 }) => {
   // Stop, then uninstall through the UI (native confirm dialog).

@@ -29,7 +29,7 @@ function image(id: string, width = 4000, height = 3000): AppImage {
   return {
     id,
     mimeType: "image/jpeg",
-    objectStorageKey: `shared/image/${id}`,
+    objectStorageKey: `common-data/image/${id}`,
     sizeBytes: 1_000_000,
     createdAt: "2026-01-01T00:00:00.000Z",
     updatedAt: "2026-01-01T00:00:00.000Z",

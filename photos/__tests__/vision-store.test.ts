@@ -48,7 +48,7 @@ function sidecar(overrides: Partial<FaceSidecar> = {}): FaceSidecar {
 
 describe("vision paths", () => {
   it("live under app-local, outside both syncing homes", () => {
-    // The whole storage decision in one assertion: not `shared/…`, not
+    // The whole storage decision in one assertion: not `common-data/…`, not
     // `apps/photos/syncable/…`, both of which sync unconditionally.
     expect(visionDir()).toBe(join(root, "app-local", "photos", "vision"));
     expect(visionDir()).not.toContain("syncable");

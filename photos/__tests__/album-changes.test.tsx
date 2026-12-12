@@ -316,6 +316,19 @@ describe("deleting an album", () => {
     expect(heading()).toBe("Beach3 photos");
   }, 20_000);
 
+  it("still makes and replaces a link after the deletion failed", async () => {
+    await openBeach();
+    busy = /^PATCH \/app-data\/db\/albums/;
+    await press("Delete album");
+    expect(await said()).toBe("The album couldn't be deleted.");
+    await press("Public link…");
+    await press("Create link");
+    await vi.waitFor(() => expect(plane.linkTo(BEACH)).toBeDefined());
+    const address = plane.linkTo(BEACH)!.linkToken;
+    await press("Replace link");
+    await vi.waitFor(() => expect(plane.linkTo(BEACH)!.linkToken).not.toBe(address));
+  }, 20_000);
+
   it("makes no link for a member who presses Create link while the album goes", async () => {
     await openBeach();
     let release = () => {};

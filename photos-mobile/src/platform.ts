@@ -239,10 +239,20 @@ export const DATABASE_PATH = documentPath("starkeep", "local.sqlite");
 export const OBJECTS_PATH = documentPath("starkeep", "objects");
 export const NODE_IDENTITY_PATH = documentPath("starkeep", "node.json");
 
+/**
+ * The free space that no app may use, as the library last opened. An upgrade
+ * asks for the space without waiting, and only `Paths` answers at once.
+ */
+let keptBytes = 0;
+
 const upgradeCopies = createUpgradeCopies({
   fs: expoFileSystem,
   databasePath: DATABASE_PATH,
-  freeBytes: () => Paths.availableDiskSpace,
+  freeBytes: () => {
+    // Typed as a number, and null when iOS cannot say.
+    const free: number | null = Paths.availableDiskSpace;
+    return free === null ? null : free - keptBytes;
+  },
 });
 
 /**
@@ -519,6 +529,10 @@ export async function bringUpNode(): Promise<{
   const cloud = signedIn ? sessionChannel(signedIn.cloud) : null;
   if (!cloud) linkChannel = null;
 
+  // Without an answer, the upgrade goes by the larger figure of `Paths` alone.
+  keptBytes = await usableDiskBytes()
+    .then((usable) => Paths.availableDiskSpace - usable)
+    .catch(() => 0);
   const node = await createMobileNode({
     nodeId: identity.nodeId,
     databasePath: DATABASE_PATH,

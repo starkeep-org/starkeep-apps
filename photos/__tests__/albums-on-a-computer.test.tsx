@@ -410,6 +410,24 @@ describe("a stop that fails after the member closed the link dialog", () => {
     await settle();
     expect(told).toEqual(["Beach: Sharing may still be on."]);
   });
+
+  it("never says for certain that a link was not created, because its answer got lost", async () => {
+    const told: string[] = [];
+    vi.stubGlobal("alert", (message: string) => void told.push(message));
+    plane.addAlbum(BEACH, "Beach");
+    const dialog = await openLinkDialog("Beach");
+    signedFetch.mockImplementation(async (_creds: unknown, path: string, init?: RequestInit) => {
+      const answer = await plane.signed(path, init);
+      return init?.method === "POST" ? Response.json({ error: "cloud request failed: fetch failed" }, { status: 502 }) : answer;
+    });
+    await act(async () => {
+      fireEvent.click(within(dialog).getByRole("button", { name: "Create link" }));
+      fireEvent.click(within(dialog).getByRole("button", { name: "Cancel" }));
+    });
+    await settle();
+    expect(plane.linkTo(BEACH)).toBeDefined();
+    expect(told).toEqual(["Beach: The link may not have been created."]);
+  });
 });
 
 describe("albums across devices and reloads", () => {

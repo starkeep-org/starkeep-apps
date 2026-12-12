@@ -1,23 +1,26 @@
-# STA-295 Photos mobile, release 1 (PR A-apps)
+# STA-295 Photos mobile, release 2 (PR C-apps)
 
 - ID: STA-295
-- Short name: Photos mobile release 1 (PR A-apps)
+- Short name: Photos mobile release 2 (PR C-apps)
 - Operator: amkoller
 - Ticket: STA-295
 - Size: normal
 - Order: 1
-- Step: 7 The device session is done (`plan.md`, section "Results of the device session")
-- Next: the owner merges #95. #93 merged on 2026-12-12. Before the phone release, STA-385 checks the build on a signed-in phone.
-- Blocked by: starkeep-apps #93 (the branch stacks on its head 4624966)
-- PR: starkeep-org/starkeep-apps#95, draft
-- IDs: PHOTOS-MOBSYNC-050…069 (050…059 used), F100…109 (F100 used), A100…109 (A100…A103 used), apps Q111…115 (Q111 used)
-- Updated: 2026-12-12 09:00
+- Step: 4 Implement
+- Next: move the phone's library to the common data layout (`plan.md`, section "Release 2 (PR C-apps)")
+- Blocked by: core's release 2 packages on npm (starkeep-core #290)
+- Branch: feat/sta-295-photos-mobile-release-2
+- PR: none yet
+- IDs: PHOTOS-MOBSYNC-060…069, F101…109, A104…109, apps Q112…115
+- Updated: 2026-12-12 09:10
 
 ## Request
 
-The owner's request and the requirements of STA-295 live in starkeep-core, `pipeline/sta-295/` on `feat/sta-295-release-2`. This branch carries the slice "PR A-apps" of `requirements.md`, section "Slices": "Photos mobile adopts the phone ledger and runner, the baseline stamp, the `Starkeep-Sync-Version` header, the `/health` check and the "Update required" banner (R14, R21, R22). The change follows core's release 1, because committed app code uses published core."
+The requirements and the plan of release 2 live on starkeep-core's main: `pipeline/sta-295/requirements.md` and `pipeline/sta-295/plan-release-2.md`, sections "PR C-apps (starkeep-apps)" and "Steps" (A-1 to A-3). The owner approved the start of this slice on 2026-12-12, after starkeep-apps #95 merged.
 
-Core's release 1 is on npm since 2026-12-10: `@starkeep/storage-adapter` 0.12.0, `@starkeep/storage-sqlite` 0.11.0, `@starkeep/sync-engine` 0.15.0 and `@starkeep/protocol-primitives` 0.15.0. Release 2 goes live only after this change reaches phones.
+A phone with release 1 of Photos installs this build. At the first launch, its library moves to the common data layout, every photo, album, caption and pending upload stays, and the phone then syncs with a cloud on sync version 2.
+
+# Release 1 (PR A-apps, merged as #95)
 
 ## Runs of step 4
 

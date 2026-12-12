@@ -31,6 +31,7 @@ import {
   type ExpoFileSystem,
 } from "../../src/storage/expo-object-storage";
 import { importDeviceMedia } from "../../src/media/import";
+import { deriveRenditions } from "../../src/photos/derive-ladder";
 import type { AssetMetadataLike, MediaQuery } from "../../src/media/device-library";
 import { cloudHealth, type HealthAnswer } from "./cloud-health";
 import { fakeExpoFs } from "./fake-expo-fs";
@@ -120,9 +121,25 @@ export const diskExpoFs = {
   },
 } satisfies ExpoFileSystem;
 
+/** The one photo that holds a clip: a JPEG with a video behind it, as a Pixel writes it. */
+export const MOTION_PHOTO = 9;
+const CLIP_BYTES = 256;
+
+function motionPhotoBytes(): Uint8Array {
+  const text = new TextEncoder();
+  const xmp = text.encode(
+    `<x:xmpmeta xmlns:x="adobe:ns:meta/"><rdf:RDF GCamera:MicroVideo="1" GCamera:MicroVideoOffset="${CLIP_BYTES}"/></x:xmpmeta>`,
+  );
+  const clip = new Uint8Array(CLIP_BYTES);
+  clip.set([0, 0, 0, 24, ...text.encode("ftypmp42")]);
+  return new Uint8Array([0xff, 0xd8, ...xmp, ...new Uint8Array(64), ...clip]);
+}
+
 const photoUri = (n: number) => `content://media/external/images/media/${n}`;
 export const photoBytes = (n: number) =>
-  new Uint8Array(Array.from({ length: 4096 + n }, (_, i) => (i * 7 + n) % 256));
+  n === MOTION_PHOTO
+    ? motionPhotoBytes()
+    : new Uint8Array(Array.from({ length: 4096 + n }, (_, i) => (i * 7 + n) % 256));
 export const photoHash = (n: number) => createHash("sha256").update(photoBytes(n)).digest("hex");
 const photoTime = (n: number) => Date.UTC(2026, 10, 1) + n * 60_000;
 
@@ -257,16 +274,44 @@ export function openPhone(options: {
   });
 }
 
+const sha256 = async (bytes: Uint8Array) => createHash("sha256").update(bytes).digest("hex");
+
+/** Make the previews that the phone makes while Photos is closed, of made-up bytes. */
+export function makePreviews(node: MobileNode) {
+  return deriveRenditions(
+    {
+      aliases: node.mediaAliases!,
+      database: node.databaseAdapter,
+      objectStorage: node.objectStorage,
+      clock: createHLCClock({ nodeId: PHONE_NODE_ID }),
+      cursor: node.derivationCursor!,
+      hash: sha256,
+      userId: () => node.userId(),
+      noteDerived: (record) => node.noteDerived(record),
+      encode: async (uri) => ({
+        encode: async (longEdge) => ({
+          bytes: new TextEncoder().encode(`${uri}@${longEdge}`),
+          width: longEdge,
+          height: Math.round((longEdge * 3) / 4),
+        }),
+        release: () => undefined,
+      }),
+    },
+    {},
+  );
+}
+
 /** Take in what the camera roll holds and the library does not. */
-export function importRoll(node: MobileNode, roll: CameraRoll) {
+export function importRoll(node: MobileNode, roll: CameraRoll, nodeId = PHONE_NODE_ID) {
   return importDeviceMedia(
     {
       media: roll.media,
       aliases: node.mediaAliases!,
       database: node.databaseAdapter,
-      clock: createHLCClock({ nodeId: PHONE_NODE_ID }),
+      clock: createHLCClock({ nodeId }),
       fs: roll.fs,
-      hash: async (bytes) => createHash("sha256").update(bytes).digest("hex"),
+      motionIndex: node.motionIndex!,
+      hash: sha256,
       userId: () => node.userId(),
       yieldToUi: () => Promise.resolve(),
     },

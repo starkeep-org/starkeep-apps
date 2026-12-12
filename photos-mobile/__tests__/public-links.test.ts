@@ -9,7 +9,7 @@ import {
   changeLink,
   createLinkClient,
   expiryText,
-  LINK_TIMEOUT_MS,
+  LINK_CHANGE_MS,
   problemText,
   sharedAlbumIdsOf,
   type PhotosLink,
@@ -215,12 +215,29 @@ describe("a cloud that does not answer", () => {
     expect(await links.list()).toEqual({ ok: false, problem: { kind: "offline" } });
   });
 
+  it("waits for a change as long as the cloud can still make it", async () => {
+    vi.useFakeTimers();
+    try {
+      // The cloud ends a request after 30 seconds. Giving up before that would
+      // leave a link that Photos knows nothing of.
+      const { links } = client(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 29_000));
+        return json(201, { publicShare: share({ kind: "label", key: "album", value: ALBUM }) });
+      });
+      const created = links.createForAlbum(ALBUM, "Beach", "30d");
+      await vi.advanceTimersByTimeAsync(60_000);
+      expect((await created).ok).toBe(true);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("gives up on a request that never answers", async () => {
     vi.useFakeTimers();
     try {
       const { links } = client(() => new Promise<Response>(() => undefined));
       const created = links.createForAlbum(ALBUM, "Beach", "30d");
-      await vi.advanceTimersByTimeAsync(LINK_TIMEOUT_MS);
+      await vi.advanceTimersByTimeAsync(LINK_CHANGE_MS);
       expect(await created).toEqual({ ok: false, problem: { kind: "busy" } });
     } finally {
       vi.useRealTimers();
@@ -232,10 +249,10 @@ describe("a cloud that does not answer", () => {
     try {
       const { links, fetch } = client(() => new Promise<Response>(() => undefined));
       const replaced = links.update("a", { rotateLink: true });
-      await vi.advanceTimersByTimeAsync(LINK_TIMEOUT_MS);
+      await vi.advanceTimersByTimeAsync(LINK_CHANGE_MS);
       expect(fetch.mock.calls[0]![1]!.signal!.aborted).toBe(true);
       expect(await replaced).toEqual({ ok: false, problem: { kind: "busy" } });
-      await vi.advanceTimersByTimeAsync(10 * LINK_TIMEOUT_MS);
+      await vi.advanceTimersByTimeAsync(10 * LINK_CHANGE_MS);
       expect(fetch).toHaveBeenCalledTimes(1);
     } finally {
       vi.useRealTimers();

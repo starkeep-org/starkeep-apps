@@ -111,8 +111,13 @@ const NO_SUCH_LINK = "Not found";
 /**
  * How long one request may take. React Native's `fetch` has no limit of its
  * own, so a stalled connection would leave the link screen busy for good.
+ *
+ * A change waits longer than a read: the cloud works on a request for up to 30
+ * seconds, and a change that lands after Photos gave it up would leave a link
+ * that Photos never shows.
  */
-export const LINK_TIMEOUT_MS = 20_000;
+export const LINK_READ_MS = 20_000;
+export const LINK_CHANGE_MS = 35_000;
 
 /**
  * The pauses before a request that a busy cloud turned away goes out again.
@@ -176,7 +181,7 @@ export function createLinkClient(options: {
           });
           return { res: answered, body: body as { error?: unknown } | null };
         })(),
-        { ms: LINK_TIMEOUT_MS, timers },
+        { ms: init.method === "GET" ? LINK_READ_MS : LINK_CHANGE_MS, timers },
       );
       if (answer === EXPIRED) {
         // Withdrawn, so a stalled request does not go out after Photos gave it up.

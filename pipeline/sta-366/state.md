@@ -6,12 +6,12 @@
 - Ticket: STA-366, STA-367, STA-368
 - Size: normal, as a fast track with one combined document for steps 1 to 3
 - Order: before the next phone release
-- Step: 8: the owner answered F110 to F113 on 2026-12-12. de81404 builds option 2 of F110, and the code already held option 1 of the others; unit and integration passed on de81404
-- Next: a review of de81404, then #93 leaves draft. #94 (STA-377) and #95 rebase onto the new head. Tier 2, tier 3 and the device flows have not run on de81404
+- Step: 8: the owner answered F110 to F113 on 2026-12-12. de81404 builds option 2 of F110, and review 5 read it and fixed one defect in 8e17a78. Unit, integration and tier 2 ran on 8e17a78, the last commit with code; tier 2 fails one test, STA-362
+- Next: the coordinator's merge check, then #93 leaves draft. #94 (STA-377) and #95 rebase onto the new head. Tier 3 and the device flows have not run on 8e17a78
 - Blocked by: nothing; #92 merged, and the branch starts on main at b8f4b18
 - PR: starkeep-org/starkeep-apps#93, draft
 - IDs: PHOTOS-SHARE-071…089, PHOTOS-MOB-134…149, PHOTOS-LIB-077…084, PHOTOS-MOBSYNC-070…079, F110…119, A110…119; repository questions apps Q116…120
-- Updated: 2026-12-12 08:40
+- Updated: 2026-12-12 08:55
 
 ## Request
 

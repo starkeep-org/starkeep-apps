@@ -35,7 +35,7 @@ Problems 1 to 6 come from the tickets, which a code review wrote. Problems 7 to 
 
 - `scenarios/photos-mobile.md`: new PHOTOS-MOB-134 to PHOTOS-MOB-147.
 - `scenarios/photos-mobile-sync.md`: new PHOTOS-MOBSYNC-070 and PHOTOS-MOBSYNC-071.
-- `scenarios/photos-sharing-and-cloud.md`: new PHOTOS-SHARE-071 to PHOTOS-SHARE-082, of which PHOTOS-SHARE-080 also holds on the phone.
+- `scenarios/photos-sharing-and-cloud.md`: new PHOTOS-SHARE-071 to PHOTOS-SHARE-083, of which PHOTOS-SHARE-080 and PHOTOS-SHARE-083 also hold on the phone.
 
 ### Existing scenarios and tests that assert a changed behaviour
 
@@ -92,7 +92,7 @@ Problems 1 to 6 come from the tickets, which a code review wrote. Problems 7 to 
 - `photos/src/lib/use-albums.ts` picks the link that stays open longest, applies each change to every link, and reads the links again before it asks about and deletes an album.
 - Web Photos asks "Delete anyway?" when the cloud answers with an error, as the phone does (question F110). `photos/src/routes/public-links.ts` sees the difference: on a computer, the local data server writes its own words when it never reached the cloud ("Cloud is not configured", "not signed in to the cloud", "cannot reach the pool", "cloud request failed", in `forwardToCloud` of starkeep-core's `apps/local-data-server/server.ts`) and passes every answer of the cloud through. The route adds that fact to its answer for the page.
 - A computer that cannot reach the cloud deletes the album as before, because STA-266 names that case.
-- A read of the links that gets no answer in 20 seconds counts as a busy cloud, so web Photos keeps the album. A change of a link fails when the links cannot be read before it, as on the phone. Link changes of one album or photo run one after another, as on the phone.
+- A read of the links that gets no answer in 20 seconds counts as a busy cloud, so web Photos asks "Delete anyway?". A change of a link fails when the links cannot be read before it, as on the phone. Link changes of one album or photo run one after another, as on the phone.
 - Each link change ends with a read of the links, and the dialog reads them each time it opens (R11, added by review 3). The page no longer edits its own list of links.
 
 ## Test plan

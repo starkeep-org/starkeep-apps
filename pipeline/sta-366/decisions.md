@@ -175,7 +175,7 @@
 
 - Question: How does Photos ask once and delete only after a yes?
 - Alternatives: hold the deletion open until the member answers; end the first try with the question, and let the yes start a second one.
-- Choice: the second, because a question that the system closes without an answer then blocks nothing. A second press while a try runs joins it and asks nothing more. The question names the album and also shows after the member left the album, because the album would otherwise stay without a word. Only the button "Delete album" counts as a yes. In web Photos, Escape and a press beside the dialog mean no. Web Photos waits at most 20 seconds for an earlier link change, 20 for the list and 20 for the stops, because the local data server sets no limit of its own.
+- Choice: the second, because a question that the system closes without an answer then blocks nothing. A second press while a try runs joins it and asks nothing more, and in web Photos also while the question is open (review 5). The question names the album and also shows after the member left the album, because the album would otherwise stay without a word. Only the button "Delete album" counts as a yes. In web Photos, Escape and a press beside the dialog mean no. Web Photos waits at most 20 seconds for an earlier link change, 20 for the list and 20 for the stops, because the local data server sets no limit of its own.
 - Cost to reverse: low.
 - Tags: ui
 

@@ -373,7 +373,7 @@ No emulator ran for this PR's step 4. Section "Results of the device session for
 - E3. One signed-in phone syncs once with a cloud on sync version 2 (STA-385).
 - E4. E1 on a library of several thousand photos with their previews. Note the time between `upgrading to 0002_common_data` and `upgraded` in the log.
 - E5. Cut the emulator's power (`adb emu kill` without `adb shell sync`) right after the `upgraded` line. Expect every preview at the next launch, and either no line or `moved the files that an upgrade left behind`.
-- E6. E1 on an emulator with Android 7 (API 24), the oldest version that Photos supports. Its rename does nothing, so the files move one by one.
+- E6. Out of scope. It was E1 on an emulator with Android 7. The owner decided on 2026-12-12: "I think we should establish a minimum supported Android version, which I think should be Android 12. Android 7 is extremely old and we don't need to support it." Section "The minimum Android version" holds what follows.
 - E7. Fill the phone until Photos shows "Free up space on this phone.", with the largest font size and with TalkBack on. Expect both buttons whole and read as buttons. Press "Continue without a copy", and expect the library, or the same screen when the upgrade itself has no room.
 
 ### Results of the device session for release 2
@@ -381,7 +381,7 @@ No emulator ran for this PR's step 4. Section "Results of the device session for
 Problems found:
 
 1. **Blocking: most libraries on Android 12 and older stay shut after the update.** Photos shows "Photos cannot open your library." at every launch, and "Try again" does not help. An Android 7 emulator showed it with 44, 69, 119, 319 and 4,019 photos; only the library of 19 photos opened.
-2. **Low: the move of single files holds about 2 KB of memory for each file until it ends.** A phone with little memory closes Photos during the move. Each launch goes on from there, and no file is lost.
+2. **Low: the move of single files holds about 2 KB of memory for each file until it ends.** A phone with little memory closes Photos during the move. Each launch goes on from there, and no file is lost. Android 12 renames the folder instead, so it moves single files only when both folders hold files or the phone refuses the rename.
 
 `ship-295r2` ran the session on 2026-12-12 with release builds of release 1 (c8d3772) and of this branch (80371fd), signed out, on `starkeep-a17` (Android 17) and on a throwaway Android 7 emulator (API 24). The screenshots, logs, scripts and test libraries lie on the operator's machine, in `coord/evidence-ship-295r2/`.
 
@@ -392,7 +392,7 @@ Problems found:
 | E3 | Not run. It needs a real phone and a cloud on release 2 (STA-385). |
 | E4 | Passed on Android 17. With 4,019 photos and 12,052 previews, the upgrade took 0.6 s to 0.7 s, and the grid showed 3 s to 3.5 s after the start. In one more run, Photos' background task did the upgrade before anyone opened the app. |
 | E5 | Passed, twice. The folder kept its new name through both power cuts, so `moved the files that an upgrade left behind` never ran after one. |
-| E6 | **Failed** for every library above 19 photos. |
+| E6 | **Failed** for every library above 19 photos. Out of scope since the owner's decision. |
 | E7 | Passed, with the largest font and TalkBack. |
 | A file that cannot move | Passed on Android 17 and on Android 7. |
 
@@ -470,7 +470,23 @@ A C program replayed the statements of the upgrade on op-sqlite's own SQLite (3.
 
 **What a device must check.**
 
-- E6 again on Android 7, with the stuck libraries of 44 and of 4,019 photos: each opens whole.
-- The same on one Android version from 8 to 12.
+- E1 on Android 12 (API 31), with more than 44 photos and with 4,019: each library opens whole.
 - The log holds no line `SQLite cannot keep its temporary files in memory`.
-- The first sign-in on an older phone, with E3, because only a real phone can sign in (STA-385).
+- The first sign-in on a phone with Android 12, with E3, because only a real phone can sign in (STA-385).
+
+### The minimum Android version
+
+Photos installs on Android 12 (API 31) and later, by the owner's decision of 2026-12-12 (check E6 above). The fix of problem 1 stays, because Android 12 also names no folder for temporary files.
+
+- `photos-mobile/app.json` holds the value, as `minSdkVersion` of the plugin `expo-build-properties`. `expo prebuild` writes it to `android/gradle.properties`, and the app and every local module read it from the root project.
+- `photos-mobile/__tests__/android-minimum.test.ts` runs the prebuild's plugins and fails when the value is not 31.
+- A phone below Android 12 refuses the install and keeps the version it has. Once its cloud runs release 2, that version shows "Update required" and cannot update.
+
+Code that serves only versions below Android 12, or that they alone are known to need:
+
+| Code | What happens to it |
+| --- | --- |
+| The look in `movePrefix` (`photos-mobile/src/storage/expo-object-storage.ts`) whether the rename took place. Only Android 7 is known to report success and move nothing. | Stays. It costs one call, it proves that the files moved before the database points at their new names, and the files can be a member's only copy. |
+| `SDK_INT < R` in `trashMediaUris` (`photos-mobile/modules/starkeep-media-hash/`, the Kotlin module and the note in `index.ts`). Android 10 and older have no trash. | Stays for a ticket, because no test covers the function |
+
+The move of single files stays, because it also merges two folders that both hold files. The share sheet's checks for Android 13, 14 and 15 stay, because Android 12 lacks what they guard.

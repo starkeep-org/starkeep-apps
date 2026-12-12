@@ -6,13 +6,13 @@
 - Ticket: STA-295
 - Size: normal
 - Order: 1
-- Step: 7 The fix for Android 12 and older is in (`plan.md`, section "The fix of problem 1"). No device has run it
-- Next: run the device checks of that section on Android 7 and on one version from 8 to 12, then mark #96 ready
+- Step: 7 Photos now needs Android 12, and the fix for Android 12 is in (`plan.md`, sections "The fix of problem 1" and "The minimum Android version"). No device has run either
+- Next: run the device checks of section "The fix of problem 1" on Android 12, then mark #96 ready
 - Blocked by: none
 - Branch: feat/sta-295-photos-mobile-release-2
 - PR: #96 (draft)
 - IDs: PHOTOS-MOBSYNC-060…069, F101…109, A104…109, apps Q112…115
-- Updated: 2026-12-12 11:40
+- Updated: 2026-12-12 11:59
 
 ## Request
 
@@ -59,9 +59,16 @@ After the fix of problem 1 of that section, the code head is 397fa25:
 - `pnpm install --frozen-lockfile`, `pnpm check:links`, `pnpm typecheck` and `pnpm check:icons`, and on the result marks `pnpm check:scenarios` and `pnpm check:scenarios:strict`: all pass.
 - Without the fix, the new test of PHOTOS-MOBSYNC-069 and two new driver tests fail.
 
+After the owner's minimum of Android 12, the code head is 1e492b5:
+
+- `pnpm scenario-marks unit --workers 2`: 2581 passed or failing as expected, 0 failed, 5 skipped. No mark changed.
+- `pnpm --filter photos-web build` and `pnpm --filter photos-web derive:build-worker`, then `pnpm scenario-marks integration --workers 2`: 74 passed, 0 failed, 15 skipped. No mark changed.
+- `pnpm install --frozen-lockfile`, `pnpm check:links`, `pnpm typecheck`, `pnpm check:icons`, `pnpm check:scenarios` and `pnpm check:scenarios:strict`: all pass.
+- `expo prebuild` in a scratch copy of c112de6's files wrote `android.minSdkVersion=31`, and Gradle's configuration gave 31 for the app and for every module, the six local ones included. Nothing was built.
+
 Left before the merge:
 
-- E6 again, and one Android version from 8 to 12.
+- E1 on Android 12, with more than 44 photos and with 4,019.
 - E3 before the phone release, on a real phone (STA-385).
 
 # Release 1 (PR A-apps, merged as #95)

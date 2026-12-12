@@ -1173,9 +1173,12 @@ function photosSteps(ctx: JourneyContext): void {
     await expectEverywhere(undefined, { title: `${title} 2026`, cover_record_id: ladderRecordId, deleted: true });
 
     const labelled = new URLSearchParams({ label: "photos/album", labelValue: album.id, limit: "1" });
-    const left = await ctx.cloudApp().fetch(`/data/records?${labelled.toString()}`);
-    expect(left.status).toBe(200);
-    expect(((await left.json()) as { records: unknown[] }).records).toEqual([]);
+    const left = await steady(async () => {
+      const res = await ctx.cloudApp().fetch(`/data/records?${labelled.toString()}`);
+      expect(res.status).toBe(200);
+      return (await res.json()) as { records: unknown[] };
+    });
+    expect(left.records).toEqual([]);
   });
 
   // Fails as expected: STA-284. Every /p/ address serves the same static

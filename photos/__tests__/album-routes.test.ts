@@ -221,7 +221,27 @@ describe("public links", () => {
     expect(await res.json()).toEqual({
       available: false,
       reason: "This machine is not signed in to the cloud yet",
+      answered: false,
     });
+  });
+
+  it("say that the cloud answered when it turned the request away", async () => {
+    // API Gateway's own words for a busy function.
+    signedFetch.mockImplementationOnce(async () => Response.json({ message: "Service Unavailable" }, { status: 503 }));
+    expect(await (await send("GET", "/api/public-links")).json()).toEqual({
+      available: false,
+      reason: "The cloud isn't answering.",
+      answered: true,
+    });
+    for (const error of [
+      "Cloud is not configured (no apiGatewayUrl / STARKEEP_CLOUD_URL)",
+      "This machine is not signed in to the cloud yet — sign in from admin-web",
+      "This machine cannot reach the pool to refresh its sign-in",
+      "cloud request failed: fetch failed",
+    ]) {
+      signedFetch.mockImplementationOnce(async () => Response.json({ error }, { status: 503 }));
+      expect(await (await send("GET", "/api/public-links")).json()).toMatchObject({ answered: false });
+    }
   });
 
   it("pass a refused creation through with the platform's message", async () => {

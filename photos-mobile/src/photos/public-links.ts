@@ -116,8 +116,8 @@ export const LINK_TIMEOUT_MS = 20_000;
 
 /**
  * The pauses before a request that a busy cloud turned away goes out again.
- * Never for a new link, because a 503 can also answer a request that took
- * effect, and a second one would make a second link.
+ * Never for a new link: the phone cannot tell a refused request from one that
+ * took effect and lost its answer, and a second one would make a second link.
  */
 export const BUSY_RETRY_MS = [500, 1_500];
 

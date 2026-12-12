@@ -211,6 +211,106 @@ describe("deleting an album", () => {
     expect(plane.stopped).toEqual([link.id]);
     expect(plane.linkTo(BEACH)).toBeUndefined();
   });
+
+  async function deleteBeach(): Promise<void> {
+    await openAlbum("Beach");
+    await click(screen.getByRole("button", { name: "Delete album" }));
+  }
+
+  it("warns about a link made on another device since the page opened, and stops it (PHOTOS-SHARE-072)", async () => {
+    const asked: string[] = [];
+    vi.stubGlobal("confirm", (question: string) => asked.push(question) > 0);
+    plane.addAlbum(BEACH, "Beach");
+    await openPhotos();
+    const link = plane.addAlbumLink(BEACH, "Beach");
+    await deleteBeach();
+
+    expect(plane.stopped).toEqual([link.id]);
+    expect(asked).toEqual([
+      'Delete the album "Beach"? The photos stay in your library. Its public link stops working too.',
+    ]);
+    expect(plane.albums.get(BEACH)!.deleted).toBe(true);
+  });
+
+  it("stops both links of an album that got two (PHOTOS-SHARE-073)", async () => {
+    plane.addAlbum(BEACH, "Beach");
+    const links = [plane.addAlbumLink(BEACH, "Beach"), plane.addAlbumLink(BEACH, "Beach")];
+    await openPhotos();
+    await deleteBeach();
+
+    expect([...plane.stopped].sort()).toEqual(links.map((link) => link.id));
+    expect(plane.albums.get(BEACH)!.deleted).toBe(true);
+  });
+
+  it("keeps the album while the cloud is too busy to say whether it has a link (PHOTOS-SHARE-074)", async () => {
+    plane.addAlbum(BEACH, "Beach");
+    plane.addAlbumLink(BEACH, "Beach");
+    plane.cloud = "busy";
+    await openPhotos();
+    await deleteBeach();
+
+    // Photos asks the busy cloud again before it gives up.
+    await vi.waitFor(() => expect(messages()).toContain("The cloud isn't answering."), { timeout: 8_000 });
+    expect(plane.albums.get(BEACH)!.deleted).toBe(false);
+    await goToAlbums();
+    expect(screen.getByRole("button", { name: "Open album Beach" })).toBeTruthy();
+  }, 15_000);
+
+  it("deletes an album on a computer that never joined a cloud", async () => {
+    plane.addAlbum(BEACH, "Beach");
+    plane.cloud = "never-joined";
+    await openPhotos();
+    await deleteBeach();
+    expect(plane.albums.get(BEACH)!.deleted).toBe(true);
+  });
+});
+
+describe("an album that got two links", () => {
+  it("has none once the member stops sharing, the one this page never showed included (PHOTOS-SHARE-071)", async () => {
+    plane.addAlbum(BEACH, "Beach");
+    plane.addAlbumLink(BEACH, "Beach");
+    const dialog = await openLinkDialog("Beach");
+    plane.addAlbumLink(BEACH, "Beach");
+    await click(within(dialog).getByRole("button", { name: "Stop sharing" }));
+
+    expect(plane.linkTo(BEACH)).toBeUndefined();
+    expect(within(screen.getByRole("dialog")).getByRole("button", { name: "Create link" })).toBeTruthy();
+  });
+
+  it("is left with one address after the member replaces the link", async () => {
+    plane.addAlbum(BEACH, "Beach");
+    const tokens = [plane.addAlbumLink(BEACH, "Beach"), plane.addAlbumLink(BEACH, "Beach")].map((l) => l.linkToken);
+    const dialog = await openLinkDialog("Beach");
+    await click(within(dialog).getByRole("button", { name: "Replace link" }));
+
+    expect(plane.shares).toHaveLength(1);
+    expect(tokens).not.toContain(plane.shares[0]!.linkToken);
+  });
+
+  it("does not come from pressing Create link after another device made one", async () => {
+    plane.addAlbum(BEACH, "Beach");
+    const dialog = await openLinkDialog("Beach");
+    const link = plane.addAlbumLink(BEACH, "Beach");
+    await click(within(dialog).getByRole("button", { name: "Create link" }));
+    expect(plane.shares).toEqual([link]);
+  });
+});
+
+describe("a stop that fails after the member closed the link dialog", () => {
+  it("tells the member that sharing may still be on (PHOTOS-SHARE-075)", async () => {
+    const told: string[] = [];
+    vi.stubGlobal("alert", (message: string) => void told.push(message));
+    plane.addAlbum(BEACH, "Beach");
+    plane.addAlbumLink(BEACH, "Beach");
+    const dialog = await openLinkDialog("Beach");
+    plane.cloud = "offline";
+    await act(async () => {
+      fireEvent.click(within(dialog).getByRole("button", { name: "Stop sharing" }));
+      fireEvent.click(within(dialog).getByRole("button", { name: "Done" }));
+    });
+    await settle();
+    expect(told).toEqual(["Beach: Sharing may still be on."]);
+  });
 });
 
 describe("albums across devices and reloads", () => {

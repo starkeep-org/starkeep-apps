@@ -17,6 +17,8 @@
  * - On a computer, public links live in the cloud. The local data server
  *   answers 503 "Cloud is not configured …" on a computer that never joined a
  *   cloud, and 502 "cloud request failed …" while the cloud cannot be reached.
+ *   It passes the cloud's own answers through, so a busy cloud shows as the
+ *   gateway's 503, which carries no `error`.
  * - Registering bytes that are already in the library answers the existing
  *   record, without its labels, and `deduped: true`.
  * - A metadata write moves the record's `updated_at`, so the page's next
@@ -56,8 +58,8 @@ export interface FakeShare {
   expiresAtMs: number | null;
 }
 
-/** Whether this computer reaches the cloud: Photos in the cloud always does. */
-export type CloudState = "never-joined" | "offline" | "online";
+/** Whether this computer reaches the cloud: Photos in the cloud always does. A busy one turns requests away. */
+export type CloudState = "never-joined" | "offline" | "busy" | "online";
 
 let shareSeq = 0;
 
@@ -185,6 +187,7 @@ export class FakePlane {
       if (this.cloud === "offline") {
         return Response.json({ error: "cloud request failed: fetch failed" }, { status: 502 });
       }
+      if (this.cloud === "busy") return Response.json({ message: "Service Unavailable" }, { status: 503 });
       const id = url.pathname.split("/")[3];
       if (!id && method === "GET") return Response.json({ publicShares: this.shares, mayPublish: this.mayPublish });
       if (!id && method === "POST") {

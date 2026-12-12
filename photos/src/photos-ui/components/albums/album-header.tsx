@@ -10,6 +10,7 @@ export function AlbumHeader({
   linked,
   onBack,
   onRename,
+  checkLink,
   onDelete,
   onPublicLink,
 }: {
@@ -18,6 +19,8 @@ export function AlbumHeader({
   linked: boolean;
   onBack: () => void;
   onRename: (title: string) => Promise<void>;
+  /** Whether the album has a link that still opens, read anew for the question "Delete album" asks. */
+  checkLink: () => Promise<boolean>;
   onDelete: () => Promise<void>;
   onPublicLink: () => void;
 }) {
@@ -104,12 +107,14 @@ export function AlbumHeader({
             type="button"
             style={{ ...buttonStyle, color: "#f88" }}
             disabled={busy}
-            onClick={() => {
-              const link = linked ? " Its public link stops working too." : "";
-              if (confirm(`Delete the album "${album.title}"? The photos stay in your library.${link}`)) {
-                void act(onDelete);
-              }
-            }}
+            onClick={() =>
+              void act(async () => {
+                const link = (await checkLink()) ? " Its public link stops working too." : "";
+                if (confirm(`Delete the album "${album.title}"? The photos stay in your library.${link}`)) {
+                  await onDelete();
+                }
+              })
+            }
           >
             Delete album
           </button>

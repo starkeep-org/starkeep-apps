@@ -127,14 +127,14 @@ Scenario: [PHOTOS-MOB-146] A member who deletes a shared photo on the phone take
 
 Answer:
 
-### F113. Should Photos tell a member that a link change failed after the member closed the link screen? — STA-366, Provisional
+### F113. Should Photos tell a member that a link change failed after the member closed the link screen or dialog? — STA-366, Provisional
 
-Problem: A member presses "Stop sharing", closes the link screen, and the stop fails. The album stays public, and nothing on the phone says so.
+Problem: A member presses "Stop sharing", closes the link screen, and the stop fails. The album stays public, and nothing says so. Web Photos has the same gap when the member closes the link dialog.
 
 - Option 1: Photos shows a dialog that names the album or photo. The member learns that the link is still on, and the dialog can interrupt something else the member does by then.
 - Option 2: Photos says nothing. The "Shared" mark on the album stays, and a single photo has no such mark.
 - Recommendation: Option 1, because a link that stays live without the member knowing is the fault STA-366 describes, and option 2 hides it.
-- Scope: Provisional. Option 2 removes one dialog and PHOTOS-MOB-143.
+- Scope: Provisional. Option 2 removes one dialog on the phone and one in web Photos, with PHOTOS-MOB-143 and PHOTOS-SHARE-075.
 
 ```gherkin
 @mobile @cloud
@@ -143,6 +143,16 @@ Scenario: [PHOTOS-MOB-143] A member who closes the link screen before a stop fai
   Given the member's album "Beach" has a public link
   And the phone's connection is slow
   When the member presses "Stop sharing", confirms, and closes the link screen, and the phone then loses its connection
+  Then a message names "Beach" and says "Sharing may still be on."
+```
+
+```gherkin
+@local @cloud
+Scenario: [PHOTOS-SHARE-075] A member who closes the link dialog before a stop fails is told that sharing may still be on
+  # Intent: unclear F113
+  Given the member's album "Beach" has a public link
+  And the member's connection to the cloud is slow
+  When the member presses "Stop sharing" in the link dialog of "Beach", confirms, and closes the dialog, and the connection then drops
   Then a message names "Beach" and says "Sharing may still be on."
 ```
 

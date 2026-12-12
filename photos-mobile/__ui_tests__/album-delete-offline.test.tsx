@@ -203,6 +203,10 @@ describe("a shared album deleted on a phone with no network connection", () => {
 
       await waitFor(() => expect(mockCloud.linksTo(BEACH)).toEqual([]));
     },
+    // On a slow machine the first render alone can pass Jest's 5 seconds. The
+    // timeout would count as the expected failure, and this test would run on
+    // into the next one.
+    30_000,
   );
 });
 

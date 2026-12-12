@@ -268,7 +268,7 @@ export function useAlbums(onMembership: (ids: readonly string[], albumId: string
         await deleteAlbum(album.id);
       } catch (err) {
         // The answer can get lost after the row was written. The row decides.
-        const deleted = await listAlbums().then((list) => list.deletedIds.includes(album.id), () => false);
+        const deleted = await listAlbums().then((list) => list.deletedIds.includes(album.id)).catch(() => false);
         if (!deleted) throw err;
       }
       gone.current.add(album.id);

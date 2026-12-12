@@ -169,7 +169,12 @@ export function createLinkClient(options: {
               ? { headers: { "Content-Type": "application/json" }, body: JSON.stringify(init.body) }
               : {}),
           });
-          return { res: answered, body: (await answered.json().catch(() => null)) as { error?: unknown } | null };
+          const body = await answered.json().catch((err: unknown) => {
+            // The connection broke off mid-answer. A refusal may come without words.
+            if (answered.ok) throw err;
+            return null;
+          });
+          return { res: answered, body: body as { error?: unknown } | null };
         })(),
         { ms: LINK_TIMEOUT_MS, timers },
       );

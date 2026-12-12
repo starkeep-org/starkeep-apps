@@ -778,6 +778,7 @@ Scenario: [PHOTOS-MOBSYNC-068] A member finds every photo and preview after the 
 Scenario: [PHOTOS-MOBSYNC-069] A member with an older Android phone finds the whole library after the update that renames the phone's stored data, and can sign in
   # Intent: confirmed
   # Test: photos-mobile/__tests__/library-upgrade.test.ts › "a library whose member never signed in > needs no folder for temporary files to upgrade, copy and sign in (PHOTOS-MOBSYNC-069)"
+  # Result: passing since 2026-12-12 (unit, 397fa25)
   # Coverage: partial. The test runs on Node's SQLite, which finds a folder for its temporary files, and checks that SQLite keeps them in memory instead. A fake cloud stands in for the cloud and the computer. No phone or emulator with Android 12 or older has run the fixed app yet.
   # Note: Android 12 and older give SQLite no folder for temporary files.
   Given a member's phone runs Android 12 or older

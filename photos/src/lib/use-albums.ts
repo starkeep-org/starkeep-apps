@@ -143,30 +143,12 @@ export function useAlbums(onMembership: (ids: readonly string[], albumId: string
     };
   }, [loadLinks]);
 
-  const setLinkList = useCallback((update: (list: readonly PublicLink[]) => readonly PublicLink[]) => {
-    // A read that started before this change must not undo it.
-    reads.current += 1;
-    lastLinks.current = update(lastLinks.current);
-    setLinks((state) => (state?.available ? { ...state, links: update(state.links) } : state));
-  }, []);
-
   const shownLink = useCallback(
     (source: LinkSource) => (links?.available ? longestLasting(linksTo(links.links, source)) : null),
     [links],
   );
   const linkOf = useCallback((albumId: string) => shownLink({ albumId, photoId: null }), [shownLink]);
   const photoLinkOf = useCallback((photoId: string) => shownLink({ albumId: null, photoId }), [shownLink]);
-
-  /**
-   * The links to an album or photo as the cloud has them now. Throws when the
-   * cloud gives none, as the phone's change fails then: a change by an older
-   * list would miss a link and still count as done.
-   */
-  async function currentLinks(source: LinkSource): Promise<PublicLink[]> {
-    const state = await readLinks();
-    if (!state.available) throw new Error(state.reason);
-    return linksTo(state.links, source);
-  }
 
   /**
    * Changes to the links of one album or photo run one after another, as on the
@@ -181,26 +163,35 @@ export function useAlbums(onMembership: (ids: readonly string[], albumId: string
   }
 
   async function stopLinks(list: readonly PublicLink[]): Promise<void> {
-    for (const link of list) {
-      await deletePublicLink(link.id);
-      setLinkList((all) => all.filter((l) => l.id !== link.id));
-    }
+    for (const link of list) await deletePublicLink(link.id);
   }
 
-  async function changeLink(link: PublicLink, change: Parameters<typeof updatePublicLink>[1]): Promise<void> {
-    const next = await updatePublicLink(link.id, change);
-    setLinkList((list) => list.map((l) => (l.id === link.id ? next : l)));
+  /**
+   * One change to the links of an album or photo, between two reads of them, as
+   * on the phone. The change fails when the first read does: a change by an
+   * older list would miss a link and still count as done. The second read runs
+   * after a failure too, because the cloud can make a change and lose the
+   * answer, and the page would then deny a link that visitors can open.
+   */
+  function changeLinks(source: LinkSource, change: (links: PublicLink[]) => Promise<unknown>): Promise<void> {
+    return inTurn(source, async () => {
+      const state = await readLinks();
+      if (!state.available) throw new Error(state.reason);
+      try {
+        await change(linksTo(state.links, source));
+      } finally {
+        await readLinks();
+      }
+    });
   }
 
   async function makeLink(source: LinkSource, input: { title: string; lifetime: LinkLifetime }): Promise<void> {
-    // Another device may have made one since the page read the links, and the
-    // dialog shows that one after this read.
-    if ((await currentLinks(source)).length > 0) return;
     const { albumId, photoId } = source;
-    const link = await createPublicLink(
-      albumId !== null ? { albumId, ...input } : { photoId: photoId as string, ...input },
-    );
-    setLinkList((list) => [...list, link]);
+    await changeLinks(source, async (links) => {
+      // Another device may have made one since the page read the links.
+      if (links.length > 0) return;
+      await createPublicLink(albumId !== null ? { albumId, ...input } : { photoId: photoId as string, ...input });
+    });
   }
 
   const linkedAlbumIds = useMemo(() => {
@@ -246,9 +237,13 @@ export function useAlbums(onMembership: (ids: readonly string[], albumId: string
       // cannot reach the cloud stops the links it knows of, which fails, and
       // deletes an album it knows no link of, the gap PHOTOS-SHARE-021 records.
       if (!state.available && state.answered) throw new Error(state.reason);
-      // The read's own answer: `lastLinks` misses a read that another change overtook.
-      const known = state.available ? state.links : lastLinks.current;
-      await stopLinks(linksTo(known, { albumId: album.id, photoId: null }));
+      // The read's own answer: `lastLinks` misses a read that a newer one overtook.
+      const known = linksTo(state.available ? state.links : lastLinks.current, { albumId: album.id, photoId: null });
+      try {
+        await stopLinks(known);
+      } finally {
+        if (known.length > 0) void readLinks();
+      }
       await deleteAlbum(album.id);
       setAlbums((list) => list.filter((a) => a.id !== album.id));
       onForget(album.id);
@@ -261,21 +256,17 @@ export function useAlbums(onMembership: (ids: readonly string[], albumId: string
       await changeAlbumMembers(album.id, { remove: ids });
       onMembership(ids, album.id, false);
     },
-    createLink(album, input) {
-      const source = { albumId: album.id, photoId: null };
-      return inTurn(source, () => makeLink(source, input));
-    },
-    createPhotoLink(photoId, input) {
-      const source = { albumId: null, photoId };
-      return inTurn(source, () => makeLink(source, input));
-    },
-    changeLinkLifetime: (link, lifetime) => inTurn(link, async () => {
-      for (const current of await currentLinks(link)) await changeLink(current, { lifetime });
-    }),
-    replaceLink: (link) => inTurn(link, async () => {
-      await stopLinks((await currentLinks(link)).filter((l) => l.id !== link.id));
-      await changeLink(link, { rotateLink: true });
-    }),
-    stopLink: (link) => inTurn(link, async () => stopLinks(await currentLinks(link))),
+    createLink: (album, input) => makeLink({ albumId: album.id, photoId: null }, input),
+    createPhotoLink: (photoId, input) => makeLink({ albumId: null, photoId }, input),
+    changeLinkLifetime: (link, lifetime) =>
+      changeLinks(link, async (links) => {
+        for (const { id } of links) await updatePublicLink(id, { lifetime });
+      }),
+    replaceLink: (link) =>
+      changeLinks(link, async (links) => {
+        await stopLinks(links.filter((l) => l.id !== link.id));
+        await updatePublicLink(link.id, { rotateLink: true });
+      }),
+    stopLink: (link) => changeLinks(link, stopLinks),
   };
 }

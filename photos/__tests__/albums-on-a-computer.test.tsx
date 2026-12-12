@@ -457,6 +457,57 @@ describe("a link change while the cloud turns away the read before it", () => {
   }, 15_000);
 });
 
+describe("a link that the page has not seen yet", () => {
+  /** The cloud makes the next link, and its answer gets lost. */
+  function loseTheAnswer(): void {
+    signedFetch.mockImplementation(async (_creds: unknown, path: string, init?: RequestInit) => {
+      const answer = await plane.signed(path, init);
+      return init?.method === "POST" ? Response.json({ error: "cloud request failed: fetch failed" }, { status: 502 }) : answer;
+    });
+  }
+  const shownAddress = () =>
+    (within(screen.getByRole("dialog")).getByRole("textbox", { name: "Public link" }) as HTMLInputElement).value;
+
+  it("shows in the dialog after the answer to its creation got lost (PHOTOS-SHARE-082)", async () => {
+    plane.addAlbum(BEACH, "Beach");
+    const dialog = await openLinkDialog("Beach");
+    loseTheAnswer();
+    await click(within(dialog).getByRole("button", { name: "Create link" }));
+
+    expect(shownAddress()).toContain(plane.linkTo(BEACH)!.linkToken);
+    expect(screen.queryByRole("button", { name: "Create link" })).toBeNull();
+  });
+
+  it("shows in the dialog when another device made it since the page opened (PHOTOS-SHARE-081)", async () => {
+    plane.addAlbum(BEACH, "Beach");
+    await openPhotos();
+    const link = plane.addAlbumLink(BEACH, "Beach");
+    await openAlbum("Beach");
+    await click(screen.getByRole("button", { name: "Public link…" }));
+
+    expect(shownAddress()).toContain(link.linkToken);
+    expect(screen.queryByRole("button", { name: "Create link" })).toBeNull();
+  });
+
+  it("keeps the dialog from offering a new link until the cloud answered (PHOTOS-SHARE-081)", async () => {
+    plane.addAlbum(BEACH, "Beach");
+    await openPhotos();
+    let answer = () => {};
+    const gate = new Promise<void>((resolve) => (answer = resolve));
+    signedFetch.mockImplementation(async (_creds: unknown, path: string, init?: RequestInit) => {
+      if (path.startsWith("/data/public-shares")) await gate;
+      return plane.signed(path, init);
+    });
+    await openAlbum("Beach");
+    await click(screen.getByRole("button", { name: "Public link…" }));
+    expect(screen.queryByRole("button", { name: "Create link" })).toBeNull();
+
+    answer();
+    await settle();
+    expect(screen.getByRole("button", { name: "Create link" })).toBeTruthy();
+  });
+});
+
 describe("a stop that fails after the member closed the link dialog", () => {
   it("tells the member that sharing may still be on (PHOTOS-SHARE-075)", async () => {
     const told: string[] = [];
@@ -489,6 +540,10 @@ describe("a stop that fails after the member closed the link dialog", () => {
     await settle();
     expect(plane.linkTo(BEACH)).toBeDefined();
     expect(told).toEqual(["Beach: The link may not have been created."]);
+
+    await click(screen.getByRole("button", { name: "Public link…" }));
+    const address = within(screen.getByRole("dialog")).getByRole("textbox", { name: "Public link" }) as HTMLInputElement;
+    expect(address.value).toContain(plane.linkTo(BEACH)!.linkToken);
   });
 });
 

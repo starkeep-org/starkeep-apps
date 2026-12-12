@@ -148,7 +148,7 @@ describe("Escape in the link dialog over the viewer", () => {
             state={noLinks}
             link={null}
             actions={actions}
-            onRetry={async () => {}}
+            onRefresh={async () => {}}
             onClose={closeDialog}
           />
         </PhotoUrlProvider>
@@ -183,7 +183,7 @@ function AlbumWithDialog() {
           state={noLinks}
           link={null}
           actions={actions}
-          onRetry={async () => {}}
+          onRefresh={async () => {}}
           onClose={() => setSubject(null)}
         />
       ) : null}

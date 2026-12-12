@@ -562,7 +562,7 @@ export function PhotosAppInner() {
               replace: albums.replaceLink,
               stop: albums.stopLink,
             }}
-            onRetry={albums.reloadLinks}
+            onRefresh={albums.reloadLinks}
             onClose={() => setLinkDialogFor(null)}
           />
         ) : null}

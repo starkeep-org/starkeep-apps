@@ -358,7 +358,7 @@ Written at step 4 on 2026-12-12 from starkeep-core's `pipeline/sta-295/plan-rele
 
 ## Design of release 2
 
-- **The mover.** `ExpoObjectStorageAdapter.movePrefix` renames the whole folder when the target does not exist, and merges file by file when it does. One rename cannot stop halfway, and its time does not grow with the library.
+- **The mover.** `ExpoObjectStorageAdapter.movePrefix` renames the whole folder when the target does not exist, and merges file by file when it does. Of two files under one key, the longer one stays. One rename cannot stop halfway, and its time does not grow with the library.
 - **Step 5** covers a power cut that keeps the database's commit and loses the folder's new name, because Android flushes the two apart.
 - **The phone's own migration** rewrites `device_media_aliases`, `motion_photo_index` and the three sweep positions.
 - **The copies.** `createUpgradeCopies` implements core's `StoreCopies`. The room that an earlier copy of the same upgrade holds counts as free, and the copy that replaces it deletes it first. `photos-mobile/0001` makes no copy while one from the platform's upgrade exists, because that one holds the library from before both.
@@ -371,3 +371,6 @@ No emulator ran for this PR's step 4. A device session must see these:
 - E1. Install release 1 (c8d3772), load the test library, let the previews build, then install this build over it. Expect `upgraded 0001_baseline → 0002_common_data` in the log, no folder `objects/shared`, every preview, and a motion photo that plays. Note how long the launch takes.
 - E2. The same with `adb shell am force-stop` during the upgrade.
 - E3. One signed-in phone syncs once with a cloud on sync version 2 (STA-385).
+- E4. E1 on a library of several thousand photos with their previews. Note the time between `upgrading to 0002_common_data` and `upgraded` in the log.
+- E5. Cut the emulator's power (`adb emu kill` without `adb shell sync`) right after the `upgraded` line. Expect every preview at the next launch, and either no line or `moved the files that an upgrade left behind`.
+- E6. E1 on an emulator with Android 7 (API 24), the oldest version that Photos supports. Its rename does nothing, so the files move one by one.

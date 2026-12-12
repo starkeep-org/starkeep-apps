@@ -176,3 +176,11 @@ Author: coordinator, 2026-12-12.
 - Choice: a script ran release 1's node (c8d3772, with its packages from npm) over a fake camera roll, and dumped two libraries: one signed in, and one that never signed in. The fixtures hold generated pictures only.
 - Cost to reverse: low.
 - Tags: tests
+
+### STA-295 · step 5 · 2026-12-12 09:34 — Of two files under one key, the longer one stays
+
+- Question: Both folders can hold the same key after a move that failed, and a stopped write leaves the start of a file. Which file does the merge keep?
+- Alternatives: the file under the new name, as the merge did; the file whose bytes match the hash in the key; the longer file.
+- Choice: the longer file. One key names one content, so the shorter file is the start of the longer one. A hash would read every such file whole on the JavaScript thread.
+- Cost to reverse: low, one condition.
+- Tags: storage, device

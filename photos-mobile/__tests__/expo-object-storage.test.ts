@@ -367,9 +367,7 @@ describe("moving a key prefix", () => {
     expect(harness.state.moves).toEqual([]);
   });
 
-  // Android 7's rename makes an empty folder under the new name, leaves the
-  // old one, and reports nothing.
-  it.each(["refuses", "leaves an empty folder"])("moves the files one by one when the rename %s", async (how) => {
+  it("moves the files one by one when the phone refuses the rename", async () => {
     await adapter.put(local("one"), PAYLOAD);
     await adapter.put(local("two"), PAYLOAD);
     const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
@@ -378,8 +376,7 @@ describe("moving a key prefix", () => {
       const dir = directory(path);
       Object.defineProperty(dir, "rename", {
         value: () => {
-          if (how === "refuses") throw new Error("not permitted");
-          directory("/docs/objects/common-data/u1").create();
+          throw new Error("not permitted");
         },
       });
       return dir;

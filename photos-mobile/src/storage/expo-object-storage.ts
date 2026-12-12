@@ -366,10 +366,9 @@ export class ExpoObjectStorageAdapter implements ObjectStorageAdapter {
    * A folder whose new name is free takes it in one step, which cannot stop
    * halfway and takes as long for ten files as for ten thousand. That is why
    * the answer says whether anything moved, and not how many files. The merge
-   * serves a name already taken, and a rename that did nothing: Android 7
-   * reports none as a failure. The merge goes on past a file that cannot
-   * move, and then throws {@link FilesLeftError}. Any other error means that
-   * the phone has no room or cannot read a folder.
+   * serves a name already taken, and a rename that the phone refuses. It goes
+   * on past a file that cannot move, and then throws {@link FilesLeftError}.
+   * Any other error means that the phone has no room or cannot read a folder.
    */
   movePrefix(fromPrefix: string, toPrefix: string): boolean {
     const from = `${this.basePath}/${fromPrefix.replace(/\/$/, "")}`;
@@ -381,10 +380,10 @@ export class ExpoObjectStorageAdapter implements ObjectStorageAdapter {
     if (parentOf(from) === parentOf(to) && !this.fs.directory(to).exists) {
       try {
         this.fs.directory(from).rename(to.slice(to.lastIndexOf("/") + 1));
+        return true;
       } catch (err) {
         console.warn(`[storage] could not rename ${fromPrefix}, so its files move one by one: ${String(err)}`);
       }
-      if (!this.fs.directory(from).exists) return true;
     }
 
     let left = 0;

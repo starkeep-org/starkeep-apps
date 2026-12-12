@@ -125,6 +125,19 @@ describe("the grid while newer photos wait for their files", () => {
     expect(library.ids()).toEqual(before);
   });
 
+  it("keeps every photo it showed when the files of the newest ones arrive", async () => {
+    await add(3 * PAGE, { files: true });
+    const waiting = await add(5, { files: false });
+    const library = await openLibrary();
+    const before = library.ids();
+    expect(before.length).toBeGreaterThan(PAGE);
+
+    for (const record of waiting) files.add(record.objectStorageKey!);
+    await library.reload();
+    expect(library.ids().slice(0, 5)).toEqual(newestFirst(waiting));
+    expect(library.ids()).toEqual(expect.arrayContaining(before));
+  });
+
   it("drops a photo that was deleted", async () => {
     const shown = await add(3, { files: true });
     const library = await openLibrary();

@@ -658,7 +658,9 @@ export function useLibrary(node: NodeState): LibraryState {
    *
    * `wanted` counts what the member loaded by opening and scrolling, never what
    * a reload happened to find: a reload that passed photos still waiting for
-   * their files finds fewer, and the next one must not settle for that.
+   * their files finds fewer, and the next one must not settle for that. A read
+   * that went on past waiting photos can also find more, and the next one keeps
+   * those too, because the member may be looking at them.
    */
   const cursor = useRef<string | null>(null);
   const shown = useRef<readonly LibraryItem[]>([]);
@@ -707,7 +709,7 @@ export function useLibrary(node: NodeState): LibraryState {
       const read = await rereadLibrary(deps, {
         limit,
         grid,
-        wanted: Math.min(Math.max(wanted.current, limit), MAX_RELOADED_PAGES * limit),
+        wanted: Math.min(Math.max(wanted.current, shown.current.length, limit), MAX_RELOADED_PAGES * limit),
         maxPages: firstRead ? Infinity : MAX_RELOADED_PAGES,
         previous: { items: firstRead ? [] : shown.current, nextCursor: cursor.current },
       });

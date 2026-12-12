@@ -169,3 +169,22 @@ export function searchAlbums<T extends { readonly title: string }>(albums: reado
 function fold(text: string): string {
   return text.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 }
+
+/**
+ * The link Photos shows for an album or photo that got several: the one that
+ * stays open longest, so its expiry says when sharing ends. The oldest wins a
+ * tie, so every device shows the same address. Null when there is none.
+ *
+ * The platform allows any number of links per album, and two devices can each
+ * make one before either sees the other's. Photos treats them as one: stopping
+ * stops them all.
+ */
+export function longestLasting<T extends { readonly createdAtMs: number; readonly expiresAtMs: number | null }>(
+  links: readonly T[],
+): T | null {
+  const end = (link: T) => link.expiresAtMs ?? Infinity;
+  return links.reduce<T | null>((best, link) => {
+    if (best === null || end(link) > end(best)) return link;
+    return end(link) === end(best) && link.createdAtMs < best.createdAtMs ? link : best;
+  }, null);
+}

@@ -1426,7 +1426,8 @@ Scenario: [PHOTOS-MOB-111] A member who deletes a shared album on the phone is w
 @mobile @cloud
 Scenario: [PHOTOS-MOB-137] A member who deletes an album whose link another device made is warned that the link stops, and finds it stopped
   # Intent: confirmed
-  # Result: no test yet
+  # Test: photos-mobile/__ui_tests__/album-delete-offline.test.tsx › "a shared album deleted on a phone that can reach the cloud › warns about a link made on another device since Photos opened, and stops it (PHOTOS-MOB-137)"
+  # Result: not run yet
   Given the member has Photos open on the phone
   And the member then made a link to the album "Beach" in web Photos
   When the member presses "Delete album" in the menu of "Beach" on the phone and confirms "Delete the album "Beach"? The photos stay in your library. Its public link stops working too."
@@ -1438,7 +1439,8 @@ Scenario: [PHOTOS-MOB-137] A member who deletes an album whose link another devi
 @mobile @cloud
 Scenario: [PHOTOS-MOB-141] A member who deletes an album that got two links finds both stopped
   # Intent: confirmed
-  # Result: no test yet
+  # Test: photos-mobile/__ui_tests__/album-delete-offline.test.tsx › "a shared album deleted on a phone that can reach the cloud › stops both links of an album that got two (PHOTOS-MOB-141)"
+  # Result: not run yet
   Given the member made a link to the album "Beach" on the phone and another one in web Photos, before either showed the other's link
   When the member deletes "Beach" on the phone and confirms
   Then the Albums tab no longer lists "Beach"
@@ -1449,7 +1451,8 @@ Scenario: [PHOTOS-MOB-141] A member who deletes an album that got two links find
 @mobile @cloud
 Scenario: [PHOTOS-MOB-138] A member who deletes an album while the cloud is busy keeps the album and reads why
   # Intent: unclear F110
-  # Result: no test yet
+  # Test: photos-mobile/__ui_tests__/album-delete-offline.test.tsx › "a shared album deleted on a phone that can reach the cloud › keeps the album while the cloud is too busy to say whether it has a link (PHOTOS-MOB-138)"
+  # Result: not run yet
   # Note: A phone with no connection is PHOTOS-MOB-112.
   Given the member's album "Beach" has a public link
   And the phone has a connection, and the cloud turns requests away because it is busy
@@ -1622,7 +1625,8 @@ Scenario: [PHOTOS-MOB-129] A member finds a link made in web Photos on the phone
 @mobile @cloud
 Scenario: [PHOTOS-MOB-139] A member who stops sharing an album that got two links ends both
   # Intent: unclear F111
-  # Result: no test yet
+  # Test: photos-mobile/__ui_tests__/link-actions.test.tsx › "an album that got two links › has none once the member stops sharing (PHOTOS-MOB-139)"
+  # Result: not run yet
   Given the member made a link to the album "Beach" on the phone and another one in web Photos, before either showed the other's link
   When the member opens the link screen of "Beach" on the phone, presses "Stop sharing", and confirms
   Then the screen offers "Create link" again
@@ -1633,7 +1637,8 @@ Scenario: [PHOTOS-MOB-139] A member who stops sharing an album that got two link
 @mobile @cloud
 Scenario: [PHOTOS-MOB-140] A member whose album got two links reads when the last one ends
   # Intent: unclear F111
-  # Result: no test yet
+  # Test: photos-mobile/__ui_tests__/link-actions.test.tsx › "an album that got two links › shows the link that stays open longest (PHOTOS-MOB-140)"
+  # Result: not run yet
   Given the member's album "Beach" has a link that expires tomorrow and a link that never expires
   When the member opens the link screen of "Beach" on the phone
   Then the screen reads "Never expires" and shows the address of that link
@@ -1645,7 +1650,9 @@ Scenario: [PHOTOS-MOB-140] A member whose album got two links reads when the las
 @mobile @cloud
 Scenario: [PHOTOS-MOB-134] A member whose "Stop sharing" fails tries again, and the link stops
   # Intent: confirmed
-  # Result: no test yet
+  # Test: photos-mobile/__ui_tests__/link-actions.test.tsx › "trying a failed link change again › stops the link, and makes no new one, after a failed stop (PHOTOS-MOB-134)"
+  # Test: photos-mobile/__ui_tests__/link-actions.test.tsx › "trying a failed link change again › says after a failed stop that sharing may still be on, and never that it stopped (PHOTOS-MOB-134)"
+  # Result: not run yet
   Given the member's album "Beach" has a public link
   And the phone loses its connection while the link screen of "Beach" is open
   When the member presses "Stop sharing" and confirms
@@ -1659,7 +1666,8 @@ Scenario: [PHOTOS-MOB-134] A member whose "Stop sharing" fails tries again, and 
 @mobile @cloud
 Scenario: [PHOTOS-MOB-135] A member whose "Create link" lost its answer tries again and has one link
   # Intent: unclear F111
-  # Result: no test yet
+  # Test: photos-mobile/__ui_tests__/link-actions.test.tsx › "trying a failed link change again › keeps one link when the first attempt made it and lost its answer (PHOTOS-MOB-135)"
+  # Result: not run yet
   Given the member has the link screen of the album "Beach" open
   And the phone loses its connection right after it sent the request for a link
   When the member presses "Create link", and presses "Try again" once the phone has a connection again
@@ -1671,7 +1679,9 @@ Scenario: [PHOTOS-MOB-135] A member whose "Create link" lost its answer tries ag
 @mobile @cloud
 Scenario Outline: [PHOTOS-MOB-136] A member whose change to a link fails tries again, and the change takes effect
   # Intent: confirmed
-  # Result: no test yet
+  # Test: photos-mobile/__ui_tests__/link-actions.test.tsx › "trying a failed link change again › replaces the link after a failed replacement, and makes no second one (PHOTOS-MOB-136)"
+  # Test: photos-mobile/__ui_tests__/link-actions.test.tsx › "trying a failed link change again › gives the link its new lifetime after a failed change, at the same address (PHOTOS-MOB-136)"
+  # Result: not run yet
   Given the member's album "Beach" has a public link that expires in 30 days
   And the phone loses its connection while the link screen of "Beach" is open
   When the member <change>, and presses "Try again" once the phone has a connection again
@@ -1688,7 +1698,8 @@ Scenario Outline: [PHOTOS-MOB-136] A member whose change to a link fails tries a
 @mobile @cloud
 Scenario: [PHOTOS-MOB-142] A member who moved on to an album's link screen does not see a photo's failed link there
   # Intent: confirmed
-  # Result: no test yet
+  # Test: photos-mobile/__ui_tests__/link-actions.test.tsx › "an answer that arrives after the member moved on › shows no trouble with a photo's link on the next album's screen, and publishes nothing there (PHOTOS-MOB-142)"
+  # Result: not run yet
   Given the member pressed "Create link" for "IMG_0042.jpg" on a slow connection and closed the link screen
   When the member opens the link screen of the album "Beach", and the link to "IMG_0042.jpg" then fails
   Then the link screen of "Beach" still offers "Title visitors see" and "Create link"
@@ -1699,7 +1710,8 @@ Scenario: [PHOTOS-MOB-142] A member who moved on to an album's link screen does 
 @mobile @cloud
 Scenario: [PHOTOS-MOB-143] A member who closes the link screen before a stop fails is told that sharing may still be on
   # Intent: unclear F113
-  # Result: no test yet
+  # Test: photos-mobile/__ui_tests__/link-actions.test.tsx › "an answer that arrives after the member moved on › tells a member who closed the screen that sharing may still be on (PHOTOS-MOB-143)"
+  # Result: not run yet
   Given the member's album "Beach" has a public link
   And the phone's connection is slow
   When the member presses "Stop sharing", confirms, and closes the link screen, and the phone then loses its connection
@@ -1733,7 +1745,8 @@ Scenario: [PHOTOS-MOB-131] A member with no network connection is told links nee
 @mobile @cloud
 Scenario: [PHOTOS-MOB-144] A member whose cloud is busy reads that the cloud is not answering, and can try again
   # Intent: confirmed
-  # Result: no test yet
+  # Test: photos-mobile/__ui_tests__/link-actions.test.tsx › "trying a failed link change again › says that a busy cloud is not answering, and offers Try again (PHOTOS-MOB-144)"
+  # Result: not run yet
   Given the member's phone has a connection, and the cloud turns requests away because it is busy
   When the member opens the link screen for the album "Beach"
   Then the screen says "The cloud isn't answering." and offers "Try again"

@@ -6,14 +6,20 @@
  * made on another device (PHOTOS-MOB-129).
  */
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { currentLinkChannel } from "../platform";
 import {
+  changeLanded,
+  changeLink,
   createLinkClient,
+  linksTo,
   sharedAlbumIdsOf,
+  type LinkChange,
   type LinkClient,
   type LinkList,
   type LinkProblem,
+  type LinkResult,
+  type LinkSource,
 } from "../photos/public-links";
 import type { NodeState } from "./use-library";
 
@@ -26,6 +32,17 @@ export interface LinksState {
   /** The albums whose link still opens. Empty while the cloud cannot be reached. */
   readonly sharedAlbumIds: ReadonlySet<string>;
   refresh(): Promise<void>;
+  /**
+   * Make a change to the link of an album or photo, then read the links again.
+   * Changes to one album or photo run one after another, so a stop never
+   * overtakes the creation it should undo.
+   */
+  change(source: LinkSource, change: LinkChange): Promise<LinkResult<null>>;
+  /**
+   * Whether an album or photo has a link, live or expired, by the last read
+   * that succeeded. Outlives a read that fails, unlike {@link list}.
+   */
+  knownLink(source: LinkSource): boolean;
 }
 
 export function useLinks(node: NodeState): LinksState {
@@ -35,35 +52,79 @@ export function useLinks(node: NodeState): LinksState {
       ready
         ? createLinkClient({
             channel: currentLinkChannel,
-            syncOnce: () => ready.node.sync({ trigger: "link" }),
+            // The link needs the photo's row in the cloud, and no file here.
+            syncOnce: () => ready.node.sync({ trigger: "link", downloadFiles: false }),
           })
         : null,
     [ready],
   );
   const [list, setList] = useState<LinkList | null>(null);
   const [problem, setProblem] = useState<LinkProblem | null>(null);
+  const lastRead = useRef<LinkList | null>(null);
+  const reads = useRef(0);
 
-  const refresh = useCallback(async () => {
-    if (!client) return;
+  const read = useCallback(async (onFailure: "clear" | "keep"): Promise<LinkResult<LinkList> | null> => {
+    if (!client) return null;
+    const mine = ++reads.current;
     const result = await client.list();
+    // A newer read answers for the screen: this one may predate a change.
+    if (mine !== reads.current) return result;
     if (result.ok) {
+      lastRead.current = result.value;
       setList(result.value);
       setProblem(null);
-    } else {
+    } else if (onFailure === "clear") {
       // No album shows "Shared" while the cloud cannot answer, as on the web.
       setList(null);
       setProblem(result.problem);
     }
+    return result;
   }, [client]);
 
+  const refresh = useCallback(async () => {
+    await read("clear");
+  }, [read]);
+
   useEffect(() => {
+    lastRead.current = null;
     void refresh();
   }, [refresh]);
+
+  const running = useRef(new Map<string, Promise<unknown>>());
+  const change = useCallback(
+    (source: LinkSource, wanted: LinkChange): Promise<LinkResult<null>> => {
+      const key = source.kind === "album" ? source.albumId : source.photoId;
+      const work = async (): Promise<LinkResult<null>> => {
+        if (!client) return { ok: false, problem: { kind: "busy" } };
+        const result = await changeLink(client, source, wanted);
+        // A change that failed left the links as they were, as far as the phone
+        // knows, so the screens keep them. A change that landed made them stale.
+        const after = await read(result.ok ? "clear" : "keep");
+        if (!result.ok && after?.ok && changeLanded(linksTo(after.value.links, source), wanted)) {
+          return { ok: true, value: null };
+        }
+        return result;
+      };
+      const before = running.current.get(key) ?? Promise.resolve();
+      const mine = before.then(work, work);
+      running.current.set(key, mine);
+      void mine.finally(() => {
+        if (running.current.get(key) === mine) running.current.delete(key);
+      });
+      return mine;
+    },
+    [client, read],
+  );
+
+  const knownLink = useCallback(
+    (source: LinkSource) => linksTo(lastRead.current?.links ?? [], source).length > 0,
+    [],
+  );
 
   const sharedAlbumIds = useMemo(
     () => (list ? sharedAlbumIdsOf(list.links, Date.now()) : new Set<string>()),
     [list],
   );
 
-  return { client, list, problem, sharedAlbumIds, refresh };
+  return { client, list, problem, sharedAlbumIds, refresh, change, knownLink };
 }

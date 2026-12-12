@@ -112,18 +112,19 @@ This branch ships no repair. The member had confirmed the deletion of each empti
 - Tier 2: `photos/e2e/photos-app.spec.ts` renames an album, sets its cover and deletes it in a browser, against a real local data server.
 - Tier 3: `photos/e2e-aws/photos-journey.test.ts` has a new step that does the same through cloud Photos on Postgres, and follows each change to the computer. No run has covered the step yet.
 
-### Results on b0e8018
+### Results on bd4217d
 
 | Run | Result |
 | --- | --- |
-| `pnpm scenario-marks unit --workers 2` | 2404 passed, 0 failed, 5 skipped |
+| `pnpm scenario-marks unit --workers 2` | 2413 passed, 0 failed, 5 skipped |
 | `pnpm scenario-marks integration --workers 2` | 74 passed, 0 failed, 15 skipped |
 | `pnpm scenario-marks e2e`, with starkeep-core at 05cefbdd | 22 passed, 1 failed, 2 did not run |
-| `pnpm typecheck`, the Photos build, `derive:build-worker`, `check:links` and `check:scenarios` | Passed |
+| The Photos build and `derive:build-worker` | Passed |
 
-- The failed test is "uninstall: app data is gone, shared records survive in Drive" in `photos/e2e/photos-platform.spec.ts`. The STA-366 run at e10b4fb recorded one failure in the same tier under STA-362. The two tests after it did not run, so they are unverified.
-- The new album test passed in that run.
-- Uncommitted edits in `scenarios/` were present during the integration and end-to-end runs, and no code differed from b0e8018. The marks tool warned of changes outside `scenarios/`, because it trims the first line of `git status`.
+- The unit run on 9814e79 before it failed 8 tests of `photos-app-waiting-photos.test.tsx`. The test file replaces the album hook, and the replacement lacked the new `deletedIds`. Commit bd4217d adds the field there and in two other test files.
+- The failed end-to-end test is "uninstall: app data is gone, shared records survive in Drive" in `photos/e2e/photos-platform.spec.ts`. The test waits for a native confirm dialog that admin-web no longer shows (STA-362).
+- The two tests after it pass once the uninstall works. A separate run of that file on bd4217d, with a temporary edit that is not committed, uninstalled Photos through admin-web's route and then used "Delete data…": 7 passed. Without "Delete data…", "reinstall re-exposes the shared photos; captions are gone" failed, because an uninstall keeps an app's data by design now. The fix of STA-362 therefore needs that step too.
+- `pnpm typecheck` passed on the code of 9814e79, and the type check of `photos` passed on bd4217d.
 - No run covers Postgres. The marks of PHOTOS-SHARE-006, 011 and 019 come from a computer's database.
 
 ### For the cloud run of step 7
@@ -134,6 +135,7 @@ This branch ships no repair. The member had confirmed the deletion of each empti
 4. An album that the old code emptied disappears with "Delete album". An older install of Photos on the stack can make one.
 5. Two browsers on cloud Photos change one album, one the cover and the other the name, and a reload shows both changes (PHOTOS-SHARE-094).
 6. The log of Photos' function holds no `[photos-albums]` line, or only lines that name a busy cloud.
+7. A photo that keeps the label of an album whose row says deleted loses the label when cloud Photos loads, and a second load sends no request for it (PHOTOS-SHARE-097). The run can write that label through the data server.
 
 ## Evidence
 
@@ -143,3 +145,4 @@ Each line says what a test or a run showed on the code before its fix.
 - Problem 2: shown. The cloud run left two albums with "0 photos".
 - Problem 3: shown. The test "survives one moment of a busy cloud without a message" makes the data server turn one request away. On the old code it failed because of problem 1, so it does not show problem 3 alone. The cloud run met answers of 503 on its setup calls and on Photos' own requests, and the old route asked only once (code reading).
 - Problem 4: shown by the 7 tests above, which had passed on the old stand-in.
+- Design finding D1 of `review-1.md`: shown. On 5408892, a deletion whose photos could not leave the album kept the album on the page, a lost answer did the same, and "Create link" pressed during a deletion left a live link to the deleted album. Each is a failing test in `album-changes.test.tsx` that the fix turns green.

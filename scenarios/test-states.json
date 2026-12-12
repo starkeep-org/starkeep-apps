@@ -51,28 +51,64 @@
     "commit": "3626502",
     "date": "2026-12-12"
   },
-  "photos-mobile/__tests__/library-upgrade.test.ts › an update that changes the phone's stored data > changes nothing on a phone too full for the copy, and opens once there is room": {
+  "photos-mobile/__tests__/library-upgrade.test.ts › a library from before upgrade records > keeps every photo, and sends the ones not yet synced (PHOTOS-MOBSYNC-050)": {
     "status": "passing",
     "tier": "unit",
-    "commit": "1233c03",
+    "commit": "b90cb35",
     "date": "2026-12-12"
   },
-  "photos-mobile/__tests__/library-upgrade.test.ts › an update that changes the phone's stored data > keeps every photo, and photos taken afterwards reach the member's computer (PHOTOS-MOBSYNC-051)": {
+  "photos-mobile/__tests__/library-upgrade.test.ts › a library from before upgrade records > runs both releases' upgrades in one launch, and changes nothing but names (PHOTOS-MOBSYNC-063)": {
     "status": "passing",
     "tier": "unit",
-    "commit": "1233c03",
+    "commit": "b90cb35",
     "date": "2026-12-12"
   },
-  "photos-mobile/__tests__/library-upgrade.test.ts › an update that changes the phone's stored data > shows every photo once after the phone closed Photos during the upgrade (PHOTOS-MOBSYNC-052)": {
+  "photos-mobile/__tests__/library-upgrade.test.ts › a library of release 1 > and its safety copy > changes nothing on a phone too full for it, and opens once there is room (PHOTOS-MOBSYNC-057)": {
     "status": "passing",
     "tier": "unit",
-    "commit": "1233c03",
+    "commit": "b90cb35",
     "date": "2026-12-12"
   },
-  "photos-mobile/__tests__/library-upgrade.test.ts › the update that records upgrades > keeps every photo, and sends the ones not yet synced (PHOTOS-MOBSYNC-050)": {
+  "photos-mobile/__tests__/library-upgrade.test.ts › a library of release 1 > keeps every photo, and photos taken afterwards reach the member's computer (PHOTOS-MOBSYNC-051)": {
     "status": "passing",
     "tier": "unit",
-    "commit": "1233c03",
+    "commit": "b90cb35",
+    "date": "2026-12-12"
+  },
+  "photos-mobile/__tests__/library-upgrade.test.ts › a library of release 1 > keeps previews, albums, captions and motion photos, without a network connection (PHOTOS-MOBSYNC-060)": {
+    "status": "passing",
+    "tier": "unit",
+    "commit": "b90cb35",
+    "date": "2026-12-12"
+  },
+  "photos-mobile/__tests__/library-upgrade.test.ts › a library of release 1 > that a stop interrupts > shows every photo once after a stop right after the files moved (PHOTOS-MOBSYNC-052)": {
+    "status": "passing",
+    "tier": "unit",
+    "commit": "b90cb35",
+    "date": "2026-12-12"
+  },
+  "photos-mobile/__tests__/library-upgrade.test.ts › a library of release 1 > that a stop interrupts > shows every photo once after a stop right before the files moved (PHOTOS-MOBSYNC-052)": {
+    "status": "passing",
+    "tier": "unit",
+    "commit": "b90cb35",
+    "date": "2026-12-12"
+  },
+  "photos-mobile/__tests__/library-upgrade.test.ts › a library of release 1 > that a stop interrupts > shows every photo once, whichever write the stop came at (PHOTOS-MOBSYNC-052)": {
+    "status": "passing",
+    "tier": "unit",
+    "commit": "b90cb35",
+    "date": "2026-12-12"
+  },
+  "photos-mobile/__tests__/library-upgrade.test.ts › a library of release 1 > waits for the cloud's update, takes in photos meanwhile, and sends everything afterwards (PHOTOS-MOBSYNC-055)": {
+    "status": "passing",
+    "tier": "unit",
+    "commit": "b90cb35",
+    "date": "2026-12-12"
+  },
+  "photos-mobile/__tests__/library-upgrade.test.ts › a library whose member never signed in > shows every photo once after the first sign-in, and sends them all (PHOTOS-MOBSYNC-061)": {
+    "status": "passing",
+    "tier": "unit",
+    "commit": "b90cb35",
     "date": "2026-12-12"
   },
   "photos-mobile/__tests__/mobile-import-sync.test.ts › a phone reinstalled after its member deleted a photo > keeps the deleted photo away after an import that ran before the library arrived (PHOTOS-MOBSYNC-017)": {
@@ -95,6 +131,12 @@
     "tier": "unit",
     "commit": "df32e8b",
     "date": "2026-12-11"
+  },
+  "photos-mobile/__tests__/multipart-sessions.test.ts › an upload that was partly sent before the update to the common data layout > sends the whole video under its new name (PHOTOS-MOBSYNC-062)": {
+    "status": "passing",
+    "tier": "unit",
+    "commit": "b90cb35",
+    "date": "2026-12-12"
   },
   "photos-mobile/__tests__/session.test.ts › signing in > says that Photos is not set up for phones on a deployment where no operator registered it, and that the operator can set it up (PHOTOS-MOB-059)": {
     "status": "failing",

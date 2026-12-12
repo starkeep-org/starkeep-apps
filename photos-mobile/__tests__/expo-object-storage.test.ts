@@ -319,6 +319,18 @@ describe("moving a key prefix", () => {
     expect((await adapter.list("common-data/")).keys.sort()).toEqual([bound("one"), bound("two")]);
   });
 
+  // `put` writes in place, so a stop in the middle leaves the start of a file.
+  it("keeps the whole file where a stopped write left a shorter one under the new name", async () => {
+    await adapter.put(bound("one"), PAYLOAD.slice(0, 10));
+    await adapter.put(bound("two"), new Uint8Array(0));
+    await adapter.put(local("one"), PAYLOAD);
+    await adapter.put(local("two"), PAYLOAD);
+    adapter.movePrefix("common-data/local/", "common-data/u1/");
+    expect((await adapter.get(bound("one")))!.data).toEqual(PAYLOAD);
+    expect((await adapter.get(bound("two")))!.data).toEqual(PAYLOAD);
+    expect((await adapter.list("")).keys.sort()).toEqual([bound("one"), bound("two")]);
+  });
+
   it("takes one rename, however many files the folder holds", async () => {
     await adapter.put(local("one"), PAYLOAD);
     await adapter.put(local("two"), PAYLOAD);

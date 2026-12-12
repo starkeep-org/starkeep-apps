@@ -31,3 +31,19 @@
 - Choice: main at b8f4b18, with `git rebase --onto origin/main 8554ef7`. The coordinator directed it, and the rebase changed no file, because both commits have the same tree.
 - Cost to reverse: low.
 - Tags: process
+
+### sta-366 · step 4 · 2026-12-11 20:42 — Limits on link requests and on the grid's reload
+
+- Question: How long may a link request take, how often does a busy cloud get asked again, and how much may a reload read?
+- Alternatives: no limits, as before; the limits below.
+- Choice: 20 seconds for one request on the phone, two retries of a read or a stop within about two seconds, and none for a new link; 3 seconds before "Delete album" asks its question; 10 pages for a reload, the limit the grid already had. A new link gets no retry, because a request that lost its answer may have made one.
+- Cost to reverse: low, constants.
+- Tags: device
+
+### sta-366 · step 4 · 2026-12-11 20:42 — A failed change keeps the links on screen
+
+- Question: What does the link screen show when a change fails and the links cannot be read again?
+- Alternatives: clear the links, as a failed read on opening does; keep the links as last read.
+- Choice: keep them, so a failed stop shows the address beside "Sharing may still be on.", and a photo's failure does not disturb an album's screen. A change that landed clears them when the next read fails, so no stopped link stays on screen.
+- Cost to reverse: low, one argument in `use-links.ts`.
+- Tags: ui

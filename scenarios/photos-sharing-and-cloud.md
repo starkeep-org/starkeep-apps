@@ -275,7 +275,7 @@ Scenario: [PHOTOS-SHARE-020] A member who deletes a shared album is warned that 
 Scenario: [PHOTOS-SHARE-072] A member who deletes an album whose link another device made is warned that the link stops, and finds it stopped
   # Intent: confirmed
   # Test: photos/__tests__/albums-on-a-computer.test.tsx › "deleting an album > warns about a link made on another device since the page opened, and stops it (PHOTOS-SHARE-072)"
-  # Result: not run yet
+  # Result: passing since 2026-12-11 (unit, 0fa3b28)
   # Coverage: partial. The test reads a fake cloud's links; no test opens the link's address.
   Given the member has web Photos open
   And the member then made a link to the album "Beach" on the phone
@@ -289,7 +289,7 @@ Scenario: [PHOTOS-SHARE-072] A member who deletes an album whose link another de
 Scenario: [PHOTOS-SHARE-073] A member who deletes an album that got two links finds both stopped
   # Intent: confirmed
   # Test: photos/__tests__/albums-on-a-computer.test.tsx › "deleting an album > stops both links of an album that got two (PHOTOS-SHARE-073)"
-  # Result: not run yet
+  # Result: passing since 2026-12-11 (unit, 0fa3b28)
   # Coverage: partial. The test reads a fake cloud's links; no test opens the link's address.
   Given the member made a link to the album "Beach" in web Photos and another one on the phone, before either showed the other's link
   When the member deletes "Beach" in web Photos and confirms
@@ -302,7 +302,7 @@ Scenario: [PHOTOS-SHARE-073] A member who deletes an album that got two links fi
 Scenario: [PHOTOS-SHARE-074] A member who deletes an album while the cloud is busy keeps the album and reads why
   # Intent: unclear F110
   # Test: photos/__tests__/albums-on-a-computer.test.tsx › "deleting an album > keeps the album while the cloud is too busy to say whether it has a link (PHOTOS-SHARE-074)"
-  # Result: not run yet
+  # Result: passing since 2026-12-11 (unit, 0fa3b28)
   # Note: A computer that cannot reach the cloud is PHOTOS-SHARE-021.
   Given the member's album "Beach" has a public link
   And the member's Photos reaches the cloud, and the cloud turns requests away because it is busy
@@ -557,7 +557,7 @@ Scenario: [PHOTOS-SHARE-039] A member stops sharing after confirming, and the al
 Scenario: [PHOTOS-SHARE-071] A member who stops sharing an album that got two links ends both
   # Intent: unclear F111
   # Test: photos/__tests__/albums-on-a-computer.test.tsx › "an album that got two links > has none once the member stops sharing, the one this page never showed included (PHOTOS-SHARE-071)"
-  # Result: not run yet
+  # Result: passing since 2026-12-11 (unit, 0fa3b28)
   # Coverage: partial. The test reads a fake cloud's links; no test opens the link's address.
   Given the member made a link to the album "Beach" in web Photos and another one on the phone, before either showed the other's link
   When the member opens the link dialog of "Beach" in web Photos, presses "Stop sharing", and confirms
@@ -570,7 +570,7 @@ Scenario: [PHOTOS-SHARE-071] A member who stops sharing an album that got two li
 Scenario: [PHOTOS-SHARE-075] A member who closes the link dialog before a stop fails is told that sharing may still be on
   # Intent: unclear F113
   # Test: photos/__tests__/albums-on-a-computer.test.tsx › "a stop that fails after the member closed the link dialog > tells the member that sharing may still be on (PHOTOS-SHARE-075)"
-  # Result: not run yet
+  # Result: passing since 2026-12-11 (unit, 0fa3b28)
   Given the member's album "Beach" has a public link
   And the member's connection to the cloud is slow
   When the member presses "Stop sharing" in the link dialog of "Beach", confirms, and closes the dialog, and the connection then drops

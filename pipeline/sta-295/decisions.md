@@ -161,8 +161,7 @@ Author: coordinator, 2026-12-12.
 ### STA-295 · step 4 · 2026-12-12 09:20 — One safety copy for an upgrade, and its room counts as free at the next try
 
 - Question: Core's `copies` interface replaced `backupPath`, and it asks before each migration that changes names. Which migrations copy, and what does the space check count?
-- Alternatives for the copies: one for each migration; one for each launch, where `photos-mobile/0001` uses the platform's.
-- Alternatives for the check: the free space alone; the free space and what an earlier try of the same upgrade holds.
+- Alternatives: for the copies, one for each migration, or one for each launch, where `photos-mobile/0001` uses the platform's. For the check, the free space alone; the free space and what an earlier try of the same upgrade holds.
 - Choice: one copy, and both amounts. With the free space alone, a phone with just enough room copies, stops, and then refuses every later launch for the room that its own copy took.
 - `photos-mobile/0001` also finds the copy of an earlier launch, for a phone that stopped between the two migrations.
 - The copy has no flush of its own, because neither `expo-file-system` nor op-sqlite offers one. The copy guards against a wrong upgrade, and a power cut leaves the database itself whole.
@@ -188,8 +187,7 @@ Author: coordinator, 2026-12-12.
 ### STA-295 · step 4 · 2026-12-12 09:42 — "Continue without a copy" holds for one try, and shows only for an upgrade that copies
 
 - Question: F100 is provisional, and its recommendation is option 3. When does the button show, and what does a press change?
-- Alternatives for the choice: a stored setting; a flag that the copies remember; an argument of the one try that the press starts.
-- Alternatives for the button: every "Free up space on this phone."; only the refusal of the space check; every upgrade that copies the library first and finds too little room, for the copy or for itself.
+- Alternatives: for the choice, a stored setting; a flag that the copies remember; an argument of the one try that the press starts. For the button, every "Free up space on this phone."; only the refusal of the space check; every upgrade that copies the library first and finds too little room, for the copy or for itself.
 - Choice: an argument of the one try, and every such upgrade. The background task opens the library without that argument. When a background task's try is already open at the press, the screen waits for that try to end and then starts its own.
 - A phone too full to open the library, or to record its first upgrade, shows "Try again" alone, because no copy is in question there.
 - A finished copy from an earlier launch stays until a later launch shows the library. The try deletes an unfinished copy, because the upgrade needs that room.
@@ -209,11 +207,14 @@ Author: coordinator, 2026-12-12.
 
 ### STA-295 · step 5 · 2026-12-12 09:53 — The branch moved onto main a5932ae
 
-- STA-377 (#94) merged, and the coordinator asked for the rebase. The head before it was ec6b0b4 on main c8d3772, and the head after it was ab7ca49.
+- Question: STA-377 (#94) merged during review B. When does the branch move onto main?
+- Alternatives: after the reviews, with another run of every tier; before the last runs.
+- Choice: before the last runs, as the coordinator asked. The head before it was ec6b0b4 on main c8d3772, and the head after it was ab7ca49.
 - The rebase stopped on nothing. `git range-diff c8d3772..ec6b0b4 a5932ae..ab7ca49` shows 18 commits on both sides.
 - 13 commits are equal. 8e1e82f, fe9dfc5, 47a054a, fb893f3 and 8842327 differ only in the lines around their changes: an end-to-end test, `scenarios/run-log.md` and `scenarios/questions.md`.
 - The last commits with code keep their patch: 19581ce is now ba0e77b, and bfdc3bd is now ae1eaeb.
 - Each scenario file holds every scenario ID that main has.
+- Cost to reverse: low.
 - Left as it was: #94 gave web Photos' tests a stand-in over core's packages from before release 1, among them `@starkeep/shared-space-api` ^0.10.2. Those packages serve the tests alone.
 - Tags: process
 
@@ -240,6 +241,7 @@ Author: coordinator, 2026-12-12.
 ### STA-295 · step 7 · 2026-12-12 11:59 — Photos needs Android 12 or later
 
 - Question: Which is the oldest Android version that Photos supports?
+- Alternatives: Android 7, the default of Expo, which Photos had until now.
 - Choice: Android 12 (API 31). The owner, on 2026-12-12: "I think we should establish a minimum supported Android version, which I think should be Android 12. Android 7 is extremely old and we don't need to support it."
 - `expo-build-properties` in `photos-mobile/app.json` sets it, and a unit test fails when the value is not 31.
 - Removed: nothing. 791acfe removed the look whether a folder's rename took place, and 1e492b5 brought it back at the coordinator's request. Nobody has shown that every Android from 12 on reports each refused rename, and the files can be a member's only copy.
@@ -247,3 +249,21 @@ Author: coordinator, 2026-12-12.
 - SQLite's temporary files stay in memory, because Android 12 also names no folder for them.
 - Cost to reverse: low, one value. A phone below it keeps its installed version until then.
 - Tags: device, storage
+
+### STA-295 · step 8 · 2026-12-12 12:26 — No further review after the device sessions
+
+Author: coordinator, 2026-12-12.
+
+- Question: Three commits with code followed review C: the place of SQLite's temporary files, the minimum Android version, and a removed check that came back. Do they need a fourth review?
+- Alternatives: a review D of the three commits; no review.
+- Choice: no review. Each is small and has a test, unit and integration passed on 1e492b5, and a device session on Android 12 and 17 ran the build with all three.
+- Cost to reverse: low.
+- Tags: process
+- Review exemption: 397fa25d1eddd6bb25 — a small fix after the reviews; the coordinator read the diff, its tests failed first, and the Android 12 session ran it
+- Review exemption: c112de6f786c9cd791 — a small fix after the reviews; the coordinator read the diff, its test fails for another value, and both sessions ran the build
+- Review exemption: 791acfe0c3a8c82d87 — 1e492b5 takes its change of the code back
+- Review exemption: 1e492b5132397e4353 — a small fix after the reviews; the coordinator read the diff; it restores code that review C read, with a new comment
+- Review exemption: 55b5575de2f41d443e — records only
+- Review exemption: 70b45b8351b2523a7f — records only
+- Review exemption: 9bb7407d3311c0ce8d — records only
+- Review exemption: 1dc129b9763e731199 — records only

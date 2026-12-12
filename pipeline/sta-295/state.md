@@ -11,7 +11,7 @@
 - Blocked by: none
 - Branch: feat/sta-295-photos-mobile-release-2
 - PR: #96 (draft)
-- IDs: PHOTOS-MOBSYNC-060…069, F101…109, A104…109, apps Q112…115
+- IDs: PHOTOS-MOBSYNC-060…069, F100…109, A104…109, apps Q112…115
 - Updated: 2026-12-12 12:25
 
 ## Request

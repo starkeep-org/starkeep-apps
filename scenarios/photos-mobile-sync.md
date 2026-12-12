@@ -635,6 +635,53 @@ Scenario: [PHOTOS-MOBSYNC-059] A member whose phone has no space left learns why
   Then Photos shows every photo it showed before
 ```
 
+```gherkin
+@mobile
+Scenario: [PHOTOS-MOBSYNC-060] A member finds previews, albums, captions and motion photos as before after the Photos update that renames the phone's stored data
+  # Intent: confirmed
+  # Note: The update moves Photos' files on the phone and renames what its database calls them. The photos in the camera roll stay where they are.
+  Given a member's phone holds an album, a caption, a motion photo, and a photo from the member's computer
+  And the phone has no network connection
+  When the member updates Photos to the version that renames the phone's stored data and opens it
+  Then every photo shows its preview at once
+  And the album holds the same photos, and the caption reads the same
+  And the motion photo plays its clip
+  And the photo from the computer opens in full size
+```
+
+```gherkin
+@mobile @local @cloud
+Scenario: [PHOTOS-MOBSYNC-061] A member who signs in for the first time after the update that renames the phone's stored data finds the phone's photos on the computer
+  # Intent: confirmed
+  Given a member used Photos on the phone without signing in
+  And the member updated Photos to the version that renames the phone's stored data
+  When the member signs in on the phone
+  Then Photos on the phone shows every photo it showed before, once
+  And Photos on the member's computer shows every photo after the phone and then the computer sync
+```
+
+```gherkin
+@mobile @local @cloud
+Scenario: [PHOTOS-MOBSYNC-062] A large video that the phone had sent in part before the update reaches the member's computer whole
+  # Intent: confirmed
+  # Note: The upload starts again from the first part, because the update renames the file that the parts belong to.
+  Given the phone had sent a part of a large video to the cloud
+  When the member updates Photos to the version that renames the phone's stored data
+  And the cloud runs the same sync version
+  Then the whole video reaches the cloud
+  And the video plays on the member's computer after the computer syncs
+```
+
+```gherkin
+@mobile
+Scenario: [PHOTOS-MOBSYNC-063] A member who skipped a version of Photos finds every photo after one update
+  # Intent: confirmed
+  # Note: The first launch runs every upgrade that the phone's library lacks, in order.
+  Given a member's phone runs a version of Photos from before upgrade records
+  When the member updates Photos to the version that renames the phone's stored data and opens it
+  Then Photos shows every photo, album and caption it showed before
+```
+
 ### Sync versions
 
 The phone and the cloud sync only when both run the same sync version. Photos shows "Update required" while they differ, and the phone's own photos stay available.

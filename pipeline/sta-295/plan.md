@@ -330,3 +330,44 @@ None. The change adds no package, table of its own, framework or protocol; the l
 ## Owner questions
 
 F100 (Merge-safe) in `owner-questions.md`: what a phone too full for the copy does.
+
+# Release 2 (PR C-apps)
+
+Written at step 4 on 2026-12-12 from starkeep-core's `pipeline/sta-295/plan-release-2.md` and from core's merged code (1737bedb). Where the two differ, the code holds, and `decisions.md` logs the difference.
+
+## Problems that release 2 solves on the phone
+
+1. The phone's library names its tables, keys and folders `shared`, and the cloud of release 2 refuses those keys.
+2. The phone's own tables and its file of unfinished uploads hold such keys too, and core's migration cannot know them.
+3. The safety copy's interface changed in core, and this is the first release that makes the copy.
+4. The space check can refuse a phone whose first try stopped after the copy, because the copy itself takes the room that the check asks for again.
+
+## What a phone does at its first launch
+
+| # | Action | A stop here leaves | The next launch |
+| --- | --- | --- | --- |
+| 1 | Checks the space, then copies the database to `local.sqlite.before-0002_common_data` | Part of a copy under another name; nothing else changed | Deletes the part and starts again |
+| 2 | Opens the transaction and renames the folder `objects/shared` to `objects/common-data` | The files in the new folder, the keys old | Finds no old folder and goes on with 3 |
+| 3 | Renames the tables and rewrites the keys, in the same transaction | As 2, because the transaction rolls back | As 2 |
+| 4 | Rewrites the phone's own tables in `photos-mobile/0001`, a transaction of its own | The platform's tables new, the phone's own old; no screen reads between the two | Runs `photos-mobile/0001` alone, without a second copy |
+| 5 | Moves what still sits under `objects/shared` | As 4 | Moves it at any later launch |
+
+- No screen, background window or sync reads the library before step 5 ends, because all of them wait for the one node of the process (`src/work/node-handle.ts`).
+- A phone from before release 1 stamps `0001_baseline` first and then runs the same steps.
+- The camera roll's files are no part of any step.
+
+## Design of release 2
+
+- **The mover.** `ExpoObjectStorageAdapter.movePrefix` renames the whole folder when the target does not exist, and merges file by file when it does. One rename cannot stop halfway, and its time does not grow with the library.
+- **Step 5** covers a power cut that keeps the database's commit and loses the folder's new name, because Android flushes the two apart.
+- **The phone's own migration** rewrites `device_media_aliases`, `motion_photo_index` and the three sweep positions.
+- **The copies.** `createUpgradeCopies` implements core's `StoreCopies`. The room that an earlier copy of the same upgrade holds counts as free, and the copy that replaces it deletes it first. `photos-mobile/0001` makes no copy while one from the platform's upgrade exists, because that one holds the library from before both.
+- **Unfinished uploads.** The session file drops entries under `shared/`, and the upload starts again under the new key.
+
+## Checks on a device before the release
+
+No emulator ran for this PR's step 4. A device session must see these:
+
+- E1. Install release 1 (c8d3772), load the test library, let the previews build, then install this build over it. Expect `upgraded 0001_baseline → 0002_common_data` in the log, no folder `objects/shared`, every preview, and a motion photo that plays. Note how long the launch takes.
+- E2. The same with `adb shell am force-stop` during the upgrade.
+- E3. One signed-in phone syncs once with a cloud on sync version 2 (STA-385).

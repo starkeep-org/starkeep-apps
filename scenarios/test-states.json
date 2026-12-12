@@ -45,6 +45,12 @@
     "commit": "df32e8b",
     "date": "2026-12-11"
   },
+  "photos-mobile/__tests__/library-problem.test.ts › libraryProblemOf > asks the phone when SQLite words a full disk as a broken file": {
+    "status": "passing",
+    "tier": "unit",
+    "commit": "3626502",
+    "date": "2026-12-12"
+  },
   "photos-mobile/__tests__/library-upgrade.test.ts › an update that changes the phone's stored data > changes nothing on a phone too full for the copy, and opens once there is room": {
     "status": "passing",
     "tier": "unit",
@@ -232,6 +238,12 @@
     "tier": "unit",
     "commit": "df32e8b",
     "date": "2026-12-11"
+  },
+  "photos-mobile/__ui_tests__/library-problem.test.tsx › asks for space when the phone is too full to open the library, and opens it once there is room (PHOTOS-MOBSYNC-059)": {
+    "status": "passing",
+    "tier": "unit",
+    "commit": "3626502",
+    "date": "2026-12-12"
   },
   "photos-mobile/__ui_tests__/library-problem.test.tsx › asks for space, and shows every photo after the member frees it and tries again (PHOTOS-MOBSYNC-057)": {
     "status": "passing",

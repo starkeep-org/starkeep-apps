@@ -623,7 +623,7 @@ Scenario: [PHOTOS-MOBSYNC-059] A member whose phone has no space left learns why
   # Intent: confirmed
   # Test: photos-mobile/__tests__/library-problem.test.ts › "libraryProblemOf > asks the phone when SQLite words a full disk as a broken file"
   # Test: photos-mobile/__ui_tests__/library-problem.test.tsx › "asks for space when the phone is too full to open the library, and opens it once there is room (PHOTOS-MOBSYNC-059)"
-  # Result: not run yet
+  # Result: passing since 2026-12-12 (unit, 3626502)
   # Coverage: partial. The tests hand Photos the error of a full disk; no test fills a phone.
   # Note: Photos cannot open its library without writing to the phone. The photos in the camera roll stay untouched.
   Given the phone has no free space left

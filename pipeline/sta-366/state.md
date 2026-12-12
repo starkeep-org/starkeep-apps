@@ -6,12 +6,12 @@
 - Ticket: STA-366, STA-367, STA-368
 - Size: normal, as a fast track with one combined document for steps 1 to 3
 - Order: before the next phone release
-- Step: 7, shipper: tier 2 ran, and the cloud and device checks are running
-- Next: the checks of fast-track.md, section "For the shipper", on the cloud stack sktest and the emulator; then the PR description
+- Step: 7, shipper: tiers 2 and 3 and the signed-out device flows ran; the checks on a signed-in phone did not
+- Next: handoff/7.md, section "Remains"; the coordinator decides how to check a signed-in phone, because the cloud refuses the emulator
 - Blocked by: nothing; #92 merged, and the branch starts on main at b8f4b18
 - PR: starkeep-org/starkeep-apps#93, draft
 - IDs: PHOTOS-SHARE-071…089, PHOTOS-MOB-134…149, PHOTOS-LIB-077…084, PHOTOS-MOBSYNC-070…079, F110…119, A110…119; repository questions apps Q116…120
-- Updated: 2026-12-11 22:08
+- Updated: 2026-12-11 22:39
 
 ## Request
 

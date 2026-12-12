@@ -59,7 +59,8 @@ export function AlbumView({
   const window = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const [members, setMembers] = useState<readonly LibraryItem[]>([]);
-  const [loaded, setLoaded] = useState(false);
+  /** The album's photos, those that wait for a file included, or null before the first read. */
+  const [count, setCount] = useState<number | null>(null);
   const [title, setTitle] = useState(album.title);
   const [menuOpen, setMenuOpen] = useState(false);
   const [renaming, setRenaming] = useState(false);
@@ -69,7 +70,7 @@ export function AlbumView({
     const records = await store.members(album.id);
     const items = await resolveItems(records);
     setMembers(items);
-    setLoaded(true);
+    setCount(records.length);
   }, [store, album.id, resolveItems]);
 
   // Again whenever the library reloads: a sync may have changed the album.
@@ -167,7 +168,7 @@ export function AlbumView({
           </Pressable>
         </View>
         <Text style={[styles.albumMeta, styles.listGutter, { paddingBottom: 8 }]}>
-          {albumSizeText(loaded ? members.length : album.memberCount, shared)}
+          {albumSizeText(count ?? album.memberCount, shared)}
         </Text>
       </View>
       <FlatList
@@ -176,7 +177,7 @@ export function AlbumView({
         renderItem={renderRow}
         contentContainerStyle={{ paddingBottom: insets.bottom + GRID_GAP }}
         ListEmptyComponent={
-          loaded ? <Text style={[styles.muted, styles.listGutter, { paddingTop: 24 }]}>{EMPTY_ALBUM_TEXT}</Text> : null
+          count === 0 ? <Text style={[styles.muted, styles.listGutter, { paddingTop: 24 }]}>{EMPTY_ALBUM_TEXT}</Text> : null
         }
         windowSize={5}
       />

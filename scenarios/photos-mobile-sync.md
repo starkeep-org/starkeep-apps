@@ -401,7 +401,8 @@ Scenario: [PHOTOS-MOBSYNC-041] A member with Photos open on mobile data does not
 @mobile @cloud
 Scenario: [PHOTOS-MOBSYNC-070] A member who adds many photos on the computer keeps the phone's grid while they are on their way
   # Intent: confirmed
-  # Result: no test yet
+  # Test: photos-mobile/__ui_tests__/library-reload.test.tsx › "the grid while newer photos wait for their files › keeps every photo it showed, through many syncs (PHOTOS-MOBSYNC-070)"
+  # Result: not run yet
   # Note: The new photos stay off the grid until one of their files can show (PHOTOS-MOBSYNC-041).
   Given the member has Photos open on the phone, and the grid shows the member's library
   When the member adds 1,000 photos on the computer, and the phone learns of them before any of their previews reaches the cloud
@@ -413,7 +414,8 @@ Scenario: [PHOTOS-MOBSYNC-070] A member who adds many photos on the computer kee
 @mobile @cloud
 Scenario: [PHOTOS-MOBSYNC-071] A member whose photos are all still on their way sees no message on the phone that the library is empty
   # Intent: unclear Q94
-  # Result: no test yet
+  # Test: photos-mobile/__ui_tests__/waiting-photos.test.tsx › "photos that all wait for their files › leave the grid without a message that the library is empty (PHOTOS-MOBSYNC-071)"
+  # Result: not run yet
   # Note: Web Photos follows the same rule (PHOTOS-SHARE-070 in photos-sharing-and-cloud.md).
   Given the member's only two photos were added on the computer
   And the phone knows both photos, and no file of either one has reached the cloud yet

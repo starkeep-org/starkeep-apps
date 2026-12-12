@@ -320,8 +320,10 @@ export function HomeScreen({ onConnect }: Props) {
    * What the grid says when it has nothing to draw: "No photos yet" only once a
    * read has finished and found none. Before the first read — while the node is
    * still opening — the grid does not know, and said "No photos yet" anyway.
+   * Nothing while every photo waits for its file: the library is not empty, and
+   * each photo appears once one of its files arrives (PHOTOS-MOBSYNC-071).
    */
-  const empty = (
+  const empty = library.loaded && library.waiting ? null : (
     <Text style={[styles.muted, styles.listGutter, { paddingTop: 24 }]}>
       {library.loaded && !library.loading ? "No photos yet." : "Loading…"}
     </Text>

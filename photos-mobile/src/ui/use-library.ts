@@ -23,12 +23,12 @@ import {
   type SyncDownCeilings,
 } from "@starkeep/protocol-primitives";
 import {
-  listLibrary,
   refreshLibraryItem,
   resolveForViewer,
   resolveLibraryItems,
   type LibraryItem,
 } from "../library";
+import { readPages, rereadLibrary } from "../library-pages";
 import {
   IMAGE_EXIF_BACKFILL_LIMIT,
   NULL_MODIFIED_SWEEP_LIMIT,
@@ -347,6 +347,11 @@ export interface LibraryState {
    */
   readonly loaded: boolean;
   /**
+   * Whether the last read passed photos that wait for a file. The grid leaves
+   * them out, so an empty grid then does not mean an empty library.
+   */
+  readonly waiting: boolean;
+  /**
    * A further page is being appended.
    *
    * Carried apart from {@link loading} because the two need different words on
@@ -632,6 +637,7 @@ export function useStorage(node: NodeState): StorageState {
 /** The node's records, and the action that adds the camera roll to them. */
 export function useLibrary(node: NodeState): LibraryState {
   const [items, setItems] = useState<readonly LibraryItem[]>([]);
+  const [waiting, setWaiting] = useState(false);
   const [loading, setLoading] = useState(false);
   const [loaded, setLoaded] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
@@ -642,17 +648,23 @@ export function useLibrary(node: NodeState): LibraryState {
   const ready = node.status === "ready" ? node : null;
 
   /**
-   * The cursor the next page starts from, and how many pages are loaded.
+   * The cursor the next page starts from, the tiles it continues, and how many
+   * tiles the member has loaded.
    *
-   * Refs rather than state, and for two different reasons. The cursor must be
-   * readable by a `loadMore` that a re-render has not yet been told about —
-   * state would let two scroll events start from the same position and load the
-   * same page twice. The page count is only ever read by a reload deciding how
-   * much to restore, so making it state would re-render the grid for a number
-   * nothing draws.
+   * Refs rather than state. The cursor must be readable by a `loadMore` that a
+   * re-render has not yet been told about, because state would let two scroll
+   * events start from the same position and load the same page twice. The other
+   * two are read only by a reload.
+   *
+   * `wanted` counts what the member loaded by opening and scrolling, never what
+   * a reload happened to find: a reload that passed photos still waiting for
+   * their files finds fewer, and the next one must not settle for that.
    */
   const cursor = useRef<string | null>(null);
-  const pagesLoaded = useRef(1);
+  const shown = useRef<readonly LibraryItem[]>([]);
+  const wanted = useRef(0);
+  /** The node the grid was last read from: another one shares no photo with it. */
+  const readFor = useRef<typeof ready>(null);
   /** Guards against a second `loadMore` starting while the first is in flight. */
   const loadingMoreRef = useRef(false);
 
@@ -679,7 +691,7 @@ export function useLibrary(node: NodeState): LibraryState {
    * finished, a blob arrived, the screen was pulled down. Dropping them back to
    * the first page would be a worse bug than the stale tile the reload exists to
    * fix. See {@link MAX_RELOADED_PAGES} for where restoring stops being worth
-   * the queries.
+   * the queries, and `library-pages.ts` for a grid whose newest photos wait.
    */
   const reload = useCallback(async () => {
     if (!ready) return;
@@ -688,27 +700,24 @@ export function useLibrary(node: NodeState): LibraryState {
       const deps = depsFor(ready);
       const limit = libraryPageSize();
       const grid = gridGeometry();
-      const pages = Math.min(pagesLoaded.current, MAX_RELOADED_PAGES);
+      // A grid with nothing in it has nothing to keep, so its read goes on until
+      // it finds a page of photos. Once a read reached the end without one,
+      // every photo waits, and later reads stop at the usual limit.
+      const firstRead = readFor.current !== ready;
+      const read = await rereadLibrary(deps, {
+        limit,
+        grid,
+        wanted: Math.min(Math.max(wanted.current, limit), MAX_RELOADED_PAGES * limit),
+        maxPages: firstRead ? Infinity : MAX_RELOADED_PAGES,
+        previous: { items: firstRead ? [] : shown.current, nextCursor: cursor.current },
+      });
+      readFor.current = ready;
 
-      const collected: LibraryItem[] = [];
-      let next: string | null = null;
-      let more = false;
-      for (let page = 0; page < pages; page += 1) {
-        const result: Awaited<ReturnType<typeof listLibrary>> = await listLibrary(deps, {
-          limit,
-          grid,
-          ...(next ? { cursor: next } : {}),
-        });
-        collected.push(...result.items);
-        next = result.nextCursor;
-        more = result.hasMore;
-        if (!more || !next) break;
-      }
-
-      cursor.current = next;
-      pagesLoaded.current = Math.max(1, Math.ceil(collected.length / limit));
-      setItems(collected);
-      setHasMore(more && next !== null);
+      cursor.current = read.nextCursor;
+      shown.current = read.items;
+      setItems(read.items);
+      setWaiting(read.waiting);
+      setHasMore(read.nextCursor !== null);
       setLoaded(true);
       setError(null);
     } catch (err) {
@@ -733,19 +742,24 @@ export function useLibrary(node: NodeState): LibraryState {
     loadingMoreRef.current = true;
     setLoadingMore(true);
     try {
-      const page = await listLibrary(depsFor(ready), {
+      // On to the next photo with a file: the list asks again only after its
+      // length changed, so a page that shows nothing would end the scroll.
+      const page = await readPages(depsFor(ready), {
         limit: libraryPageSize(),
         grid: gridGeometry(),
         cursor: from,
+        wanted: 1,
+        maxPages: Infinity,
       });
       // Checked against the cursor this call started from. A reload that landed
       // while the page was in flight has already rewritten `items` and the
       // cursor, and appending to it would duplicate rows and lose the reload's.
       if (cursor.current !== from) return;
       cursor.current = page.nextCursor;
-      pagesLoaded.current += 1;
-      setItems((current) => [...current, ...page.items]);
-      setHasMore(page.hasMore && page.nextCursor !== null);
+      shown.current = [...shown.current, ...page.items];
+      wanted.current = shown.current.length;
+      setItems(shown.current);
+      setHasMore(page.nextCursor !== null);
       setLoadMoreError(null);
     } catch (err) {
       // `cursor.current` is left where it was, so the next attempt asks for the
@@ -777,16 +791,15 @@ export function useLibrary(node: NodeState): LibraryState {
     async (recordId: StarkeepId) => {
       if (!ready) return;
       const fresh = await refreshLibraryItem(depsFor(ready), recordId, gridGeometry());
-      setItems((current) => {
-        const at = current.findIndex((candidate) => candidate.record.id === recordId);
-        // Not on the loaded page any more, so there is nothing to patch. A
-        // reload between the fetch and here is the ordinary way that happens.
-        if (at < 0) return current;
-        const next = current.slice();
-        if (fresh) next[at] = fresh;
-        else next.splice(at, 1);
-        return next;
-      });
+      const at = shown.current.findIndex((candidate) => candidate.record.id === recordId);
+      // Not on the loaded page any more, so there is nothing to patch. A
+      // reload between the fetch and here is the ordinary way that happens.
+      if (at < 0) return;
+      const next = shown.current.slice();
+      if (fresh) next[at] = fresh;
+      else next.splice(at, 1);
+      shown.current = next;
+      setItems(next);
     },
     [ready, depsFor],
   );
@@ -1369,6 +1382,7 @@ export function useLibrary(node: NodeState): LibraryState {
 
   return {
     items,
+    waiting,
     loading,
     loaded,
     loadingMore,

@@ -263,4 +263,27 @@ describe("a shared album deleted on a phone that can reach the cloud", () => {
     expect(mockAlbums.has(BEACH)).toBe(true);
     expect(said).toEqual([ASKS_ABOUT_THE_LINK, "Could not delete the album: Links need a connection."]);
   });
+
+  it("keeps the album when the connection drops right after Photos learned of the link", async () => {
+    render(<HomeScreen onConnect={jest.fn()} />);
+    await settle();
+    // Photos cannot read the links before its question, and reads them once the
+    // member confirmed. The connection drops again before the stop.
+    mockCloud.addAlbumLink(BEACH);
+    mockCloud.connection = "offline";
+    const release = mockCloud.hold("DELETE");
+    jest.mocked(Alert.alert).mockImplementationOnce((title, message, buttons?: AlertButton[]) => {
+      said.push(`${title}: ${message}`);
+      mockCloud.connection = "good";
+      buttons?.find((button) => button.text === "Delete")?.onPress?.();
+    });
+    await deleteBeach();
+    mockCloud.connection = "offline";
+    release();
+    await settle();
+
+    expect(mockCloud.linksTo(BEACH)).toHaveLength(1);
+    expect(mockAlbums.has(BEACH)).toBe(true);
+    expect(said.at(-1)).toBe("Could not delete the album: Links need a connection.");
+  });
 });

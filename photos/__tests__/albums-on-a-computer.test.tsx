@@ -346,6 +346,21 @@ describe("deleting an album while other requests are on their way", () => {
     expect(plane.albums.get(BEACH)!.deleted).toBe(false);
   });
 
+  it("keeps the album, and says what the cloud said, when the cloud refuses to list the links", async () => {
+    plane.addAlbum(BEACH, "Beach");
+    const { result } = renderHook(() => useAlbums(() => undefined, () => undefined));
+    await settle();
+    const refusal = "This account has no data library on this cloud";
+    signedFetch.mockImplementation(async (_creds: unknown, path: string, init?: RequestInit) =>
+      path.startsWith("/data/public-shares") ? Response.json({ error: refusal }, { status: 403 }) : plane.signed(path, init),
+    );
+    const beach = result.current.albums.find((a) => a.id === BEACH)!;
+    let said = "";
+    await act(() => result.current.remove(beach).catch((err: Error) => void (said = err.message)));
+    expect(said).toBe(refusal);
+    expect(plane.albums.get(BEACH)!.deleted).toBe(false);
+  }, 15_000);
+
   it("leaves another album open when a slow deletion ends", async () => {
     plane.addAlbum(BEACH, "Beach");
     plane.addAlbum(TRIP, "Trip");

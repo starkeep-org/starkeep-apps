@@ -245,7 +245,7 @@ export function useAlbums(onMembership: (ids: readonly string[], albumId: string
       // the cloud cannot say whether it has one (question F110). A computer that
       // cannot reach the cloud stops the links it knows of, which fails, and
       // deletes an album it knows no link of, the gap PHOTOS-SHARE-021 records.
-      if (!state.available && state.answered) throw new Error(CLOUD_BUSY);
+      if (!state.available && state.answered) throw new Error(state.reason);
       // The read's own answer: `lastLinks` misses a read that another change overtook.
       const known = state.available ? state.links : lastLinks.current;
       await stopLinks(linksTo(known, { albumId: album.id, photoId: null }));

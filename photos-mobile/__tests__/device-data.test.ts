@@ -307,6 +307,7 @@ describe("the device and the package", () => {
   it("takes the device from ANDROID_SERIAL", () => {
     run(["snapshot", join(root, "snap")], { ANDROID_SERIAL: "emulator-5558" });
 
+    expect(calls().length).toBeGreaterThan(0);
     expect(calls().every((c) => c.startsWith("-s emulator-5558 "))).toBe(true);
   });
 

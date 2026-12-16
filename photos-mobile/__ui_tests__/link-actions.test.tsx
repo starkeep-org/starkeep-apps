@@ -15,33 +15,17 @@ import { cloud } from "./fake-link-cloud";
 
 jest.mock("../src/platform", () => require("./fake-link-cloud").platform);
 // The share module itself is native. Nothing here sends an address.
-jest.mock("../src/ui/use-share", () => ({
-  copyLinkAddress: jest.fn(),
-  shareLinkAddress: jest.fn(),
-}));
+jest.mock("../src/ui/use-share", () => ({ copyLinkAddress: jest.fn(), shareLinkAddress: jest.fn() }));
 
 const ALBUM = "4de58a3c4d2a33014de58a3c4d2a3301";
 const BEACH: LinkTarget = { kind: "album", albumId: ALBUM, title: "Beach" };
-const PHOTO: LinkTarget = {
-  kind: "photo",
-  photoId: "r1",
-  title: "IMG_0042.jpg",
-};
+const PHOTO: LinkTarget = { kind: "photo", photoId: "r1", title: "IMG_0042.jpg" };
 const DAY = 24 * 60 * 60 * 1000;
 
-const NODE = {
-  status: "ready",
-  node: { sync: async () => null },
-} as unknown as NodeState;
+const NODE = { status: "ready", node: { sync: async () => null } } as unknown as NodeState;
 
 function Phone({ target }: { target: LinkTarget | null }) {
-  return (
-    <LinkSheet
-      target={target}
-      links={useLinks(NODE)}
-      onClose={() => undefined}
-    />
-  );
+  return <LinkSheet target={target} links={useLinks(NODE)} onClose={() => undefined} />;
 }
 
 async function settle() {
@@ -64,8 +48,7 @@ async function press(label: string) {
   await settle();
 }
 
-const address = (token: string) =>
-  `https://cloud.example/apps/photos/p/${token}`;
+const address = (token: string) => `https://cloud.example/apps/photos/p/${token}`;
 
 /** The messages Photos showed with no choice in them, as "title: text". */
 let told: string[];
@@ -74,13 +57,11 @@ beforeEach(() => {
   cloud.reset();
   told = [];
   // The member confirms every question.
-  jest
-    .spyOn(Alert, "alert")
-    .mockImplementation((title, message, buttons?: AlertButton[]) => {
-      const confirm = buttons?.find((button) => button.style !== "cancel");
-      if (buttons && buttons.length > 1) confirm?.onPress?.();
-      else told.push(`${title}: ${message}`);
-    });
+  jest.spyOn(Alert, "alert").mockImplementation((title, message, buttons?: AlertButton[]) => {
+    const confirm = buttons?.find((button) => button.style !== "cancel");
+    if (buttons && buttons.length > 1) confirm?.onPress?.();
+    else told.push(`${title}: ${message}`);
+  });
 });
 afterEach(() => jest.restoreAllMocks());
 
@@ -121,9 +102,7 @@ describe("trying a failed link change again", () => {
     cloud.connection = "good";
     await press("Try again");
     expect(cloud.linksTo(ALBUM)).toHaveLength(1);
-    expect(
-      screen.getByText(address(cloud.linksTo(ALBUM)[0]!.linkToken)),
-    ).toBeTruthy();
+    expect(screen.getByText(address(cloud.linksTo(ALBUM)[0]!.linkToken))).toBeTruthy();
   });
 
   it("replaces the link after a failed replacement, and makes no second one (PHOTOS-MOB-136)", async () => {
@@ -292,9 +271,7 @@ describe("an answer that arrives after the member moved on", () => {
     cloud.connection = "good";
     expect(screen.queryByText("Try again")).toBeNull();
     expect(screen.getByText("Create link")).toBeTruthy();
-    expect(screen.getByLabelText("Title visitors see").props.value).toBe(
-      "Beach",
-    );
+    expect(screen.getByLabelText("Title visitors see").props.value).toBe("Beach");
     expect(cloud.linksTo(ALBUM)).toEqual([]);
   });
 

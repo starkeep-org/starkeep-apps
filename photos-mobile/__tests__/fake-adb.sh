@@ -20,22 +20,27 @@
 # command's output. As with adb itself, `exec-out` reports no exit status
 # from the device and passes on its error messages with the output, while
 # `shell` exits with the device command's status. From call number
-# FAKE_ADB_OFFLINE_FROM on, every call fails as adb does for a device that
-# went away: a message on standard error and exit status 1. A trailing
+# FAKE_ADB_OFFLINE_FROM on, every call fails as adb 37 does for a device
+# that went away: `shell` prints "adb: <error>" and exits 1, and `exec-out`
+# prints "error: <error>" and exits 255, both on standard error. A trailing
 # `|| true` in a `shell` command works as on the device. Every call lands in
 # FAKE_ADB_STATE/calls.log.
 set -u
 state=${FAKE_ADB_STATE:?}
 echo "$*" >>"$state/calls.log"
 
-if [ -n "${FAKE_ADB_OFFLINE_FROM:-}" ] && [ "$(wc -l <"$state/calls.log")" -ge "$FAKE_ADB_OFFLINE_FROM" ]; then
-  echo "adb: device offline" >&2
-  exit 1
-fi
-
 [ "${1:-}" = "-s" ] && shift 2
 mode=${1:-}
 shift
+
+if [ -n "${FAKE_ADB_OFFLINE_FROM:-}" ] && [ "$(wc -l <"$state/calls.log")" -ge "$FAKE_ADB_OFFLINE_FROM" ]; then
+  if [ "$mode" = shell ]; then
+    echo "adb: device offline" >&2
+    exit 1
+  fi
+  echo "error: device offline" >&2
+  exit 255
+fi
 [ "$mode" = shell ] && [ "${1:-}" = "-T" ] && shift
 line="$*"
 or_true=0

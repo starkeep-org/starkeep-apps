@@ -165,6 +165,21 @@ describe("a snapshot", () => {
     expect(existsSync(join(folder, "check.txt")) && check(folder).passed === "yes").toBe(false);
   });
 
+  it("refuses when the device goes away during the copy, and leaves no passed check", () => {
+    const folder = join(root, "snap");
+    snapshot("probe");
+    const copyCall = calls().findIndex((c) => c.includes("tar -cf -")) + 1;
+    rmSync(join(state, "calls.log"));
+    rmSync(join(state, "pidof.count"));
+
+    const result = run(["snapshot", folder], { FAKE_ADB_OFFLINE_FROM: String(copyCall) });
+
+    expect(calls().at(-1)).toContain("tar -cf -");
+    expect(result.status).not.toBe(0);
+    expect(result.stderr).toContain("error: device offline");
+    expect(existsSync(join(folder, "check.txt")) && check(folder).passed === "yes").toBe(false);
+  });
+
   it("refuses a build that run-as cannot enter", () => {
     const result = run(["snapshot", join(root, "snap")], { FAKE_ADB_RELEASE: "1" });
 

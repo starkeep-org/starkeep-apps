@@ -44,8 +44,13 @@ export interface FakeShare {
   expiresAtMs: number | null;
 }
 
-/** Whether this computer reaches the cloud: Photos in the cloud always does. A busy one turns requests away. */
-export type CloudState = "never-joined" | "offline" | "busy" | "online";
+/**
+ * Whether this computer reaches the cloud: Photos in the cloud always does. A
+ * busy one turns requests away. Under `"cut"`, the cloud carries out every
+ * public-link request, and the connection drops after part of each answer
+ * reached the browser.
+ */
+export type CloudState = "never-joined" | "offline" | "busy" | "online" | "cut";
 
 /** One album as its row holds it. */
 export interface AlbumRow {
@@ -70,6 +75,8 @@ export class FakePlane {
   readonly stopped: string[] = [];
   cloud: CloudState = "online";
   mayPublish = true;
+  /** The next public-link answers that break off, once each. */
+  private readonly cutNext: Array<{ method: string; onlyWhen: () => boolean }> = [];
 
   get records(): Map<string, FakeRecord> {
     return this.data.records;
@@ -87,6 +94,31 @@ export class FakePlane {
 
   addRecord(id: string, albums: readonly string[] = [], fileName = `${id}.jpg`): FakeRecord {
     return this.data.addRecord(id, albums, fileName);
+  }
+
+  /**
+   * Break off only the next answer to a public-link request with `method`:
+   * the cloud carries out the request, and the connection drops after part of
+   * the answer reached the browser. Later answers arrive whole. With
+   * `onlyWhen`, the break waits for the first such answer at which `onlyWhen`
+   * holds, such as the first read after the cloud holds a link.
+   */
+  cutNextAnswer(method: string, onlyWhen: () => boolean = () => true): void {
+    this.cutNext.push({ method: method.toUpperCase(), onlyWhen });
+  }
+
+  /** The one-shot breaks that no answer has used yet. */
+  get pendingCuts(): number {
+    return this.cutNext.length;
+  }
+
+  /** Whether the answer to this public-link request breaks off, using up a one-shot break. */
+  private breaksOff(method: string): boolean {
+    if (this.cloud === "cut") return true;
+    const index = this.cutNext.findIndex((cut) => cut.method === method && cut.onlyWhen());
+    if (index < 0) return false;
+    this.cutNext.splice(index, 1);
+    return true;
   }
 
   addAlbum(id: string, title: string, createdAtMs = 1): void {
@@ -148,7 +180,7 @@ export class FakePlane {
           source: body!.source as FakeShare["source"],
           title: String(body!.title),
           createdAtMs: Date.now(),
-          expiresAtMs: null,
+          expiresAtMs: expiryOf(body!.lifetime) ?? null,
         };
         this.shares.push(share);
         return Response.json({ publicShare: share }, { status: 201 });
@@ -164,6 +196,8 @@ export class FakePlane {
         const share = this.shares[index]!;
         if (typeof body?.title === "string") share.title = body.title;
         if (body?.rotateLink === true) share.linkToken = `rot${++shareSeq}`.padEnd(22, "x");
+        const expiry = expiryOf(body?.lifetime);
+        if (expiry !== undefined) share.expiresAtMs = expiry;
         return Response.json({ publicShare: share });
       }
     }
@@ -201,7 +235,9 @@ export class FakePlane {
       });
       for (const [m, pattern, handler] of ROUTES) {
         const match = method === m ? pattern.exec(path) : null;
-        if (match) return handler(req, match[1]!);
+        if (!match) continue;
+        const answer = await handler(req, match[1]!);
+        return path.startsWith("/api/public-links") && this.breaksOff(method) ? brokenOff(answer) : answer;
       }
       return this.data.unmodelledAnswer(method, path);
     };
@@ -223,6 +259,35 @@ const ROUTES: Array<[string, RegExp, Handler]> = [
   ["PATCH", /^\/api\/public-links\/([^/]+)$/, (req, id) => publicLinkRoutes.PATCH(req, id)],
   ["DELETE", /^\/api\/public-links\/([^/]+)$/, (req, id) => publicLinkRoutes.DELETE(req, id)],
 ];
+
+/** The cloud's expiry for a link lifetime from now: undefined for none given, null for "never". */
+function expiryOf(lifetime: unknown): number | null | undefined {
+  if (lifetime === "never") return null;
+  const days = { "1d": 1, "7d": 7, "30d": 30, "1y": 365 }[String(lifetime)];
+  return days === undefined ? undefined : Date.now() + days * 86_400_000;
+}
+
+/**
+ * The answer as the browser receives it when the connection drops midway: the
+ * status and the headers arrive, then the first half of the body, and then
+ * reading the rest fails as a lost connection does.
+ */
+async function brokenOff(answer: Response): Promise<Response> {
+  const bytes = new Uint8Array(await answer.arrayBuffer());
+  const part = bytes.slice(0, Math.ceil(bytes.length / 2));
+  let sent = false;
+  const body = new ReadableStream<Uint8Array>({
+    pull(controller) {
+      if (sent || part.length === 0) {
+        controller.error(new TypeError("network error"));
+        return;
+      }
+      sent = true;
+      controller.enqueue(part);
+    },
+  });
+  return new Response(body, { status: answer.status, headers: answer.headers });
+}
 
 /** The renditions route: a ready file for every record asked about. */
 function renditionsAnswer(body: string) {

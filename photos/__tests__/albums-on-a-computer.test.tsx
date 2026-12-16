@@ -345,6 +345,124 @@ describe("deleting an album", () => {
   });
 });
 
+describe("deleting an album while the cloud's answer about its links breaks off", () => {
+  const anyway = () => screen.findByRole("dialog", { name: "Delete anyway?" }, { timeout: 8_000 });
+
+  async function deleteBeach(): Promise<void> {
+    await openAlbum("Beach");
+    await click(screen.getByRole("button", { name: "Delete album" }));
+  }
+
+  it("keeps the album and its link on Keep album (PHOTOS-SHARE-380)", async () => {
+    plane.addAlbum(BEACH, "Beach");
+    plane.addAlbumLink(BEACH, "Beach");
+    plane.cloud = "cut";
+    await openPhotos();
+    await deleteBeach();
+
+    const question = await anyway();
+    expect(within(question).getByText('A public link to "Beach" may stay live.')).toBeTruthy();
+    await click(within(question).getByRole("button", { name: "Keep album" }));
+
+    expect(plane.albums.get(BEACH)!.deleted).toBe(false);
+    expect(plane.stopped).toEqual([]);
+    expect(plane.linkTo(BEACH)!.title).toBe("Beach");
+    await goToAlbums();
+    expect(screen.getByRole("button", { name: "Open album Beach" })).toBeTruthy();
+  }, 15_000);
+
+  it("deletes the album on Delete album (PHOTOS-SHARE-380)", async () => {
+    plane.addAlbum(BEACH, "Beach");
+    plane.addAlbumLink(BEACH, "Beach");
+    plane.cloud = "cut";
+    await openPhotos();
+    await deleteBeach();
+
+    await click(within(await anyway()).getByRole("button", { name: "Delete album" }));
+
+    expect(plane.albums.get(BEACH)!.deleted).toBe(true);
+    await goToAlbums();
+    expect(screen.queryByRole("button", { name: "Open album Beach" })).toBeNull();
+  }, 15_000);
+});
+
+describe("a link change whose answer breaks off", () => {
+  const DAY_MS = 86_400_000;
+  const dialog = () => screen.getByRole("dialog");
+  /** The dialog's expiry line, as the page writes it for `date`. */
+  const expiresText = (date: Date) => `Expires ${date.toLocaleDateString(undefined, { dateStyle: "medium" })}`;
+
+  async function pickLifetime(label: string): Promise<void> {
+    const select = within(dialog()).getByRole("combobox") as HTMLSelectElement;
+    const option = [...select.options].find((o) => o.text === label)!;
+    await act(async () => {
+      fireEvent.change(select, { target: { value: option.value } });
+    });
+    await settle();
+  }
+  const shownAddress = () =>
+    (within(dialog()).queryByRole("textbox", { name: "Public link" }) as HTMLInputElement | null)?.value ?? null;
+
+  it("shows the link's address and offers no Create link after Create link (PHOTOS-SHARE-381)", async () => {
+    plane.addAlbum(BEACH, "Beach");
+    await openLinkDialog("Beach");
+    plane.cutNextAnswer("POST");
+
+    await click(within(dialog()).getByRole("button", { name: "Create link" }));
+
+    await vi.waitFor(() => expect(shownAddress()).toContain(plane.linkTo(BEACH)!.linkToken), { timeout: 5_000 });
+    expect(within(dialog()).queryByRole("button", { name: "Create link" })).toBeNull();
+    expect(plane.pendingCuts).toBe(0);
+  }, 15_000);
+
+  it("shows Create link and no address after Stop sharing (PHOTOS-SHARE-381)", async () => {
+    plane.addAlbum(BEACH, "Beach");
+    plane.addAlbumLink(BEACH, "Beach");
+    await openLinkDialog("Beach");
+    plane.cutNextAnswer("DELETE");
+
+    await click(within(dialog()).getByRole("button", { name: "Stop sharing" }));
+
+    expect(plane.linkTo(BEACH)).toBeUndefined();
+    await vi.waitFor(() => expect(within(dialog()).getByRole("button", { name: "Create link" })).toBeTruthy(), {
+      timeout: 5_000,
+    });
+    expect(shownAddress()).toBeNull();
+    expect(plane.pendingCuts).toBe(0);
+  }, 15_000);
+
+  it("shows a new address after Replace link (PHOTOS-SHARE-381)", async () => {
+    plane.addAlbum(BEACH, "Beach");
+    const link = plane.addAlbumLink(BEACH, "Beach");
+    link.expiresAtMs = Date.now() + 30 * DAY_MS;
+    const before = link.linkToken;
+    await openLinkDialog("Beach");
+    expect(shownAddress()).toContain(before);
+    plane.cutNextAnswer("PATCH");
+
+    await click(within(dialog()).getByRole("button", { name: "Replace link" }));
+
+    expect(plane.linkTo(BEACH)!.linkToken).not.toBe(before);
+    await vi.waitFor(() => expect(shownAddress()).toContain(plane.linkTo(BEACH)!.linkToken), { timeout: 5_000 });
+    expect(plane.pendingCuts).toBe(0);
+  }, 15_000);
+
+  it("shows the date seven days from today and the same address after a new lifetime (PHOTOS-SHARE-381)", async () => {
+    plane.addAlbum(BEACH, "Beach");
+    const link = plane.addAlbumLink(BEACH, "Beach");
+    link.expiresAtMs = Date.now() + 30 * DAY_MS;
+    await openLinkDialog("Beach");
+    plane.cutNextAnswer("PATCH");
+
+    await pickLifetime("7 days");
+
+    const sevenDays = new Date(Date.now() + 7 * DAY_MS);
+    await vi.waitFor(() => expect(within(dialog()).getByText(expiresText(sevenDays))).toBeTruthy(), { timeout: 5_000 });
+    expect(shownAddress()).toContain(link.linkToken);
+    expect(plane.pendingCuts).toBe(0);
+  }, 15_000);
+});
+
 describe("deleting an album while other requests are on their way", () => {
   /** Make the next `method` request to the links wait, before it reaches the cloud, until the test releases it. */
   function hold(method: string): () => void {
@@ -701,18 +819,9 @@ describe("a link that the page has not seen yet", () => {
   it("shows in the dialog after the list that follows its creation broke off", async () => {
     plane.addAlbum(BEACH, "Beach");
     const dialog = await openLinkDialog("Beach");
-    const browse = globalThis.fetch;
-    let cut = false;
-    vi.stubGlobal("fetch", async (input: string, init?: RequestInit) => {
-      const answer = await browse(input, init);
-      if (cut || plane.linkTo(BEACH) === undefined || (init?.method ?? "GET") !== "GET" || !input.endsWith("/api/public-links")) {
-        return answer;
-      }
-      cut = true;
-      return new Response(new ReadableStream({ start: (body) => body.error(new TypeError("network error")) }));
-    });
+    plane.cutNextAnswer("GET", () => plane.linkTo(BEACH) !== undefined);
     await click(within(dialog).getByRole("button", { name: "Create link" }));
-    expect(cut).toBe(true);
+    expect(plane.pendingCuts).toBe(0);
 
     // Photos reads the links again after a pause.
     await vi.waitFor(() => expect(shownAddress()).toContain(plane.linkTo(BEACH)!.linkToken), { timeout: 4_000 });

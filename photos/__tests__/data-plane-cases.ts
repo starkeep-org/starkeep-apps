@@ -46,6 +46,12 @@ export interface RecordState {
    * itself would return the record whether or not the write moved it.
    */
   listedAfterCursor: boolean;
+  /**
+   * Whether an "updated after" read returns the record when its cursor is the
+   * record's `updated_at` before the write. The read includes the cursor's
+   * own millisecond, and the album tests' fake relies on that rule.
+   */
+  listedAtOwnTime: boolean;
   /** The record's album labels, sorted. */
   albums: string[];
 }
@@ -150,9 +156,12 @@ async function stateOf(plane: DataPlane, id: string, before: string): Promise<Re
   const cursor = new Date(Date.parse(before) + 1).toISOString();
   const listed = await plane.fetch(`/data/records?updated_after=${encodeURIComponent(cursor)}&limit=1000`);
   const { records } = (await listed.json()) as { records: Array<{ id: string }> };
+  const fromOwnTime = await plane.fetch(`/data/records?updated_after=${encodeURIComponent(before)}&limit=1000`);
+  const { records: atOwnTime } = (await fromOwnTime.json()) as { records: Array<{ id: string }> };
   return {
     updatedAtMoved: record.updated_at !== before,
     listedAfterCursor: records.some((r) => r.id === id),
+    listedAtOwnTime: atOwnTime.some((r) => r.id === id),
     albums: (record.labels ?? [])
       .filter((l) => l.app_id === "photos" && l.key === "album")
       .map((l) => l.value)
@@ -188,7 +197,10 @@ export const CASES: readonly ConformanceCase[] = [
       const write = await post(plane, "/data/labels", labels(id, [albumId(tag, 1)]));
       return { answers: [await answer(write)], record: await stateOf(plane, id, before) };
     },
-    intended: (tag) => ({ answers: [OK], record: { updatedAtMoved: false, albums: [albumId(tag, 1)] } }),
+    intended: (tag) => ({
+      answers: [OK],
+      record: { updatedAtMoved: false, listedAtOwnTime: true, albums: [albumId(tag, 1)] },
+    }),
   },
   {
     name: "a label write that would give a record a 33rd value for one key fails whole with InvalidLabelWrite",

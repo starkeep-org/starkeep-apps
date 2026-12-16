@@ -10,7 +10,7 @@
 - Next: 3 Implementation plan
 - Blocked by: —
 - PR: —
-- IDs: 380…389, F140…149, A140…149, apps Q116…120
+- IDs: 380…389, F140…149, A140…149, apps Q127…131 (Q116…120 were taken on main; reassigned by the coordinator)
 - Updated: 2026-12-15 21:32
 
 ## Request

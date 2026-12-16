@@ -149,6 +149,22 @@ describe("a snapshot", () => {
     expect(check(folder).passed).toBe("no");
   });
 
+  it("refuses when the device goes away before the check that Photos stayed stopped", () => {
+    const folder = join(root, "snap");
+    snapshot("probe");
+    const callsPerSnapshot = calls().length;
+    rmSync(join(state, "calls.log"));
+    rmSync(join(state, "pidof.count"));
+
+    // The last call of a snapshot asks whether Photos started during the copy.
+    const result = run(["snapshot", folder], { FAKE_ADB_OFFLINE_FROM: String(callsPerSnapshot) });
+
+    expect(calls().at(-1)).toContain("pidof");
+    expect(result.status).not.toBe(0);
+    expect(result.stderr).toContain("adb: device offline");
+    expect(existsSync(join(folder, "check.txt")) && check(folder).passed === "yes").toBe(false);
+  });
+
   it("refuses a build that run-as cannot enter", () => {
     const result = run(["snapshot", join(root, "snap")], { FAKE_ADB_RELEASE: "1" });
 

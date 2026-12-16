@@ -85,8 +85,11 @@ require_debuggable() {
 }
 
 # Prints the process ID while Photos runs, and nothing once it stopped.
+# `pidof` exits 1 when no process matches, and adb exits 1 when it cannot
+# reach the device, so the device's own `|| true` keeps the first apart.
 photos_pid() {
-  adb_cmd shell "pidof $package" 2>/dev/null || true
+  adb_cmd shell "pidof $package || true" ||
+    fail "adb could not ask the device whether Photos runs"
 }
 
 check_value() { # <folder> <key>

@@ -17,19 +17,32 @@
 # loses, as a folder that refuses writes would. FAKE_ADB_COPY_SKIP names one
 # file that the `tar -cf` stream leaves out, as a copy cut short would.
 # FAKE_ADB_EXEC_OUT_NOISE is a line that `exec-out` prints before the
-# command's output. As adb itself, `exec-out` and
-# `exec-out` reports no exit status from the device and passes on its error
-# messages with the output. Every call lands in
+# command's output. As with adb itself, `exec-out` reports no exit status
+# from the device and passes on its error messages with the output, while
+# `shell` exits with the device command's status. From call number
+# FAKE_ADB_OFFLINE_FROM on, every call fails as adb does for a device that
+# went away: a message on standard error and exit status 1. A trailing
+# `|| true` in a `shell` command works as on the device. Every call lands in
 # FAKE_ADB_STATE/calls.log.
 set -u
 state=${FAKE_ADB_STATE:?}
 echo "$*" >>"$state/calls.log"
+
+if [ -n "${FAKE_ADB_OFFLINE_FROM:-}" ] && [ "$(wc -l <"$state/calls.log")" -ge "$FAKE_ADB_OFFLINE_FROM" ]; then
+  echo "adb: device offline" >&2
+  exit 1
+fi
 
 [ "${1:-}" = "-s" ] && shift 2
 mode=${1:-}
 shift
 [ "$mode" = shell ] && [ "${1:-}" = "-T" ] && shift
 line="$*"
+or_true=0
+if [[ "$line" == *" || true" ]]; then
+  or_true=1
+  line=${line% || true}
+fi
 
 case "$line" in
   "pidof "*)
@@ -38,7 +51,7 @@ case "$line" in
     read -r -a pids <<<"${FAKE_ADB_PIDS:--}"
     index=$((n <= ${#pids[@]} ? n - 1 : ${#pids[@]} - 1))
     pid=${pids[$index]}
-    [ "$pid" = "-" ] && exit 1
+    [ "$pid" = "-" ] && exit $((1 - or_true))
     echo "$pid"
     exit 0
     ;;

@@ -6,12 +6,12 @@
 - Ticket: STA-406
 - Size: tiny (fast track)
 - Order: 3
-- Step: 0 intake
-- Next: 1–3 combined document
+- Step: 3 done
+- Next: 4 Implementation after apps #97 merges
 - Blocked by: code waits for apps #97 (it changes the web Photos album tests and their fake plane)
 - PR: —
 - IDs: 400…409, F160…169, A160…169, apps Q132…136
-- Updated: 2026-12-16 13:22
+- Updated: 2026-12-16 13:40
 
 ## Request
 

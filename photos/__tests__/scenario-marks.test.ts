@@ -3234,6 +3234,39 @@ describe("scenario-marks test lines", () => {
     expect(lastLine(out)).toBe("The run failed: 1 test failed.");
   });
 
+  it("names a Jest file whose afterAll failed beside a failing test as failed after its tests ran", () => {
+    writeScenarios(scenario("001", ['pkg/a.test.ts › "group › breaks"']));
+    // Jest 29 appends a failing afterAll to the file's message under its own heading.
+    const path = join(root, "jest.json");
+    writeFileSync(
+      path,
+      JSON.stringify({
+        wasInterrupted: false,
+        openHandles: [],
+        testResults: [
+          {
+            name: join(root, "pkg/a.test.ts"),
+            status: "failed",
+            message:
+              "  ● group › breaks\n\n    expect(received).toBe(expected)\n\n    Expected: 2\n\n\n" +
+              "  ● Test suite failed to run\n\n    afterAll broke\n\n      at Object.<anonymous> (pkg/a.test.ts:2:26)\n",
+            assertionResults: [
+              {
+                ancestorTitles: ["group"],
+                title: "breaks",
+                status: "failed",
+                failureMessages: ["Error: expect(received).toBe(expected)\n\nExpected: 2"],
+              },
+            ],
+          },
+        ],
+      }),
+    );
+    const out = marksExit(1, "unit", [path], "abc1234");
+    expect(out).toContain("pkg/a.test.ts failed after its tests ran: afterAll broke");
+    expect(lastLine(out)).toBe("The run failed: 1 test failed; 1 file failed after the tests ran.");
+  });
+
   // main holds `onMain`; the branch "feature" changes the scenarios to `onBranch`.
   function branch(onMain: string, onBranch: string, commit = true): void {
     writeScenarios(onMain);

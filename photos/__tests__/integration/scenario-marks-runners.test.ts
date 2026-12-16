@@ -294,6 +294,22 @@ describe("real runners", () => {
     expect(lastLine(result.stdout)).toBe("The run failed: 1 test failed.");
   });
 
+  it("names a real Jest file whose afterAll fails beside a failing test as failed after its tests ran", () => {
+    scripts("jest");
+    writeTest(
+      "jest/a.test.js",
+      'describe("group", () => {\n  afterAll(() => {\n    throw new Error("afterAll broke");\n  });\n  it("works", () => {});\n  it("breaks", () => {\n    expect(1).toBe(2);\n  });\n});\n',
+    );
+    writeScenarios(scenario("001", ['jest/a.test.js › "group › breaks"']));
+    commitAll();
+    const result = tool("unit");
+    expect(result.status, result.stdout + result.stderr).toBe(1);
+    expect(result.stdout).toContain("jest/a.test.js failed after its tests ran: afterAll broke");
+    expect(lastLine(result.stdout)).toBe(
+      "The run failed: 1 test failed; 1 file failed after the tests ran.",
+    );
+  });
+
   it("names a real Jest file that requires a missing module (APPS-TOOLS-365)", () => {
     scripts("jest");
     writeTest("jest/a.test.js", 'require("./missing-module.js");\nit("never runs", () => {});\n');

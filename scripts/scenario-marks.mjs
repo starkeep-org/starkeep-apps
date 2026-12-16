@@ -745,17 +745,17 @@ export function readReports(paths) {
         );
         if (killed) interrupted.push(`a signal (${killed[1]}) stopped the Jest worker of ${path}`);
         // A file that fails to import reports a message and no test.
-        // Jest's message of a file repeats the failures of its tests, so only a Jest file
-        // without a failing test failed on its own, as a failing afterAll does.
-        else if (
-          file.status === "failed" &&
-          file.message &&
-          !(jest && file.assertionResults.some((a) => a.status === "failed"))
-        )
-          (file.assertionResults.length ? fileErrors : loadFailures).push({
-            path,
-            message: file.message,
-          });
+        else if (file.status === "failed" && file.message) {
+          // Jest's message of a file repeats the failures of its tests, and puts the file's
+          // own error, such as a failing afterAll, under the heading "Test suite failed to
+          // run". So a Jest file with a failing test failed on its own only under that heading.
+          const own = file.message.search(/● Test suite failed to run/);
+          const failedTest = file.assertionResults.some((a) => a.status === "failed");
+          const message =
+            jest && failedTest ? (own < 0 ? "" : file.message.slice(own)) : file.message;
+          if (message)
+            (file.assertionResults.length ? fileErrors : loadFailures).push({ path, message });
+        }
         for (const a of file.assertionResults) {
           const status = a.status === "passed" ? "pass" : a.status === "failed" ? "fail" : "skip";
           set(

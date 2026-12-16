@@ -12,7 +12,7 @@ import { act, cleanup, fireEvent, renderHook, screen, within } from "@testing-li
 import { useAlbums } from "../src/lib/use-albums";
 import * as captionRoutes from "../src/routes/photos/captions";
 import * as photoRoutes from "../src/routes/photos/by-id";
-import { FakeEventSource, FakePlane, MEASURED, OnScreenObserver, openPhotos, settle, tileIds } from "./album-fake-plane";
+import { failOnUnmodelledRequests, FakeEventSource, FakePlane, MEASURED, OnScreenObserver, openPhotos, settle, tileIds } from "./album-fake-plane";
 import { PhotosTables } from "./photos-tables";
 
 const signedFetch = vi.fn();
@@ -54,9 +54,10 @@ afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
-  // A request the fake does not model answers 501; the test must not pass on it.
-  expect(plane.unmodelled).toEqual([]);
 });
+
+// A request the fake does not model answers 501; no test may pass or fail on it.
+failOnUnmodelledRequests(() => plane);
 
 async function click(element: HTMLElement): Promise<void> {
   await act(async () => {

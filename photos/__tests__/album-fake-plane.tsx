@@ -20,6 +20,7 @@
  */
 import React from "react";
 import { act, render } from "@testing-library/react";
+import { afterAll, afterEach, expect } from "vitest";
 import { PhotosAppInner } from "../app";
 import { PhotoProvider, RenditionResolutionProvider, usePhotoContext } from "../src/photos-ui";
 import { CoverImageProvider } from "../src/lib/CoverImage";
@@ -259,6 +260,25 @@ const ROUTES: Array<[string, RegExp, Handler]> = [
   ["PATCH", /^\/api\/public-links\/([^/]+)$/, (req, id) => publicLinkRoutes.PATCH(req, id)],
   ["DELETE", /^\/api\/public-links\/([^/]+)$/, (req, id) => publicLinkRoutes.DELETE(req, id)],
 ];
+
+/**
+ * Fail the test file when a test reaches a request that the fake does not
+ * model (STA-399, R1). A plain test fails in `afterEach`. Vitest turns every
+ * error of an `it.fails` test, its `afterEach` hooks included, into the
+ * expected failure, so the guard collects those tests' unmodelled requests
+ * and fails in `afterAll`, which Vitest never turns.
+ */
+export function failOnUnmodelledRequests(current: () => FakePlane): void {
+  const inExpectedFailures: string[] = [];
+  afterEach(({ task }) => {
+    const unmodelled = current().unmodelled;
+    if (task.fails) inExpectedFailures.push(...unmodelled.map((request) => `${task.name}: ${request}`));
+    else expect(unmodelled).toEqual([]);
+  });
+  afterAll(() => {
+    expect(inExpectedFailures, "expected failures that reached a request the fake does not model").toEqual([]);
+  });
+}
 
 /** The cloud's expiry for a link lifetime from now: undefined for none given, null for "never". */
 function expiryOf(lifetime: unknown): number | null | undefined {

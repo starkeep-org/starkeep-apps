@@ -40,6 +40,7 @@ vi.mock("../src/lib/photos-route-server", async (importOriginal) => ({
 
 import {
   collectUnhandledRejections,
+  failOnUnmodelledRequests,
   FakeEventSource,
   FakePlane,
   MEASURED,
@@ -85,9 +86,10 @@ afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
-  // A request the fake does not model answers 501; the test must not pass on it.
-  expect(plane.unmodelled).toEqual([]);
 });
+
+// A request the fake does not model answers 501; no test may pass or fail on it.
+failOnUnmodelledRequests(() => plane);
 
 afterAll(() => {
   vi.unstubAllEnvs();

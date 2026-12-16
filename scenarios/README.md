@@ -16,6 +16,7 @@ This README has two parts. The project part lists this project's files, actors, 
 | [photos-import-and-processing.md](photos-import-and-processing.md) | `PHOTOS-IMPORT` | Adding photos, previews, the details read from each file, and processing |
 | [photos-mobile.md](photos-mobile.md) | `PHOTOS-MOB` | Photos on the phone: sign-in, the library, the viewer, Settings, sending, albums, and public links |
 | [photos-mobile-sync.md](photos-mobile-sync.md) | `PHOTOS-MOBSYNC` | Photos on the phone: camera-roll imports, background backup, the phone's own previews, and updates |
+| [test-tools.md](test-tools.md) | `APPS-TOOLS` | This repository's own test tools: the marks tool's exit status, its check of test lines, and the run of known failures without their markers |
 
 IDs carry three digits, such as `PHOTOS-LIB-014`.
 
@@ -26,6 +27,7 @@ IDs carry three digits, such as `PHOTOS-LIB-014`.
 | member, visitor | What appears on screen, in a browser, on a phone, or later in their files |
 | local operator | Admin-web's local sections, command output, and the computer's files |
 | app developer | What another app receives from Photos or from the platform |
+| contributor | The test tools' output and exit status, and the repository's files |
 
 The roles match starkeep-core's `scenarios/README.md`, section "Actors", and follow its rules for Starkeep's actors.
 
@@ -33,6 +35,7 @@ The roles match starkeep-core's `scenarios/README.md`, section "Actors", and fol
 - **visitor:** a person outside the deployment, such as someone who opens a member's public link to an album.
 - **local operator:** a person with access to a computer's Starkeep install, who installs Photos and runs its scripts there.
 - **app developer:** a person who builds another app that reads what Photos shares, such as the names of people.
+- **contributor:** a person or an agent who changes this repository's code and runs its test tools. Only scenarios about the test tools take the contributor as their actor.
 
 ## Tags
 

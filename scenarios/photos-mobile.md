@@ -1473,7 +1473,7 @@ Scenario: [PHOTOS-MOB-138] A member who deletes an album while the cloud is busy
   # Suboptimal: Photos should delete the album without the second question, and stop the link later in the background (STA-266).
   # Test: photos-mobile/__ui_tests__/album-delete-offline.test.tsx › "a shared album deleted on a phone that can reach the cloud › asks whether to delete while the cloud is busy, and keeps the album on no (PHOTOS-MOB-138)"
   # Test: photos-mobile/__ui_tests__/album-delete-offline.test.tsx › "a shared album deleted on a phone that can reach the cloud › deletes the album on yes while the cloud is busy (PHOTOS-MOB-138)"
-  # Result: passing since 2026-12-12 (unit, de81404)
+  # Result: passing since 2026-12-16 (unit, e81f0dd)
   # Coverage: partial. The test reads a fake cloud's links; no test opens the link's address.
   # Note: The phone and web Photos ask the same question (PHOTOS-SHARE-074 in photos-sharing-and-cloud.md). A phone with no connection is PHOTOS-MOB-112, and PHOTOS-SHARE-083 once Photos knows of the link.
   Given the member's album "Beach" has a public link

@@ -6,12 +6,12 @@
 - Ticket: STA-399
 - Size: normal
 - Order: 3
-- Step: 6 done. Review C found no problem in Review B's commits (`review-3.md`); the unit tier passed on 1e664bc (2631/0/5). Outside its scope, the skill checker's `--diff` reports PHOTOS-MOB-138's kept mark (section "Outside this review's scope")
-- Next: 7 Test tiers and PR; first reset PHOTOS-MOB-138's mark to "not run yet" and let the unit run write it
+- Step: 7 done. On e81f0dd the unit tier passed (2631/0/5) and wrote PHOTOS-MOB-138's mark, integration passed (74/0/15), and tier 2 against core main 9388948f passed 29 with the 7 conformance cases, failed only the known uninstall test (STA-401) and skipped its 2 serial followers; a first tier-2 run with two workers was inconclusive. The device script's round trip passed on `starkeep-a17`
+- Next: 8 Ready to merge
 - Blocked by: —
 - PR: #97 (draft)
 - IDs: 380…389, F140…149, A140…149, apps Q127…131 (Q116…120 were taken on main; reassigned by the coordinator)
-- Updated: 2026-12-16 00:41
+- Updated: 2026-12-16 01:55
 
 ## Request
 

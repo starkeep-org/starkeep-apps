@@ -3041,6 +3041,32 @@ describe("scenario-marks exit status", () => {
     );
   });
 
+  it("writes every row through one logging function", async () => {
+    // A marks run, a run without a report, a person's verdict, a stopped run and a run
+    // without markers.
+    expect(tool(["unit"], fakeEnv({ FAKE_VITEST_REPORT: passing() })).status).toBe(0);
+    expect(tool(["unit"], fakeEnv({ FAKE_VITEST_STATUS: "1" })).status).toBe(3);
+    expect(tool(["unit", "--inconclusive", "the laptop slept"]).status).toBe(0);
+    expect((await stopTool("SIGINT", fakeEnv())).status).toBe(130);
+    expect(
+      tool(["unit", "--markers-off"], fakeEnv({ FAKE_VITEST_REPORT: passing() })).status,
+    ).toBe(0);
+    const head = git("rev-parse", "--short", "HEAD");
+    const rows = runLog().trim().split("\n").slice(4);
+    const cells = rows.map((row) => row.split(" | ").slice(1, -1));
+    expect(cells.map((c) => c[3])).toEqual([
+      "yes",
+      "no: the run wrote no report",
+      "no: the laptop slept",
+      "no: stopped by SIGINT",
+      "no: markers off, no mark changed",
+    ]);
+    for (const c of cells)
+      expect(c.slice(0, 3)).toEqual([head, "unit", `\`${ALBUMS}\``]);
+    for (const row of rows)
+      expect(row).toMatch(new RegExp(`^\\| ${today()} \\| .+ \\| \\d+/\\d+/\\d+ \\|$`));
+  });
+
   it("kills a runner that ignores the forwarded signal after the grace period", async () => {
     const result = await stopTool(
       "SIGTERM",

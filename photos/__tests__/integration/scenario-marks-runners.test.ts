@@ -264,6 +264,20 @@ describe("real runners", () => {
     expect(lastLine(result.stdout)).toBe("The run failed: 1 test failed.");
   });
 
+  it("a real Vitest run that --bail stops after a failing test is red, not inconclusive (APPS-TOOLS-360)", () => {
+    writeTest(
+      "tests/a.test.ts",
+      'import { expect, it } from "vitest";\nit("breaks", () => {\n  expect(1).toBe(2);\n});\nit("works", () => {});\n',
+    );
+    writeScenarios(scenario("001", ['tests/a.test.ts › "breaks"']));
+    commitAll();
+    const result = tool("unit", "--", "--bail", "1");
+    expect(result.status, result.stdout + result.stderr).toBe(1);
+    expect(area()).toMatch(/# Result: failing since /);
+    expect(lastRow()).toMatch(/ \| yes \| \d+\/1\/\d+ \|$/);
+    expect(lastLine(result.stdout)).toBe("The run failed: 1 test failed.");
+  });
+
   it("names a real Jest file that requires a missing module (APPS-TOOLS-365)", () => {
     scripts("jest");
     writeTest("jest/a.test.js", 'require("./missing-module.js");\nit("never runs", () => {});\n');

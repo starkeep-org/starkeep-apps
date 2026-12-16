@@ -12,6 +12,7 @@ Scenario Outline: [APPS-TOOLS-360] A contributor whose run has an unexpected tes
   # Test: photos/__tests__/scenario-marks.test.ts › "scenario-marks exit status > exits 1 after writing the marks when the runner exits 1 and no test failed (APPS-TOOLS-360)"
   # Test: photos/__tests__/integration/scenario-marks-runners.test.ts › "real runners > a real Vitest run with a failing test writes its marks, logs a conclusive row and exits 1 (APPS-TOOLS-360)"
   # Test: photos/__tests__/integration/scenario-marks-runners.test.ts › "real runners > a real Playwright run with a failing test writes its marks, logs a conclusive row and exits 1 (APPS-TOOLS-360)"
+  # Test: photos/__tests__/integration/scenario-marks-runners.test.ts › "real runners > a real Vitest run that --bail stops after a failing test is red, not inconclusive (APPS-TOOLS-360)"
   # Result: passing since 2026-12-15 (unit, 984b1f3)
   Given a contributor runs a tier with `pnpm scenario-marks`
   And in that run <result>

@@ -7,26 +7,17 @@
  * process, and the routes' signed calls (`signedFetch`, which each test file
  * mocks) reach {@link FakePlane}, which keeps records, album labels and the
  * cloud's public links in memory. Photos' private tables are the platform's own
- * code over a real database (`photos-tables.ts`). The rest of the plane follows
- * the platform's rules that matter here:
+ * code over a real database (`photos-tables.ts`). The record plane, which
+ * serves the signed calls and the browser's `/api/local-data` requests alike,
+ * lives in `fake-data-plane.ts` with its rules and its conformance suite. This
+ * file adds the cloud's public links, as the local data server passes them on:
  *
- * - A label write never moves the record's `updated_at`
- *   (starkeep-core's label conformance test "does not touch the records table
- *   when a label is written").
- * - One key holds at most 32 values on one record, and a write past it is
- *   refused whole with `InvalidLabelWrite`.
  * - On a computer, public links live in the cloud. The local data server
  *   answers 503 "Cloud is not configured …" on a computer that never joined a
  *   cloud, and 502 "cloud request failed …" while the cloud cannot be reached.
  *   It passes the cloud's own answers through, so a busy cloud shows as the
  *   gateway's 503, which carries no `error`.
- * - Registering bytes that are already in the library answers the existing
- *   record, without its labels, and `deduped: true`.
- * - A metadata write moves the record's `updated_at`, so the page's next
- *   refresh returns the record again with its labels. "Add Photo" writes
- *   metadata after every registration, a repeated one included.
  */
-import { createHash } from "node:crypto";
 import React from "react";
 import { act, render } from "@testing-library/react";
 import { PhotosAppInner } from "../app";
@@ -35,21 +26,14 @@ import { CoverImageProvider } from "../src/lib/CoverImage";
 import * as albumRoutes from "../src/routes/albums";
 import * as publicLinkRoutes from "../src/routes/public-links";
 import * as libraryRoute from "../src/routes/photos/library";
+import * as coverRoute from "../src/routes/photos/cover";
 import { PhotosTables } from "./photos-tables";
 import { canonicalTarget, currentRenditionPolicies } from "../src/photos-lib/rendition-policy";
+import { FakeDataPlane, type FakeRecord } from "./fake-data-plane";
+
+export { LABEL_CAP_DETAIL, sha256, type FakeRecord } from "./fake-data-plane";
 
 const POLICIES = currentRenditionPolicies();
-
-export const LABEL_CAP_DETAIL = (recordId: string) =>
-  `more than 32 values for key "album" on record "${recordId}"`;
-
-export interface FakeRecord {
-  id: string;
-  fileName: string;
-  bytes: Uint8Array<ArrayBuffer>;
-  updatedAt: string;
-  albums: Set<string>;
-}
 
 export interface FakeShare {
   id: string;
@@ -78,26 +62,31 @@ function albumRow(row: Record<string, unknown>): AlbumRow {
 let shareSeq = 0;
 
 export class FakePlane {
-  readonly records = new Map<string, FakeRecord>();
+  /** The local data server's record plane, behind both the signed path and the browser's. */
+  readonly data = new FakeDataPlane();
   readonly tables = new PhotosTables();
   readonly shares: FakeShare[] = [];
   /** Shares stopped through the platform, by id. */
   readonly stopped: string[] = [];
-  /** Records whose bytes "Add Photo" registered again, by id. */
-  readonly repeatedAdds: string[] = [];
   cloud: CloudState = "online";
   mayPublish = true;
 
+  get records(): Map<string, FakeRecord> {
+    return this.data.records;
+  }
+
+  /** Records whose bytes "Add Photo" registered again, by id. */
+  get repeatedAdds(): readonly string[] {
+    return this.data.repeatedAdds;
+  }
+
+  /** The requests that neither the record plane nor the page's routes model, as `METHOD /path`. */
+  get unmodelled(): readonly string[] {
+    return this.data.unmodelled;
+  }
+
   addRecord(id: string, albums: readonly string[] = [], fileName = `${id}.jpg`): FakeRecord {
-    const record: FakeRecord = {
-      id,
-      fileName,
-      bytes: new TextEncoder().encode(`bytes of ${id}`),
-      updatedAt: `2026-12-0${(this.records.size % 9) + 1}T10:00:00.000Z`,
-      albums: new Set(albums),
-    };
-    this.records.set(id, record);
-    return record;
+    return this.data.addRecord(id, albums, fileName);
   }
 
   addAlbum(id: string, title: string, createdAtMs = 1): void {
@@ -128,69 +117,14 @@ export class FakePlane {
     return this.shares.find((s) => s.source.kind === "label" && s.source.value === albumId);
   }
 
-  /** A record as the data server renders it on a list with `include=metadata,labels`. */
-  private render(record: FakeRecord, withLabels: boolean) {
-    return {
-      id: record.id,
-      type: "image",
-      mime_type: "image/jpeg",
-      size_bytes: record.bytes.byteLength,
-      created_at: record.updatedAt,
-      updated_at: record.updatedAt,
-      sync_status: "synced",
-      content_hash: sha256(record.bytes),
-      object_storage_key: `common-data/image/${record.id}`,
-      original_filename: record.fileName,
-      parent_id: null,
-      metadata: { recordId: record.id, width: 4000, height: 3000, captured_at: record.updatedAt },
-      ...(withLabels
-        ? { labels: [...record.albums].map((value) => ({ app_id: "photos", key: "album", value })) }
-        : {}),
-    };
-  }
-
   /** The data server, as Photos' routes reach it through `signedFetch`. */
   async signed(path: string, init?: RequestInit): Promise<Response> {
     const method = init?.method ?? "GET";
     const url = new URL(path, "http://data.test");
+    if (!url.pathname.startsWith("/app-data/db/") && !url.pathname.startsWith("/data/public-shares")) {
+      return this.data.fetch(path, init);
+    }
     const body = init?.body ? (JSON.parse(String(init.body)) as Record<string, unknown>) : null;
-
-    if (url.pathname === "/data/records" && method === "GET") {
-      const q = url.searchParams;
-      if (q.get("labelValue")) {
-        const ids = [...this.records.values()].filter((r) => r.albums.has(q.get("labelValue")!)).map((r) => ({ id: r.id }));
-        return Response.json({ records: ids, nextCursor: null });
-      }
-      if (q.get("deleted") === "only") return Response.json({ records: [], hasMore: false });
-      const after = q.get("updated_after");
-      const records = [...this.records.values()]
-        .filter((r) => after === null || r.updatedAt > after)
-        .sort((a, b) => (after === null ? b.updatedAt.localeCompare(a.updatedAt) : a.updatedAt.localeCompare(b.updatedAt)))
-        .map((r) => this.render(r, true));
-      return Response.json({ records, hasMore: false, nextCursor: null });
-    }
-
-    if ((url.pathname === "/data/labels" || url.pathname === "/data/labels/retract") && method === "POST") {
-      const labels = (body?.labels ?? []) as Array<{ recordId: string; key: string; value: string }>;
-      if (url.pathname === "/data/labels") {
-        const after = new Map<string, Set<string>>();
-        for (const l of labels) {
-          const set = after.get(l.recordId) ?? new Set(this.records.get(l.recordId)?.albums ?? []);
-          set.add(l.value);
-          after.set(l.recordId, set);
-          if (set.size > 32) {
-            return Response.json({ error: "InvalidLabelWrite", detail: LABEL_CAP_DETAIL(l.recordId) }, { status: 400 });
-          }
-        }
-      }
-      for (const l of labels) {
-        const record = this.records.get(l.recordId);
-        if (!record) continue;
-        if (url.pathname === "/data/labels") record.albums.add(l.value);
-        else record.albums.delete(l.value);
-      }
-      return Response.json({ ok: true });
-    }
 
     if (url.pathname.startsWith("/app-data/db/")) return this.tables.respond(url, method, body);
 
@@ -234,30 +168,7 @@ export class FakePlane {
       }
     }
 
-    return Response.json({ error: `the fake data plane has no ${method} ${url.pathname}` }, { status: 404 });
-  }
-
-  /** The browser's own data-plane calls through `/api/local-data`, which the proxy passes on. */
-  private browserData(path: string, init?: RequestInit): Response {
-    const method = init?.method ?? "GET";
-    if (path.endsWith("/files/presign")) return Response.json({ url: "https://storage.invalid/put" });
-    if (path.endsWith("/data/records") && method === "POST") {
-      const body = JSON.parse(String(init!.body)) as { contentHash: string; fileName: string };
-      const existing = [...this.records.values()].find((r) => sha256(r.bytes) === body.contentHash);
-      if (existing) {
-        this.repeatedAdds.push(existing.id);
-        return Response.json({ record: this.render(existing, false), deduped: true });
-      }
-      return Response.json({ error: "this fake registers no new photos" }, { status: 500 });
-    }
-    const metadata = /\/data\/records\/([^/]+)\/metadata$/.exec(path);
-    if (metadata && method === "POST") {
-      const record = this.records.get(decodeURIComponent(metadata[1]!));
-      if (!record) return Response.json({ error: "Record not found" }, { status: 404 });
-      record.updatedAt = new Date().toISOString();
-      return Response.json({ ok: true });
-    }
-    return Response.json({});
+    return this.data.fetch(path, init);
   }
 
   /**
@@ -281,7 +192,8 @@ export class FakePlane {
       if (raw.startsWith("https://storage.invalid/")) return new Response(null, { status: 200 });
       const turnedAway = options.gateway?.(method, path);
       if (turnedAway) return turnedAway;
-      if (path.startsWith("/api/local-data/")) return this.browserData(path, init);
+      // Photos' proxy passes the rest of the path on to the data server.
+      if (path.startsWith("/api/local-data/")) return this.data.fetch(path.slice("/api/local-data".length) + url.search, init);
       if (path === "/api/photos/renditions") return Response.json(renditionsAnswer(String(init?.body)));
       const req = new Request(new URL(path + url.search, url), {
         method,
@@ -291,7 +203,7 @@ export class FakePlane {
         const match = method === m ? pattern.exec(path) : null;
         if (match) return handler(req, match[1]!);
       }
-      return Response.json({ error: `no route for ${method} ${path}` }, { status: 404 });
+      return this.data.unmodelledAnswer(method, path);
     };
   }
 }
@@ -300,6 +212,7 @@ type Handler = (req: Request, id: string) => Promise<Response>;
 
 const ROUTES: Array<[string, RegExp, Handler]> = [
   ["GET", /^\/api\/photos\/library$/, (req) => libraryRoute.GET(req)],
+  ["GET", /^\/api\/photos\/cover$/, (req) => coverRoute.GET(req)],
   ["GET", /^\/api\/albums$/, (req) => albumRoutes.GET(req)],
   ["POST", /^\/api\/albums$/, (req) => albumRoutes.POST(req)],
   ["POST", /^\/api\/albums\/([^/]+)\/members$/, (req, id) => albumRoutes.POST_MEMBERS(req, id)],
@@ -310,10 +223,6 @@ const ROUTES: Array<[string, RegExp, Handler]> = [
   ["PATCH", /^\/api\/public-links\/([^/]+)$/, (req, id) => publicLinkRoutes.PATCH(req, id)],
   ["DELETE", /^\/api\/public-links\/([^/]+)$/, (req, id) => publicLinkRoutes.DELETE(req, id)],
 ];
-
-export function sha256(bytes: Uint8Array): string {
-  return createHash("sha256").update(bytes).digest("hex");
-}
 
 /** The renditions route: a ready file for every record asked about. */
 function renditionsAnswer(body: string) {

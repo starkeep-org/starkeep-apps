@@ -85,6 +85,8 @@ afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
+  // A request the fake does not model answers 501; the test must not pass on it.
+  expect(plane.unmodelled).toEqual([]);
 });
 
 afterAll(() => {

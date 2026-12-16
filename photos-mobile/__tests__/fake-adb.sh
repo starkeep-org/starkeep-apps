@@ -6,15 +6,20 @@
 #   shell "pidof <package>"           FAKE_ADB_PIDS, one entry per call ("-" for
 #                                     no process); the last entry repeats
 #   shell "am force-stop <package>"   logs the stop
-#   shell|exec-out|exec-in "run-as <package> <command>"
+#   shell [-T]|exec-out "run-as <package> <command>"
 #                                     runs <command> in FAKE_ADB_DATA; refuses
-#                                     when FAKE_ADB_RELEASE=1 or the package is
-#                                     not FAKE_ADB_PACKAGE
+#                                     when FAKE_ADB_RELEASE=1, when the package
+#                                     is not FAKE_ADB_PACKAGE, or when others may
+#                                     read or write FAKE_ADB_DATA, as Android's
+#                                     run-as does
 #
-# FAKE_ADB_DROP names files, relative to FAKE_ADB_DATA, that an `exec-in`
+# FAKE_ADB_DROP names files, relative to FAKE_ADB_DATA, that a `tar -x`
 # loses, as a folder that refuses writes would. FAKE_ADB_COPY_SKIP names one
-# file that the `tar -cf` stream leaves out, as a copy cut short would. As adb itself, `exec-out` and
-# `exec-in` report no exit status from the device. Every call lands in
+# file that the `tar -cf` stream leaves out, as a copy cut short would.
+# FAKE_ADB_EXEC_OUT_NOISE is a line that `exec-out` prints before the
+# command's output. As adb itself, `exec-out` and
+# `exec-out` reports no exit status from the device and passes on its error
+# messages with the output. Every call lands in
 # FAKE_ADB_STATE/calls.log.
 set -u
 state=${FAKE_ADB_STATE:?}
@@ -23,6 +28,7 @@ echo "$*" >>"$state/calls.log"
 [ "${1:-}" = "-s" ] && shift 2
 mode=${1:-}
 shift
+[ "$mode" = shell ] && [ "${1:-}" = "-T" ] && shift
 line="$*"
 
 case "$line" in
@@ -44,19 +50,28 @@ case "$line" in
     rest=${line#run-as }
     package=${rest%% *}
     command=${rest#"$package"}
+    refusal=""
+    others=$(ls -ld "${FAKE_ADB_DATA:?}" | cut -c8-10)
     if [ "${FAKE_ADB_RELEASE:-}" = 1 ]; then
-      echo "run-as: package not debuggable: $package" >&2
-      status=1
+      refusal="run-as: package not debuggable: $package"
     elif [ "$package" != "${FAKE_ADB_PACKAGE:-app.starkeep.photos}" ]; then
-      echo "run-as: unknown package: $package" >&2
+      refusal="run-as: unknown package: $package"
+    elif [ "$others" != "---" ] && [ "$others" != "--x" ]; then
+      refusal="run-as: $FAKE_ADB_DATA readable or writable by others"
+    fi
+    if [ -n "$refusal" ]; then
+      if [ "$mode" = shell ]; then echo "$refusal" >&2; else echo "$refusal"; fi
       status=1
     else
+      [ "$mode" = exec-out ] && [ -n "${FAKE_ADB_EXEC_OUT_NOISE:-}" ] && echo "$FAKE_ADB_EXEC_OUT_NOISE"
+      # Android's toybox tar gives each extracted entry the archive's mode.
+      command=${command/tar -xf -/tar -xpf -}
       if [ -n "${FAKE_ADB_COPY_SKIP:-}" ]; then
         command=${command/tar -cf -/tar -cf - --exclude=./$FAKE_ADB_COPY_SKIP}
       fi
       (cd "${FAKE_ADB_DATA:?}" && eval "$command")
       status=$?
-      if [ "$mode" = exec-in ]; then
+      if [[ "$command" == *"tar -xpf -"* ]]; then
         for f in ${FAKE_ADB_DROP:-}; do rm -f "$FAKE_ADB_DATA/$f"; done
       fi
     fi

@@ -61,9 +61,14 @@ adb_cmd() {
 EXCLUDED='\( -path ./cache -o -path ./code_cache -o -path ./lib \) -prune -o'
 COUNT="find . $EXCLUDED -type f -exec wc -c {} \\;"
 
-# Reads `wc -c` lines and prints "files=<n> bytes=<n>".
+# Reads `wc -c` lines and prints "files=<n> bytes=<n>". Any other line, such
+# as a run-as refusal that adb exec-out passes on with the output, fails the
+# count instead of counting as a file.
 tally() {
-  awk '{ files++; bytes += $1 } END { printf "files=%d bytes=%d\n", files, bytes }'
+  awk '
+    /^ *[0-9]+ / { files++; bytes += $1; next }
+    { print "device-data: the count read an unexpected line: " $0 > "/dev/stderr"; bad = 1 }
+    END { if (bad) exit 1; printf "files=%d bytes=%d\n", files, bytes }'
 }
 
 device_count() {
@@ -113,7 +118,7 @@ snapshot() {
   on_device=$(device_count)
   mkdir -p "$folder/data"
   adb_cmd exec-out "run-as $package tar -cf - --exclude=./cache --exclude=./code_cache --exclude=./lib ." |
-    tar -xf - -C "$folder/data"
+    tar -xpf - -C "$folder/data"
 
   pid=$(photos_pid)
   if [ -n "$pid" ]; then
@@ -138,9 +143,18 @@ restore() {
   require_debuggable
   adb_cmd shell "am force-stop $package"
   adb_cmd shell "run-as $package find . -mindepth 1 -maxdepth 1 ! -name cache ! -name code_cache ! -name lib -exec rm -rf {} \\;"
-  # adb exec-in reports no exit status from the device, so the count below
+  # The stream holds the folder's entries but never the folder itself: an
+  # entry for "." would give the app's data folder the snapshot's mode, and
+  # run-as refuses a data folder that others may read. `adb shell -T` waits
+  # until the device's tar ends, which `adb exec-in` does not, but a tar
+  # that skips a file it cannot write may still end well, so the count below
   # is the check that the device took every file.
-  (cd "$folder/data" && tar -cf - .) | adb_cmd exec-in "run-as $package tar -xf -"
+  local entries
+  entries=$(cd "$folder/data" && find . -mindepth 1 -maxdepth 1 | wc -l | tr -d ' ')
+  if [ "$entries" -gt 0 ]; then
+    (cd "$folder/data" && find . -mindepth 1 -maxdepth 1 -print0 | xargs -0 tar -cf -) |
+      adb_cmd shell -T "run-as $package tar -xf -" || true
+  fi
 
   local expected on_device
   expected="files=$(check_value "$folder" files) bytes=$(check_value "$folder" bytes)"

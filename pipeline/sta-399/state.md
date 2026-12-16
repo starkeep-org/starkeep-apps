@@ -6,12 +6,12 @@
 - Ticket: STA-399
 - Size: normal
 - Order: 3
-- Step: 4 in progress. Plan steps 1 to 8 committed; step 9 (emulator) remains
-- Next: 4 Implementation, plan step 9 under the emulator lock
+- Step: 4 done. Plan steps 1 to 9 committed; the device flows passed once on the emulator; tier 2 fails one uninstall test against core main (ticket requested)
+- Next: 5 First review
 - Blocked by: —
 - PR: #97 (draft)
 - IDs: 380…389, F140…149, A140…149, apps Q127…131 (Q116…120 were taken on main; reassigned by the coordinator)
-- Updated: 2026-12-15 22:30
+- Updated: 2026-12-15 23:00
 
 ## Request
 

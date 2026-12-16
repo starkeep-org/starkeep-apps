@@ -5,7 +5,17 @@
  * folder on the device, so no emulator is needed.
  */
 import { spawnSync } from "node:child_process";
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import {
+  chmodSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  statSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -38,6 +48,8 @@ beforeEach(() => {
   chmodSync(FAKE_ADB, 0o755);
   symlinkSync(FAKE_ADB, join(bin, "adb"));
   fill(device, DATA);
+  // Android keeps an app's data folder closed to others, and run-as checks it.
+  chmodSync(device, 0o700);
 });
 
 afterEach(() => {
@@ -99,7 +111,7 @@ describe("a snapshot", () => {
 
   it("passes with zero files when Photos holds no data yet", () => {
     rmSync(device, { recursive: true });
-    mkdirSync(device);
+    mkdirSync(device, { mode: 0o700 });
 
     const folder = snapshot("empty");
 
@@ -144,6 +156,17 @@ describe("a snapshot", () => {
     expect(result.stderr).toContain("install a debug build");
   });
 
+  it("refuses a count that holds anything but file sizes", () => {
+    const folder = join(root, "snap");
+
+    const result = run(["snapshot", folder], {
+      FAKE_ADB_EXEC_OUT_NOISE: "run-as: /data/user/0/app.starkeep.photos readable or writable by others: 40755",
+    });
+
+    expect(result.status).not.toBe(0);
+    expect(result.stderr).toContain("the count read an unexpected line: run-as:");
+  });
+
   it("refuses a folder that exists already", () => {
     const folder = join(root, "snap");
     mkdirSync(folder);
@@ -180,6 +203,15 @@ describe("a restore", () => {
     expect(existsSync(join(device, "files/extra.txt"))).toBe(false);
     expect(readFileSync(join(device, "cache/thumb.jpg"), "utf8")).toBe("cached bytes");
     expect(readFileSync(join(state, "force-stop.log"), "utf8").trim()).toBe("app.starkeep.photos");
+  });
+
+  it("leaves the app's data folder closed to others, so run-as still enters it", () => {
+    const folder = snapshot("snap");
+
+    expect(run(["restore", folder]).status).toBe(0);
+
+    expect(statSync(device).mode & 0o077).toBe(0);
+    expect(run(["snapshot", join(root, "again")]).status).toBe(0);
   });
 
   it("exits non-zero and prints both counts when the device lost a file", () => {

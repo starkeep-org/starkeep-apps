@@ -127,3 +127,11 @@
 - Choice: the second. Section "Metadata lines" of the `write-scenarios` skill lets a `# Test:` line cite only a fixed test name, which `it.each` titles are not. The moved web test needs its break on the first list after the link exists, because the dialog reads the links once more before it creates one, so `cutNextAnswer` takes an optional condition and `plane.pendingCuts` shows that the break happened. The lifetime row needs the fake cloud to set the expiry that a lifetime names, as the phone's fake cloud already does. Plan steps 3 and 4 landed as one commit, because the web tests need the fixture.
 - Cost to reverse: low; test code only.
 - Tags: tests, fakes, scenarios
+
+### STA-399 · step 4 · 2026-12-15 22:50 — How a restore reaches the device
+
+- Question: The emulator probe showed that `adb exec-in` returns before the device's `tar -x` ends, and that an archive with a `.` entry gives the app's data folder a mode that run-as refuses. How does the restore stream the snapshot?
+- Alternatives: keep `adb exec-in` and poll the count until it settles; stream through `adb shell -T`, which waits for the device command, with an archive of the folder's entries only.
+- Choice: the second. A polled count cannot tell a slow write from a refused one, while `adb shell -T` ends when the device's tar ends, so the count that follows is final. The archive leaves out `.`, so the data folder keeps the mode Android gave it. The stand-in `adb` now models toybox tar's mode handling and a run-as refusal on standard output, so the tests fail on either mistake.
+- Cost to reverse: low; tooling only.
+- Tags: tooling, device

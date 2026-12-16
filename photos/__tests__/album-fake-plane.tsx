@@ -7,49 +7,34 @@
  * process, and the routes' signed calls (`signedFetch`, which each test file
  * mocks) reach {@link FakePlane}, which keeps records, album labels and the
  * cloud's public links in memory. Photos' private tables are the platform's own
- * code over a real database (`photos-tables.ts`). The rest of the plane follows
- * the platform's rules that matter here:
+ * code over a real database (`photos-tables.ts`). The record plane, which
+ * serves the signed calls and the browser's `/api/local-data` requests alike,
+ * lives in `fake-data-plane.ts` with its rules and its conformance suite. This
+ * file adds the cloud's public links, as the local data server passes them on:
  *
- * - A label write never moves the record's `updated_at`
- *   (starkeep-core's label conformance test "does not touch the records table
- *   when a label is written").
- * - One key holds at most 32 values on one record, and a write past it is
- *   refused whole with `InvalidLabelWrite`.
  * - On a computer, public links live in the cloud. The local data server
  *   answers 503 "Cloud is not configured …" on a computer that never joined a
  *   cloud, and 502 "cloud request failed …" while the cloud cannot be reached.
  *   It passes the cloud's own answers through, so a busy cloud shows as the
  *   gateway's 503, which carries no `error`.
- * - Registering bytes that are already in the library answers the existing
- *   record, without its labels, and `deduped: true`.
- * - A metadata write moves the record's `updated_at`, so the page's next
- *   refresh returns the record again with its labels. "Add Photo" writes
- *   metadata after every registration, a repeated one included.
  */
-import { createHash } from "node:crypto";
 import React from "react";
 import { act, render } from "@testing-library/react";
+import { afterAll, afterEach, expect } from "vitest";
 import { PhotosAppInner } from "../app";
 import { PhotoProvider, RenditionResolutionProvider, usePhotoContext } from "../src/photos-ui";
 import { CoverImageProvider } from "../src/lib/CoverImage";
 import * as albumRoutes from "../src/routes/albums";
 import * as publicLinkRoutes from "../src/routes/public-links";
 import * as libraryRoute from "../src/routes/photos/library";
+import * as coverRoute from "../src/routes/photos/cover";
 import { PhotosTables } from "./photos-tables";
 import { canonicalTarget, currentRenditionPolicies } from "../src/photos-lib/rendition-policy";
+import { FakeDataPlane, type FakeRecord } from "./fake-data-plane";
+
+export { LABEL_CAP_DETAIL, sha256, type FakeRecord } from "./fake-data-plane";
 
 const POLICIES = currentRenditionPolicies();
-
-export const LABEL_CAP_DETAIL = (recordId: string) =>
-  `more than 32 values for key "album" on record "${recordId}"`;
-
-export interface FakeRecord {
-  id: string;
-  fileName: string;
-  bytes: Uint8Array<ArrayBuffer>;
-  updatedAt: string;
-  albums: Set<string>;
-}
 
 export interface FakeShare {
   id: string;
@@ -60,8 +45,13 @@ export interface FakeShare {
   expiresAtMs: number | null;
 }
 
-/** Whether this computer reaches the cloud: Photos in the cloud always does. A busy one turns requests away. */
-export type CloudState = "never-joined" | "offline" | "busy" | "online";
+/**
+ * Whether this computer reaches the cloud: Photos in the cloud always does. A
+ * busy one turns requests away. Under `"cut"`, the cloud carries out every
+ * public-link request, and the connection drops after part of each answer
+ * reached the browser.
+ */
+export type CloudState = "never-joined" | "offline" | "busy" | "online" | "cut";
 
 /** One album as its row holds it. */
 export interface AlbumRow {
@@ -76,28 +66,79 @@ function albumRow(row: Record<string, unknown>): AlbumRow {
 }
 
 let shareSeq = 0;
+let albumSeq = 0;
+
+/**
+ * An album id unique to the run, as Photos makes one: 32 hex digits that start
+ * with `prefix`. A page from an earlier test can still run its background link
+ * work, such as the last try to stop a deleted album's link, and its requests
+ * reach the test that runs now. A fresh id per test keeps that work away from
+ * the albums of the test that runs now.
+ */
+export function freshAlbumId(prefix: string): string {
+  return `${prefix.repeat(24)}${(++albumSeq).toString(16).padStart(8, "0")}`;
+}
 
 export class FakePlane {
-  readonly records = new Map<string, FakeRecord>();
+  /** The local data server's record plane, behind both the signed path and the browser's. */
+  readonly data = new FakeDataPlane();
   readonly tables = new PhotosTables();
   readonly shares: FakeShare[] = [];
   /** Shares stopped through the platform, by id. */
   readonly stopped: string[] = [];
-  /** Records whose bytes "Add Photo" registered again, by id. */
-  readonly repeatedAdds: string[] = [];
   cloud: CloudState = "online";
   mayPublish = true;
+  /** The next public-link answers that break off, once each. */
+  private readonly cutNext: Array<{ method: string; onlyWhen: () => boolean }> = [];
+
+  get records(): Map<string, FakeRecord> {
+    return this.data.records;
+  }
+
+  /** Records whose bytes "Add Photo" registered again, by id. */
+  get repeatedAdds(): readonly string[] {
+    return this.data.repeatedAdds;
+  }
+
+  /** The requests that neither the record plane nor the page's routes model, as `METHOD /path`. */
+  get unmodelled(): readonly string[] {
+    return this.data.unmodelled;
+  }
 
   addRecord(id: string, albums: readonly string[] = [], fileName = `${id}.jpg`): FakeRecord {
-    const record: FakeRecord = {
-      id,
-      fileName,
-      bytes: new TextEncoder().encode(`bytes of ${id}`),
-      updatedAt: `2026-12-0${(this.records.size % 9) + 1}T10:00:00.000Z`,
-      albums: new Set(albums),
-    };
-    this.records.set(id, record);
-    return record;
+    return this.data.addRecord(id, albums, fileName);
+  }
+
+  /**
+   * Break off only the next answer to a public-link request with `method`:
+   * the cloud carries out the request, and the connection drops after part of
+   * the answer reached the browser. Later answers, and answers that refuse
+   * the request, arrive whole. With
+   * `onlyWhen`, the break waits for the first such answer at which `onlyWhen`
+   * holds, such as the first read after the cloud holds a link.
+   */
+  cutNextAnswer(method: string, onlyWhen: () => boolean = () => true): void {
+    this.cutNext.push({ method: method.toUpperCase(), onlyWhen });
+  }
+
+  /** The one-shot breaks that no answer has used yet. */
+  get pendingCuts(): number {
+    return this.cutNext.length;
+  }
+
+  /**
+   * Whether the answer to this public-link request breaks off, using up a
+   * one-shot break. A one-shot break waits for an answer that carried out the
+   * request, so a refused request, such as a stop of a link that is gone,
+   * leaves it for the change the test means.
+   */
+  private breaksOff(method: string, ok: boolean): boolean {
+    if (this.cloud === "cut") return true;
+    if (!ok) return false;
+    const index = this.cutNext.findIndex((cut) => cut.method === method && cut.onlyWhen());
+    if (index < 0) return false;
+    this.cutNext.splice(index, 1);
+    return true;
   }
 
   addAlbum(id: string, title: string, createdAtMs = 1): void {
@@ -128,69 +169,14 @@ export class FakePlane {
     return this.shares.find((s) => s.source.kind === "label" && s.source.value === albumId);
   }
 
-  /** A record as the data server renders it on a list with `include=metadata,labels`. */
-  private render(record: FakeRecord, withLabels: boolean) {
-    return {
-      id: record.id,
-      type: "image",
-      mime_type: "image/jpeg",
-      size_bytes: record.bytes.byteLength,
-      created_at: record.updatedAt,
-      updated_at: record.updatedAt,
-      sync_status: "synced",
-      content_hash: sha256(record.bytes),
-      object_storage_key: `common-data/image/${record.id}`,
-      original_filename: record.fileName,
-      parent_id: null,
-      metadata: { recordId: record.id, width: 4000, height: 3000, captured_at: record.updatedAt },
-      ...(withLabels
-        ? { labels: [...record.albums].map((value) => ({ app_id: "photos", key: "album", value })) }
-        : {}),
-    };
-  }
-
   /** The data server, as Photos' routes reach it through `signedFetch`. */
   async signed(path: string, init?: RequestInit): Promise<Response> {
     const method = init?.method ?? "GET";
     const url = new URL(path, "http://data.test");
+    if (!url.pathname.startsWith("/app-data/db/") && !url.pathname.startsWith("/data/public-shares")) {
+      return this.data.fetch(path, init);
+    }
     const body = init?.body ? (JSON.parse(String(init.body)) as Record<string, unknown>) : null;
-
-    if (url.pathname === "/data/records" && method === "GET") {
-      const q = url.searchParams;
-      if (q.get("labelValue")) {
-        const ids = [...this.records.values()].filter((r) => r.albums.has(q.get("labelValue")!)).map((r) => ({ id: r.id }));
-        return Response.json({ records: ids, nextCursor: null });
-      }
-      if (q.get("deleted") === "only") return Response.json({ records: [], hasMore: false });
-      const after = q.get("updated_after");
-      const records = [...this.records.values()]
-        .filter((r) => after === null || r.updatedAt > after)
-        .sort((a, b) => (after === null ? b.updatedAt.localeCompare(a.updatedAt) : a.updatedAt.localeCompare(b.updatedAt)))
-        .map((r) => this.render(r, true));
-      return Response.json({ records, hasMore: false, nextCursor: null });
-    }
-
-    if ((url.pathname === "/data/labels" || url.pathname === "/data/labels/retract") && method === "POST") {
-      const labels = (body?.labels ?? []) as Array<{ recordId: string; key: string; value: string }>;
-      if (url.pathname === "/data/labels") {
-        const after = new Map<string, Set<string>>();
-        for (const l of labels) {
-          const set = after.get(l.recordId) ?? new Set(this.records.get(l.recordId)?.albums ?? []);
-          set.add(l.value);
-          after.set(l.recordId, set);
-          if (set.size > 32) {
-            return Response.json({ error: "InvalidLabelWrite", detail: LABEL_CAP_DETAIL(l.recordId) }, { status: 400 });
-          }
-        }
-      }
-      for (const l of labels) {
-        const record = this.records.get(l.recordId);
-        if (!record) continue;
-        if (url.pathname === "/data/labels") record.albums.add(l.value);
-        else record.albums.delete(l.value);
-      }
-      return Response.json({ ok: true });
-    }
 
     if (url.pathname.startsWith("/app-data/db/")) return this.tables.respond(url, method, body);
 
@@ -214,7 +200,7 @@ export class FakePlane {
           source: body!.source as FakeShare["source"],
           title: String(body!.title),
           createdAtMs: Date.now(),
-          expiresAtMs: null,
+          expiresAtMs: expiryOf(body!.lifetime) ?? null,
         };
         this.shares.push(share);
         return Response.json({ publicShare: share }, { status: 201 });
@@ -230,34 +216,13 @@ export class FakePlane {
         const share = this.shares[index]!;
         if (typeof body?.title === "string") share.title = body.title;
         if (body?.rotateLink === true) share.linkToken = `rot${++shareSeq}`.padEnd(22, "x");
+        const expiry = expiryOf(body?.lifetime);
+        if (expiry !== undefined) share.expiresAtMs = expiry;
         return Response.json({ publicShare: share });
       }
     }
 
-    return Response.json({ error: `the fake data plane has no ${method} ${url.pathname}` }, { status: 404 });
-  }
-
-  /** The browser's own data-plane calls through `/api/local-data`, which the proxy passes on. */
-  private browserData(path: string, init?: RequestInit): Response {
-    const method = init?.method ?? "GET";
-    if (path.endsWith("/files/presign")) return Response.json({ url: "https://storage.invalid/put" });
-    if (path.endsWith("/data/records") && method === "POST") {
-      const body = JSON.parse(String(init!.body)) as { contentHash: string; fileName: string };
-      const existing = [...this.records.values()].find((r) => sha256(r.bytes) === body.contentHash);
-      if (existing) {
-        this.repeatedAdds.push(existing.id);
-        return Response.json({ record: this.render(existing, false), deduped: true });
-      }
-      return Response.json({ error: "this fake registers no new photos" }, { status: 500 });
-    }
-    const metadata = /\/data\/records\/([^/]+)\/metadata$/.exec(path);
-    if (metadata && method === "POST") {
-      const record = this.records.get(decodeURIComponent(metadata[1]!));
-      if (!record) return Response.json({ error: "Record not found" }, { status: 404 });
-      record.updatedAt = new Date().toISOString();
-      return Response.json({ ok: true });
-    }
-    return Response.json({});
+    return this.data.fetch(path, init);
   }
 
   /**
@@ -281,7 +246,8 @@ export class FakePlane {
       if (raw.startsWith("https://storage.invalid/")) return new Response(null, { status: 200 });
       const turnedAway = options.gateway?.(method, path);
       if (turnedAway) return turnedAway;
-      if (path.startsWith("/api/local-data/")) return this.browserData(path, init);
+      // Photos' proxy passes the rest of the path on to the data server.
+      if (path.startsWith("/api/local-data/")) return this.data.fetch(path.slice("/api/local-data".length) + url.search, init);
       if (path === "/api/photos/renditions") return Response.json(renditionsAnswer(String(init?.body)));
       const req = new Request(new URL(path + url.search, url), {
         method,
@@ -289,9 +255,11 @@ export class FakePlane {
       });
       for (const [m, pattern, handler] of ROUTES) {
         const match = method === m ? pattern.exec(path) : null;
-        if (match) return handler(req, match[1]!);
+        if (!match) continue;
+        const answer = await handler(req, match[1]!);
+        return path.startsWith("/api/public-links") && this.breaksOff(method, answer.ok) ? brokenOff(answer) : answer;
       }
-      return Response.json({ error: `no route for ${method} ${path}` }, { status: 404 });
+      return this.data.unmodelledAnswer(method, path);
     };
   }
 }
@@ -300,6 +268,7 @@ type Handler = (req: Request, id: string) => Promise<Response>;
 
 const ROUTES: Array<[string, RegExp, Handler]> = [
   ["GET", /^\/api\/photos\/library$/, (req) => libraryRoute.GET(req)],
+  ["GET", /^\/api\/photos\/cover$/, (req) => coverRoute.GET(req)],
   ["GET", /^\/api\/albums$/, (req) => albumRoutes.GET(req)],
   ["POST", /^\/api\/albums$/, (req) => albumRoutes.POST(req)],
   ["POST", /^\/api\/albums\/([^/]+)\/members$/, (req, id) => albumRoutes.POST_MEMBERS(req, id)],
@@ -311,8 +280,52 @@ const ROUTES: Array<[string, RegExp, Handler]> = [
   ["DELETE", /^\/api\/public-links\/([^/]+)$/, (req, id) => publicLinkRoutes.DELETE(req, id)],
 ];
 
-export function sha256(bytes: Uint8Array): string {
-  return createHash("sha256").update(bytes).digest("hex");
+/**
+ * Fail the test file when a test reaches a request that the fake does not
+ * model (STA-399, R1). A plain test fails in `afterEach`. Vitest turns every
+ * error of an `it.fails` test, its `afterEach` hooks included, into the
+ * expected failure, so the guard collects those tests' unmodelled requests
+ * and fails in `afterAll`, which Vitest never turns.
+ */
+export function failOnUnmodelledRequests(current: () => FakePlane): void {
+  const inExpectedFailures: string[] = [];
+  afterEach(({ task }) => {
+    const unmodelled = current().unmodelled;
+    if (task.fails) inExpectedFailures.push(...unmodelled.map((request) => `${task.name}: ${request}`));
+    else expect(unmodelled).toEqual([]);
+  });
+  afterAll(() => {
+    expect(inExpectedFailures, "expected failures that reached a request the fake does not model").toEqual([]);
+  });
+}
+
+/** The cloud's expiry for a link lifetime from now: undefined for none given, null for "never". */
+function expiryOf(lifetime: unknown): number | null | undefined {
+  if (lifetime === "never") return null;
+  const days = { "1d": 1, "7d": 7, "30d": 30, "1y": 365 }[String(lifetime)];
+  return days === undefined ? undefined : Date.now() + days * 86_400_000;
+}
+
+/**
+ * The answer as the browser receives it when the connection drops midway: the
+ * status and the headers arrive, then the first half of the body, and then
+ * reading the rest fails as a lost connection does.
+ */
+async function brokenOff(answer: Response): Promise<Response> {
+  const bytes = new Uint8Array(await answer.arrayBuffer());
+  const part = bytes.slice(0, Math.ceil(bytes.length / 2));
+  let sent = false;
+  const body = new ReadableStream<Uint8Array>({
+    pull(controller) {
+      if (sent || part.length === 0) {
+        controller.error(new TypeError("network error"));
+        return;
+      }
+      sent = true;
+      controller.enqueue(part);
+    },
+  });
+  return new Response(body, { status: answer.status, headers: answer.headers });
 }
 
 /** The renditions route: a ready file for every record asked about. */

@@ -18,6 +18,17 @@ Keep that split when adding tests. The question to ask is not "is this claim
 about the platform?" but "does making it require Photos?" — if it does, it
 belongs here.
 
+## The album tests' fake data plane
+
+`data-plane-conformance.spec.ts` checks the fake data plane that the album
+unit tests use, `__tests__/fake-data-plane.ts`. The spec runs each case of
+`__tests__/data-plane-cases.ts` against the real local data server and
+against the fake, and fails when the two outcomes differ. A change to
+`fake-data-plane.ts` or to the case table needs a run of this suite
+(`pnpm test:e2e data-plane-conformance` runs it alone). A new write route in
+the fake needs a new case, and a unit test fails until the case exists. When
+a case differs, change the fake to match the real server.
+
 ## How it works (the worked example)
 
 - `@starkeep/e2e` comes from a starkeep-core checkout, and no `package.json`

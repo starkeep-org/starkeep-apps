@@ -469,6 +469,27 @@ Scenario: [PHOTOS-SHARE-074] A member who deletes an album while the cloud is bu
 ```
 
 ```gherkin
+@local @cloud
+Scenario: [PHOTOS-SHARE-380] A member who deletes an album while the cloud's answer about its links breaks off chooses between keeping the album and a link that may stay live
+  # Intent: confirmed
+  # Suboptimal: Photos should delete the album without the second question, and stop the link later in the background (STA-266).
+  # Test: photos/__tests__/albums-on-a-computer.test.tsx › "deleting an album while the cloud's answer about its links breaks off > keeps the album and its link on Keep album (PHOTOS-SHARE-380)"
+  # Test: photos/__tests__/albums-on-a-computer.test.tsx › "deleting an album while the cloud's answer about its links breaks off > deletes the album on Delete album (PHOTOS-SHARE-380)"
+  # Result: passing since 2026-12-15 (unit, 02440a7)
+  # Coverage: partial. The tests run Photos on a computer over a fake cloud's links; no test opens the link's address or runs cloud Photos.
+  # Note: PHOTOS-SHARE-074 states the same choice for a cloud that turns requests away, and answered question Q116 sets the choice. The phone states the same behaviour in PHOTOS-MOB-380.
+  Given the member's album "Beach" has a public link
+  And the member's Photos reaches the cloud, and the connection drops each time part of the answer about the album's links has arrived
+  When the member opens "Beach" in web Photos, presses "Delete album", and confirms
+  Then Photos asks "Delete anyway?" and says "A public link to "Beach" may stay live."
+  When the member presses "Keep album"
+  Then the Albums tab still lists "Beach"
+  And the link's address still shows "Beach"
+  When the member deletes "Beach" again and answers "Delete anyway?" with "Delete album"
+  Then the Albums tab no longer lists "Beach"
+```
+
+```gherkin
 @local @mobile
 Scenario: [PHOTOS-SHARE-083] A member who deletes an album after the device lost its connection chooses between keeping the album and a link that Photos knows
   # Intent: confirmed
@@ -795,6 +816,31 @@ Scenario: [PHOTOS-SHARE-082] A member whose "Create link" lost its answer in web
   And the answer to the member's next request gets lost after the cloud made the link, and Photos reaches the cloud again at once
   When the member presses "Create link"
   Then the dialog shows the link's address and offers no "Create link"
+```
+
+```gherkin
+@local @cloud
+Scenario Outline: [PHOTOS-SHARE-381] A member whose link change loses the end of its answer in web Photos sees the link as the cloud holds it
+  # Intent: confirmed
+  # Test: photos/__tests__/albums-on-a-computer.test.tsx › "a link change whose answer breaks off > shows the link's address and offers no Create link after Create link (PHOTOS-SHARE-381)"
+  # Test: photos/__tests__/albums-on-a-computer.test.tsx › "a link change whose answer breaks off > shows Create link and no address after Stop sharing (PHOTOS-SHARE-381)"
+  # Test: photos/__tests__/albums-on-a-computer.test.tsx › "a link change whose answer breaks off > shows a new address after Replace link (PHOTOS-SHARE-381)"
+  # Test: photos/__tests__/albums-on-a-computer.test.tsx › "a link change whose answer breaks off > shows the date seven days from today and the same address after a new lifetime (PHOTOS-SHARE-381)"
+  # Result: passing since 2026-12-15 (unit, 02440a7)
+  # Coverage: partial. The tests run Photos on a computer; no test runs cloud Photos.
+  # Note: PHOTOS-SHARE-082 states the same for an answer that gets lost before any part of it arrives. A dialog that showed the link as before the change would show an address that no longer works, or deny a link that visitors can open.
+  Given the member's album "Beach" has <links>
+  And the member has the link dialog of "Beach" open in web Photos
+  And the connection drops after part of the answer to the member's next change has arrived, and the cloud has carried out the change
+  When the member <change>
+  Then the dialog shows <result>
+
+  Examples:
+    | links                                 | change                                   | result                                                              |
+    | no public link                        | presses "Create link"                    | the link's address and offers no "Create link"                      |
+    | a public link                         | presses "Stop sharing" and confirms      | "Create link" and no address                                        |
+    | a public link that expires in 30 days | presses "Replace link" and confirms      | a new address, which differs from the address before the change     |
+    | a public link that expires in 30 days | picks "7 days" under "Lifetime from now" | "Expires" with the date seven days from today, and the same address |
 ```
 
 ```gherkin

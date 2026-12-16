@@ -277,12 +277,6 @@
     "commit": "df32e8b",
     "date": "2026-12-11"
   },
-  "photos-mobile/__ui_tests__/album-delete-offline.test.tsx › a shared album deleted on a phone that can reach the cloud › asks the same when the cloud's answer breaks off (PHOTOS-MOB-138)": {
-    "status": "passing",
-    "tier": "unit",
-    "commit": "de81404",
-    "date": "2026-12-12"
-  },
   "photos-mobile/__ui_tests__/album-delete-offline.test.tsx › a shared album deleted on a phone that can reach the cloud › asks when the connection drops and Photos knows of a link, and deletes on yes": {
     "status": "passing",
     "tier": "unit",
@@ -295,11 +289,23 @@
     "commit": "de81404",
     "date": "2026-12-12"
   },
+  "photos-mobile/__ui_tests__/album-delete-offline.test.tsx › a shared album deleted on a phone that can reach the cloud › deletes the album on Delete album when the cloud's answer breaks off (PHOTOS-MOB-380)": {
+    "status": "passing",
+    "tier": "unit",
+    "commit": "02440a7",
+    "date": "2026-12-15"
+  },
   "photos-mobile/__ui_tests__/album-delete-offline.test.tsx › a shared album deleted on a phone that can reach the cloud › deletes the album on yes while the cloud is busy (PHOTOS-MOB-138)": {
     "status": "passing",
     "tier": "unit",
     "commit": "de81404",
     "date": "2026-12-12"
+  },
+  "photos-mobile/__ui_tests__/album-delete-offline.test.tsx › a shared album deleted on a phone that can reach the cloud › keeps the album and its link on Keep album when the cloud's answer breaks off (PHOTOS-MOB-380)": {
+    "status": "passing",
+    "tier": "unit",
+    "commit": "02440a7",
+    "date": "2026-12-15"
   },
   "photos-mobile/__ui_tests__/album-delete-offline.test.tsx › a shared album deleted on a phone that can reach the cloud › says nothing of a link that expired, which opens for nobody, and stops it (PHOTOS-SHARE-080)": {
     "status": "passing",
@@ -382,6 +388,30 @@
     "tier": "unit",
     "commit": "0fa3b28",
     "date": "2026-12-11"
+  },
+  "photos-mobile/__ui_tests__/link-actions.test.tsx › a link change whose answer breaks off › says sharing may still be on after Stop sharing, and stops the link on Try again (PHOTOS-MOB-381)": {
+    "status": "passing",
+    "tier": "unit",
+    "commit": "02440a7",
+    "date": "2026-12-15"
+  },
+  "photos-mobile/__ui_tests__/link-actions.test.tsx › a link change whose answer breaks off › says the cloud isn't answering after Create link, and makes one link on Try again (PHOTOS-MOB-381)": {
+    "status": "passing",
+    "tier": "unit",
+    "commit": "02440a7",
+    "date": "2026-12-15"
+  },
+  "photos-mobile/__ui_tests__/link-actions.test.tsx › a link change whose answer breaks off › says the cloud isn't answering after Replace link, and leaves one new address on Try again (PHOTOS-MOB-381)": {
+    "status": "passing",
+    "tier": "unit",
+    "commit": "02440a7",
+    "date": "2026-12-15"
+  },
+  "photos-mobile/__ui_tests__/link-actions.test.tsx › a link change whose answer breaks off › says the cloud isn't answering after a new lifetime, and keeps the address on Try again (PHOTOS-MOB-381)": {
+    "status": "passing",
+    "tier": "unit",
+    "commit": "02440a7",
+    "date": "2026-12-15"
   },
   "photos-mobile/__ui_tests__/link-actions.test.tsx › an album that got two links › has none once the member stops sharing (PHOTOS-MOB-139)": {
     "status": "passing",
@@ -680,6 +710,30 @@
     "commit": "400e493",
     "date": "2026-12-11"
   },
+  "photos/__tests__/albums-on-a-computer.test.tsx › a link change whose answer breaks off > shows Create link and no address after Stop sharing (PHOTOS-SHARE-381)": {
+    "status": "passing",
+    "tier": "unit",
+    "commit": "02440a7",
+    "date": "2026-12-15"
+  },
+  "photos/__tests__/albums-on-a-computer.test.tsx › a link change whose answer breaks off > shows a new address after Replace link (PHOTOS-SHARE-381)": {
+    "status": "passing",
+    "tier": "unit",
+    "commit": "02440a7",
+    "date": "2026-12-15"
+  },
+  "photos/__tests__/albums-on-a-computer.test.tsx › a link change whose answer breaks off > shows the date seven days from today and the same address after a new lifetime (PHOTOS-SHARE-381)": {
+    "status": "passing",
+    "tier": "unit",
+    "commit": "02440a7",
+    "date": "2026-12-15"
+  },
+  "photos/__tests__/albums-on-a-computer.test.tsx › a link change whose answer breaks off > shows the link's address and offers no Create link after Create link (PHOTOS-SHARE-381)": {
+    "status": "passing",
+    "tier": "unit",
+    "commit": "02440a7",
+    "date": "2026-12-15"
+  },
   "photos/__tests__/albums-on-a-computer.test.tsx › a link that the page has not seen yet > keeps the dialog from offering a new link until the cloud answered (PHOTOS-SHARE-081)": {
     "status": "passing",
     "tier": "unit",
@@ -815,6 +869,18 @@
     "tier": "unit",
     "commit": "fb7796a",
     "date": "2026-12-11"
+  },
+  "photos/__tests__/albums-on-a-computer.test.tsx › deleting an album while the cloud's answer about its links breaks off > deletes the album on Delete album (PHOTOS-SHARE-380)": {
+    "status": "passing",
+    "tier": "unit",
+    "commit": "02440a7",
+    "date": "2026-12-15"
+  },
+  "photos/__tests__/albums-on-a-computer.test.tsx › deleting an album while the cloud's answer about its links breaks off > keeps the album and its link on Keep album (PHOTOS-SHARE-380)": {
+    "status": "passing",
+    "tier": "unit",
+    "commit": "02440a7",
+    "date": "2026-12-15"
   },
   "photos/__tests__/albums-on-a-computer.test.tsx › making and naming albums > cuts a pasted album name of 201 characters to 200 and saves the album under it (PHOTOS-SHARE-005)": {
     "status": "failing",

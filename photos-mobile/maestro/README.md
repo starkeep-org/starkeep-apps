@@ -21,6 +21,16 @@ These Maestro flows drive the app on an Android emulator or phone, through Andro
 
 Files in `subflows/` are steps the flows share, and a directory run skips them.
 
+## Snapshots of Photos' data
+
+A device session that must start from known data, such as a check before and after an upgrade, runs `scripts/device-data.sh` from `photos-mobile` against a debug build:
+
+- `scripts/device-data.sh snapshot <folder>` copies Photos' data into `<folder>/data` and writes the file count and the byte total to `<folder>/check.txt`. The script refuses while Photos runs, and its message names `adb shell am force-stop app.starkeep.photos` as the way to stop Photos.
+- `scripts/device-data.sh restore <folder>` stops Photos, writes the snapshot back and counts the files on the device. A count that differs from `check.txt`, such as after a folder refused writes, exits non-zero with both counts.
+- `scripts/device-data.sh compare <a> <b>` lists the files that differ between two passed snapshots. A snapshot without a passed check is refused, so a reported difference means that Photos changed its data.
+
+`--package` or `PHOTOS_PACKAGE` names another build's package, and `--device` or `ANDROID_SERIAL` names the device when adb sees several. Checks that need a signed-in real phone belong to STA-385.
+
 ## What the flows cannot see
 
 - **Toasts.** "Added 2 photos to Party" is a toast, which Maestro does not read. The flows check the album's size instead.

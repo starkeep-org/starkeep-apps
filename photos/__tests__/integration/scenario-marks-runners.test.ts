@@ -171,6 +171,8 @@ describe("real runners", () => {
     expect(file.assertionResults[0].status).toBe("passed");
     expect(file.assertionResults[0].failureMessages).toEqual([]);
     expect(area()).toContain(": fails as expected, D1");
+    expect(lastRow()).toMatch(/ \| yes \| 1\/0\/0 \|$/);
+    expect(lastLine(result.stdout)).toBe("The run passed.");
   });
 
   it("a real Jest run reports a failing it.failing test as passed with no message", () => {
@@ -184,6 +186,8 @@ describe("real runners", () => {
     expect(file.assertionResults[0].status).toBe("passed");
     expect(file.assertionResults[0].failureMessages).toEqual([]);
     expect(area()).toContain(": fails as expected, D1");
+    expect(lastRow()).toMatch(/ \| yes \| 1\/0\/0 \|$/);
+    expect(lastLine(result.stdout)).toBe("The run passed.");
   });
 
   it("a real Vitest run whose worker a signal stopped reads as inconclusive (APPS-TOOLS-362)", () => {
@@ -242,6 +246,42 @@ describe("real runners", () => {
     expect(named[0]).toMatch(/^photos\/tests\/a\.test\.ts failed to load: .*missing-module/);
     expect(result.stdout).not.toContain("no result for");
     expect(area()).toMatch(/AREA-001[^`]*# Result: not run yet/);
+    expect(lastRow()).toMatch(/ \| yes \| 1\/0\/0 \|$/);
+    expect(lastLine(result.stdout)).toBe("The run failed: 1 file failed to load.");
+  });
+
+  it("a real Vitest run with a failing test writes its marks, logs a conclusive row and exits 1 (APPS-TOOLS-360)", () => {
+    writeTest(
+      "tests/a.test.ts",
+      'import { expect, it } from "vitest";\nit("works", () => {});\nit("breaks", () => {\n  expect(1).toBe(2);\n});\n',
+    );
+    writeScenarios(scenario("001", ['tests/a.test.ts › "breaks"']));
+    commitAll();
+    const result = tool("unit");
+    expect(result.status, result.stdout + result.stderr).toBe(1);
+    expect(area()).toMatch(/# Result: failing since .*: test 1 fails: .*expected 1 to be 2/);
+    expect(lastRow()).toMatch(/ \| yes \| 1\/1\/0 \|$/);
+    expect(lastLine(result.stdout)).toBe("The run failed: 1 test failed.");
+  });
+
+  it("names a real Jest file that requires a missing module (APPS-TOOLS-365)", () => {
+    scripts("jest");
+    writeTest("jest/a.test.js", 'require("./missing-module.js");\nit("never runs", () => {});\n');
+    writeTest("jest/b.test.js", 'it("works", () => {});\n');
+    writeScenarios(
+      scenario("001", ['jest/a.test.js › "never runs"']) +
+        "\n" +
+        scenario("002", ['jest/b.test.js › "works"']),
+    );
+    commitAll();
+    const result = tool("unit");
+    expect(result.status, result.stdout + result.stderr).toBe(1);
+    const named = result.stdout.split("\n").filter((l) => l.startsWith("photos/jest/a.test.js"));
+    expect(named).toHaveLength(1);
+    expect(named[0]).toMatch(/^photos\/jest\/a\.test\.js failed to load: .*missing-module/);
+    expect(result.stdout).not.toContain("no result for");
+    expect(area()).toMatch(/AREA-001[^`]*# Result: not run yet/);
+    expect(lastRow()).toMatch(/ \| yes \| 1\/0\/0 \|$/);
     expect(lastLine(result.stdout)).toBe("The run failed: 1 file failed to load.");
   });
 
@@ -565,6 +605,75 @@ describe("real runners", () => {
     const [spec] = report("e2e-markers-off-0.json").suites[0].specs;
     const message: string = spec.tests[0].results[0].errors[0].message;
     expect(message.replace(/\u001b\[[0-9;]*m/g, "")).toContain("Expected: 2");
+  });
+
+  // A Playwright config that writes the JSON report the tool names, and one spec file.
+  function playwrightSpec(lines: string[]): void {
+    writeTest(
+      "e2e/playwright.config.mjs",
+      'export default { testDir: ".", workers: 1, reporter: process.env.PLAYWRIGHT_JSON_OUTPUT_FILE ? [["json"]] : "list" };\n',
+    );
+    writeTest(
+      "e2e/a.spec.mjs",
+      ['import { expect, test } from "@playwright/test";', ...lines, ""].join("\n"),
+    );
+  }
+
+  it("a real Playwright run that passes logs a conclusive row and exits 0 (APPS-TOOLS-361)", () => {
+    playwrightSpec(['test("works", async () => {', "  expect(1).toBe(1);", "});"]);
+    writeScenarios(scenario("001", ['e2e/a.spec.mjs › "works"']));
+    commitAll();
+    const result = tool("e2e");
+    expect(result.status, result.stdout + result.stderr).toBe(0);
+    expect(area()).toContain("# Result: passing since ");
+    expect(lastRow()).toMatch(/ \| yes \| 1\/0\/0 \|$/);
+    expect(lastLine(result.stdout)).toBe("The run passed.");
+  });
+
+  it("a real Playwright run with a failing test writes its marks, logs a conclusive row and exits 1 (APPS-TOOLS-360)", () => {
+    playwrightSpec([
+      'test("works", async () => {});',
+      'test("breaks", async () => {',
+      "  expect(1).toBe(2);",
+      "});",
+    ]);
+    writeScenarios(scenario("001", ['e2e/a.spec.mjs › "breaks"']));
+    commitAll();
+    const result = tool("e2e");
+    expect(result.status, result.stdout + result.stderr).toBe(1);
+    expect(area()).toMatch(/# Result: failing since .*: test 1 fails: /);
+    expect(lastRow()).toMatch(/ \| yes \| 1\/1\/0 \|$/);
+    expect(lastLine(result.stdout)).toBe("The run failed: 1 test failed.");
+  });
+
+  it("names a real Playwright spec that imports a missing module (APPS-TOOLS-365)", () => {
+    playwrightSpec(['import "./missing-module.mjs";', 'test("never runs", async () => {});']);
+    writeScenarios(scenario("001", ['e2e/a.spec.mjs › "never runs"']));
+    commitAll();
+    const result = tool("e2e");
+    expect(result.status, result.stdout + result.stderr).toBe(1);
+    expect(result.stdout).toMatch(/^photos\/e2e\/a\.spec\.mjs failed to load: .*missing-module/m);
+    expect(area()).toContain("# Result: not run yet");
+    expect(lastRow()).toMatch(/ \| yes \| 0\/0\/0 \|$/);
+    expect(lastLine(result.stdout)).toBe("The run failed: 1 file failed to load.");
+  });
+
+  it("a real Playwright run whose worker a signal stopped reads as inconclusive (APPS-TOOLS-362)", () => {
+    playwrightSpec([
+      'test("works", async () => {});',
+      'test("dies", async () => {',
+      '  process.kill(process.pid, "SIGKILL");',
+      "  await new Promise((r) => setTimeout(r, 5000));",
+      "});",
+    ]);
+    writeScenarios(scenario("001", ['e2e/a.spec.mjs › "works"']));
+    commitAll();
+    const result = tool("e2e");
+    expect(result.status, result.stdout + result.stderr).toBe(3);
+    expect(area()).toContain("# Result: not run yet");
+    const cause = "a signal (SIGKILL) stopped the Playwright worker of photos/e2e/a.spec.mjs › dies";
+    expect(lastRow()).toContain(`| no: ${cause} |`);
+    expect(lastLine(result.stdout)).toBe(`The run was inconclusive: ${cause}.`);
   });
 
   it("a real Ctrl-C stops a real Vitest run, and the tool logs it", async () => {

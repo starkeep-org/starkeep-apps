@@ -10,6 +10,8 @@ Scenario Outline: [APPS-TOOLS-360] A contributor whose run has an unexpected tes
   # Test: photos/__tests__/scenario-marks.test.ts › "scenario-marks exit status > exits 1 after writing the marks when a test without a marker fails (APPS-TOOLS-360)"
   # Test: photos/__tests__/scenario-marks.test.ts › "scenario-marks exit status > exits 1 after writing the marks when an expected failure passes (APPS-TOOLS-360)"
   # Test: photos/__tests__/scenario-marks.test.ts › "scenario-marks exit status > exits 1 after writing the marks when the runner exits 1 and no test failed (APPS-TOOLS-360)"
+  # Test: photos/__tests__/integration/scenario-marks-runners.test.ts › "real runners > a real Vitest run with a failing test writes its marks, logs a conclusive row and exits 1 (APPS-TOOLS-360)"
+  # Test: photos/__tests__/integration/scenario-marks-runners.test.ts › "real runners > a real Playwright run with a failing test writes its marks, logs a conclusive row and exits 1 (APPS-TOOLS-360)"
   # Result: passing since 2026-12-15 (unit, 984b1f3)
   Given a contributor runs a tier with `pnpm scenario-marks`
   And in that run <result>
@@ -30,6 +32,7 @@ Scenario Outline: [APPS-TOOLS-360] A contributor whose run has an unexpected tes
 Scenario: [APPS-TOOLS-361] A contributor whose run holds only passing tests and expected failures sees the tool exit with status 0
   # Intent: confirmed
   # Test: photos/__tests__/scenario-marks.test.ts › "scenario-marks exit status > exits 0 when every test passes or fails under its marker and every line of the branch has a result (APPS-TOOLS-361)"
+  # Test: photos/__tests__/integration/scenario-marks-runners.test.ts › "real runners > a real Playwright run that passes logs a conclusive row and exits 0 (APPS-TOOLS-361)"
   # Result: passing since 2026-12-15 (unit, 984b1f3)
   Given a contributor runs a tier with `pnpm scenario-marks`
   And in that run every test passes, except tests marked as expected failures, which fail
@@ -49,6 +52,7 @@ Scenario Outline: [APPS-TOOLS-362] A contributor whose run ends without a full r
   # Test: photos/__tests__/scenario-marks.test.ts › "scenario-marks exit status > stops the runner, logs the run as inconclusive and exits 130 on Ctrl-C (APPS-TOOLS-362)"
   # Test: photos/__tests__/integration/scenario-marks-runners.test.ts › "real runners > a real Vitest run whose worker a signal stopped reads as inconclusive (APPS-TOOLS-362)"
   # Test: photos/__tests__/integration/scenario-marks-runners.test.ts › "real runners > a real Jest run whose worker a signal stopped reads as inconclusive (APPS-TOOLS-362)"
+  # Test: photos/__tests__/integration/scenario-marks-runners.test.ts › "real runners > a real Playwright run whose worker a signal stopped reads as inconclusive (APPS-TOOLS-362)"
   # Result: passing since 2026-12-15 (integration, 984b1f3)
   Given a contributor runs a tier with `pnpm scenario-marks`
   When <cause>
@@ -99,6 +103,8 @@ Scenario: [APPS-TOOLS-365] A contributor whose cited test file fails to load see
   # Intent: confirmed
   # Test: photos/__tests__/scenario-marks.test.ts › "scenario-marks test lines > names a file that failed to load once, keeps its scenarios' marks and exits 1 (APPS-TOOLS-365)"
   # Test: photos/__tests__/integration/scenario-marks-runners.test.ts › "real runners > names a real Vitest file that imports a missing module (APPS-TOOLS-365)"
+  # Test: photos/__tests__/integration/scenario-marks-runners.test.ts › "real runners > names a real Jest file that requires a missing module (APPS-TOOLS-365)"
+  # Test: photos/__tests__/integration/scenario-marks-runners.test.ts › "real runners > names a real Playwright spec that imports a missing module (APPS-TOOLS-365)"
   # Result: passing since 2026-12-15 (integration, 984b1f3)
   Given a scenario cites a test in a file that imports a module that does not exist
   When the contributor runs the file's tier through `pnpm scenario-marks`

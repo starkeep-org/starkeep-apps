@@ -23,3 +23,67 @@
 - Choice: the second. A busy cloud refuses before acting, while a broken-off answer follows a request that reached the cloud, and each needs its own steps. PHOTOS-MOB-380 carries a note that names the move for step 4.
 - Cost to reverse: low; one scenario merges into another.
 - Tags: scenarios
+
+### STA-399 · step 3 · 2026-12-15 21:41 — Where confirmed assumptions live
+
+- Question: Neither repository keeps a system constraints document. Where do the confirmed assumptions A1 to A6 go?
+- Alternatives: start a constraints document in starkeep-apps in this feature; record each assumption with its evidence in `plan.md`.
+- Choice: the second. The `development-process` skill starts a constraints document with a seeding investigation that drafts entries from the defect list and the decision logs, which is outside this feature. Section "Confirmed assumptions" of `plan.md` gives each fact its source, its verification date and the test that would fail.
+- Cost to reverse: low; the seeding investigation copies the entries.
+- Tags: process, constraints
+
+### STA-399 · step 3 · 2026-12-15 21:41 — How the conformance suite compares the fake with the real server
+
+- Question: Does the suite compare the fake with the real local data server live in one run, or against a recorded answer file?
+- Alternatives: a Playwright spec in tier 2 that runs each case against both planes; a golden file recorded in tier 2 and compared with the fake in tier 1; cases inside `photos-app.spec.ts`.
+- Choice: a separate spec, `photos/e2e/data-plane-conformance.spec.ts`, that runs one case table against both planes. A golden file goes stale without notice and needs a second run to refresh it. A separate spec gives the suite a name that `photos/e2e/README.md` can cite (R3). Contingency C1 of `plan.md` moves the cases into `photos-app.spec.ts` if the shared stack's install state conflicts.
+- Cost to reverse: low; the case table stays, only its runner moves.
+- Tags: tests, fakes
+
+### STA-399 · step 3 · 2026-12-15 21:41 — One route table for the fake's two paths
+
+- Question: Does the fake keep separate handlers for the signed path and the browser's `/api/local-data` path?
+- Alternatives: add an error fallback to each handler; move both into one route table in a React-free module.
+- Choice: one table in `photos/__tests__/fake-data-plane.ts`. One real data server sits behind both paths, and two lists of modelled routes can disagree again. A React-free module also loads in the Playwright spec.
+- Cost to reverse: low; test code only.
+- Tags: tests, fakes
+
+### STA-399 · step 3 · 2026-12-15 21:41 — How an unmodelled request fails a test
+
+- Question: How does the fake make a test fail that reaches an unmodelled route (R1)?
+- Alternatives: answer 404 as the signed path does today; throw from `fetch`; answer 501 and record the request, with an `afterEach` check per album test file.
+- Choice: 501 with the method and path, recorded in `plane.unmodelled` and checked after each test. A test that expects an error message passes on any error status, and the page handles a thrown `fetch` as a lost connection, which a test can also pass on. 501 differs from the real 404 "Record not found".
+- Cost to reverse: low; test code only.
+- Tags: tests, fakes
+
+### STA-399 · step 3 · 2026-12-15 21:41 — Where the web fake breaks an answer off
+
+- Question: Where does the web fake break a public-link answer off, and for how long?
+- Alternatives: in the `gateway` hook before the route; between the data server and the cloud; between the browser and Photos' route after the route ran, as a lasting state `"cut"` plus a one-shot `cutNextAnswer(method)`.
+- Choice: the third. The change must take effect, so the break comes after the route. The data-server-to-cloud break reaches the page as a 502, which the `"offline"` state already models. PHOTOS-SHARE-380 needs every link read to break off, and PHOTOS-SHARE-381 needs the dialog's later re-read to succeed, so the fake offers both.
+- Cost to reverse: low; test code only.
+- Tags: tests, fakes, links
+
+### STA-399 · step 3 · 2026-12-15 21:41 — Form and place of the device scripts
+
+- Question: Which language, layout and folder do the device scripts of R10 to R13 use, and how are they tested?
+- Alternatives: three Bash scripts with a sourced library; one Bash script with three subcommands; a Node script. Tests in Bats, or in Vitest with a stand-in `adb` on `PATH`. Folder `photos-mobile/maestro/` or `photos-mobile/scripts/`.
+- Choice: one Bash script, `photos-mobile/scripts/device-data.sh`, tested from Vitest with `fake-adb.sh`. Bash matches `push-media.sh`; one script shares argument parsing and adb helpers; Vitest already runs in tier 1 and Bats would add a framework. Outside `maestro/`, a script change does not trigger the device-flow tier, which exists for broken flows.
+- Cost to reverse: low; tooling only.
+- Tags: tooling, device
+
+### STA-399 · step 3 · 2026-12-15 21:41 — Defects the new tests find
+
+- Question: When a new screen test of slice 2 or a conformance case finds a product defect, does this feature fix it?
+- Alternatives: fix the defect in this feature; record it with a `# Defect:` entry, a ticket and an `it.fails` test, and fix it under the ticket.
+- Choice: the second. The owner placed H1 to H3 in fixtures and scripts, and a product fix in Photos web would add tier 2 and review to slice 2. The ticket keeps the defect visible, and the `it.fails` test turns green when the fix lands. Contingency C4 of `plan.md` names one candidate.
+- Cost to reverse: low; a fix can join the branch later.
+- Tags: scope, defects
+
+### STA-399 · step 3 · 2026-12-15 21:41 — Tier 2 for slice 2
+
+- Question: Does slice 2 need tier 2?
+- Alternatives: run tier 2 because the tests concern Photos web; skip it because the slice changes test code only.
+- Choice: skip it. The profile runs tier 2 on changes to Photos web code or its data flow, and slice 2 changes neither. Contingency C4 adds tier 2 if a product fix joins the slice.
+- Cost to reverse: low; one tier-2 run.
+- Tags: tests, tiers

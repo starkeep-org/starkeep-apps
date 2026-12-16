@@ -135,3 +135,11 @@
 - Choice: the second. A polled count cannot tell a slow write from a refused one, while `adb shell -T` ends when the device's tar ends, so the count that follows is final. The archive leaves out `.`, so the data folder keeps the mode Android gave it. The stand-in `adb` now models toybox tar's mode handling and a run-as refusal on standard output, so the tests fail on either mistake.
 - Cost to reverse: low; tooling only.
 - Tags: tooling, device
+
+### STA-399 · step 5 · 2026-12-15 23:51 — The refused-write probe the emulator could not stage
+
+- Question: Plan step 9 named an emulator restore into a folder made read-only through `run-as chmod`, which the count must catch. The probe could not stage the refusal, because toybox tar gives a folder its archived mode before it writes into it. Does the feature need another way to stage a refused write on the emulator?
+- Alternatives: stage the refusal another way, such as a full data partition; accept the stand-in test of R14 for the refused write, and keep the emulator run for whole restores.
+- Choice: the second. R14 asks for a stand-in test of each refusal, and `fake-adb.sh` drops the named files during `tar -x` as a refused write does. A full partition would stage a different failure, and would put the emulator's other data at risk. Section "Confirmed assumptions" of `plan.md`, A5, records the probe.
+- Cost to reverse: low; one emulator probe.
+- Tags: tooling, device, tests

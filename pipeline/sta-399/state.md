@@ -6,12 +6,12 @@
 - Ticket: STA-399
 - Size: normal
 - Order: 3
-- Step: 4 done. Plan steps 1 to 9 committed; the device flows passed once on the emulator; tier 2 fails one uninstall test against core main (ticket requested)
-- Next: 5 First review
+- Step: 5 fixes committed. Review A found 5 problems and fixed each (`review-1.md`); the unit tier passed on eaea1c4; tier 2 is owed for fix 0da04fa
+- Next: 5 tier-2 run of `data-plane-conformance.spec.ts` (`pnpm --filter photos-web test:e2e data-plane-conformance`), then 6 Second review
 - Blocked by: —
 - PR: #97 (draft)
 - IDs: 380…389, F140…149, A140…149, apps Q127…131 (Q116…120 were taken on main; reassigned by the coordinator)
-- Updated: 2026-12-15 23:15
+- Updated: 2026-12-15 23:58
 
 ## Request
 

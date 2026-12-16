@@ -136,7 +136,7 @@ Scenario Outline: [APPS-TOOLS-367] A contributor whose known failure fails for a
   # Test: photos/__tests__/scenario-marks.test.ts › "scenario-marks markers off > prints a ready line for a known failure whose scenario records none (APPS-TOOLS-367)"
   # Test: photos/__tests__/integration/scenario-marks-runners.test.ts › "real runners > never confirms a real Vitest timeout or a beforeAll that fails only when the whole file runs (APPS-TOOLS-367)"
   # Test: photos/__tests__/integration/scenario-marks-runners.test.ts › "real runners > never confirms a real Jest timeout or hook failure (APPS-TOOLS-367)"
-  # Result: not run yet
+  # Result: passing since 2026-12-15 (unit, fbeee0f)
   Given a test marked as an expected failure belongs to a scenario
   When the contributor runs the test's tier through `pnpm scenario-marks` with the expected-failure markers turned off
   And <outcome>
@@ -160,7 +160,7 @@ Scenario Outline: [APPS-TOOLS-368] A contributor's run of known failures without
   # Intent: confirmed
   # Test: photos/__tests__/scenario-marks.test.ts › "scenario-marks markers off > writes no mark, no test state, no run record and no scenario file, and logs one markers-off row (APPS-TOOLS-368)"
   # Test: photos/__tests__/scenario-marks.test.ts › "scenario-marks markers off > leaves the working tree unchanged outside the run log when Ctrl-C stops the run (APPS-TOOLS-368)"
-  # Result: not run yet
+  # Result: passing since 2026-12-15 (unit, fbeee0f)
   Given a contributor's working tree has no changes
   When the contributor runs a tier through `pnpm scenario-marks` with the expected-failure markers turned off
   And <end>

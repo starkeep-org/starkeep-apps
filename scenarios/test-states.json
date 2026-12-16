@@ -879,6 +879,96 @@
     "commit": "df32e8b",
     "date": "2026-12-11"
   },
+  "photos/__tests__/integration/scenario-marks-runners.test.ts › real runners > a real Jest run whose worker a signal stopped reads as inconclusive (APPS-TOOLS-362)": {
+    "status": "passing",
+    "tier": "integration",
+    "commit": "984b1f3",
+    "date": "2026-12-15"
+  },
+  "photos/__tests__/integration/scenario-marks-runners.test.ts › real runners > a real Jest run with a failing test writes its marks, logs a conclusive row and exits 1 (APPS-TOOLS-360)": {
+    "status": "passing",
+    "tier": "integration",
+    "commit": "669c02e",
+    "date": "2026-12-16"
+  },
+  "photos/__tests__/integration/scenario-marks-runners.test.ts › real runners > a real Playwright run that passes logs a conclusive row and exits 0 (APPS-TOOLS-361)": {
+    "status": "passing",
+    "tier": "integration",
+    "commit": "669c02e",
+    "date": "2026-12-16"
+  },
+  "photos/__tests__/integration/scenario-marks-runners.test.ts › real runners > a real Playwright run whose worker a signal stopped reads as inconclusive (APPS-TOOLS-362)": {
+    "status": "passing",
+    "tier": "integration",
+    "commit": "669c02e",
+    "date": "2026-12-16"
+  },
+  "photos/__tests__/integration/scenario-marks-runners.test.ts › real runners > a real Playwright run with a failing test writes its marks, logs a conclusive row and exits 1 (APPS-TOOLS-360)": {
+    "status": "passing",
+    "tier": "integration",
+    "commit": "669c02e",
+    "date": "2026-12-16"
+  },
+  "photos/__tests__/integration/scenario-marks-runners.test.ts › real runners > a real Vitest run that --bail stops after a failing test is red, not inconclusive (APPS-TOOLS-360)": {
+    "status": "passing",
+    "tier": "integration",
+    "commit": "669c02e",
+    "date": "2026-12-16"
+  },
+  "photos/__tests__/integration/scenario-marks-runners.test.ts › real runners > a real Vitest run whose worker a signal stopped reads as inconclusive (APPS-TOOLS-362)": {
+    "status": "passing",
+    "tier": "integration",
+    "commit": "984b1f3",
+    "date": "2026-12-15"
+  },
+  "photos/__tests__/integration/scenario-marks-runners.test.ts › real runners > a real Vitest run with a failing test writes its marks, logs a conclusive row and exits 1 (APPS-TOOLS-360)": {
+    "status": "passing",
+    "tier": "integration",
+    "commit": "669c02e",
+    "date": "2026-12-16"
+  },
+  "photos/__tests__/integration/scenario-marks-runners.test.ts › real runners > names a real Jest file that requires a missing module (APPS-TOOLS-365)": {
+    "status": "passing",
+    "tier": "integration",
+    "commit": "669c02e",
+    "date": "2026-12-16"
+  },
+  "photos/__tests__/integration/scenario-marks-runners.test.ts › real runners > names a real Playwright spec that imports a missing module (APPS-TOOLS-365)": {
+    "status": "passing",
+    "tier": "integration",
+    "commit": "669c02e",
+    "date": "2026-12-16"
+  },
+  "photos/__tests__/integration/scenario-marks-runners.test.ts › real runners > names a real Vitest file that imports a missing module (APPS-TOOLS-365)": {
+    "status": "passing",
+    "tier": "integration",
+    "commit": "984b1f3",
+    "date": "2026-12-15"
+  },
+  "photos/__tests__/integration/scenario-marks-runners.test.ts › real runners > never confirms a real Jest timeout or hook failure (APPS-TOOLS-367)": {
+    "status": "passing",
+    "tier": "integration",
+    "commit": "984b1f3",
+    "date": "2026-12-15"
+  },
+  "photos/__tests__/integration/scenario-marks-runners.test.ts › real runners > never confirms a real Vitest timeout or a beforeAll that fails only when the whole file runs (APPS-TOOLS-367)": {
+    "status": "passing",
+    "tier": "integration",
+    "commit": "984b1f3",
+    "date": "2026-12-15"
+  },
+  "photos/__tests__/integration/scenario-marks-runners.test.ts › real runners > turns it.failing off in a real Jest run and confirms each recorded failure (APPS-TOOLS-366)": {
+    "status": "passing",
+    "tier": "integration",
+    "commit": "984b1f3",
+    "date": "2026-12-15"
+  },
+  "photos/__tests__/integration/scenario-marks-runners.test.ts › real runners > turns it.fails off in a real Vitest run and confirms each recorded failure (APPS-TOOLS-366)": {
+    "status": "passing",
+    "tier": "integration",
+    "commit": "984b1f3",
+    "date": "2026-12-15"
+  },
   "photos/__tests__/photo-info-panel-caption.test.tsx › the caption box > says a caption over 2,000 characters was not saved, and keeps the text (PHOTOS-LIB-061)": {
     "status": "failing",
     "expected": true,
@@ -997,6 +1087,150 @@
     "tier": "unit",
     "commit": "df32e8b",
     "date": "2026-12-11"
+  },
+  "photos/__tests__/scenario-marks.test.ts › scenario-marks exit status > exits 0 when every test passes or fails under its marker and every line of the branch has a result (APPS-TOOLS-361)": {
+    "status": "passing",
+    "tier": "unit",
+    "commit": "984b1f3",
+    "date": "2026-12-15"
+  },
+  "photos/__tests__/scenario-marks.test.ts › scenario-marks exit status > exits 1 after writing the marks when a test without a marker fails (APPS-TOOLS-360)": {
+    "status": "passing",
+    "tier": "unit",
+    "commit": "984b1f3",
+    "date": "2026-12-15"
+  },
+  "photos/__tests__/scenario-marks.test.ts › scenario-marks exit status > exits 1 after writing the marks when an expected failure passes (APPS-TOOLS-360)": {
+    "status": "passing",
+    "tier": "unit",
+    "commit": "984b1f3",
+    "date": "2026-12-15"
+  },
+  "photos/__tests__/scenario-marks.test.ts › scenario-marks exit status > exits 1 after writing the marks when the runner exits 1 and no test failed (APPS-TOOLS-360)": {
+    "status": "passing",
+    "tier": "unit",
+    "commit": "984b1f3",
+    "date": "2026-12-15"
+  },
+  "photos/__tests__/scenario-marks.test.ts › scenario-marks exit status > logs a part that wrote no report as inconclusive and exits 3 (APPS-TOOLS-362)": {
+    "status": "passing",
+    "tier": "unit",
+    "commit": "984b1f3",
+    "date": "2026-12-15"
+  },
+  "photos/__tests__/scenario-marks.test.ts › scenario-marks exit status > logs a run as inconclusive when a Jest file says a signal stopped its worker (APPS-TOOLS-362)": {
+    "status": "passing",
+    "tier": "unit",
+    "commit": "984b1f3",
+    "date": "2026-12-15"
+  },
+  "photos/__tests__/scenario-marks.test.ts › scenario-marks exit status > logs a run whose test worker a signal stopped as inconclusive though the runner exited 1 (APPS-TOOLS-362)": {
+    "status": "passing",
+    "tier": "unit",
+    "commit": "984b1f3",
+    "date": "2026-12-15"
+  },
+  "photos/__tests__/scenario-marks.test.ts › scenario-marks exit status > logs a runner exit above 1 as inconclusive and exits 3 (APPS-TOOLS-362)": {
+    "status": "passing",
+    "tier": "unit",
+    "commit": "984b1f3",
+    "date": "2026-12-15"
+  },
+  "photos/__tests__/scenario-marks.test.ts › scenario-marks exit status > stops the runner, logs the run as inconclusive and exits 130 on Ctrl-C (APPS-TOOLS-362)": {
+    "status": "passing",
+    "tier": "unit",
+    "commit": "984b1f3",
+    "date": "2026-12-15"
+  },
+  "photos/__tests__/scenario-marks.test.ts › scenario-marks markers off > leaves the working tree unchanged outside the run log when Ctrl-C stops the run (APPS-TOOLS-368)": {
+    "status": "passing",
+    "tier": "unit",
+    "commit": "984b1f3",
+    "date": "2026-12-15"
+  },
+  "photos/__tests__/scenario-marks.test.ts › scenario-marks markers off > prints a ready line for a known failure whose scenario records none (APPS-TOOLS-367)": {
+    "status": "passing",
+    "tier": "unit",
+    "commit": "fbeee0f",
+    "date": "2026-12-15"
+  },
+  "photos/__tests__/scenario-marks.test.ts › scenario-marks markers off > refuses the aws tier, the android tier and a -t pattern before any test runs (APPS-TOOLS-369)": {
+    "status": "passing",
+    "tier": "unit",
+    "commit": "984b1f3",
+    "date": "2026-12-15"
+  },
+  "photos/__tests__/scenario-marks.test.ts › scenario-marks markers off > reports a Jest it.failing timeout as timed out (APPS-TOOLS-367)": {
+    "status": "passing",
+    "tier": "unit",
+    "commit": "984b1f3",
+    "date": "2026-12-15"
+  },
+  "photos/__tests__/scenario-marks.test.ts › scenario-marks markers off > reports a different failure with both failures (APPS-TOOLS-367)": {
+    "status": "passing",
+    "tier": "unit",
+    "commit": "984b1f3",
+    "date": "2026-12-15"
+  },
+  "photos/__tests__/scenario-marks.test.ts › scenario-marks markers off > reports a passing known failure as passing (APPS-TOOLS-367)": {
+    "status": "passing",
+    "tier": "unit",
+    "commit": "984b1f3",
+    "date": "2026-12-15"
+  },
+  "photos/__tests__/scenario-marks.test.ts › scenario-marks markers off > reports a setup failure as failing in setup (APPS-TOOLS-367)": {
+    "status": "passing",
+    "tier": "unit",
+    "commit": "984b1f3",
+    "date": "2026-12-15"
+  },
+  "photos/__tests__/scenario-marks.test.ts › scenario-marks markers off > reports a timeout as timed out (APPS-TOOLS-367)": {
+    "status": "passing",
+    "tier": "unit",
+    "commit": "984b1f3",
+    "date": "2026-12-15"
+  },
+  "photos/__tests__/scenario-marks.test.ts › scenario-marks markers off > reports a timeout as timed out though the recorded line names a timeout (APPS-TOOLS-367)": {
+    "status": "passing",
+    "tier": "unit",
+    "commit": "984b1f3",
+    "date": "2026-12-15"
+  },
+  "photos/__tests__/scenario-marks.test.ts › scenario-marks markers off > reports each known failure as failing for its recorded reason and exits 0 (APPS-TOOLS-366)": {
+    "status": "passing",
+    "tier": "unit",
+    "commit": "984b1f3",
+    "date": "2026-12-15"
+  },
+  "photos/__tests__/scenario-marks.test.ts › scenario-marks markers off > writes no mark, no test state, no run record and no scenario file, and logs one markers-off row (APPS-TOOLS-368)": {
+    "status": "passing",
+    "tier": "unit",
+    "commit": "fbeee0f",
+    "date": "2026-12-15"
+  },
+  "photos/__tests__/scenario-marks.test.ts › scenario-marks test lines > lists an inherited unmatched line apart and keeps exit 0 (APPS-TOOLS-364)": {
+    "status": "passing",
+    "tier": "unit",
+    "commit": "984b1f3",
+    "date": "2026-12-15"
+  },
+  "photos/__tests__/scenario-marks.test.ts › scenario-marks test lines > lists the branch's own line with Vitest's separator against a Jest name and exits 1 (APPS-TOOLS-363)": {
+    "status": "passing",
+    "tier": "unit",
+    "commit": "984b1f3",
+    "date": "2026-12-15"
+  },
+  "photos/__tests__/scenario-marks.test.ts › scenario-marks test lines > lists the branch's own line with the wrong separator, names the runner's name and exits 1 (APPS-TOOLS-363)": {
+    "status": "passing",
+    "tier": "unit",
+    "commit": "984b1f3",
+    "date": "2026-12-15"
+  },
+  "photos/__tests__/scenario-marks.test.ts › scenario-marks test lines > names a file that failed to load once, keeps its scenarios' marks and exits 1 (APPS-TOOLS-365)": {
+    "status": "passing",
+    "tier": "unit",
+    "commit": "984b1f3",
+    "date": "2026-12-15"
   },
   "photos/__tests__/sign-in-session-restore.test.tsx › a signed-out member who follows a link to a photo > opens that photo after signing in (PHOTOS-LIB-002)": {
     "status": "failing",

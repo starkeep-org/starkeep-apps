@@ -179,4 +179,20 @@ describe("a public-link answer that breaks off", () => {
     await expect((await fetch("/api/public-links")).json()).rejects.toBeInstanceOf(TypeError);
     expect(plane.pendingCuts).toBe(0);
   });
+
+  it("keeps a one-shot break for the change the test means when the cloud refuses a request first", async () => {
+    const plane = planeWithCloud();
+    const fetch = plane.browserFetch({ runtimeConfig: {} });
+    const link = plane.addAlbumLink(BEACH, "Beach");
+    plane.cutNextAnswer("DELETE");
+
+    const refused = await fetch("/api/public-links/00000000-0000-0000-0000-999999999999", { method: "DELETE" });
+    expect(refused.ok).toBe(false);
+    await expect(refused.json()).resolves.toBeDefined();
+    expect(plane.pendingCuts).toBe(1);
+    const stopped = await fetch(`/api/public-links/${link.id}`, { method: "DELETE" });
+    await expect(stopped.json()).rejects.toBeInstanceOf(TypeError);
+    expect(plane.linkTo(BEACH)).toBeUndefined();
+    expect(plane.pendingCuts).toBe(0);
+  });
 });

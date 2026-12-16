@@ -6,12 +6,12 @@
 - Ticket: STA-399
 - Size: normal
 - Order: 3
-- Step: 6 second review done. Review B ran the owed tier-2 conformance run on 5aec49b (7/0/0), found 4 problems and fixed each (`review-2.md`); tier 2 and the unit tier passed on 4266f33
-- Next: 6 Third review of Review B's commits 2462963, 46f648a, b23c947 and 4266f33
+- Step: 6 done. Review C found no problem in Review B's commits (`review-3.md`); the unit tier passed on 1e664bc (2631/0/5). Outside its scope, the skill checker's `--diff` reports PHOTOS-MOB-138's kept mark (section "Outside this review's scope")
+- Next: 7 Test tiers and PR; first reset PHOTOS-MOB-138's mark to "not run yet" and let the unit run write it
 - Blocked by: —
 - PR: #97 (draft)
 - IDs: 380…389, F140…149, A140…149, apps Q127…131 (Q116…120 were taken on main; reassigned by the coordinator)
-- Updated: 2026-12-16 00:24
+- Updated: 2026-12-16 00:41
 
 ## Request
 

@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Copied from starkeep-core branch chore/sta-397-test-outcomes, scripts/scenario-marks.mjs, and extended for this repository's tiers, Jest and JUnit. Keep the shared parts in step with core.
+// Copied from starkeep-core PR #295, scripts/scenario-marks.mjs, and extended for this repository's tiers, Jest and JUnit. Keep the shared parts in step with core.
 // Writes the scenarios' result marks from test reports, by section "Result marks" of
 // scenarios/README.md, and logs every run in scenarios/run-log.md.
 //

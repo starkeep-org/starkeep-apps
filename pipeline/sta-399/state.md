@@ -6,12 +6,12 @@
 - Ticket: STA-399
 - Size: normal
 - Order: 3
-- Step: intake done
-- Next: 1 Requirements
+- Step: 2 done. `requirements.md` holds R1 to R15; PHOTOS-MOB-380, PHOTOS-MOB-381, PHOTOS-SHARE-380 and PHOTOS-SHARE-381 carry `# Result: no test yet`
+- Next: 3 Implementation plan
 - Blocked by: —
 - PR: —
 - IDs: 380…389, F140…149, A140…149, apps Q116…120
-- Updated: 2026-12-15 21:24
+- Updated: 2026-12-15 21:32
 
 ## Request
 

@@ -1490,6 +1490,24 @@ Scenario: [PHOTOS-MOB-138] A member who deletes an album while the cloud is busy
 
 ```gherkin
 @mobile @cloud
+Scenario: [PHOTOS-MOB-380] A member who deletes an album while the cloud's answer about its links breaks off chooses between keeping the album and a link that may stay live
+  # Intent: confirmed
+  # Suboptimal: Photos should delete the album without the second question, and stop the link later in the background (STA-266).
+  # Result: no test yet
+  # Note: PHOTOS-MOB-138 states the same choice for a cloud that turns requests away, and answered question Q116 sets the choice. The test "asks the same when the cloud's answer breaks off (PHOTOS-MOB-138)" checks only the question and the kept album; it moves to this scenario once the tests check both answers.
+  Given the member's album "Beach" has a public link
+  And the phone has a connection, and the connection drops each time part of the cloud's answer about the album's links has arrived
+  When the member presses "Delete album" in the album's menu and confirms
+  Then Photos asks "Delete anyway?" and says "A public link to "Beach" may stay live."
+  When the member presses "Keep album"
+  Then the Albums tab still lists "Beach"
+  And the link's address still shows "Beach"
+  When the member deletes "Beach" again and answers "Delete anyway?" with "Delete album"
+  Then the Albums tab no longer lists "Beach"
+```
+
+```gherkin
+@mobile @cloud
 Scenario: [PHOTOS-MOB-112] A member who deletes a shared album on a phone with no network connection does not leave the link showing to visitors
   # Intent: unclear Q78
   # Test: photos-mobile/__ui_tests__/album-delete-offline.test.tsx › "a shared album deleted on a phone with no network connection › stops the album's link once the phone reaches the cloud again (PHOTOS-MOB-112)"
@@ -1724,6 +1742,29 @@ Scenario Outline: [PHOTOS-MOB-136] A member whose change to a link fails tries a
     | change                                  | result                                                |
     | presses "Replace link" and confirms     | a new address with the same expiry                    |
     | picks "7 days" under "Lifetime from now" | the same address, expiring seven days from the change |
+```
+
+```gherkin
+@mobile @cloud
+Scenario Outline: [PHOTOS-MOB-381] A member whose link change loses the end of its answer tries again, and the change takes effect once
+  # Intent: confirmed
+  # Result: no test yet
+  # Note: PHOTOS-MOB-134, PHOTOS-MOB-135 and PHOTOS-MOB-136 cover a connection that drops before any answer arrives. Here the cloud carries out the change, and its answer breaks off midway.
+  Given the member's album "Beach" has <links>
+  And the member has the link screen of "Beach" open
+  And the connection drops after part of the answer to the member's next change has arrived, and the cloud has carried out the change
+  When the member <change>
+  Then the screen says <message> and offers "Try again"
+  When the connection holds again and the member presses "Try again"
+  Then the screen shows <result>
+  And "Beach" has <count>
+
+  Examples:
+    | links                                 | change                                   | message                       | result                                                | count       |
+    | no public link                        | presses "Create link"                    | "The cloud isn't answering."  | the link's address                                    | one link    |
+    | a public link                         | presses "Stop sharing" and confirms      | "Sharing may still be on."    | "Create link"                                         | no link     |
+    | a public link that expires in 30 days | presses "Replace link" and confirms      | "The cloud isn't answering."  | a new address with the same expiry                    | one link    |
+    | a public link that expires in 30 days | picks "7 days" under "Lifetime from now" | "The cloud isn't answering."  | the same address, expiring seven days from the change | one link    |
 ```
 
 ```gherkin

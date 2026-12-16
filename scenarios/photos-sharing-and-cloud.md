@@ -839,7 +839,7 @@ Scenario Outline: [PHOTOS-SHARE-381] A member whose link change loses the end of
     | links                                 | change                                   | result                                                              |
     | no public link                        | presses "Create link"                    | the link's address and offers no "Create link"                      |
     | a public link                         | presses "Stop sharing" and confirms      | "Create link" and no address                                        |
-    | a public link that expires in 30 days | presses "Replace link"                   | a new address, which differs from the address before the change     |
+    | a public link that expires in 30 days | presses "Replace link" and confirms      | a new address, which differs from the address before the change     |
     | a public link that expires in 30 days | picks "7 days" under "Lifetime from now" | "Expires" with the date seven days from today, and the same address |
 ```
 

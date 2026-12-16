@@ -6,12 +6,12 @@
 - Ticket: STA-399
 - Size: normal
 - Order: 3
-- Step: 5 fixes committed. Review A found 5 problems and fixed each (`review-1.md`); the unit tier passed on eaea1c4; tier 2 is owed for fix 0da04fa
-- Next: 5 tier-2 run of `data-plane-conformance.spec.ts` (`pnpm --filter photos-web test:e2e data-plane-conformance`), then 6 Second review
+- Step: 6 second review done. Review B ran the owed tier-2 conformance run on 5aec49b (7/0/0), found 4 problems and fixed each (`review-2.md`); tier 2 and the unit tier passed on 4266f33
+- Next: 6 Third review of Review B's commits 2462963, 46f648a, b23c947 and 4266f33
 - Blocked by: —
 - PR: #97 (draft)
 - IDs: 380…389, F140…149, A140…149, apps Q127…131 (Q116…120 were taken on main; reassigned by the coordinator)
-- Updated: 2026-12-15 23:58
+- Updated: 2026-12-16 00:24
 
 ## Request
 

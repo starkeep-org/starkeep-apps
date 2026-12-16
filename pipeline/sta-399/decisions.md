@@ -143,3 +143,12 @@
 - Choice: the second. R14 asks for a stand-in test of each refusal, and `fake-adb.sh` drops the named files during `tar -x` as a refused write does. A full partition would stage a different failure, and would put the emulator's other data at risk. Section "Confirmed assumptions" of `plan.md`, A5, records the probe.
 - Cost to reverse: low; one emulator probe.
 - Tags: tooling, device, tests
+
+### STA-399 · step 8 · 2026-12-16 — review exemption for the step-7 records
+
+- Question: Does the shipper's commit eea4b4a need a review before the merge gate?
+- Alternatives: order a review of the commit; exempt it, because it changes only the PHOTOS-MOB-138 result mark that the marks tool wrote, run-log rows and state lines.
+- Choice: exempt it by the bullet "Log every decision to skip a review, with the reason" of section "Reviews: judgment over ritual": the commit records the step-7 results and changes no code, test or scenario text.
+- Cost to reverse: one short review of a records-only commit.
+- Tags: review, merge-gate
+- Review exemption: eea4b4a9b4ea — records only: the tool-written PHOTOS-MOB-138 mark, run-log rows and state lines.

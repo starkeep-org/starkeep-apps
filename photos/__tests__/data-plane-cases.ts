@@ -39,7 +39,12 @@ export interface Answer {
 export interface RecordState {
   /** Whether `updated_at` differs from its value before the case's write. */
   updatedAtMoved: boolean;
-  /** Whether an "updated after" read from the value before the write returns the record. */
+  /**
+   * Whether an "updated after" read returns the record when its cursor lies
+   * one millisecond past the record's `updated_at` before the write. The
+   * read includes the cursor's own millisecond, so a cursor at that value
+   * itself would return the record whether or not the write moved it.
+   */
   listedAfterCursor: boolean;
   /** The record's album labels, sorted. */
   albums: string[];
@@ -142,7 +147,8 @@ async function stateOf(plane: DataPlane, id: string, before: string): Promise<Re
   const { record } = (await res.json()) as {
     record: { updated_at: string; labels?: Array<{ app_id: string; key: string; value: string }> };
   };
-  const listed = await plane.fetch(`/data/records?updated_after=${encodeURIComponent(before)}&limit=1000`);
+  const cursor = new Date(Date.parse(before) + 1).toISOString();
+  const listed = await plane.fetch(`/data/records?updated_after=${encodeURIComponent(cursor)}&limit=1000`);
   const { records } = (await listed.json()) as { records: Array<{ id: string }> };
   return {
     updatedAtMoved: record.updated_at !== before,

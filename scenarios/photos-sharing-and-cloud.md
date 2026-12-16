@@ -475,7 +475,7 @@ Scenario: [PHOTOS-SHARE-380] A member who deletes an album while the cloud's ans
   # Suboptimal: Photos should delete the album without the second question, and stop the link later in the background (STA-266).
   # Test: photos/__tests__/albums-on-a-computer.test.tsx › "deleting an album while the cloud's answer about its links breaks off > keeps the album and its link on Keep album (PHOTOS-SHARE-380)"
   # Test: photos/__tests__/albums-on-a-computer.test.tsx › "deleting an album while the cloud's answer about its links breaks off > deletes the album on Delete album (PHOTOS-SHARE-380)"
-  # Result: not run yet
+  # Result: passing since 2026-12-15 (unit, 02440a7)
   # Coverage: partial. The tests run Photos on a computer over a fake cloud's links; no test opens the link's address or runs cloud Photos.
   # Note: PHOTOS-SHARE-074 states the same choice for a cloud that turns requests away, and answered question Q116 sets the choice. The phone states the same behaviour in PHOTOS-MOB-380.
   Given the member's album "Beach" has a public link
@@ -826,7 +826,7 @@ Scenario Outline: [PHOTOS-SHARE-381] A member whose link change loses the end of
   # Test: photos/__tests__/albums-on-a-computer.test.tsx › "a link change whose answer breaks off > shows Create link and no address after Stop sharing (PHOTOS-SHARE-381)"
   # Test: photos/__tests__/albums-on-a-computer.test.tsx › "a link change whose answer breaks off > shows a new address after Replace link (PHOTOS-SHARE-381)"
   # Test: photos/__tests__/albums-on-a-computer.test.tsx › "a link change whose answer breaks off > shows the date seven days from today and the same address after a new lifetime (PHOTOS-SHARE-381)"
-  # Result: not run yet
+  # Result: passing since 2026-12-15 (unit, 02440a7)
   # Coverage: partial. The tests run Photos on a computer; no test runs cloud Photos.
   # Note: PHOTOS-SHARE-082 states the same for an answer that gets lost before any part of it arrives. A dialog that showed the link as before the change would show an address that no longer works, or deny a link that visitors can open.
   Given the member's album "Beach" has <links>

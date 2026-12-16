@@ -1494,7 +1494,7 @@ Scenario: [PHOTOS-MOB-380] A member who deletes an album while the cloud's answe
   # Suboptimal: Photos should delete the album without the second question, and stop the link later in the background (STA-266).
   # Test: photos-mobile/__ui_tests__/album-delete-offline.test.tsx › "a shared album deleted on a phone that can reach the cloud › keeps the album and its link on Keep album when the cloud's answer breaks off (PHOTOS-MOB-380)"
   # Test: photos-mobile/__ui_tests__/album-delete-offline.test.tsx › "a shared album deleted on a phone that can reach the cloud › deletes the album on Delete album when the cloud's answer breaks off (PHOTOS-MOB-380)"
-  # Result: not run yet
+  # Result: passing since 2026-12-15 (unit, 02440a7)
   # Coverage: partial. The tests read a fake cloud's links; no test opens the link's address.
   # Note: PHOTOS-MOB-138 states the same choice for a cloud that turns requests away, and answered question Q116 sets the choice.
   Given the member's album "Beach" has a public link
@@ -1754,7 +1754,7 @@ Scenario Outline: [PHOTOS-MOB-381] A member whose link change loses the end of i
   # Test: photos-mobile/__ui_tests__/link-actions.test.tsx › "a link change whose answer breaks off › says sharing may still be on after Stop sharing, and stops the link on Try again (PHOTOS-MOB-381)"
   # Test: photos-mobile/__ui_tests__/link-actions.test.tsx › "a link change whose answer breaks off › says the cloud isn't answering after Replace link, and leaves one new address on Try again (PHOTOS-MOB-381)"
   # Test: photos-mobile/__ui_tests__/link-actions.test.tsx › "a link change whose answer breaks off › says the cloud isn't answering after a new lifetime, and keeps the address on Try again (PHOTOS-MOB-381)"
-  # Result: not run yet
+  # Result: passing since 2026-12-15 (unit, 02440a7)
   # Note: PHOTOS-MOB-134, PHOTOS-MOB-135 and PHOTOS-MOB-136 cover a connection that drops before any answer arrives. Here the cloud carries out the change, and its answer breaks off midway.
   Given the member's album "Beach" has <links>
   And the member has the link screen of "Beach" open

@@ -79,3 +79,4 @@ One line per test run, newest last. A run that changed no mark still gets a line
 | 2026-12-16 | e81f0dd | e2e | `pnpm --filter photos-web exec node ../scripts/link-core-harness.mjs; pnpm --filter photos-web exec playwright test -c e2e/playwright.config.ts` | yes | 29/1/2 |
 | 2026-12-16 | e81f0dd | device | `photos-mobile/scripts/device-data.sh` on emulator `starkeep-a17` (Android 17, debug build): `snapshot` while Photos ran (refused with the process ID), then after `am force-stop`: `snapshot a`, `restore a`, `snapshot b`, `compare a b`, `run-as ls -ld .` and a launch of Photos | yes | 6/0/0 |
 | 2026-12-16 | bf4bdf0 | unit | `pnpm --filter photos-web exec vitest run --project unit --maxWorkers=2` | yes | 1339/0/5 |
+| 2026-12-16 | 34fbebd | unit | `pnpm --filter photos-web exec vitest run --project unit --maxWorkers=2` | yes | 1340/0/5 |

@@ -827,6 +827,10 @@ describe("albums across devices and reloads", () => {
     plane.addAlbum(TRIP, "Trip");
     plane.addRecord("a", [TRIP]);
     plane.addRecord("sunset");
+    // The newest record holds the page's cursor. The data server's "updated
+    // after" read returns the record at the cursor again, so a label on it
+    // would arrive by that chance alone.
+    plane.addRecord("newest");
     await openPhotos();
     await openAlbum("Trip");
     expect(tileIds()).toEqual(["a"]);

@@ -1,10 +1,13 @@
 // @vitest-environment jsdom
 /**
  * The album tests' fake data plane fails a test that reaches a request it
- * does not model, on both ways in (STA-399, R1).
+ * does not model, on both ways in (STA-399, R1), and every write it models
+ * has a conformance case (R4).
  */
 import { describe, expect, it } from "vitest";
 import { FakePlane } from "./album-fake-plane";
+import { CASES } from "./data-plane-cases";
+import { FakeDataPlane, WRITE_ROUTES } from "./fake-data-plane";
 
 describe("a request the fake data plane does not model", () => {
   it("answers 501 with the method and the path on the browser's path, and records the request", async () => {
@@ -60,6 +63,24 @@ describe("the file URLs the page asks for", () => {
     const { urls } = (await answer.json()) as { urls: Record<string, { url: string }> };
     expect(Object.keys(urls)).toEqual(["r1"]);
     expect(urls.r1!.url).toMatch(/^https:\/\/files\.test\//);
+    expect(plane.unmodelled).toEqual([]);
+  });
+});
+
+describe("the conformance cases", () => {
+  it("cover every write route of the fake data plane", () => {
+    const covered = new Set(CASES.flatMap((c) => c.routes));
+    expect(WRITE_ROUTES.filter((route) => !covered.has(route))).toEqual([]);
+  });
+
+  it("name only routes the fake data plane has", () => {
+    const named = [...new Set(CASES.flatMap((c) => c.routes))];
+    expect(named.filter((route) => !WRITE_ROUTES.includes(route))).toEqual([]);
+  });
+
+  it.each(CASES.map((c) => [c.name, c] as const))("hold on the fake, with modelled requests only: %s", async (_name, c) => {
+    const plane = new FakeDataPlane();
+    expect(await c.run(plane, "tier-1")).toMatchObject(c.intended("tier-1"));
     expect(plane.unmodelled).toEqual([]);
   });
 });

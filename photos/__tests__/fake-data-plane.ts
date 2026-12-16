@@ -17,6 +17,8 @@
  *   answers the existing record, without its labels, and `deduped: true`.
  * - A metadata write moves the record's `updated_at`, so the next "updated
  *   after" read returns the record again with its labels.
+ * - An "updated after" read includes the cursor's own millisecond, so a
+ *   record whose `updated_at` equals the cursor comes back again.
  *
  * A request that no route models answers 501 `UnmodelledRoute` and lands in
  * {@link FakeDataPlane.unmodelled}, so a test that reaches it fails instead of
@@ -215,7 +217,7 @@ export class FakeDataPlane {
       parent_id: null,
       metadata: { recordId: record.id, width: 4000, height: 3000, captured_at: record.updatedAt },
       ...(withLabels
-        ? { labels: [...record.albums].map((value) => ({ app_id: "photos", key: ALBUM_KEY, value })) }
+        ? { labels: [...record.albums].map((value) => ({ app_id: "photos", key: ALBUM_KEY, value, label: `photos/${ALBUM_KEY}` })) }
         : {}),
     };
   }
@@ -226,9 +228,13 @@ export class FakeDataPlane {
       return Response.json({ records: ids, nextCursor: null });
     }
     if (q.get("deleted") === "only") return Response.json({ records: [], hasMore: false });
-    const after = q.get("updated_after");
+    // The real bound is the instant's own millisecond: the server compares
+    // each record's clock with the earliest clock of that millisecond, so a
+    // record written in the cursor's millisecond comes back again.
+    const raw = q.get("updated_after");
+    const after = raw === null || Number.isNaN(Date.parse(raw)) ? null : Date.parse(raw);
     const records = [...this.records.values()]
-      .filter((r) => after === null || r.updatedAt > after)
+      .filter((r) => after === null || Date.parse(r.updatedAt) >= after)
       .sort((a, b) => (after === null ? b.updatedAt.localeCompare(a.updatedAt) : a.updatedAt.localeCompare(b.updatedAt)))
       .map((r) => this.render(r, true));
     return Response.json({ records, hasMore: false, nextCursor: null });

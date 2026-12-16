@@ -87,3 +87,27 @@
 - Choice: skip it. The profile runs tier 2 on changes to Photos web code or its data flow, and slice 2 changes neither. Contingency C4 adds tier 2 if a product fix joins the slice.
 - Cost to reverse: low; one tier-2 run.
 - Tags: tests, tiers
+
+### STA-399 · step 4 · 2026-12-15 21:57 — Routes the fake models beyond the plan
+
+- Question: After the 501 answer landed, the album tests reached three more unmodelled requests: Photos' own cover route on the browser path, the image metadata read and the app-private file read on the signed path. How does the fake answer them?
+- Alternatives: model each request as the real server answers it (contingency C3); keep a 404 fallback for the signed path and for Photos' own routes.
+- Choice: the first. The fake runs Photos' real cover route and answers the two data-server reads as `readMetadata` and the app-private file read of the local data server answer them, with no cover stored. A request that reaches neither the record plane nor Photos' routes in the fake also answers 501, so R1 holds on every path the browser takes. All three routes read only, so they need no conformance case.
+- Cost to reverse: low; test code only.
+- Tags: tests, fakes
+
+### STA-399 · step 4 · 2026-12-15 21:57 — What the conformance suite and the source reading changed in the fake
+
+- Question: The suite and the source reading of the real server showed three answers in which the fake differed. Which side changes?
+- Alternatives: change the fake to the real answers (contingency C2); file a core ticket for each difference.
+- Choice: the fake changes, because none of the three real answers harms a member. The real "updated after" read includes the cursor's own millisecond (`hlcLowerBound` in core's `records-plan.ts` compares with the earliest clock of that millisecond), which the first tier-2 run showed; the fake now does the same. The real server refuses a label write to a missing record with `InvalidLabelWrite` (`planLabelWrites`), and dedups a registration on parent, name and content together, so the fake does both. The inclusive read let the PHOTOS-SHARE-025 test pass by chance, because its label change sat on the record at the page's cursor; the test now adds a newer record, so the test fails on STA-267 again and not on the fixture's order.
+- Cost to reverse: low; test code only.
+- Tags: tests, fakes
+
+### STA-399 · step 4 · 2026-12-15 21:57 — Each conformance case states its intended outcome
+
+- Question: Does the conformance suite only compare the fake with the real server, or also check the outcome the requirement states?
+- Alternatives: compare only; give each case an intended outcome that the real outcome must match, and run the cases on the fake in tier 1 against the same outcome.
+- Choice: the second. A comparison alone passes when both planes answer wrongly in the same way, and the tier-1 run catches a fake change before any tier-2 run. A real outcome that misses the intended one is a real-server defect under contingency C2.
+- Cost to reverse: low; test code only.
+- Tags: tests, fakes

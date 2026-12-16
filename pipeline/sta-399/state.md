@@ -6,12 +6,12 @@
 - Ticket: STA-399
 - Size: normal
 - Order: 3
-- Step: 3 done. `plan.md` holds nine steps in three slices; step 9 needs the emulator lock
-- Next: 4 Implementation
+- Step: 4 in progress. Slice 1 (plan steps 1 and 2) committed
+- Next: 4 Implementation, slice 2
 - Blocked by: —
-- PR: —
+- PR: #97 (draft)
 - IDs: 380…389, F140…149, A140…149, apps Q127…131 (Q116…120 were taken on main; reassigned by the coordinator)
-- Updated: 2026-12-15 21:41
+- Updated: 2026-12-15 21:58
 
 ## Request
 

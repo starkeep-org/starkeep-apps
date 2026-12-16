@@ -70,3 +70,5 @@ One line per test run, newest last. A run that changed no mark still gets a line
 | 2026-12-15 | 984b1f3 | unit | `pnpm --filter photos-web exec vitest run --project unit --maxWorkers=2` | yes | 1370/0/5 |
 | 2026-12-15 | 984b1f3 | integration | `pnpm --filter photos-web exec vitest run --project integration --maxWorkers=2 __tests__/integration/scenario-marks-runners.test.ts` | yes | 13/0/0 |
 | 2026-12-15 | fbeee0f | unit | `pnpm --filter photos-web exec vitest run --project unit --maxWorkers=2` | yes | 1373/0/5 |
+| 2026-12-16 | 669c02e | unit | `pnpm --filter photos-web exec vitest run --project unit --maxWorkers=2` | yes | 1375/0/5 |
+| 2026-12-16 | 669c02e | integration | `pnpm --filter photos-web exec vitest run --project integration --maxWorkers=2 __tests__/integration/scenario-marks-runners.test.ts` | yes | 21/0/0 |

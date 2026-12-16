@@ -885,11 +885,59 @@
     "commit": "984b1f3",
     "date": "2026-12-15"
   },
+  "photos/__tests__/integration/scenario-marks-runners.test.ts › real runners > a real Jest run with a failing test writes its marks, logs a conclusive row and exits 1 (APPS-TOOLS-360)": {
+    "status": "passing",
+    "tier": "integration",
+    "commit": "669c02e",
+    "date": "2026-12-16"
+  },
+  "photos/__tests__/integration/scenario-marks-runners.test.ts › real runners > a real Playwright run that passes logs a conclusive row and exits 0 (APPS-TOOLS-361)": {
+    "status": "passing",
+    "tier": "integration",
+    "commit": "669c02e",
+    "date": "2026-12-16"
+  },
+  "photos/__tests__/integration/scenario-marks-runners.test.ts › real runners > a real Playwright run whose worker a signal stopped reads as inconclusive (APPS-TOOLS-362)": {
+    "status": "passing",
+    "tier": "integration",
+    "commit": "669c02e",
+    "date": "2026-12-16"
+  },
+  "photos/__tests__/integration/scenario-marks-runners.test.ts › real runners > a real Playwright run with a failing test writes its marks, logs a conclusive row and exits 1 (APPS-TOOLS-360)": {
+    "status": "passing",
+    "tier": "integration",
+    "commit": "669c02e",
+    "date": "2026-12-16"
+  },
+  "photos/__tests__/integration/scenario-marks-runners.test.ts › real runners > a real Vitest run that --bail stops after a failing test is red, not inconclusive (APPS-TOOLS-360)": {
+    "status": "passing",
+    "tier": "integration",
+    "commit": "669c02e",
+    "date": "2026-12-16"
+  },
   "photos/__tests__/integration/scenario-marks-runners.test.ts › real runners > a real Vitest run whose worker a signal stopped reads as inconclusive (APPS-TOOLS-362)": {
     "status": "passing",
     "tier": "integration",
     "commit": "984b1f3",
     "date": "2026-12-15"
+  },
+  "photos/__tests__/integration/scenario-marks-runners.test.ts › real runners > a real Vitest run with a failing test writes its marks, logs a conclusive row and exits 1 (APPS-TOOLS-360)": {
+    "status": "passing",
+    "tier": "integration",
+    "commit": "669c02e",
+    "date": "2026-12-16"
+  },
+  "photos/__tests__/integration/scenario-marks-runners.test.ts › real runners > names a real Jest file that requires a missing module (APPS-TOOLS-365)": {
+    "status": "passing",
+    "tier": "integration",
+    "commit": "669c02e",
+    "date": "2026-12-16"
+  },
+  "photos/__tests__/integration/scenario-marks-runners.test.ts › real runners > names a real Playwright spec that imports a missing module (APPS-TOOLS-365)": {
+    "status": "passing",
+    "tier": "integration",
+    "commit": "669c02e",
+    "date": "2026-12-16"
   },
   "photos/__tests__/integration/scenario-marks-runners.test.ts › real runners > names a real Vitest file that imports a missing module (APPS-TOOLS-365)": {
     "status": "passing",

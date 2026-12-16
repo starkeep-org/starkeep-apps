@@ -745,7 +745,13 @@ export function readReports(paths) {
         );
         if (killed) interrupted.push(`a signal (${killed[1]}) stopped the Jest worker of ${path}`);
         // A file that fails to import reports a message and no test.
-        else if (file.status === "failed" && file.message)
+        // Jest's message of a file repeats the failures of its tests, so only a Jest file
+        // without a failing test failed on its own, as a failing afterAll does.
+        else if (
+          file.status === "failed" &&
+          file.message &&
+          !(jest && file.assertionResults.some((a) => a.status === "failed"))
+        )
           (file.assertionResults.length ? fileErrors : loadFailures).push({
             path,
             message: file.message,

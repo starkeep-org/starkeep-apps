@@ -3203,6 +3203,37 @@ describe("scenario-marks test lines", () => {
     expect(lastLine(out)).toBe("The run failed: 1 file failed after the tests ran.");
   });
 
+  it("names no Jest file whose message only repeats its failing tests as failed after its tests ran", () => {
+    writeScenarios(scenario("001", ['pkg/a.test.ts › "group › works"']));
+    // Jest's per-file message is the file's failure text, its failing tests included.
+    const path = join(root, "jest.json");
+    writeFileSync(
+      path,
+      JSON.stringify({
+        wasInterrupted: false,
+        openHandles: [],
+        testResults: [
+          {
+            name: join(root, "pkg/a.test.ts"),
+            status: "failed",
+            message: "  ● group › works\n\n    expect(received).toBe(expected)\n\n    Expected: 2",
+            assertionResults: [
+              {
+                ancestorTitles: ["group"],
+                title: "works",
+                status: "failed",
+                failureMessages: ["Error: expect(received).toBe(expected)\n\nExpected: 2"],
+              },
+            ],
+          },
+        ],
+      }),
+    );
+    const out = marksExit(1, "unit", [path], "abc1234");
+    expect(out).not.toContain("failed after its tests ran");
+    expect(lastLine(out)).toBe("The run failed: 1 test failed.");
+  });
+
   // main holds `onMain`; the branch "feature" changes the scenarios to `onBranch`.
   function branch(onMain: string, onBranch: string, commit = true): void {
     writeScenarios(onMain);

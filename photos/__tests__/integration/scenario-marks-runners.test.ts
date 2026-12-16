@@ -278,6 +278,22 @@ describe("real runners", () => {
     expect(lastLine(result.stdout)).toBe("The run failed: 1 test failed.");
   });
 
+  it("a real Jest run with a failing test writes its marks, logs a conclusive row and exits 1 (APPS-TOOLS-360)", () => {
+    scripts("jest");
+    writeTest(
+      "jest/a.test.js",
+      'describe("group", () => {\n  it("works", () => {});\n  it("breaks", () => {\n    expect(1).toBe(2);\n  });\n});\n',
+    );
+    writeScenarios(scenario("001", ['jest/a.test.js › "group › breaks"']));
+    commitAll();
+    const result = tool("unit");
+    expect(result.status, result.stdout + result.stderr).toBe(1);
+    expect(area()).toMatch(/# Result: failing since .*: test 1 fails: /);
+    expect(result.stdout).not.toContain("failed after its tests ran");
+    expect(lastRow()).toMatch(/ \| yes \| 1\/1\/0 \|$/);
+    expect(lastLine(result.stdout)).toBe("The run failed: 1 test failed.");
+  });
+
   it("names a real Jest file that requires a missing module (APPS-TOOLS-365)", () => {
     scripts("jest");
     writeTest("jest/a.test.js", 'require("./missing-module.js");\nit("never runs", () => {});\n');

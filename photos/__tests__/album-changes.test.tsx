@@ -12,7 +12,7 @@ import { act, cleanup, fireEvent, renderHook, screen, within } from "@testing-li
 import { useAlbums } from "../src/lib/use-albums";
 import * as captionRoutes from "../src/routes/photos/captions";
 import * as photoRoutes from "../src/routes/photos/by-id";
-import { failOnUnmodelledRequests, FakeEventSource, FakePlane, MEASURED, OnScreenObserver, openPhotos, settle, tileIds } from "./album-fake-plane";
+import { failOnUnmodelledRequests, FakeEventSource, FakePlane, freshAlbumId, MEASURED, OnScreenObserver, openPhotos, settle, tileIds } from "./album-fake-plane";
 import { PhotosTables } from "./photos-tables";
 
 const signedFetch = vi.fn();
@@ -26,14 +26,15 @@ vi.mock("@starkeep/app-client", async (importOriginal) => {
   };
 });
 
-const BEACH = "b".repeat(32);
-
 let plane: FakePlane;
+/** Album ids, fresh for each test (see `freshAlbumId`). */
+let BEACH: string;
 /** The data server's requests that the busy cloud turns away, as `METHOD path`. */
 let busy: RegExp | null;
 
 beforeEach(() => {
   plane = new FakePlane();
+  BEACH = freshAlbumId("b");
   busy = null;
   window.history.replaceState(null, "", "/");
   signedFetch.mockReset();

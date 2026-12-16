@@ -16,6 +16,7 @@ import {
   failOnUnmodelledRequests,
   FakeEventSource,
   FakePlane,
+  freshAlbumId,
   MEASURED,
   OnScreenObserver,
   openPhotos,
@@ -35,14 +36,15 @@ vi.mock("@starkeep/app-client", async (importOriginal) => {
   };
 });
 
-const BEACH = "b".repeat(32);
-const TRIP = "c".repeat(32);
-const EXTRA = "e".repeat(32);
-
 let plane: FakePlane;
+/** Album ids, fresh for each test (see `freshAlbumId`). */
+let BEACH: string, TRIP: string, EXTRA: string;
 
 beforeEach(() => {
   plane = new FakePlane();
+  BEACH = freshAlbumId("b");
+  TRIP = freshAlbumId("c");
+  EXTRA = freshAlbumId("e");
   streams.length = 0;
   window.history.replaceState(null, "", "/");
   signedFetch.mockReset();

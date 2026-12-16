@@ -66,6 +66,18 @@ function albumRow(row: Record<string, unknown>): AlbumRow {
 }
 
 let shareSeq = 0;
+let albumSeq = 0;
+
+/**
+ * An album id unique to the run, as Photos makes one: 32 hex digits that start
+ * with `prefix`. A page from an earlier test can still run its background link
+ * work, such as the last try to stop a deleted album's link, and its requests
+ * reach the test that runs now. A fresh id per test keeps that work away from
+ * the albums of the test that runs now.
+ */
+export function freshAlbumId(prefix: string): string {
+  return `${prefix.repeat(24)}${(++albumSeq).toString(16).padStart(8, "0")}`;
+}
 
 export class FakePlane {
   /** The local data server's record plane, behind both the signed path and the browser's. */
@@ -100,7 +112,8 @@ export class FakePlane {
   /**
    * Break off only the next answer to a public-link request with `method`:
    * the cloud carries out the request, and the connection drops after part of
-   * the answer reached the browser. Later answers arrive whole. With
+   * the answer reached the browser. Later answers, and answers that refuse
+   * the request, arrive whole. With
    * `onlyWhen`, the break waits for the first such answer at which `onlyWhen`
    * holds, such as the first read after the cloud holds a link.
    */
@@ -113,9 +126,15 @@ export class FakePlane {
     return this.cutNext.length;
   }
 
-  /** Whether the answer to this public-link request breaks off, using up a one-shot break. */
-  private breaksOff(method: string): boolean {
+  /**
+   * Whether the answer to this public-link request breaks off, using up a
+   * one-shot break. A one-shot break waits for an answer that carried out the
+   * request, so a refused request, such as a stop of a link that is gone,
+   * leaves it for the change the test means.
+   */
+  private breaksOff(method: string, ok: boolean): boolean {
     if (this.cloud === "cut") return true;
+    if (!ok) return false;
     const index = this.cutNext.findIndex((cut) => cut.method === method && cut.onlyWhen());
     if (index < 0) return false;
     this.cutNext.splice(index, 1);
@@ -238,7 +257,7 @@ export class FakePlane {
         const match = method === m ? pattern.exec(path) : null;
         if (!match) continue;
         const answer = await handler(req, match[1]!);
-        return path.startsWith("/api/public-links") && this.breaksOff(method) ? brokenOff(answer) : answer;
+        return path.startsWith("/api/public-links") && this.breaksOff(method, answer.ok) ? brokenOff(answer) : answer;
       }
       return this.data.unmodelledAnswer(method, path);
     };

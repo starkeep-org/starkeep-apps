@@ -152,3 +152,11 @@
 - Cost to reverse: one short review of a records-only commit.
 - Tags: review, merge-gate
 - Review exemption: eea4b4a9b4ea — records only: the tool-written PHOTOS-MOB-138 mark, run-log rows and state lines.
+
+### STA-399 · step 8 · 2026-12-16 — Background link work from an earlier album test
+
+- Question: Hosted run 49737771765 failed PHOTOS-SHARE-381's Create link test, because the fake cloud held no link to Beach. A traced run showed the cause: "Delete album" on a busy cloud starts a last stop of the album's links that nothing awaits, and its read with retries reached the next test's plane, whose `fetch` stub is global. A forced repro, which held that read until the new link existed, failed the same way: the earlier page deleted the new link. How do the album tests keep one test's background work out of the next?
+- Alternatives: await the page's background link work in `afterEach`, which no signal marks as done; fresh album ids per test, so a stray stop targets an album the running test never uses.
+- Choice: the second, through `freshAlbumId` in `album-fake-plane.tsx`, in all three album test files. A one-shot break now waits for an answer that carried out its request, so a stray stop of a gone link (404) leaves the running test's break in place. Stray reads still reach the running test's plane, and they change nothing there.
+- Cost to reverse: low; test code only.
+- Tags: tests, fakes, flaky

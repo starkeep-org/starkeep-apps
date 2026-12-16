@@ -43,6 +43,7 @@ import {
   failOnUnmodelledRequests,
   FakeEventSource,
   FakePlane,
+  freshAlbumId,
   MEASURED,
   OnScreenObserver,
   openPhotos,
@@ -50,15 +51,17 @@ import {
   tileIds,
 } from "./album-fake-plane";
 
-const BEACH = "b".repeat(32);
 const BUSY = () => Response.json({ message: "Service Unavailable" }, { status: 503 });
 
 let plane: FakePlane;
+/** Album ids, fresh for each test (see `freshAlbumId`). */
+let BEACH: string;
 /** The requests the gateway turns away, as `METHOD path` patterns. */
 let busy: RegExp | null;
 
 beforeEach(() => {
   plane = new FakePlane();
+  BEACH = freshAlbumId("b");
   busy = null;
   window.history.replaceState(null, "", "/apps/photos/");
   signedFetch.mockReset();

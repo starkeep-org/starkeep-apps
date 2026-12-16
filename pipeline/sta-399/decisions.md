@@ -119,3 +119,11 @@
 - Choice: the second. With `wc -c`, the stand-in `adb` runs the script's own device command on the host, so the tests check the command itself; macOS `stat` has no `-c`. Android keeps `lib` as a link to the app's native libraries, which a restore cannot recreate. A restore over old data leaves files that the snapshot never held, so the count would refuse every restore after the app wrote a new file. A refused snapshot keeps its folder with `passed=no` in `check.txt`, so the copy stays for inspection and `restore` and `compare` refuse it. Steps 6 to 8 landed as one commit, because the three commands share the helpers. The emulator probe of plan step 9 confirms each command.
 - Cost to reverse: low; tooling only.
 - Tags: tooling, device
+
+### STA-399 · step 4 · 2026-12-15 22:30 — Shape of the broken-off screen tests
+
+- Question: The plan writes PHOTOS-MOB-381 and PHOTOS-SHARE-381 as one `it.each` row per Examples row, breaks a web answer with a plain one-shot `cutNextAnswer(method)`, and leaves the web fake cloud without link lifetimes. Do these hold?
+- Alternatives: keep the plan's form; one test with a fixed name per Examples row over a shared helper, a one-shot break that waits for a condition, and a fake cloud that applies a lifetime.
+- Choice: the second. Section "Metadata lines" of the `write-scenarios` skill lets a `# Test:` line cite only a fixed test name, which `it.each` titles are not. The moved web test needs its break on the first list after the link exists, because the dialog reads the links once more before it creates one, so `cutNextAnswer` takes an optional condition and `plane.pendingCuts` shows that the break happened. The lifetime row needs the fake cloud to set the expiry that a lifetime names, as the phone's fake cloud already does. Plan steps 3 and 4 landed as one commit, because the web tests need the fixture.
+- Cost to reverse: low; test code only.
+- Tags: tests, fakes, scenarios

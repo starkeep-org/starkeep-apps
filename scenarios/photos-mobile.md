@@ -1473,7 +1473,6 @@ Scenario: [PHOTOS-MOB-138] A member who deletes an album while the cloud is busy
   # Suboptimal: Photos should delete the album without the second question, and stop the link later in the background (STA-266).
   # Test: photos-mobile/__ui_tests__/album-delete-offline.test.tsx › "a shared album deleted on a phone that can reach the cloud › asks whether to delete while the cloud is busy, and keeps the album on no (PHOTOS-MOB-138)"
   # Test: photos-mobile/__ui_tests__/album-delete-offline.test.tsx › "a shared album deleted on a phone that can reach the cloud › deletes the album on yes while the cloud is busy (PHOTOS-MOB-138)"
-  # Test: photos-mobile/__ui_tests__/album-delete-offline.test.tsx › "a shared album deleted on a phone that can reach the cloud › asks the same when the cloud's answer breaks off (PHOTOS-MOB-138)"
   # Result: passing since 2026-12-12 (unit, de81404)
   # Coverage: partial. The test reads a fake cloud's links; no test opens the link's address.
   # Note: The phone and web Photos ask the same question (PHOTOS-SHARE-074 in photos-sharing-and-cloud.md). A phone with no connection is PHOTOS-MOB-112, and PHOTOS-SHARE-083 once Photos knows of the link.
@@ -1493,8 +1492,11 @@ Scenario: [PHOTOS-MOB-138] A member who deletes an album while the cloud is busy
 Scenario: [PHOTOS-MOB-380] A member who deletes an album while the cloud's answer about its links breaks off chooses between keeping the album and a link that may stay live
   # Intent: confirmed
   # Suboptimal: Photos should delete the album without the second question, and stop the link later in the background (STA-266).
-  # Result: no test yet
-  # Note: PHOTOS-MOB-138 states the same choice for a cloud that turns requests away, and answered question Q116 sets the choice. The test "asks the same when the cloud's answer breaks off (PHOTOS-MOB-138)" checks only the question and the kept album; it moves to this scenario once the tests check both answers.
+  # Test: photos-mobile/__ui_tests__/album-delete-offline.test.tsx › "a shared album deleted on a phone that can reach the cloud › keeps the album and its link on Keep album when the cloud's answer breaks off (PHOTOS-MOB-380)"
+  # Test: photos-mobile/__ui_tests__/album-delete-offline.test.tsx › "a shared album deleted on a phone that can reach the cloud › deletes the album on Delete album when the cloud's answer breaks off (PHOTOS-MOB-380)"
+  # Result: not run yet
+  # Coverage: partial. The tests read a fake cloud's links; no test opens the link's address.
+  # Note: PHOTOS-MOB-138 states the same choice for a cloud that turns requests away, and answered question Q116 sets the choice.
   Given the member's album "Beach" has a public link
   And the phone has a connection, and the connection drops each time part of the cloud's answer about the album's links has arrived
   When the member presses "Delete album" in the album's menu and confirms
@@ -1748,7 +1750,11 @@ Scenario Outline: [PHOTOS-MOB-136] A member whose change to a link fails tries a
 @mobile @cloud
 Scenario Outline: [PHOTOS-MOB-381] A member whose link change loses the end of its answer tries again, and the change takes effect once
   # Intent: confirmed
-  # Result: no test yet
+  # Test: photos-mobile/__ui_tests__/link-actions.test.tsx › "a link change whose answer breaks off › says the cloud isn't answering after Create link, and makes one link on Try again (PHOTOS-MOB-381)"
+  # Test: photos-mobile/__ui_tests__/link-actions.test.tsx › "a link change whose answer breaks off › says sharing may still be on after Stop sharing, and stops the link on Try again (PHOTOS-MOB-381)"
+  # Test: photos-mobile/__ui_tests__/link-actions.test.tsx › "a link change whose answer breaks off › says the cloud isn't answering after Replace link, and leaves one new address on Try again (PHOTOS-MOB-381)"
+  # Test: photos-mobile/__ui_tests__/link-actions.test.tsx › "a link change whose answer breaks off › says the cloud isn't answering after a new lifetime, and keeps the address on Try again (PHOTOS-MOB-381)"
+  # Result: not run yet
   # Note: PHOTOS-MOB-134, PHOTOS-MOB-135 and PHOTOS-MOB-136 cover a connection that drops before any answer arrives. Here the cloud carries out the change, and its answer breaks off midway.
   Given the member's album "Beach" has <links>
   And the member has the link screen of "Beach" open

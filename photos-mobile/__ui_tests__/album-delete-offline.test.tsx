@@ -286,11 +286,24 @@ describe("a shared album deleted on a phone that can reach the cloud", () => {
     expect(screen.queryByText("Beach")).toBeNull();
   });
 
-  it("asks the same when the cloud's answer breaks off (PHOTOS-MOB-138)", async () => {
+  it("keeps the album and its link on Keep album when the cloud's answer breaks off (PHOTOS-MOB-380)", async () => {
     await deleteWhile("cut");
 
     expect(said.slice(1)).toEqual([ASKS_ANYWAY]);
     expect(mockAlbums.has(BEACH)).toBe(true);
+    expect(mockCloud.linksTo(BEACH)).toHaveLength(1);
+    expect(mockCloud.requests).not.toContain("DELETE");
+  });
+
+  it("deletes the album on Delete album when the cloud's answer breaks off (PHOTOS-MOB-380)", async () => {
+    anyway = "Delete album";
+    await deleteWhile("cut");
+
+    expect(said.slice(1)).toEqual([ASKS_ANYWAY]);
+    expect(mockAlbums.has(BEACH)).toBe(false);
+    // The Albums tab shows again, without "Beach".
+    expect(screen.queryByLabelText("Album options")).toBeNull();
+    expect(screen.queryByText("Beach")).toBeNull();
   });
 
   it("asks the same when the cloud refuses to list the links", async () => {

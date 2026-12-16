@@ -111,3 +111,11 @@
 - Choice: the second. A comparison alone passes when both planes answer wrongly in the same way, and the tier-1 run catches a fake change before any tier-2 run. A real outcome that misses the intended one is a real-server defect under contingency C2.
 - Cost to reverse: low; test code only.
 - Tags: tests, fakes
+
+### STA-399 · step 4 · 2026-12-15 22:10 — How the device script counts, copies and restores
+
+- Question: The plan counts device files with `stat -c %s`, copies everything but `cache` and `code_cache`, and streams a restore over the existing data. Do these hold as written?
+- Alternatives: keep the plan's commands; count with `find … -exec wc -c {} \;`, which toybox, macOS and Ubuntu all run the same way, leave out `lib` as well, and clear the app's data, caches aside, before a restore.
+- Choice: the second. With `wc -c`, the stand-in `adb` runs the script's own device command on the host, so the tests check the command itself; macOS `stat` has no `-c`. Android keeps `lib` as a link to the app's native libraries, which a restore cannot recreate. A restore over old data leaves files that the snapshot never held, so the count would refuse every restore after the app wrote a new file. A refused snapshot keeps its folder with `passed=no` in `check.txt`, so the copy stays for inspection and `restore` and `compare` refuse it. Steps 6 to 8 landed as one commit, because the three commands share the helpers. The emulator probe of plan step 9 confirms each command.
+- Cost to reverse: low; tooling only.
+- Tags: tooling, device

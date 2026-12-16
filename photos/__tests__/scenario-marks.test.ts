@@ -2889,6 +2889,25 @@ describe("scenario-marks exit status", () => {
     expect(lastRow()).toContain("| yes | 1/0/0 |");
   });
 
+  it("logs a run whose report cannot be read as inconclusive, and lets a person log it again", () => {
+    // A runner that a signal stopped while it wrote its report leaves half a report.
+    const broken = join(root, "broken.json.canned");
+    writeFileSync(broken, '{"testResults": [');
+    const result = tool(["unit"], fakeEnv({ FAKE_VITEST_REPORT: broken, FAKE_VITEST_STATUS: "1" }));
+    expect(result.status, result.stderr).toBe(3);
+    expect(area()).toContain("# Result: not run yet");
+    expect(existsSync(join(root, "scenarios", "test-states.json"))).toBe(false);
+    const cause = /the report \.scenario-reports\/unit-\d+\.json cannot be read: /;
+    expect(lastRow()).toMatch(new RegExp(`\\| no: ${cause.source}`));
+    expect(lastLine(result.stdout)).toMatch(
+      new RegExp(`^The run was inconclusive: ${cause.source}`),
+    );
+    // The run's record still names the run, so a person's verdict on it logs too.
+    const verdict = tool(["unit", "--inconclusive", "the runner was stopped"]);
+    expect(verdict.status, verdict.stderr).toBe(0);
+    expect(lastRow()).toContain("| no: the runner was stopped | 0/0/0 |");
+  });
+
   it("logs a run as inconclusive when a Playwright result was interrupted", () => {
     root = realpathSync(root);
     workspace(["photos"]);

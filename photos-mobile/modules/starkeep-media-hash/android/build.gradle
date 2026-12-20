@@ -12,7 +12,7 @@ android {
     versionCode 1
     versionName '0.1.0'
   }
-  // The expectFailure helper that `pnpm scenario-marks android` recognises, shared by
+  // The expectFailure helper, the expected-failure marker of the JVM tests, shared by
   // every module's JVM tests.
   sourceSets {
     test.java.srcDirs += '../../../android-test-support/src'

@@ -125,7 +125,7 @@ Scenario: [PHOTOS-MOB-086] A signed-in member sees the phone's own photos join t
 ```gherkin
 @mobile @cloud
 Scenario: [PHOTOS-MOB-007] A member who chooses "Import without waiting" is warned what importing early risks
-  # Intent: unclear Q38
+  # Intent: unclear
   Given the member's phone shows the notice that the photos on this phone appear once the library arrives
   When the member chooses "Import without waiting"
   Then a dialog titled "Import before your library arrives?" reads "Your library tells this phone which of its photos your other devices already hold, and which ones you deleted. Importing before it arrives can bring back photos you deleted, and can overwrite details your other devices recorded."
@@ -269,11 +269,8 @@ Scenario: [PHOTOS-MOB-017] A member opens a photo whose files are not on the pho
 ```gherkin
 @mobile
 Scenario: [PHOTOS-MOB-018] A member learns what the mark on a tile with nothing on the phone means
-  # Intent: unclear Q39
+  # Intent: unclear
   # Test: photos-mobile/__ui_tests__/open-photo.test.tsx › "a photo from the member's computer with nothing on the phone › carries a cloud mark on its tile that says it opens with a network connection (PHOTOS-MOB-018)"
-  # Result: failing since 2026-12-11 (unit, df32e8b): fails as expected, STA-226
-  # Fails with: photos-mobile/__ui_tests__/open-photo.test.tsx › "a photo from the member's computer with nothing on the phone › carries a cloud mark on its tile that says it opens with a network connection (PHOTOS-MOB-018)": Expected: ArrayContaining [StringMatching /\bcloud\b/i, StringMatching /\b(network|connection|online)\b/i], Received: ["◇"]
-  # Defect: STA-226. The tile carries a bare "◇", and neither its text nor its label names the cloud or a network connection.
   Given the member set the phone's photo ceiling to "None" in Settings
   And a photo from the member's computer reached the phone's library after that
   When the member scrolls the photo into view in the grid
@@ -411,11 +408,8 @@ Scenario: [PHOTOS-MOB-029] A member whose photo does not draw within two seconds
 ```gherkin
 @mobile
 Scenario: [PHOTOS-MOB-030] A member who opens a photo with nothing on the phone and no network connection learns why it does not show
-  # Intent: unclear Q40
+  # Intent: unclear
   # Test: photos-mobile/__ui_tests__/open-photo.test.tsx › "a photo from the member's computer with nothing on the phone › says the photo is not on the phone and to connect to a network, when the phone has no network connection (PHOTOS-MOB-030)"
-  # Result: failing since 2026-12-11 (unit, df32e8b): fails as expected, STA-227
-  # Fails with: photos-mobile/__ui_tests__/open-photo.test.tsx › "a photo from the member's computer with nothing on the phone › says the photo is not on the phone and to connect to a network, when the phone has no network connection (PHOTOS-MOB-030)": Expected value: "This photo is not on this phone. Connect to a network to view it.", Received array: ["This record’s bytes are not on this device.", "Back", "Photo info"]
-  # Defect: STA-227. The viewer reads "This record’s bytes are not on this device.", which names neither the photo nor the remedy.
   Given the member set the phone's photo ceiling to "None" in Settings
   And a photo from the member's computer reached the phone's library after that
   And the phone has no network connection
@@ -460,11 +454,8 @@ Scenario: [PHOTOS-MOB-033] A member plays a video whose files are not on the pho
 ```gherkin
 @mobile
 Scenario: [PHOTOS-MOB-034] A member who taps play on a video not on the phone with no network connection learns why it does not play
-  # Intent: unclear Q41
+  # Intent: unclear
   # Test: photos-mobile/__ui_tests__/open-photo.test.tsx › "a video from the member's computer whose copies are not on the phone › says the video needs a network connection to play, when the phone has no network connection (PHOTOS-MOB-034)"
-  # Result: failing since 2026-12-11 (unit, df32e8b): fails as expected, STA-228
-  # Fails with: photos-mobile/__ui_tests__/open-photo.test.tsx › "a video from the member's computer whose copies are not on the phone › says the video needs a network connection to play, when the phone has no network connection (PHOTOS-MOB-034)": Expected value: StringMatching /\b(network|connection|online|offline|internet)\b/i, Received array: ["Back", "Play", "Photo info"]
-  # Defect: STA-228. The play button shows again after the failed download, and the viewer says nothing about the network.
   Given the member's library holds a video from the member's computer whose copies are not on the phone
   And the phone has no network connection
   When the member opens the video and taps the play button
@@ -560,11 +551,8 @@ Scenario: [PHOTOS-MOB-041] A member who saves an empty caption sees the caption 
 ```gherkin
 @mobile
 Scenario: [PHOTOS-MOB-042] A member typing a caption on the phone sees how close the caption is to 2,000 characters
-  # Intent: unclear Q42
+  # Intent: unclear
   # Test: photos-mobile/__ui_tests__/viewer-caption.test.tsx › "a caption on a phone that is signed in and has synced captions › holds the first 2,000 characters of a longer paste and shows that none remain (PHOTOS-MOB-042)"
-  # Result: failing since 2026-12-11 (unit, df32e8b): fails as expected, STA-229
-  # Fails with: photos-mobile/__ui_tests__/viewer-caption.test.tsx › "a caption on a phone that is signed in and has synced captions › holds the first 2,000 characters of a longer paste and shows that none remain (PHOTOS-MOB-042)": Expected value: StringMatching /\b0\b\D*\b(left|remain|remaining|remains)\b|\b2,?000\s*\/\s*2,?000\b/i, Received array: ["Photo info", "Cancel", "Save", "Filename", "PXL_6.jpg", "MIME type", "image/jpeg", "File size", "2.3 MB", "Type", …]
-  # Defect: STA-229. The field stops at 2,000 characters, and no counter shows under it.
   Given the member's phone is signed in and has synced captions since signing in
   And the member tapped "Edit caption" in a photo's info sheet
   When the member pastes 2,500 characters into the caption field
@@ -586,11 +574,8 @@ Scenario: [PHOTOS-MOB-043] A member whose phone has not yet synced captions read
 ```gherkin
 @mobile
 Scenario: [PHOTOS-MOB-044] A member on a phone that is not signed in captions a photo
-  # Intent: unclear Q43
+  # Intent: unclear
   # Test: photos-mobile/__ui_tests__/viewer-caption.test.tsx › "a caption on a phone that never signed in › shows a caption the member saved over the photo (PHOTOS-MOB-044)"
-  # Result: failing since 2026-12-11 (unit, df32e8b): fails as expected, STA-230
-  # Fails with: photos-mobile/__ui_tests__/viewer-caption.test.tsx › "a caption on a phone that never signed in › shows a caption the member saved over the photo (PHOTOS-MOB-044)": Received element is not enabled: <View accessibilityLabel="Edit caption" accessibilityRole="button" accessibilityState={{"disabled": true}} accessible={true} />
-  # Defect: STA-230. "Edit caption" is greyed out, and the sheet reads "Sign in to edit captions."
   Given the member chose "Import without signing in" when Photos first ran on the phone
   And the phone has never signed in to a deployment
   When the member opens a photo's info sheet, taps "Edit caption", types "Lunch at the lake", and taps "Save"
@@ -666,7 +651,7 @@ Scenario: [PHOTOS-MOB-050] A member who declines Android's request keeps the fil
 ```gherkin
 @mobile @cloud
 Scenario: [PHOTOS-MOB-051] A member who deletes on the phone is told of a restore place the member can reach
-  # Intent: unclear Q44
+  # Intent: unclear
   # Note: The web's delete question has the same doubt (PHOTOS-LIB-065 in photos-library.md).
   Given the member uses Photos on the phone and in the cloud, and runs Drive on no computer
   When the member taps "Delete" in a photo's info sheet on the phone
@@ -738,11 +723,8 @@ Scenario: [PHOTOS-MOB-056] A member who chooses Cancel returns to Photos still s
 ```gherkin
 @mobile
 Scenario: [PHOTOS-MOB-057] A member who types the address of a site that is not a Starkeep cloud learns that it is not one
-  # Intent: unclear Q45
+  # Intent: unclear
   # Test: photos-mobile/__tests__/session.test.ts › "signing in > says that an address that is not a Starkeep cloud is not one, and asks the member to check it (PHOTOS-MOB-057)"
-  # Result: failing since 2026-12-11 (unit, df32e8b): fails as expected, STA-231
-  # Fails with: photos-mobile/__tests__/session.test.ts › "signing in > says that an address that is not a Starkeep cloud is not one, and asks the member to check it (PHOTOS-MOB-057)": expected 'The cloud answered 404 when asked how to sign in' to match /^(?=[^]*\bnot a Starkeep\b)(?=[^]*\bcheck the address\b)/i
-  # Defect: STA-231. The sign-in screen reads "The cloud answered 404 when asked how to sign in".
   # Coverage: partial. The test checks the refusal the sign-in returns, whose message the sign-in screen shows as it is, and does not render the screen.
   Given the member opened the sign-in screen from Settings
   When the member types "https://example.com" and taps "Sign in"
@@ -752,11 +734,8 @@ Scenario: [PHOTOS-MOB-057] A member who types the address of a site that is not 
 ```gherkin
 @mobile
 Scenario: [PHOTOS-MOB-058] A member who tries to sign in with no network connection learns that the phone is offline
-  # Intent: unclear Q46
+  # Intent: unclear
   # Test: photos-mobile/__tests__/session.test.ts › "signing in > says that the phone has no network connection, and that the member can try again once it does (PHOTOS-MOB-058)"
-  # Result: failing since 2026-12-11 (unit, df32e8b): fails as expected, STA-232
-  # Fails with: photos-mobile/__tests__/session.test.ts › "signing in > says that the phone has no network connection, and that the member can try again once it does (PHOTOS-MOB-058)": expected 'fetch failed: Unable to resolve host "d1.cloudfront.net": No address associated with hostname' to match /^(?=[^]*\bno network connection\b)(?=[^]*\btry again\b)/i
-  # Defect: STA-232. The sign-in screen shows the network library's raw error, such as "fetch failed: Unable to resolve host "d1.cloudfront.net": No address associated with hostname".
   # Coverage: partial. The test checks the refusal the sign-in returns, whose message the sign-in screen shows as it is, and does not render the screen.
   Given the member opened the sign-in screen from Settings
   And the phone has no network connection
@@ -767,11 +746,8 @@ Scenario: [PHOTOS-MOB-058] A member who tries to sign in with no network connect
 ```gherkin
 @mobile @cloud
 Scenario: [PHOTOS-MOB-059] A member on a deployment where Photos is not set up for phones learns whom to ask
-  # Intent: unclear Q47
+  # Intent: unclear
   # Test: photos-mobile/__tests__/session.test.ts › "signing in > says that Photos is not set up for phones on a deployment where no operator registered it, and that the operator can set it up (PHOTOS-MOB-059)"
-  # Result: failing since 2026-12-11 (unit, df32e8b): fails as expected, STA-233
-  # Fails with: photos-mobile/__tests__/session.test.ts › "signing in > says that Photos is not set up for phones on a deployment where no operator registered it, and that the operator can set it up (PHOTOS-MOB-059)": expected { shown: false, message: 'Sign-in was cancelled' } to deeply equal { shown: true, message: StringMatching /^(?=[^]*\bnot set up for phones\b)(?=[^]*\boperator\b)/i }
-  # Defect: STA-233. The managed login page ends on its error page, and closing it reads as a cancelled sign-in, so the member returns to the sign-in screen with no message.
   # Coverage: partial. The test checks the refusal the sign-in returns, whose message the sign-in screen shows as it is, and does not render the screen. A fake sign-in page stands in for the managed login page's error page.
   Given the member's deployment offers phone sign-in, but no cloud operator registered Photos for phones there
   When the member types the deployment's address on the sign-in screen and taps "Sign in"
@@ -781,11 +757,8 @@ Scenario: [PHOTOS-MOB-059] A member on a deployment where Photos is not set up f
 ```gherkin
 @mobile @cloud
 Scenario: [PHOTOS-MOB-060] A member on a deployment that predates phone sign-in learns whom to ask
-  # Intent: unclear Q48
+  # Intent: unclear
   # Test: photos-mobile/__tests__/session.test.ts › "signing in > says that a deployment that predates phone sign-in does not support it yet, and that the operator can update it (PHOTOS-MOB-060)"
-  # Result: failing since 2026-12-11 (unit, df32e8b): fails as expected, STA-234
-  # Fails with: photos-mobile/__tests__/session.test.ts › "signing in > says that a deployment that predates phone sign-in does not support it yet, and that the operator can update it (PHOTOS-MOB-060)": expected [Function] to throw error matching /^(?=[^]*\bsign-in\b)(?=[^]*\boperator\b)(?=[^]*\bupdate\b)/i but got 'This cloud does not offer sign-in to mobile apps yet'
-  # Defect: STA-234. The screen reads "This cloud does not offer sign-in to mobile apps yet", which names no next step.
   # Coverage: partial. The test checks the refusal the sign-in returns, whose message the sign-in screen shows as it is, and does not render the screen.
   Given the member's deployment runs a build from before phones could sign in
   When the member types the deployment's address on the sign-in screen and taps "Sign in"
@@ -808,9 +781,6 @@ Scenario: [PHOTOS-MOB-061] A member whose account has no library reads that a cl
 Scenario: [PHOTOS-MOB-088] A member whose account has cloud operator rights but sits outside the data group signs the phone in and syncs the member's own library
   # Intent: confirmed
   # Test: photos-mobile/__tests__/session.test.ts › "signing in > signs in an account with cloud operator rights outside the data group, and keeps its session (PHOTOS-MOB-088)"
-  # Result: failing since 2026-12-11 (unit, df32e8b): fails as expected, STA-235
-  # Fails with: photos-mobile/__tests__/session.test.ts › "signing in > signs in an account with cloud operator rights outside the data group, and keeps its session (PHOTOS-MOB-088)": expected 'This account has no library to sync. Ask your admin to give it one.' to deeply equal { email: 'sam@example.com', userId: 'user-1' }
-  # Defect: STA-235. The phone refuses the account with "This account has no library to sync. Ask your admin to give it one."
   # Coverage: partial. The test checks the phone's sign-in only. No test asserts the Settings line or that Photos shows the member's own library, and the deployment also refuses such an account's requests today.
   # Note: Every account with cloud operator rights holds a library of its own (ACCESS-004 in starkeep-core's users-and-access.md (https://github.com/starkeep-org/starkeep-core/blob/main/scenarios/users-and-access.md)).
   Given the member's account has cloud operator rights and does not belong to the data group
@@ -843,11 +813,8 @@ Scenario: [PHOTOS-MOB-063] A member's first sign-in brings the photos the phone 
 ```gherkin
 @mobile @cloud
 Scenario: [PHOTOS-MOB-064] A member who signs in as another account on a phone whose library belongs to someone else learns how to go on
-  # Intent: unclear Q49
+  # Intent: unclear
   # Test: photos-mobile/__ui_tests__/account-messages.test.tsx › "a phone whose library belongs to another member › says that the library belongs to another account, and names a step Photos offers to use the phone (PHOTOS-MOB-064)"
-  # Result: failing since 2026-12-11 (unit, df32e8b): fails as expected, STA-236
-  # Fails with: photos-mobile/__ui_tests__/account-messages.test.tsx › "a phone whose library belongs to another member › says that the library belongs to another account, and names a step Photos offers to use the phone (PHOTOS-MOB-064)": Expected: {"message": …, "stepsTheMessageNames": ArrayContaining [Any<String>]}, Received: {"message": …, "stepsTheMessageNames": []}
-  # Defect: STA-236. The screen reads "This phone's library belongs to another account. Sign in as that account, or reset this phone's library first.", and neither the sign-in screen nor Settings offers a way to reset the library.
   Given another member signed this phone in earlier and then signed it out
   When the member signs the phone in with the member's own account
   Then the sign-in screen says that this phone's library belongs to another account
@@ -880,11 +847,8 @@ Scenario: [PHOTOS-MOB-089] A member who taps "Sign out" again is signed out and 
 ```gherkin
 @mobile @cloud
 Scenario: [PHOTOS-MOB-066] A member who taps "Sign out" while a sync runs signs out
-  # Intent: unclear Q50
+  # Intent: unclear
   # Test: photos-mobile/__ui_tests__/settings-screen.test.tsx › "a signed-in phone whose sync is running › stops the sync and signs out when the member taps Sign out twice (PHOTOS-MOB-066)"
-  # Result: failing since 2026-12-11 (unit, df32e8b): fails as expected, STA-237
-  # Fails with: photos-mobile/__ui_tests__/settings-screen.test.tsx › "a signed-in phone whose sync is running › stops the sync and signs out when the member taps Sign out twice (PHOTOS-MOB-066)": Expected: {"offersSignIn": true, "signOuts": 1, "syncStopped": true}, Received: {"offersSignIn": false, "signOuts": 0, "syncStopped": false}
-  # Defect: STA-237. "Sign out" does nothing while a sync runs, and nothing on screen says why.
   Given the member's phone is signed in and Settings shows "Syncing…"
   When the member taps "Sign out", and then taps the line again
   Then the sync stops and the phone signs out
@@ -894,11 +858,8 @@ Scenario: [PHOTOS-MOB-066] A member who taps "Sign out" while a sync runs signs 
 ```gherkin
 @mobile @cloud
 Scenario: [PHOTOS-MOB-067] A member whose sign-in a cloud operator ended reads in plain words why syncing stopped
-  # Intent: unclear Q51
+  # Intent: unclear
   # Test: photos-mobile/__ui_tests__/account-messages.test.tsx › "a phone whose sign-in a cloud operator ended › says in Settings that the sign-in ended and that signing in again resumes syncing, with no error text from the sign-in service (PHOTOS-MOB-067)"
-  # Result: failing since 2026-12-11 (unit, df32e8b): fails as expected, STA-238
-  # Fails with: photos-mobile/__ui_tests__/account-messages.test.tsx › "a phone whose sign-in a cloud operator ended › says in Settings that the sign-in ended and that signing in again resumes syncing, with no error text from the sign-in service (PHOTOS-MOB-067)": Expected: {"explains": true, "offersSignIn": true, "serviceText": []}, Received: {"explains": true, "offersSignIn": true, "serviceText": ["Your sign-in ended (Refresh Token has been revoked). Sign in again to keep syncing."]}
-  # Defect: STA-238. Settings reads "Your sign-in ended (Refresh Token has been revoked). Sign in again to keep syncing.", with the sign-in service's own error text.
   # Coverage: partial. The test asks the token source for a token at once, where the open app's next sync asks for one within fifteen minutes.
   # Note: The sign-out itself is ACCESS-022 in starkeep-core's users-and-access.md (https://github.com/starkeep-org/starkeep-core/blob/main/scenarios/users-and-access.md).
   Given a cloud operator chose "Sign out all devices" for the member
@@ -985,11 +946,8 @@ Scenario: [PHOTOS-MOB-073] A member on mobile data who taps "Sync now" sends the
 ```gherkin
 @mobile @cloud
 Scenario: [PHOTOS-MOB-074] A member whose deployment is busy while files upload sees the uploads carry on with no alarm
-  # Intent: unclear Q52
+  # Intent: unclear
   # Test: photos-mobile/__tests__/mobile-node-sync.test.ts › "a deployment that is busy for a minute > says the phone is uploading its 3 files while the deployment turns uploads away, and clears once they reach the cloud (PHOTOS-MOB-074)"
-  # Result: failing since 2026-12-11 (unit, df32e8b): fails as expected, STA-239
-  # Fails with: photos-mobile/__tests__/mobile-node-sync.test.ts › "a deployment that is busy for a minute > says the phone is uploading its 3 files while the deployment turns uploads away, and clears once they reach the cloud (PHOTOS-MOB-074)": expected { whileBusy: 'Waiting for the network to upload 3 files (12 MB)', afterwards: null } to deeply equal { whileBusy: 'Uploading 3 files (12 MB)', afterwards: null }
-  # Defect: STA-239. The line reads "Waiting for the network to upload 3 files (12 MB)" while the deployment turns the uploads away, though the phone's network works.
   # Coverage: partial. The test reads the line from the node's uploader rather than from Settings, and a fake file route stands in for the deployment's presign and upload routes.
   Given the member's phone is signed in and on Wi-Fi, with Photos open
   And 3 of the phone's files, 12 MB in all, wait to upload
@@ -1014,11 +972,8 @@ Scenario: [PHOTOS-MOB-075] A member reads how many photos the phone can no longe
 ```gherkin
 @mobile @cloud
 Scenario: [PHOTOS-MOB-076] A member who taps "Sync now" with no network connection learns that the phone is offline
-  # Intent: unclear Q53
+  # Intent: unclear
   # Test: photos-mobile/__ui_tests__/settings-screen.test.tsx › "a signed-in phone with no network connection › says that the phone has no network connection and that syncing resumes once it does (PHOTOS-MOB-076)"
-  # Result: failing since 2026-12-11 (unit, df32e8b): fails as expected, STA-232
-  # Fails with: photos-mobile/__ui_tests__/settings-screen.test.tsx › "a signed-in phone with no network connection › says that the phone has no network connection and that syncing resumes once it does (PHOTOS-MOB-076)": Expected value: StringMatching /^(?=.*\bno network connection\b)(?=.*\bresumes?\b)/i, Received array: ["Settings", "Account", "Signed in to d111111abcdef8.cloudfront.net as member@example.com.", "Sign out", "Sync", "Sync now", "Error: fetch failed: Unable to resolve host \"d111111abcdef8.cloudfront.net\": No address associated with hostname", "Storage"]
-  # Defect: STA-232. The Sync section shows the network library's raw error, such as "Error: fetch failed: Unable to resolve host "d111111abcdef8.cloudfront.net": No address associated with hostname". Until the cloud has answered once since Photos opened, the section says "Photos cannot reach the cloud." instead.
   Given the member's phone is signed in
   And the phone has no network connection
   When the member taps "Sync now" in Settings
@@ -1028,11 +983,8 @@ Scenario: [PHOTOS-MOB-076] A member who taps "Sync now" with no network connecti
 ```gherkin
 @mobile @cloud
 Scenario: [PHOTOS-MOB-077] A member who taps "Sync now" while the deployment is busy sees the sync finish with no error
-  # Intent: unclear Q54
+  # Intent: unclear
   # Test: photos-mobile/__tests__/mobile-node-sync.test.ts › "a deployment that is busy for a minute > finishes a sync with no error once the deployment answers again (PHOTOS-MOB-077)"
-  # Result: failing since 2026-12-11 (unit, df32e8b): fails as expected, STA-240
-  # Fails with: photos-mobile/__tests__/mobile-node-sync.test.ts › "a deployment that is busy for a minute > finishes a sync with no error once the deployment answers again (PHOTOS-MOB-077)": expected 'SyncError: /sync/exchange failed: 503 Service Unavailable {"message":"Service Unavailable"}' to match object { complete: true }
-  # Defect: STA-240. The sync stops at the first refused request, and the Sync section shows "SyncError: /sync/exchange failed: 503 Service Unavailable" followed by the response's body. Until the cloud has answered once since Photos opened, the phone asks for the cloud's sync version three times within a few seconds, and then the section says "Photos cannot reach the cloud."
   # Coverage: partial. The test checks the node's sync, and no test asserts that the button reads "Syncing…" while the phone tries again.
   Given the member's phone is signed in and on Wi-Fi
   And the member's deployment is busy and turns away requests for a minute
@@ -1069,11 +1021,8 @@ Scenario: [PHOTOS-MOB-079] A member sees the phone's photo and video ceilings, w
 ```gherkin
 @mobile
 Scenario: [PHOTOS-MOB-080] A member learns from Settings what a ceiling decides
-  # Intent: unclear Q55
+  # Intent: unclear
   # Test: photos-mobile/__ui_tests__/settings-screen.test.tsx › "the Storage section's ceilings › explain in one plain sentence what a ceiling decides (PHOTOS-MOB-080)"
-  # Result: failing since 2026-12-11 (unit, df32e8b): fails as expected, STA-241
-  # Fails with: photos-mobile/__ui_tests__/settings-screen.test.tsx › "the Storage section's ceilings › explain in one plain sentence what a ceiling decides (PHOTOS-MOB-080)": Expected value: StringMatching /^(?=.*\boffline\b)(?=.*\blarger\b)(?=.*\bopens?\b)/i, Received array: ["Settings", "Account", "Sign in with the Starkeep account your admin created to sync this phone’s photos.", "Sign in", "Storage", "0 B held on this device", "Sync-down ceilings", "Photos (default)", "None", "320 px", …]
-  # Defect: STA-241. The Storage section shows "Sync-down ceilings" and the choices with no explanation.
   Given nobody changed the phone's ceilings
   When the member opens Settings
   Then the Storage section explains in one plain sentence that the phone keeps every photo and video up to the chosen size for viewing offline, and fetches larger sizes when the member opens them
@@ -1092,12 +1041,9 @@ Scenario: [PHOTOS-MOB-081] A member chooses another photo ceiling and finds it s
 ```gherkin
 @mobile
 Scenario: [PHOTOS-MOB-082] A member who lowers the phone's photo ceiling can free the space the larger sizes took
-  # Intent: unclear Q56
+  # Intent: unclear
   # Test: photos-mobile/__ui_tests__/settings-screen.test.tsx › "the Storage section's ceilings › offer a way to free the space the larger previews take once the member lowers the photo ceiling (PHOTOS-MOB-082)"
-  # Result: failing since 2026-12-11 (unit, df32e8b): fails as expected, STA-242
-  # Fails with: photos-mobile/__ui_tests__/settings-screen.test.tsx › "the Storage section's ceilings › offer a way to free the space the larger previews take once the member lowers the photo ceiling (PHOTOS-MOB-082)": Expected value: StringMatching /\b(free|remove|delete|clear)\b/i, Received array: ["Sign in", "None", "320 px", "640 px", "1280 px", "2560 px", "4272 px (canonical)", "2000 kbps", "4800 kbps (canonical)"]
-  # Defect: STA-242. After the member chooses "1280 px", Settings offers no way to free space, so the phone keeps the 2560-pixel previews.
-  # Note: The test asserts this scenario as written. Q56 recommends instead that the phone frees the space on its own; an answer that picks it rewrites this scenario, its test and the `# Defect:` text in one commit.
+  # Note: The test asserts this scenario as written. The open question that names this scenario recommends instead that the phone frees the space on its own; an answer that picks it rewrites this scenario and its test in one commit.
   Given the member chose "2560 px" under "Photos" in Settings, and the phone holds 2560-pixel previews of the library's photos
   When the member chooses "1280 px" under "Photos"
   Then Settings offers a way to free the space the 2560-pixel previews take
@@ -1263,7 +1209,7 @@ Scenario: [PHOTOS-MOB-101] A member sees each album's cover, title, size and "Sh
 ```gherkin
 @mobile
 Scenario: [PHOTOS-MOB-102] A member makes an empty album on the Albums tab and learns how to fill it
-  # Intent: unclear Q92
+  # Intent: unclear
   # Note: Coverage: Device (`maestro`): `photos-mobile/maestro/albums.yaml` on an Android 17 emulator.
   # Note: The phone has no picker for choosing photos from inside an album. Photos join an album from the share sheet or the viewer's menu.
   Given the member has the Albums tab open
@@ -1324,7 +1270,7 @@ Scenario: [PHOTOS-MOB-106] A member adds photos to an album with no network conn
 ```gherkin
 @mobile
 Scenario: [PHOTOS-MOB-107] A member whose photo is already in 32 albums learns why it cannot join another
-  # Intent: unclear Q76
+  # Intent: unclear
   # Note: Coverage: Unit (`test`): `photos-mobile/__tests__/albums.test.ts` against a real node and SQLite; the screens in `photos-mobile/__ui_tests__/album-picker.test.tsx`; no end-to-end test on a phone.
   # Note: The same rule as web Photos (PHOTOS-SHARE-016), which caps one key's values on one record at 32 (SHARED-059 in starkeep-core's common-data.md (https://github.com/starkeep-org/starkeep-core/blob/main/scenarios/common-data.md)).
   Given the member's photo "beach.jpg" belongs to 32 albums
@@ -1365,7 +1311,6 @@ Scenario: [PHOTOS-MOB-109] A member removes a photo from an album, or makes it t
 Scenario: [PHOTOS-MOB-145] A member who removes a photo from a shared album on the phone takes it from visitors at once
   # Intent: confirmed
   # Test: photos-mobile/__tests__/albums.test.ts › "albums across devices > takes a removed photo out of the cloud's album without waiting for the next sync (PHOTOS-MOB-145)"
-  # Result: passing since 2026-12-11 (unit, 0fa3b28)
   # Coverage: partial. The test reads a fake cloud's records; no test opens the link's address.
   # Note: A member who leaves Photos before the phone sent the change, or while the cloud is busy, can keep the photo visible until Photos next syncs: in a background window, or when the member opens Photos again.
   # Note: Adding a photo to a shared album reaches visitors the same way. The edge cache can answer for up to a minute (SHARED-177 in starkeep-core's common-data.md (https://github.com/starkeep-org/starkeep-core/blob/main/scenarios/common-data.md)), and a page a visitor already loaded can keep showing the photo for up to an hour.
@@ -1380,7 +1325,6 @@ Scenario: [PHOTOS-MOB-145] A member who removes a photo from a shared album on t
 Scenario: [PHOTOS-MOB-146] A member who deletes a shared photo on the phone takes it from visitors at once
   # Intent: confirmed
   # Test: photos-mobile/__tests__/albums.test.ts › "albums across devices > takes a deleted photo out of the cloud without waiting for the next sync (PHOTOS-MOB-146)"
-  # Result: passing since 2026-12-11 (unit, 0fa3b28)
   # Coverage: partial. The test reads a fake cloud's records; no test opens the link's address.
   # Note: A member who leaves Photos before the phone sent the change, or while the cloud is busy, can keep the photo visible until Photos next syncs: in a background window, or when the member opens Photos again.
   # Note: A link to the photo alone then shows nothing (PHOTOS-SHARE-056 in photos-sharing-and-cloud.md).
@@ -1393,9 +1337,8 @@ Scenario: [PHOTOS-MOB-146] A member who deletes a shared photo on the phone take
 ```gherkin
 @mobile @cloud
 Scenario: [PHOTOS-MOB-147] A member whose album holds only photos still on their way sees the album's full count and no empty message
-  # Intent: unclear Q94
+  # Intent: unclear
   # Test: photos-mobile/__ui_tests__/waiting-photos.test.tsx › "photos that all wait for their files › count in their album, which shows no message that it is empty (PHOTOS-MOB-147)"
-  # Result: passing since 2026-12-11 (unit, 0fa3b28)
   # Note: Web Photos follows the same rule (PHOTOS-SHARE-069). The album leaves the photos out as the grid does (PHOTOS-MOBSYNC-041 in photos-mobile-sync.md).
   Given the member added two photos on the computer and put them into the album "Beach"
   And the phone knows both photos, and no file of either one has reached the cloud yet
@@ -1432,7 +1375,6 @@ Scenario: [PHOTOS-MOB-111] A member who deletes a shared album on the phone is w
 Scenario: [PHOTOS-MOB-137] A member who deletes an album whose link another device made is warned that the link stops, and finds it stopped
   # Intent: confirmed
   # Test: photos-mobile/__ui_tests__/album-delete-offline.test.tsx › "a shared album deleted on a phone that can reach the cloud › warns about a link made on another device since Photos opened, and stops it (PHOTOS-MOB-137)"
-  # Result: passing since 2026-12-11 (unit, 0fa3b28)
   # Coverage: partial. The test reads a fake cloud's links; no test opens the link's address.
   Given the member has Photos open on the phone
   And the member then made a link to the album "Beach" in web Photos
@@ -1446,7 +1388,6 @@ Scenario: [PHOTOS-MOB-137] A member who deletes an album whose link another devi
 Scenario: [PHOTOS-MOB-141] A member who deletes an album that got two links finds both stopped
   # Intent: confirmed
   # Test: photos-mobile/__ui_tests__/album-delete-offline.test.tsx › "a shared album deleted on a phone that can reach the cloud › stops both links of an album that got two (PHOTOS-MOB-141)"
-  # Result: passing since 2026-12-11 (unit, 0fa3b28)
   # Coverage: partial. The test reads a fake cloud's links; no test opens the link's address.
   Given the member made a link to the album "Beach" on the phone and another one in web Photos, before either showed the other's link
   When the member deletes "Beach" on the phone and confirms
@@ -1459,7 +1400,6 @@ Scenario: [PHOTOS-MOB-141] A member who deletes an album that got two links find
 Scenario: [PHOTOS-MOB-149] A member who deletes an album right after pressing "Create link" leaves no link behind
   # Intent: confirmed
   # Test: photos-mobile/__ui_tests__/album-delete-offline.test.tsx › "a shared album deleted on a phone that can reach the cloud › stops a link whose creation was still on its way (PHOTOS-MOB-149)"
-  # Result: passing since 2026-12-11 (unit, fb7796a)
   Given the member pressed "Create link" for the album "Beach" on a slow connection and closed the link screen
   When the member deletes "Beach" on the phone and confirms, and the request for the link then reaches the cloud
   Then the Albums tab no longer lists "Beach"
@@ -1474,7 +1414,6 @@ Scenario: [PHOTOS-MOB-138] A member who deletes an album while the cloud is busy
   # Test: photos-mobile/__ui_tests__/album-delete-offline.test.tsx › "a shared album deleted on a phone that can reach the cloud › asks whether to delete while the cloud is busy, and keeps the album on no (PHOTOS-MOB-138)"
   # Test: photos-mobile/__ui_tests__/album-delete-offline.test.tsx › "a shared album deleted on a phone that can reach the cloud › deletes the album on yes while the cloud is busy (PHOTOS-MOB-138)"
   # Test: photos-mobile/__ui_tests__/album-delete-offline.test.tsx › "a shared album deleted on a phone that can reach the cloud › asks the same when the cloud's answer breaks off (PHOTOS-MOB-138)"
-  # Result: passing since 2026-12-12 (unit, de81404)
   # Coverage: partial. The test reads a fake cloud's links; no test opens the link's address.
   # Note: The phone and web Photos ask the same question (PHOTOS-SHARE-074 in photos-sharing-and-cloud.md). A phone with no connection is PHOTOS-MOB-112, and PHOTOS-SHARE-083 once Photos knows of the link.
   Given the member's album "Beach" has a public link
@@ -1491,11 +1430,8 @@ Scenario: [PHOTOS-MOB-138] A member who deletes an album while the cloud is busy
 ```gherkin
 @mobile @cloud
 Scenario: [PHOTOS-MOB-112] A member who deletes a shared album on a phone with no network connection does not leave the link showing to visitors
-  # Intent: unclear Q78
+  # Intent: unclear
   # Test: photos-mobile/__ui_tests__/album-delete-offline.test.tsx › "a shared album deleted on a phone with no network connection › stops the album's link once the phone reaches the cloud again (PHOTOS-MOB-112)"
-  # Result: failing since 2026-12-11 (unit, df32e8b): fails as expected, STA-266
-  # Fails with: photos-mobile/__ui_tests__/album-delete-offline.test.tsx › "a shared album deleted on a phone with no network connection › stops the album's link once the phone reaches the cloud again (PHOTOS-MOB-112)": Expected: [], Received: ["4de58a3c4d2a33014de58a3c4d2a3301"]
-  # Defect: STA-266. Photos deletes the album and never stops its link, so the link stays live after the phone reaches the cloud again.
   # Coverage: partial. A fake cloud records whether Photos stops the link; no test opens the link's address after the phone reconnects.
   # Note: The phone and the web keep the same behavior on purpose, and a change to one changes both.
   Given the member's album "Beach" has a public link
@@ -1644,7 +1580,6 @@ Scenario: [PHOTOS-MOB-128] A member stops sharing after confirming, and the albu
 Scenario: [PHOTOS-MOB-129] A member finds a link made in web Photos on the phone
   # Intent: confirmed
   # Test: photos-mobile/__ui_tests__/link-actions.test.tsx › "an answer that arrives after the member moved on › shows the album's link although a change elsewhere fails while the screen reads it (PHOTOS-MOB-129)"
-  # Result: passing since 2026-12-11 (unit, 2cc2860)
   # Coverage: partial. The test adds the link to a fake cloud and checks its address, not its expiry.
   Given the member made a link to the album "Beach" in web Photos
   When the member opens "Beach" on the phone and presses "Share link…"
@@ -1656,7 +1591,6 @@ Scenario: [PHOTOS-MOB-129] A member finds a link made in web Photos on the phone
 Scenario: [PHOTOS-MOB-139] A member who stops sharing an album that got two links ends both
   # Intent: confirmed
   # Test: photos-mobile/__ui_tests__/link-actions.test.tsx › "an album that got two links › has none once the member stops sharing (PHOTOS-MOB-139)"
-  # Result: passing since 2026-12-11 (unit, 0fa3b28)
   # Coverage: partial. The test reads a fake cloud's links; no test opens the link's address.
   Given the member made a link to the album "Beach" on the phone and another one in web Photos, before either showed the other's link
   When the member opens the link screen of "Beach" on the phone, presses "Stop sharing", and confirms
@@ -1669,7 +1603,6 @@ Scenario: [PHOTOS-MOB-139] A member who stops sharing an album that got two link
 Scenario: [PHOTOS-MOB-140] A member whose album got two links reads when the last one ends
   # Intent: confirmed
   # Test: photos-mobile/__ui_tests__/link-actions.test.tsx › "an album that got two links › shows the link that stays open longest (PHOTOS-MOB-140)"
-  # Result: passing since 2026-12-11 (unit, 0fa3b28)
   Given the member's album "Beach" has a link that expires tomorrow and a link that never expires
   When the member opens the link screen of "Beach" on the phone
   Then the screen reads "Never expires" and shows the address of that link
@@ -1683,7 +1616,6 @@ Scenario: [PHOTOS-MOB-134] A member whose "Stop sharing" fails tries again, and 
   # Intent: confirmed
   # Test: photos-mobile/__ui_tests__/link-actions.test.tsx › "trying a failed link change again › stops the link, and makes no new one, after a failed stop (PHOTOS-MOB-134)"
   # Test: photos-mobile/__ui_tests__/link-actions.test.tsx › "trying a failed link change again › says after a failed stop that sharing may still be on, and never that it stopped (PHOTOS-MOB-134)"
-  # Result: passing since 2026-12-11 (unit, 0fa3b28)
   # Coverage: partial. The test reads a fake cloud's links; no test opens the link's address.
   Given the member's album "Beach" has a public link
   And the phone loses its connection while the link screen of "Beach" is open
@@ -1699,7 +1631,6 @@ Scenario: [PHOTOS-MOB-134] A member whose "Stop sharing" fails tries again, and 
 Scenario: [PHOTOS-MOB-135] A member whose "Create link" lost its answer tries again and has one link
   # Intent: confirmed
   # Test: photos-mobile/__ui_tests__/link-actions.test.tsx › "trying a failed link change again › keeps one link when the first attempt made it and lost its answer (PHOTOS-MOB-135)"
-  # Result: passing since 2026-12-11 (unit, 0fa3b28)
   Given the member has the link screen of the album "Beach" open
   And the phone loses its connection right after it sent the request for a link
   When the member presses "Create link", and presses "Try again" once the phone has a connection again
@@ -1713,7 +1644,6 @@ Scenario Outline: [PHOTOS-MOB-136] A member whose change to a link fails tries a
   # Intent: confirmed
   # Test: photos-mobile/__ui_tests__/link-actions.test.tsx › "trying a failed link change again › replaces the link after a failed replacement, and makes no second one (PHOTOS-MOB-136)"
   # Test: photos-mobile/__ui_tests__/link-actions.test.tsx › "trying a failed link change again › gives the link its new lifetime after a failed change, at the same address (PHOTOS-MOB-136)"
-  # Result: passing since 2026-12-11 (unit, 0fa3b28)
   Given the member's album "Beach" has a public link that expires in 30 days
   And the phone loses its connection while the link screen of "Beach" is open
   When the member <change>, and presses "Try again" once the phone has a connection again
@@ -1731,7 +1661,6 @@ Scenario Outline: [PHOTOS-MOB-136] A member whose change to a link fails tries a
 Scenario: [PHOTOS-MOB-142] A member who moved on to an album's link screen does not see a photo's failed link there
   # Intent: confirmed
   # Test: photos-mobile/__ui_tests__/link-actions.test.tsx › "an answer that arrives after the member moved on › shows no trouble with a photo's link on the next album's screen, and publishes nothing there (PHOTOS-MOB-142)"
-  # Result: passing since 2026-12-11 (unit, 0fa3b28)
   Given the member pressed "Create link" for "IMG_0042.jpg" on a slow connection and closed the link screen
   When the member opens the link screen of the album "Beach", and the link to "IMG_0042.jpg" then fails
   Then the link screen of "Beach" still offers "Title visitors see" and "Create link"
@@ -1743,7 +1672,6 @@ Scenario: [PHOTOS-MOB-142] A member who moved on to an album's link screen does 
 Scenario: [PHOTOS-MOB-143] A member who closes the link screen before a stop fails is told that sharing may still be on
   # Intent: confirmed
   # Test: photos-mobile/__ui_tests__/link-actions.test.tsx › "an answer that arrives after the member moved on › tells a member who closed the screen that sharing may still be on (PHOTOS-MOB-143)"
-  # Result: passing since 2026-12-11 (unit, 0fa3b28)
   Given the member's album "Beach" has a public link
   And the phone's connection is slow
   When the member presses "Stop sharing", confirms, and closes the link screen, and the phone then loses its connection
@@ -1755,7 +1683,6 @@ Scenario: [PHOTOS-MOB-143] A member who closes the link screen before a stop fai
 Scenario: [PHOTOS-MOB-148] A member who closes the link screen before a new link's answer gets lost is told that the link may not have been created
   # Intent: confirmed
   # Test: photos-mobile/__ui_tests__/link-actions.test.tsx › "an answer that arrives after the member moved on › never says for certain that a link was not created, because its answer got lost (PHOTOS-MOB-148)"
-  # Result: passing since 2026-12-11 (unit, fb7796a)
   # Coverage: partial. The test checks the message and the link in a fake cloud, not the link screen afterwards.
   Given the member has the link screen of the album "Beach" open
   And the phone loses its connection right after it sent the request for a link
@@ -1792,7 +1719,6 @@ Scenario: [PHOTOS-MOB-131] A member with no network connection is told links nee
 Scenario: [PHOTOS-MOB-144] A member whose cloud is busy reads that the cloud is not answering, and can try again
   # Intent: confirmed
   # Test: photos-mobile/__ui_tests__/link-actions.test.tsx › "trying a failed link change again › says that a busy cloud is not answering, and offers Try again (PHOTOS-MOB-144)"
-  # Result: passing since 2026-12-11 (unit, 0fa3b28)
   Given the member's phone has a connection, and the cloud turns requests away because it is busy
   When the member opens the link screen for the album "Beach"
   Then the screen says "The cloud isn't answering." and offers "Try again"
@@ -1812,7 +1738,7 @@ Scenario: [PHOTOS-MOB-132] A member whose Photos was never approved to publish i
 ```gherkin
 @mobile @cloud
 Scenario: [PHOTOS-MOB-133] A member whose deployment runs no cloud Photos is not offered links that visitors cannot open
-  # Intent: unclear Q93
+  # Intent: unclear
   # Note: A visitor opens a link in cloud Photos, so a deployment without cloud Photos has nowhere to show one. The phone cannot yet tell such a deployment apart, so the phone offers "Create link" on every deployment.
   Given the cloud operator registered Photos for phones only, without cloud Photos
   When the member presses "Share" on a photo

@@ -42,12 +42,9 @@ Scenario: [PHOTOS-MOBSYNC-002] A member finds no audio recordings from the phone
 ```gherkin
 @mobile
 Scenario: [PHOTOS-MOBSYNC-003] A member whose phone holds years of photos is offered the photos older than two weeks
-  # Intent: unclear Q29
+  # Intent: unclear
   # Test: photos-mobile/__ui_tests__/photos-notices.test.tsx › "a phone that holds years of photos, after its first import › offers a way to add the photos older than two weeks (PHOTOS-MOBSYNC-003)"
   # Test: photos-mobile/__tests__/import.test.ts › "importing against a watermark > imports the reach on a first look, and nothing older"
-  # Result: failing since 2026-12-11 (unit, df32e8b): fails as expected, STA-216
-  # Fails with: photos-mobile/__ui_tests__/photos-notices.test.tsx › "a phone that holds years of photos, after its first import › offers a way to add the photos older than two weeks (PHOTOS-MOBSYNC-003)": Expected: not {"inSettings": 0, "onTheGrid": 0}
-  # Defect: STA-216. After the first import, neither the grid nor Settings offers a way to add the photos older than two weeks.
   # Coverage: partial. The screen test runs over a mocked library, and the import test checks the two-week reach apart from the screen.
   Given the member's phone holds photos from the last five years
   And the member chose "Import without signing in" when Photos first ran on the phone, and allowed Photos to read the phone's photos
@@ -59,11 +56,8 @@ Scenario: [PHOTOS-MOBSYNC-003] A member whose phone holds years of photos is off
 ```gherkin
 @mobile
 Scenario: [PHOTOS-MOBSYNC-004] A member whose phone took 300 photos in the last two weeks sees all of them without reopening Photos
-  # Intent: unclear Q30
+  # Intent: unclear
   # Test: photos-mobile/__ui_tests__/foreground-work.test.tsx › "a phone that took 300 photos in the last two weeks › shows all 300 photos while the member keeps Photos open for five minutes (PHOTOS-MOBSYNC-004)"
-  # Result: failing since 2026-12-11 (unit, df32e8b): fails as expected, STA-217
-  # Fails with: photos-mobile/__ui_tests__/foreground-work.test.tsx › "a phone that took 300 photos in the last two weeks › shows all 300 photos while the member keeps Photos open for five minutes (PHOTOS-MOBSYNC-004)": Expected: "300 of 300 photos imported", Received: "60 of 300 photos imported"
-  # Defect: STA-217. After five minutes with Photos open, the phone has imported 60 of the 300 photos, and the rest wait for a pull on the grid, a later return or a background window.
   # Coverage: partial. The test stands in for the library's import pass and counts the photos imported, not the grid's tiles. It starts with the library open, after the dialog and the permission.
   Given the member's phone took 300 photos in the last two weeks
   And the member chose "Import without signing in" when Photos first ran on the phone
@@ -87,9 +81,6 @@ Scenario: [PHOTOS-MOBSYNC-005] A member sees a 400 MB video recorded on the phon
 Scenario: [PHOTOS-MOBSYNC-006] A member sees a photo larger than 64 MB from the phone in Photos
   # Intent: confirmed
   # Test: photos-mobile/__tests__/import.test.ts › "assets hashed by the native streaming digest > imports a 70 MB panorama, a still above the in-memory ceiling (PHOTOS-MOBSYNC-006)"
-  # Result: failing since 2026-12-11 (unit, df32e8b): fails as expected, STA-218
-  # Fails with: photos-mobile/__tests__/import.test.ts › "assets hashed by the native streaming digest > imports a 70 MB panorama, a still above the in-memory ceiling (PHOTOS-MOBSYNC-006)": expected [ { assetId: 'content://media/external/images/media/1', filename: 'PXL_20261211_PANO.jpg', reason: '73400320 bytes is larger than this device can hash without streaming (67108864)' } ] to deeply equal []
-  # Defect: STA-218. The import skips the panorama as "larger than this device can hash without streaming", so the grid does not show it.
   # Coverage: partial. The test checks the record the grid's tile comes from, not the tile.
   Given Photos on the member's phone has imported the camera roll before
   And the member's camera app saved a 70 MB panorama photo
@@ -124,9 +115,6 @@ Scenario: [PHOTOS-MOBSYNC-008] A member sees a portrait video from the phone in 
 Scenario: [PHOTOS-MOBSYNC-009] A member finds a HEIC photo taken on the phone among the photos taken the same day
   # Intent: confirmed
   # Test: photos-mobile/__tests__/import.test.ts › "where a new HEIC photo sits in the grid > puts a HEIC photo taken a moment ago at the top of the grid, with today's photos (PHOTOS-MOBSYNC-009)"
-  # Result: failing since 2026-12-11 (unit, df32e8b): fails as expected, STA-219
-  # Fails with: photos-mobile/__tests__/import.test.ts › "where a new HEIC photo sits in the grid > puts a HEIC photo taken a moment ago at the top of the grid, with today's photos (PHOTOS-MOBSYNC-009)": expected [ 'PXL_20231114_090000.jpg', 'PXL_20231113_120000.jpg', 'PXL_20231114_222040.HEIC' ] to deeply equal [ 'PXL_20231114_222040.HEIC', 'PXL_20231114_090000.jpg', 'PXL_20231113_120000.jpg' ]
-  # Defect: STA-219. The HEIC photo sits after yesterday's photo, at the end of the library, because the import records no capture time for it.
   Given Photos on the member's phone has imported the camera roll before
   And the member's camera app saves photos as HEIC files
   And the member took a photo a moment ago
@@ -169,7 +157,7 @@ Scenario: [PHOTOS-MOBSYNC-011] A member who edits a photo in another app sees th
 ```gherkin
 @mobile @cloud
 Scenario: [PHOTOS-MOBSYNC-012] A member who edits a photo in another app keeps the version from before the edit in Photos
-  # Intent: unclear Q31
+  # Intent: unclear
   # Note: The earlier version opens from the cloud, because the phone no longer holds its file.
   Given the member's phone is signed in, and a photo the member took has reached the cloud
   When the member crops the photo in an editing app that saves over the original, and opens Photos
@@ -229,11 +217,8 @@ Scenario: [PHOTOS-MOBSYNC-016] A member who reinstalls Photos and signs in first
 ```gherkin
 @mobile @cloud
 Scenario: [PHOTOS-MOBSYNC-017] A member who reinstalls Photos and imports before the library arrives does not see deleted photos come back
-  # Intent: unclear Q32
+  # Intent: unclear
   # Test: photos-mobile/__tests__/mobile-import-sync.test.ts › "a phone reinstalled after its member deleted a photo > keeps the deleted photo away after an import that ran before the library arrived (PHOTOS-MOBSYNC-017)"
-  # Result: failing since 2026-12-11 (unit, df32e8b): fails as expected, STA-220
-  # Fails with: photos-mobile/__tests__/mobile-import-sync.test.ts › "a phone reinstalled after its member deleted a photo > keeps the deleted photo away after an import that ran before the library arrived (PHOTOS-MOBSYNC-017)": expected { phone: [ 'ZZSDTG2CZR0Y3Q3Y84VGJ09BVV' ], cloud: [ 'ZZSDTG2CZR0Y3Q3Y84VGJ09BVV' ] } to deeply equal { phone: [], cloud: [] }
-  # Defect: STA-220. Once the library arrives, the deleted photo is a live record again on the phone and in the cloud.
   # Coverage: partial. The test deletes one photo rather than three, and checks the phone's and the cloud's records rather than the two grids.
   Given the member deleted 3 photos that the phone took last week in Photos on the signed-in phone, and their files stayed in the camera roll
   And the member reinstalled Photos on the phone, signed in, chose "Import without waiting" before the library arrived, and allowed Photos to read the phone's photos
@@ -272,7 +257,7 @@ Scenario: [PHOTOS-MOBSYNC-019] A member who takes 100 photos with Photos closed 
 ```gherkin
 @mobile @cloud
 Scenario: [PHOTOS-MOBSYNC-020] A member who has not opened Photos for days still sees a new photo on the computer within an hour
-  # Intent: unclear Q33
+  # Intent: unclear
   # Review: Suspected defect STA-221, not yet observed. The photo can wait until the member next opens Photos or charges the phone. Android's scheduling over days cannot be observed in any tier; the work request's constraints match the scenario (photos-mobile/modules/starkeep-media-trigger/android/src/test/java/app/starkeep/mediatrigger/MediaTriggerWorkerTest.kt › "the request triggers on images and video, and asks for no network, charging or idle phone (PHOTOS-MOBSYNC-020)").
   Given the member's phone is signed in and on Wi-Fi, with Battery Saver off
   And the member has not opened Photos on the phone for a week
@@ -309,11 +294,8 @@ Scenario: [PHOTOS-MOBSYNC-022] A member whose phone is in Battery Saver finds ph
 ```gherkin
 @mobile
 Scenario: [PHOTOS-MOBSYNC-023] A member whose phone is in Battery Saver learns that the phone's backup is paused
-  # Intent: unclear Q34
+  # Intent: unclear
   # Test: photos-mobile/__ui_tests__/photos-notices.test.tsx › "a signed-in phone in Battery Saver › says in Settings that photos taken while Photos is closed wait until Battery Saver is off (PHOTOS-MOBSYNC-023)"
-  # Result: failing since 2026-12-11 (unit, df32e8b): fails as expected, STA-222
-  # Fails with: photos-mobile/__ui_tests__/photos-notices.test.tsx › "a signed-in phone in Battery Saver › says in Settings that photos taken while Photos is closed wait until Battery Saver is off (PHOTOS-MOBSYNC-023)": Unable to find an element with text: /Battery Saver/i
-  # Defect: STA-222. Settings shows its Account, Sync and Storage sections, and nothing about Battery Saver.
   Given the member's phone is signed in, with Battery Saver on
   When the member opens Settings in Photos
   Then Photos says that photos taken while Photos is closed wait until Battery Saver is off
@@ -347,7 +329,7 @@ Scenario: [PHOTOS-MOBSYNC-025] A member whose phone charged overnight sees its n
 ```gherkin
 @mobile @cloud
 Scenario: [PHOTOS-MOBSYNC-026] A member whose phone is on mobile data finds a photo taken with Photos closed stays off the computer while on mobile data
-  # Intent: unclear Q95
+  # Intent: unclear
   # Note: The photo goes up at the phone's first background window on Wi-Fi, or when the member taps "Sync now" (PHOTOS-MOB-073 in photos-mobile.md). Captions sync over mobile data (PHOTOS-MOB-045). A blurred preview shows only while a file that exists is loading (PHOTOS-IMPORT-025 in photos-import-and-processing.md). The photo can hold an empty place on the computer for a moment before the grid closes the gap (PHOTOS-SHARE-065 in photos-sharing-and-cloud.md).
   # Note: Photos on the computer shows the photo once sync downloads a file for it to the computer. A file that has reached the cloud but not the computer does not show the photo yet.
   # Note: Coverage: E2e (`test:e2e`): `photos/e2e/photos-app.spec.ts` › "a photo whose files have not reached the computer" covers the computer's side, with a record whose bytes are not on the computer. No test drives the phone.
@@ -362,9 +344,6 @@ Scenario: [PHOTOS-MOBSYNC-026] A member whose phone is on mobile data finds a ph
 Scenario: [PHOTOS-MOBSYNC-027] A member whose phone uses another phone's hotspot finds new photos stay off the computer while on the hotspot
   # Intent: confirmed
   # Test: photos-mobile/__tests__/device-state.test.ts › "network > treats a Wi-Fi network that Android marks metered, such as another phone's hotspot, as metered (PHOTOS-MOBSYNC-027)"
-  # Result: failing since 2026-12-11 (unit, df32e8b): fails as expected, STA-223
-  # Fails with: photos-mobile/__tests__/device-state.test.ts › "network > treats a Wi-Fi network that Android marks metered, such as another phone's hotspot, as metered (PHOTOS-MOBSYNC-027)": expected { isUnmetered: true, uploadsMayRun: true } to deeply equal { isUnmetered: false, uploadsMayRun: false }
-  # Defect: STA-223. The phone counts every Wi-Fi network as unmetered, so the background backup may upload over a hotspot.
   # Coverage: partial. The test checks the phone's decision to upload, not what the computer shows.
   # Note: The photo can hold an empty place on the computer for a moment before the grid closes the gap (PHOTOS-SHARE-065 in photos-sharing-and-cloud.md).
   # Note: Coverage: E2e (`test:e2e`): `photos/e2e/photos-app.spec.ts` › "a photo whose files have not reached the computer" covers the computer's side, with a record whose bytes are not on the computer. No test drives the phone.
@@ -403,7 +382,6 @@ Scenario: [PHOTOS-MOBSYNC-070] A member who adds many photos on the computer kee
   # Intent: confirmed
   # Test: photos-mobile/__ui_tests__/library-reload.test.tsx › "the grid while newer photos wait for their files › keeps every photo it showed, through many syncs (PHOTOS-MOBSYNC-070)"
   # Test: photos-mobile/__ui_tests__/library-reload.test.tsx › "the grid while newer photos wait for their files › keeps every photo it showed when the files of the newest ones arrive (PHOTOS-MOBSYNC-070)"
-  # Result: passing since 2026-12-11 (unit, 0fa3b28)
   # Note: The new photos stay off the grid until one of their files can show (PHOTOS-MOBSYNC-041).
   Given the member has Photos open on the phone, and the grid shows the member's library
   When the member adds 1,000 photos on the computer, and the phone learns of them before any of their previews reaches the cloud
@@ -414,9 +392,8 @@ Scenario: [PHOTOS-MOBSYNC-070] A member who adds many photos on the computer kee
 ```gherkin
 @mobile @cloud
 Scenario: [PHOTOS-MOBSYNC-071] A member whose photos are all still on their way sees no message on the phone that the library is empty
-  # Intent: unclear Q94
+  # Intent: unclear
   # Test: photos-mobile/__ui_tests__/waiting-photos.test.tsx › "photos that all wait for their files › leave the grid without a message that the library is empty (PHOTOS-MOBSYNC-071)"
-  # Result: passing since 2026-12-11 (unit, 0fa3b28)
   # Note: Web Photos follows the same rule (PHOTOS-SHARE-070 in photos-sharing-and-cloud.md).
   Given the member's only two photos were added on the computer
   And the phone knows both photos, and no file of either one has reached the cloud yet
@@ -430,7 +407,7 @@ Scenario: [PHOTOS-MOBSYNC-071] A member whose photos are all still on their way 
 ```gherkin
 @mobile @cloud
 Scenario: [PHOTOS-MOBSYNC-029] A member whose phone is nearly full still sees new photos reach the computer
-  # Intent: unclear Q35
+  # Intent: unclear
   # Note: Sending a photo takes no space on the phone, so a full phone still backs up. The phone also makes no previews while less than a tenth of it is free, so what the computer shows before the member frees space is in doubt.
   Given the member's phone is signed in and on Wi-Fi, with less than a tenth of its storage free
   And the member used Photos on the phone earlier today
@@ -442,11 +419,8 @@ Scenario: [PHOTOS-MOBSYNC-029] A member whose phone is nearly full still sees ne
 ```gherkin
 @mobile @cloud
 Scenario: [PHOTOS-MOBSYNC-030] A member whose phone is nearly full finds that Photos takes no more space while open
-  # Intent: unclear Q36
+  # Intent: unclear
   # Test: photos-mobile/__ui_tests__/foreground-work.test.tsx › "a signed-in phone on Wi-Fi with less than a tenth of its storage free › downloads no previews while the member keeps Photos open (PHOTOS-MOBSYNC-030)"
-  # Result: failing since 2026-12-11 (unit, df32e8b): fails as expected, STA-224
-  # Fails with: photos-mobile/__ui_tests__/foreground-work.test.tsx › "a signed-in phone on Wi-Fi with less than a tenth of its storage free › downloads no previews while the member keeps Photos open (PHOTOS-MOBSYNC-030)": Expected: Array [], Received: Array [ "after-import", "after-derive", "timer", "timer", "timer", "timer" ]
-  # Defect: STA-224. Every sync the open app runs, after the import and every 30 seconds, downloads files whatever the space left.
   # Coverage: partial. The test checks that the open app's syncs download no files. No test measures the space Photos takes, or the sizes the phone makes for its own photos.
   Given the member's phone is signed in and on Wi-Fi, with less than a tenth of its storage free
   And the member added 2,000 photos on the computer, and they show in cloud Photos
@@ -482,11 +456,8 @@ Scenario: [PHOTOS-MOBSYNC-032] A member who opens Photos on Wi-Fi sees a photo t
 ```gherkin
 @mobile
 Scenario: [PHOTOS-MOBSYNC-033] A member who returns to Photos within a minute sees a photo just taken without pulling down
-  # Intent: unclear Q37
+  # Intent: unclear
   # Test: photos-mobile/__ui_tests__/foreground-work.test.tsx › "a member who returns to Photos within a minute › sees the photo just taken in the grid within a few seconds, without pulling down (PHOTOS-MOBSYNC-033)"
-  # Result: failing since 2026-12-11 (unit, df32e8b): fails as expected, STA-225
-  # Fails with: photos-mobile/__ui_tests__/foreground-work.test.tsx › "a member who returns to Photos within a minute › sees the photo just taken in the grid within a few seconds, without pulling down (PHOTOS-MOBSYNC-033)": Expected: "0 photo(s) not yet in the grid", Received: "1 photo(s) not yet in the grid"
-  # Defect: STA-225. Five seconds after the return, the photo is still not imported, because the open app skips an import within a minute of the last one.
   # Coverage: partial. The test stands in for the library's import pass and checks the import, not the grid's tile.
   Given the member opened Photos on the phone a moment ago
   When the member switches to the phone's camera app, takes a photo, and returns to Photos within 30 seconds
@@ -566,7 +537,6 @@ Scenario: [PHOTOS-MOBSYNC-039] A member finds that Photos takes far less space t
 Scenario: [PHOTOS-MOBSYNC-050] A member keeps every photo on the phone after the Photos update that records upgrades
   # Intent: confirmed
   # Test: photos-mobile/__tests__/library-upgrade.test.ts › "a library from before upgrade records > keeps every photo, and sends the ones not yet synced (PHOTOS-MOBSYNC-050)"
-  # Result: passing since 2026-12-12 (unit, 1233c03)
   # Coverage: partial. The tests run the upgrade on Node's SQLite. A hand run on an Android emulator kept every photo (2026-12-12, 95b6de4), signed out, so no run syncs from a phone.
   # Note: The first launch of the new version marks the phone's database with the upgrades it already holds. It changes no photo.
   Given a member's phone runs a version of Photos from before upgrade records, with photos not yet synced
@@ -580,7 +550,6 @@ Scenario: [PHOTOS-MOBSYNC-050] A member keeps every photo on the phone after the
 Scenario: [PHOTOS-MOBSYNC-051] A member who opens Photos after an update that changes its stored data finds every photo
   # Intent: confirmed
   # Test: photos-mobile/__tests__/library-upgrade.test.ts › "a library of release 1 > keeps every photo, and photos taken afterwards reach the member's computer (PHOTOS-MOBSYNC-051)"
-  # Result: passing since 2026-12-12 (unit, 1233c03)
   # Coverage: partial. The tests move a library of release 1 to the common data layout on Node's SQLite and a fake file system. An Android emulator ran an injected upgrade signed out (2026-12-12, 95b6de4), and no device ran this one.
   # Note: Photos copies the phone's database before an upgrade that renames or moves stored data. The copy stays until a later launch shows the library.
   Given the new version of Photos holds an upgrade that changes the phone's stored data
@@ -597,7 +566,6 @@ Scenario: [PHOTOS-MOBSYNC-052] A member whose phone closed Photos during an upgr
   # Test: photos-mobile/__tests__/library-upgrade.test.ts › "a library of release 1 > that a stop interrupts > shows every photo once after a stop right before the files moved (PHOTOS-MOBSYNC-052)"
   # Test: photos-mobile/__tests__/library-upgrade.test.ts › "a library of release 1 > that a stop interrupts > shows every photo once after a stop right after the files moved (PHOTOS-MOBSYNC-052)"
   # Test: photos-mobile/__tests__/library-upgrade.test.ts › "a library of release 1 > that a stop interrupts > finds the files after a power cut that lost the folder's new name (PHOTOS-MOBSYNC-052)"
-  # Result: passing since 2026-12-12 (unit, 1233c03)
   # Coverage: partial. The tests stop the move to the common data layout at each write, on Node's SQLite and a fake file system. An Android emulator stopped an injected upgrade (2026-12-12, 95b6de4), and no device stopped this one.
   Given the phone closed Photos while Photos was upgrading its data
   When the member opens Photos again
@@ -610,7 +578,6 @@ Scenario: [PHOTOS-MOBSYNC-057] A member whose phone is too full for an upgrade o
   # Intent: confirmed
   # Test: photos-mobile/__tests__/library-upgrade.test.ts › "a library of release 1 > and its safety copy > changes nothing on a phone too full for it, and opens once there is room (PHOTOS-MOBSYNC-057)"
   # Test: photos-mobile/__ui_tests__/library-problem.test.tsx › "asks for space, and shows every photo after the member frees it and tries again (PHOTOS-MOBSYNC-057)"
-  # Result: passing since 2026-12-12 (unit, 1233c03)
   # Note: Photos copies its database before an upgrade that renames or moves stored data, and the copy and the upgrade each need about the database's size. The photos in the camera roll stay untouched.
   Given the new version of Photos holds an upgrade that changes the phone's stored data
   And the phone has too little free space for a copy of Photos' database
@@ -626,7 +593,6 @@ Scenario: [PHOTOS-MOBSYNC-065] A member whose phone is too full for the copy ope
   # Intent: confirmed
   # Test: photos-mobile/__tests__/library-upgrade.test.ts › "a library of release 1 > and its safety copy > that the member goes on without > leaves the upgrade whole and makes no copy (PHOTOS-MOBSYNC-065)"
   # Test: photos-mobile/__ui_tests__/library-problem.test.tsx › "goes on without a copy once the member says so, and for that try alone (PHOTOS-MOBSYNC-065, PHOTOS-MOBSYNC-066)"
-  # Result: passing since 2026-12-12 (unit, 4255574)
   # Coverage: partial. The tests run the upgrade on Node's SQLite and a fake file system. A device session on 2026-12-12 saw the outcome on emulators with Android 17 and Android 12.
   # Note: The choice holds for one try. The copy guards only against an upgrade that finishes and turns out to be wrong, because the upgrade itself finishes whole or not at all.
   Given the new version of Photos holds an upgrade that changes the phone's stored data
@@ -642,7 +608,6 @@ Scenario: [PHOTOS-MOBSYNC-066] A member whose phone is too full even without the
   # Intent: confirmed
   # Test: photos-mobile/__tests__/library-upgrade.test.ts › "a library of release 1 > and its safety copy > that the member goes on without > leaves the library as it was when the upgrade has no room either, and asks again (PHOTOS-MOBSYNC-066)"
   # Test: photos-mobile/__ui_tests__/library-problem.test.tsx › "goes on without a copy once the member says so, and for that try alone (PHOTOS-MOBSYNC-065, PHOTOS-MOBSYNC-066)"
-  # Result: passing since 2026-12-12 (unit, 4255574)
   # Coverage: partial. The test limits the size of the database in place of a full disk. A device session on 2026-12-12 saw the outcome on emulators with Android 17 and Android 12 and a full storage.
   Given Photos shows "Free up space on this phone.", because the phone has too little free space for an upgrade
   When the member presses "Continue without a copy"
@@ -657,10 +622,7 @@ Scenario: [PHOTOS-MOBSYNC-059] A member whose phone has no space left learns why
   # Intent: confirmed
   # Test: photos-mobile/__tests__/library-problem.test.ts › "libraryProblemOf > asks the phone when SQLite words a full disk as a broken file"
   # Test: photos-mobile/__ui_tests__/library-problem.test.tsx › "asks for space when the phone is too full to open the library, and opens it once there is room (PHOTOS-MOBSYNC-059)"
-  # Result: passing since 2026-12-12 (unit, 3626502)
-  # Defect: STA-382. Photos closes at launch when not one byte is free, because Android's WorkManager cannot write its own database.
-  # Defect: STA-383. Photos sometimes runs out of memory and closes while the grid loads after "Try again". The next launch shows the grid.
-  # Coverage: partial. The tests hand Photos the error of a full disk. A hand run on a full Android emulator showed the message once (2026-12-12, 95b6de4); both defects come from that session.
+  # Coverage: partial. The tests hand Photos the error of a full disk. A hand run on a full Android emulator showed the message once (2026-12-12, 95b6de4); defects STA-382 and STA-383 come from that session.
   # Note: Photos cannot open its library without writing to the phone. The photos in the camera roll stay untouched.
   Given the phone has no free space left
   When the member opens Photos
@@ -674,7 +636,6 @@ Scenario: [PHOTOS-MOBSYNC-059] A member whose phone has no space left learns why
 Scenario: [PHOTOS-MOBSYNC-060] A member finds previews, albums, captions and motion photos as before after the Photos update that renames the phone's stored data
   # Intent: confirmed
   # Test: photos-mobile/__tests__/library-upgrade.test.ts › "a library of release 1 > keeps previews, albums, captions and motion photos, without a network connection (PHOTOS-MOBSYNC-060)"
-  # Result: passing since 2026-12-12 (unit, 4255574)
   # Coverage: partial. The tests run the upgrade on Node's SQLite and a fake file system, and draw no screen. A device session on 2026-12-12 saw the outcome on emulators with Android 17 and Android 12, with up to 4,019 photos, after a stop on both and after power cuts on Android 17.
   # Note: The update moves Photos' files on the phone and renames what its database calls them. The photos in the camera roll stay where they are.
   Given a member's phone holds an album, a caption, a motion photo, and a photo from the member's computer
@@ -691,7 +652,6 @@ Scenario: [PHOTOS-MOBSYNC-060] A member finds previews, albums, captions and mot
 Scenario: [PHOTOS-MOBSYNC-061] A member who signs in for the first time after the update that renames the phone's stored data finds the phone's photos on the computer
   # Intent: confirmed
   # Test: photos-mobile/__tests__/library-upgrade.test.ts › "a library whose member never signed in > shows every photo once after the first sign-in, and sends them all (PHOTOS-MOBSYNC-061)"
-  # Result: passing since 2026-12-12 (unit, 4255574)
   # Coverage: partial. The tests run the upgrade on Node's SQLite and a fake file system, and no device ran it. A fake cloud stands in for the cloud and the computer.
   Given a member used Photos on the phone without signing in
   And the member updated Photos to the version that renames the phone's stored data
@@ -705,7 +665,6 @@ Scenario: [PHOTOS-MOBSYNC-061] A member who signs in for the first time after th
 Scenario: [PHOTOS-MOBSYNC-062] A large video that the phone had sent in part before the update reaches the member's computer whole
   # Intent: confirmed
   # Test: photos-mobile/__tests__/multipart-sessions.test.ts › "an upload that was partly sent before the update to the common data layout > sends the whole video under its new name (PHOTOS-MOBSYNC-062)"
-  # Result: passing since 2026-12-12 (unit, 4255574)
   # Coverage: partial. The test uploads to a fake cloud, and no test plays the video on a computer.
   # Note: The upload starts again from the first part, because the update renames the file that the parts belong to.
   Given the phone had sent a part of a large video to the cloud
@@ -720,7 +679,6 @@ Scenario: [PHOTOS-MOBSYNC-062] A large video that the phone had sent in part bef
 Scenario: [PHOTOS-MOBSYNC-063] A member who skipped a version of Photos finds every photo after one update
   # Intent: confirmed
   # Test: photos-mobile/__tests__/library-upgrade.test.ts › "a library from before upgrade records > runs both releases' upgrades in one launch, and changes nothing but names (PHOTOS-MOBSYNC-063)"
-  # Result: passing since 2026-12-12 (unit, 4255574)
   # Coverage: partial. The tests run the upgrade on Node's SQLite and a fake file system, and no device ran it.
   # Note: The first launch runs every upgrade that the phone's library lacks, in order.
   Given a member's phone runs a version of Photos from before upgrade records
@@ -733,7 +691,6 @@ Scenario: [PHOTOS-MOBSYNC-063] A member who skipped a version of Photos finds ev
 Scenario: [PHOTOS-MOBSYNC-064] A member who deleted a photo on the phone before the update that renames the phone's stored data finds it gone on the computer too
   # Intent: confirmed
   # Test: photos-mobile/__tests__/library-upgrade.test.ts › "a library of release 1 > takes a photo that was deleted before the update off the member's computer (PHOTOS-MOBSYNC-064)"
-  # Result: passing since 2026-12-12 (unit, 4255574)
   # Coverage: partial. The test writes the deletion into a library of release 1 and runs the upgrade on Node's SQLite. A fake cloud stands in for the cloud and the computer, and no device ran it.
   Given a member deleted a synced photo on the phone, and the phone has not synced since
   When the member updates Photos to the version that renames the phone's stored data
@@ -747,7 +704,6 @@ Scenario: [PHOTOS-MOBSYNC-067] A member opens the library after the update that 
   # Intent: confirmed
   # Test: photos-mobile/__tests__/library-upgrade.test.ts › "a library of release 1 > opens when one file cannot move, and moves that file once it can (PHOTOS-MOBSYNC-067)"
   # Test: photos-mobile/__tests__/library-upgrade.test.ts › "a library of release 1 > sends a preview that waited for the cloud, once its file can move (PHOTOS-MOBSYNC-067)"
-  # Result: passing since 2026-12-12 (unit, 4255574)
   # Coverage: partial. The tests refuse one file's move on a fake file system, and draw no screen. A device session on 2026-12-12 refused the move of one preview on an emulator with Android 17, and counted the files.
   Given the phone's storage fails to move the file of one preview
   When the member updates Photos to the version that renames the phone's stored data and opens it
@@ -763,7 +719,6 @@ Scenario: [PHOTOS-MOBSYNC-068] A member finds every photo and preview after the 
   # Test: photos-mobile/__tests__/library-upgrade.test.ts › "a library of release 1 > stays as it was while the phone has no room for a new folder, and opens whole afterwards (PHOTOS-MOBSYNC-068)"
   # Test: photos-mobile/__tests__/library-upgrade.test.ts › "a library of release 1 > stays as it was while the phone has no room for a file's new name, and opens whole afterwards (PHOTOS-MOBSYNC-068)"
   # Test: photos-mobile/__tests__/library-upgrade.test.ts › "a library of release 1 > stays as it was while the phone cannot read the old folder, and opens whole afterwards (PHOTOS-MOBSYNC-068)"
-  # Result: passing since 2026-12-12 (unit, 4255574)
   # Coverage: partial. The tests break a fake file system in three ways, and draw no screen. A device session on 2026-12-12 saw the full phone on an emulator with Android 17. No device ran an unreadable folder.
   # Note: The library stays shut meanwhile, because it would otherwise open without any preview.
   Given the phone has no room to move its stored files, or cannot read their folder
@@ -778,7 +733,6 @@ Scenario: [PHOTOS-MOBSYNC-068] A member finds every photo and preview after the 
 Scenario: [PHOTOS-MOBSYNC-069] A member with Android 12 finds the whole library after the update that renames the phone's stored data, and can sign in
   # Intent: confirmed
   # Test: photos-mobile/__tests__/library-upgrade.test.ts › "a library whose member never signed in > needs no folder for temporary files to upgrade, copy and sign in (PHOTOS-MOBSYNC-069)"
-  # Result: passing since 2026-12-12 (unit, 397fa25)
   # Coverage: partial. The test runs on Node's SQLite, which finds a folder for its temporary files, and checks that SQLite keeps them in memory instead. A fake cloud stands in for the cloud and the computer. A device session on 2026-12-12 saw the update on an emulator with Android 12, with 44, 64 and 4,019 photos. No device with Android 12 has signed in.
   # Note: Android 12, the oldest version that Photos supports, gives SQLite no folder for temporary files.
   Given a member's phone runs Android 12
@@ -799,7 +753,6 @@ Scenario: [PHOTOS-MOBSYNC-053] A member whose phone runs a newer sync version th
   # Intent: confirmed
   # Test: photos-mobile/__tests__/sync-version.test.ts › "sync versions that differ > name the cloud when the phone is newer, and hold nothing on the phone back (PHOTOS-MOBSYNC-053)"
   # Test: photos-mobile/__ui_tests__/update-banner.test.tsx › "a phone and a cloud on different sync versions › show that the cloud needs an update, over every photo and the new ones (PHOTOS-MOBSYNC-053)"
-  # Result: passing since 2026-12-12 (unit, 1233c03)
   # Coverage: partial. A fake cloud names its sync version, and no test updates a real cloud or a real phone.
   # Note: Photos learns the cloud's sync version from the cloud, so a phone with no network connection shows no banner.
   Given the cloud runs sync version 1
@@ -815,7 +768,6 @@ Scenario: [PHOTOS-MOBSYNC-054] A member whose phone runs an older sync version t
   # Intent: confirmed
   # Test: photos-mobile/__tests__/sync-version.test.ts › "sync versions that differ > name Photos when the cloud is newer, and hold nothing on the phone back (PHOTOS-MOBSYNC-054)"
   # Test: photos-mobile/__ui_tests__/update-banner.test.tsx › "a phone and a cloud on different sync versions › show that Photos needs an update, over every photo and the new ones (PHOTOS-MOBSYNC-054)"
-  # Result: passing since 2026-12-12 (unit, 1233c03)
   # Coverage: partial. A fake cloud names its sync version, and no test updates a real cloud or a real phone.
   Given the cloud runs sync version 2
   And the member's phone runs a version of Photos with sync version 1
@@ -832,7 +784,6 @@ Scenario: [PHOTOS-MOBSYNC-055] A member's photos taken while the phone waited fo
   # Test: photos-mobile/__tests__/sync-version.test.ts › "sync versions that differ > send the photos taken meanwhile once Photos updates (PHOTOS-MOBSYNC-055)"
   # Test: photos-mobile/__tests__/library-upgrade.test.ts › "a library of release 1 > waits for the cloud's update, takes in photos meanwhile, and sends everything afterwards (PHOTOS-MOBSYNC-055)"
   # Test: photos-mobile/__ui_tests__/update-banner.test.tsx › "a phone and a cloud on different sync versions › show nothing once the cloud updates, within two minutes and with Photos left open (PHOTOS-MOBSYNC-055)"
-  # Result: passing since 2026-12-12 (unit, 1233c03)
   # Coverage: partial. A fake cloud names its sync version, and no test updates a real cloud or a real phone.
   # Note: When the cloud was the side to update, the banner leaves an open Photos within two minutes, without a restart.
   Given Photos on the member's phone shows "Update required"
@@ -848,7 +799,6 @@ Scenario: [PHOTOS-MOBSYNC-056] A member's phone keeps working while the cloud up
   # Intent: confirmed
   # Test: photos-mobile/__tests__/sync-version.test.ts › "a cloud that is upgrading > shows no version difference, and gets the photo afterwards with Photos left open (PHOTOS-MOBSYNC-056)"
   # Test: photos-mobile/__ui_tests__/update-banner.test.tsx › "no banner › shows while the cloud upgrades (PHOTOS-MOBSYNC-056)"
-  # Result: passing since 2026-12-12 (unit, 1233c03)
   # Note: SYNC-086 in starkeep-core's sync.md (https://github.com/starkeep-org/starkeep-core/blob/main/scenarios/sync.md) states the same for the member's computer.
   Given the cloud operator's update set the cloud to upgrading for an upgrade that keeps the sync version
   And the member has Photos open on the phone
@@ -862,7 +812,6 @@ Scenario: [PHOTOS-MOBSYNC-056] A member's phone keeps working while the cloud up
 Scenario: [PHOTOS-MOBSYNC-058] A member who opens Settings while the sync versions differ reads there what needs an update
   # Intent: confirmed
   # Test: photos-mobile/__ui_tests__/update-banner.test.tsx › "a phone and a cloud on different sync versions › say the same in Settings after a tap on Sync now (PHOTOS-MOBSYNC-058)"
-  # Result: passing since 2026-12-12 (unit, 1233c03)
   Given Photos on the member's phone shows "Update required" with "The cloud needs an update."
   When the member opens Settings and taps "Sync now"
   Then the Sync section says "The cloud needs an update."

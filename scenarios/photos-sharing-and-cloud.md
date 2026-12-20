@@ -74,11 +74,8 @@ Scenario Outline: [PHOTOS-SHARE-004] A member cannot save a blank album name
 ```gherkin
 @local @cloud
 Scenario: [PHOTOS-SHARE-005] A member who pastes an album name longer than 200 characters gets it cut to 200 and can save it
-  # Intent: unclear Q74
+  # Intent: unclear
   # Test: photos/__tests__/albums-on-a-computer.test.tsx › "making and naming albums > cuts a pasted album name of 201 characters to 200 and saves the album under it (PHOTOS-SHARE-005)"
-  # Result: failing since 2026-12-11 (unit, df32e8b): fails as expected, STA-261
-  # Fails with: photos/__tests__/albums-on-a-computer.test.tsx › "making and naming albums > cuts a pasted album name of 201 characters to 200 and saves the album under it (PHOTOS-SHARE-005)": expected 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa…' to have a length of 200 but got 201
-  # Defect: STA-261. The "New album" field keeps all 201 characters, and "Create" stays disabled with no explanation.
   # Coverage: partial. No test runs the scenario in cloud Photos; the test runs Photos on a computer.
   Given the member has the Albums tab's "New album" form open
   When the member pastes a name of 201 characters into the name field
@@ -93,7 +90,6 @@ Scenario: [PHOTOS-SHARE-006] A member renames an album and sees the new name in 
   # Test: photos/__tests__/album-changes.test.tsx › "changing an album > shows the new name in the album and on the Albums tab, also after a reload (PHOTOS-SHARE-006)"
   # Test: photos/e2e/photos-app.spec.ts › "a member renames an album, chooses its cover and deletes it (PHOTOS-SHARE-006, PHOTOS-SHARE-011, PHOTOS-SHARE-019)"
   # Test: photos/e2e-aws/photos-journey.test.ts › "tier-3 cloud journey: photos, on a real AWS account > cloud Photos renames an album, sets its cover and deletes it, and each change reaches the computer (PHOTOS-SHARE-006, PHOTOS-SHARE-011, PHOTOS-SHARE-019)"
-  # Result: passing since 2026-12-11 (unit, b0e8018)
   # Coverage: partial. The cloud journey checks what cloud Photos' routes answer and what reaches the computer, not the page of cloud Photos.
   # Note: Renaming an album changes no photo, and a public link to the album keeps working (PHOTOS-SHARE-040).
   Given the member has the album "Beach"
@@ -105,11 +101,8 @@ Scenario: [PHOTOS-SHARE-006] A member renames an album and sees the new name in 
 ```gherkin
 @cloud
 Scenario: [PHOTOS-SHARE-007] A member whose new album cannot be saved reads why, and keeps the typed name
-  # Intent: unclear Q75
+  # Intent: unclear
   # Test: photos/__tests__/albums-in-the-cloud.test.tsx › "albums when cloud Photos is too busy to answer > keeps the typed name in the form and says the album could not be saved (PHOTOS-SHARE-007)"
-  # Result: failing since 2026-12-11 (unit, df32e8b): fails as expected, STA-262
-  # Fails with: photos/__tests__/albums-in-the-cloud.test.tsx › "albums when cloud Photos is too busy to answer > keeps the typed name in the form and says the album could not be saved (PHOTOS-SHARE-007)": expected '' to match /could ?n[o']t be saved|was ?n[o']t s…/i
-  # Defect: STA-262. The form keeps "Summer 2026" but shows no message, so nothing tells the member that no album was made.
   Given the member has cloud Photos open on the Albums tab
   And the deployment is too busy to answer at the moment
   When the member presses "New album", types "Summer 2026", and presses "Create"
@@ -122,7 +115,6 @@ Scenario: [PHOTOS-SHARE-007] A member whose new album cannot be saved reads why,
 Scenario: [PHOTOS-SHARE-090] A member whose rename fails reads so in one sentence, and keeps the typed name
   # Intent: confirmed
   # Test: photos/__tests__/album-changes.test.tsx › "changing an album > keeps the old name and says so in one sentence when a rename fails (PHOTOS-SHARE-090)"
-  # Result: passing since 2026-12-12 (unit, 302dcf3)
   # Coverage: partial. No test runs the scenario in cloud Photos; the test runs Photos on a computer, whose routes meet the same answer.
   Given the member has the album "Beach" open in cloud Photos
   And the cloud is too busy to save a change
@@ -137,7 +129,6 @@ Scenario: [PHOTOS-SHARE-090] A member whose rename fails reads so in one sentenc
 Scenario: [PHOTOS-SHARE-094] A member who renames an album on one device and sets its cover on another keeps both changes
   # Intent: confirmed
   # Test: photos/__tests__/album-changes.test.tsx › "two devices that change one album > keep the new name and the new cover (PHOTOS-SHARE-094)"
-  # Result: passing since 2026-12-12 (unit, 302dcf3)
   # Note: A device that was offline is PHOTOS-SHARE-096.
   Given the member has the album "Beach" open in cloud Photos on a laptop and on a tablet
   When the member sets "sunset.jpg" as the cover on the laptop and then renames the album to "Beach 2026" on the tablet
@@ -147,9 +138,8 @@ Scenario: [PHOTOS-SHARE-094] A member who renames an album on one device and set
 ```gherkin
 @local @cloud
 Scenario: [PHOTOS-SHARE-096] A member who renamed an album on an offline computer and then set its cover in cloud Photos finds the later change everywhere
-  # Intent: unclear Q121
+  # Intent: unclear
   # Test: photos/__tests__/album-changes.test.tsx › "two devices that change one album > both show the later change's album once a computer that was offline syncs (PHOTOS-SHARE-096)"
-  # Result: passing since 2026-12-12 (unit, 302dcf3)
   # Coverage: partial. The test syncs the rows of two databases; no test runs the two devices.
   # Note: Starkeep syncs an album's name, cover and deletion as one row, and the later change wins (SYNC-015 in starkeep-core's sync.md (https://github.com/starkeep-org/starkeep-core/blob/main/scenarios/sync.md)).
   Given the member renamed the album "Beach" to "Beach 2026" on a computer with no network connection
@@ -201,7 +191,6 @@ Scenario: [PHOTOS-SHARE-011] A member sets one photo as an album's cover
   # Test: photos/__tests__/album-changes.test.tsx › "changing an album > shows the chosen cover on the album's card, also after a reload (PHOTOS-SHARE-011)"
   # Test: photos/e2e/photos-app.spec.ts › "a member renames an album, chooses its cover and deletes it (PHOTOS-SHARE-006, PHOTOS-SHARE-011, PHOTOS-SHARE-019)"
   # Test: photos/e2e-aws/photos-journey.test.ts › "tier-3 cloud journey: photos, on a real AWS account > cloud Photos renames an album, sets its cover and deletes it, and each change reaches the computer (PHOTOS-SHARE-006, PHOTOS-SHARE-011, PHOTOS-SHARE-019)"
-  # Result: passing since 2026-12-11 (unit, b0e8018)
   # Coverage: partial. The cloud journey checks what cloud Photos' routes answer and what reaches the computer, not the page of cloud Photos.
   # Note: "Set as cover" appears only while exactly one photo is selected inside an album. An album with no chosen cover shows its newest photo, in the library's order (PHOTOS-SHARE-012).
   Given the member's album "Beach" holds three photos, one of them "sunset.jpg"
@@ -214,7 +203,6 @@ Scenario: [PHOTOS-SHARE-011] A member sets one photo as an album's cover
 Scenario: [PHOTOS-SHARE-091] A member whose choice of a cover fails reads so in one sentence
   # Intent: confirmed
   # Test: photos/__tests__/album-changes.test.tsx › "changing an album > keeps the old cover and says so in one sentence when the choice fails (PHOTOS-SHARE-091)"
-  # Result: passing since 2026-12-12 (unit, 302dcf3)
   # Coverage: partial. No test runs the scenario in cloud Photos; the test runs Photos on a computer, whose routes meet the same answer.
   Given the member has the album "Beach" open in cloud Photos
   And the cloud is too busy to save a change
@@ -257,7 +245,6 @@ Scenario: [PHOTOS-SHARE-014] A member who opens an empty album is told how to fi
 Scenario: [PHOTOS-SHARE-015] A member who adds a photo already in the library still finds it in its albums
   # Intent: confirmed
   # Test: photos/__tests__/albums-on-a-computer.test.tsx › "adding photos to albums > keeps a photo in its album after the member adds the same file again (PHOTOS-SHARE-015)"
-  # Result: passing since 2026-12-11 (unit, df32e8b)
   # Coverage: partial. The test adds the file with "Add Photo" on a computer; no test adds it with "Upload Photo" in cloud Photos.
   # Note: Photos also says that nothing was added (PHOTOS-IMPORT-003 in photos-import-and-processing.md).
   Given the member's album "Beach" holds "beach.jpg"
@@ -268,11 +255,8 @@ Scenario: [PHOTOS-SHARE-015] A member who adds a photo already in the library st
 ```gherkin
 @local @cloud
 Scenario: [PHOTOS-SHARE-016] A member whose photo is already in 32 albums learns why it cannot join another
-  # Intent: unclear Q76
+  # Intent: unclear
   # Test: photos/__tests__/albums-on-a-computer.test.tsx › "adding photos to albums > adds the photos that have room and says which photo is already in 32 albums (PHOTOS-SHARE-016)"
-  # Result: failing since 2026-12-11 (unit, df32e8b): fails as expected, STA-264
-  # Fails with: photos/__tests__/albums-on-a-computer.test.tsx › "adding photos to albums > adds the photos that have room and says which photo is already in 32 albums (PHOTOS-SHARE-016)": expected 'Add 2 photos to an albumExtraAlbum 0A…' to contain 'beach.jpg'
-  # Defect: STA-264. Neither photo joins "Extra", and the dialog says only "The album couldn't be changed."
   # Coverage: partial. No test runs the scenario in cloud Photos; the test runs Photos on a computer.
   # Note: The platform caps one key's values on one record at 32 (SHARED-059 in starkeep-core's common-data.md (https://github.com/starkeep-org/starkeep-core/blob/main/scenarios/common-data.md)).
   Given the member's photo "beach.jpg" belongs to 32 albums
@@ -285,11 +269,8 @@ Scenario: [PHOTOS-SHARE-016] A member whose photo is already in 32 albums learns
 ```gherkin
 @cloud
 Scenario: [PHOTOS-SHARE-017] A member whose removal from an album fails is told so
-  # Intent: unclear Q77
+  # Intent: unclear
   # Test: photos/__tests__/albums-in-the-cloud.test.tsx › "albums when cloud Photos is too busy to answer > says the photo could not be removed, and keeps it in the album (PHOTOS-SHARE-017)"
-  # Result: failing since 2026-12-11 (unit, df32e8b): fails as expected, STA-265
-  # Fails with: photos/__tests__/albums-in-the-cloud.test.tsx › "albums when cloud Photos is too busy to answer > says the photo could not be removed, and keeps it in the album (PHOTOS-SHARE-017)": expected '' to match /could ?n[o']t be removed|was ?n[o']t…/i
-  # Defect: STA-265. A failed "Remove from album" says only "The cloud isn't answering.", which does not tell the member that the photo stayed.
   Given the member has cloud Photos open on the album "Beach", which holds "a.jpg"
   And the deployment is too busy to answer at the moment
   When the member selects "a.jpg" and presses "Remove from album"
@@ -319,7 +300,6 @@ Scenario: [PHOTOS-SHARE-019] A member deletes an album after confirming and stil
   # Test: photos/__tests__/album-changes.test.tsx › "deleting an album > takes the album off the Albums tab and keeps its photos in the library (PHOTOS-SHARE-019)"
   # Test: photos/e2e/photos-app.spec.ts › "a member renames an album, chooses its cover and deletes it (PHOTOS-SHARE-006, PHOTOS-SHARE-011, PHOTOS-SHARE-019)"
   # Test: photos/e2e-aws/photos-journey.test.ts › "tier-3 cloud journey: photos, on a real AWS account > cloud Photos renames an album, sets its cover and deletes it, and each change reaches the computer (PHOTOS-SHARE-006, PHOTOS-SHARE-011, PHOTOS-SHARE-019)"
-  # Result: passing since 2026-12-11 (unit, b0e8018)
   # Coverage: partial. The cloud journey checks what cloud Photos' routes answer and what reaches the computer, not the page of cloud Photos.
   # Note: Cancelling the question keeps the album.
   Given the member's album "Beach" holds three photos and has no public link
@@ -333,7 +313,6 @@ Scenario: [PHOTOS-SHARE-019] A member deletes an album after confirming and stil
 Scenario: [PHOTOS-SHARE-092] A member whose deletion of an album fails keeps the album with its photos, and deletes it with a second press
   # Intent: confirmed
   # Test: photos/__tests__/album-changes.test.tsx › "deleting an album > keeps the album with its photos when the album cannot be marked deleted, and finishes on the next press (PHOTOS-SHARE-092)"
-  # Result: passing since 2026-12-12 (unit, 302dcf3)
   # Coverage: partial. No test runs the scenario in cloud Photos; the test runs Photos on a computer, whose routes meet the same answer.
   # Note: Photos stops the links first. When a link may stay live, Photos asks first (PHOTOS-SHARE-074).
   Given the member has the album "Beach" open in cloud Photos, with three photos and a public link
@@ -351,7 +330,6 @@ Scenario: [PHOTOS-SHARE-092] A member whose deletion of an album fails keeps the
 Scenario: [PHOTOS-SHARE-093] A member whose deletion of an album stops halfway finds the album gone, with nothing left to share
   # Intent: confirmed
   # Test: photos/__tests__/album-changes.test.tsx › "deleting an album > takes the album away when its photos could not leave it (PHOTOS-SHARE-093)"
-  # Result: passing since 2026-12-12 (unit, 302dcf3)
   # Coverage: partial. No test runs the scenario in cloud Photos; the test runs Photos on a computer, whose routes meet the same answer.
   # Note: The photos keep the label of the deleted album, which counts toward the 32 albums that a photo may join (STA-379).
   Given the member has the album "Beach" open in cloud Photos, with three photos and a public link
@@ -368,7 +346,6 @@ Scenario: [PHOTOS-SHARE-093] A member whose deletion of an album stops halfway f
 Scenario: [PHOTOS-SHARE-095] A member who renames an album that another device deleted does not bring the album back
   # Intent: confirmed
   # Test: photos/__tests__/album-changes.test.tsx › "two devices that change one album > never bring back an album that one of them deleted (PHOTOS-SHARE-095)"
-  # Result: passing since 2026-12-12 (unit, 302dcf3)
   Given the member has the album "Beach" open in cloud Photos on a tablet
   And the member then deleted "Beach" in cloud Photos on a laptop
   When the member renames the album to "Beach 2026" on the tablet and reloads both pages
@@ -380,7 +357,6 @@ Scenario: [PHOTOS-SHARE-095] A member who renames an album that another device d
 Scenario: [PHOTOS-SHARE-020] A member who deletes a shared album is warned that its link stops, and finds the link stopped
   # Intent: confirmed
   # Test: photos/__tests__/album-changes.test.tsx › "deleting an album > warns that the link stops, and stops it (PHOTOS-SHARE-020)"
-  # Result: passing since 2026-12-12 (unit, 302dcf3)
   # Coverage: partial. The test reads a fake cloud's links; no test opens the link's address.
   # Note: The edge cache can answer a stopped link for up to a minute (SHARED-177 in starkeep-core's common-data.md (https://github.com/starkeep-org/starkeep-core/blob/main/scenarios/common-data.md)). Photos stops the link before it deletes the album.
   Given the member's album "Beach" has a public link
@@ -395,7 +371,6 @@ Scenario: [PHOTOS-SHARE-020] A member who deletes a shared album is warned that 
 Scenario: [PHOTOS-SHARE-072] A member who deletes an album whose link another device made is warned that the link stops, and finds it stopped
   # Intent: confirmed
   # Test: photos/__tests__/albums-on-a-computer.test.tsx › "deleting an album > warns about a link made on another device since the page opened, and stops it (PHOTOS-SHARE-072)"
-  # Result: passing since 2026-12-11 (unit, 0fa3b28)
   # Coverage: partial. The test reads a fake cloud's links; no test opens the link's address.
   Given the member has web Photos open
   And the member then made a link to the album "Beach" on the phone
@@ -409,7 +384,6 @@ Scenario: [PHOTOS-SHARE-072] A member who deletes an album whose link another de
 Scenario: [PHOTOS-SHARE-073] A member who deletes an album that got two links finds both stopped
   # Intent: confirmed
   # Test: photos/__tests__/albums-on-a-computer.test.tsx › "deleting an album > stops both links of an album that got two (PHOTOS-SHARE-073)"
-  # Result: passing since 2026-12-11 (unit, 0fa3b28)
   # Coverage: partial. The test reads a fake cloud's links; no test opens the link's address.
   Given the member made a link to the album "Beach" in web Photos and another one on the phone, before either showed the other's link
   When the member deletes "Beach" in web Photos and confirms
@@ -423,7 +397,6 @@ Scenario: [PHOTOS-SHARE-080] A member who deletes an album whose link expired re
   # Intent: confirmed
   # Test: photos/__tests__/albums-on-a-computer.test.tsx › "deleting an album > says nothing of a link that expired, which opens for nobody, and stops it (PHOTOS-SHARE-080)"
   # Test: photos-mobile/__ui_tests__/album-delete-offline.test.tsx › "a shared album deleted on a phone that can reach the cloud › says nothing of a link that expired, which opens for nobody, and stops it (PHOTOS-SHARE-080)"
-  # Result: passing since 2026-12-11 (unit, 400e493)
   # Note: An expired link opens for nobody (PHOTOS-SHARE-057), so the question of PHOTOS-SHARE-020 would be wrong here.
   Given the member's link to the album "Beach" expired yesterday
   When the member opens "Beach" and presses "Delete album"
@@ -438,7 +411,6 @@ Scenario: [PHOTOS-SHARE-080] A member who deletes an album whose link expired re
 Scenario: [PHOTOS-SHARE-077] A member who deletes an album right after pressing "Create link" leaves no link behind
   # Intent: confirmed
   # Test: photos/__tests__/albums-on-a-computer.test.tsx › "deleting an album while other requests are on their way > stops a link whose creation was still on its way (PHOTOS-SHARE-077)"
-  # Result: passing since 2026-12-11 (unit, fb7796a)
   Given the member pressed "Create link" for the album "Beach" in web Photos on a slow connection and closed the link dialog
   When the member deletes "Beach" and confirms, and the request for the link then reaches the cloud
   Then the Albums tab no longer lists "Beach"
@@ -454,7 +426,6 @@ Scenario: [PHOTOS-SHARE-074] A member who deletes an album while the cloud is bu
   # Test: photos/__tests__/albums-on-a-computer.test.tsx › "deleting an album > deletes the album on yes while the cloud is busy (PHOTOS-SHARE-074)"
   # Test: photos/__tests__/albums-on-a-computer.test.tsx › "deleting an album while other requests are on their way > asks when the cloud does not list the links in time (PHOTOS-SHARE-074)"
   # Test: photos/__tests__/albums-on-a-computer.test.tsx › "deleting an album while other requests are on their way > asks when the cloud does not stop a link in time (PHOTOS-SHARE-074)"
-  # Result: passing since 2026-12-12 (unit, de81404)
   # Coverage: partial. The tests run Photos on a computer over a fake cloud's links; no test opens the link's address.
   # Note: A computer that cannot reach the cloud is PHOTOS-SHARE-021, and PHOTOS-SHARE-083 once Photos knows of the link. Cloud Photos keeps its albums in the cloud, so a cloud too busy to delete the album itself keeps it, and Photos says so.
   Given the member's album "Beach" has a public link
@@ -475,7 +446,6 @@ Scenario: [PHOTOS-SHARE-083] A member who deletes an album after the device lost
   # Suboptimal: Photos should delete the album without the second question, and stop the link once the device reaches the cloud again (STA-266).
   # Test: photos/__tests__/albums-on-a-computer.test.tsx › "deleting an album on a computer that lost the cloud after Photos learned of its link > asks when the page made the link and could not read the links since"
   # Test: photos-mobile/__ui_tests__/album-delete-offline.test.tsx › "a shared album deleted on a phone that can reach the cloud › asks when the connection drops and Photos knows of a link, and deletes on yes"
-  # Result: passing since 2026-12-12 (unit, de81404)
   # Coverage: partial. No test renders the question on a computer without a connection.
   # Note: A device that knows of no link deletes the album without the question (PHOTOS-SHARE-021, PHOTOS-MOB-112 in photos-mobile.md).
   Given the member made a public link to the album "Beach" on this device, and Photos is still open
@@ -489,11 +459,8 @@ Scenario: [PHOTOS-SHARE-083] A member who deletes an album after the device lost
 ```gherkin
 @local
 Scenario: [PHOTOS-SHARE-021] A member who deletes a shared album on a computer that cannot reach the cloud does not leave the link showing to visitors
-  # Intent: unclear Q78
+  # Intent: unclear
   # Test: photos/__tests__/albums-on-a-computer.test.tsx › "deleting an album > stops the album's link once the computer reaches the cloud again (PHOTOS-SHARE-021)"
-  # Result: failing since 2026-12-11 (unit, df32e8b): fails as expected, STA-266
-  # Fails with: photos/__tests__/albums-on-a-computer.test.tsx › "deleting an album > stops the album's link once the computer reaches the cloud again (PHOTOS-SHARE-021)": expected [] to deeply equal [ Array(1) ]
-  # Defect: STA-266. Photos deletes the album and never stops its link, so the link stays live after the computer reaches the cloud again.
   # Coverage: partial. A fake cloud records whether Photos stops the link; no test opens the link's address after the computer reconnects.
   Given the member's album "Beach" has a public link
   And the member's computer has no network connection
@@ -540,11 +507,8 @@ Scenario: [PHOTOS-SHARE-024] A member finds an album deleted on one device gone 
 ```gherkin
 @local @cloud
 Scenario: [PHOTOS-SHARE-025] A member with Photos open sees an album change made on another device without reloading
-  # Intent: unclear Q79
+  # Intent: unclear
   # Test: photos/__tests__/albums-on-a-computer.test.tsx › "albums across devices and reloads > shows a photo added to the open album on another device without a reload (PHOTOS-SHARE-025)"
-  # Result: failing since 2026-12-11 (unit, df32e8b): fails as expected, STA-267
-  # Fails with: photos/__tests__/albums-on-a-computer.test.tsx › "albums across devices and reloads > shows a photo added to the open album on another device without a reload (PHOTOS-SHARE-025)": expected [ 'a' ] to deeply equal [ 'a', 'sunset' ]
-  # Defect: STA-267. "sunset.jpg" appears in "Trip" only after the member reloads the page.
   # Coverage: partial. No test runs the scenario in cloud Photos; the test runs Photos on a computer. The test stands in for the sync with the local data server's change event.
   Given the member has Photos open on a computer, showing the album "Trip"
   And the member added "sunset.jpg" to "Trip" in cloud Photos
@@ -556,11 +520,8 @@ Scenario: [PHOTOS-SHARE-025] A member with Photos open sees an album change made
 ```gherkin
 @local @cloud
 Scenario: [PHOTOS-SHARE-026] A member who reloads the page inside an album comes back to the same album
-  # Intent: unclear Q80
+  # Intent: unclear
   # Test: photos/__tests__/albums-on-a-computer.test.tsx › "albums across devices and reloads > opens the same album again after the member reloads the page (PHOTOS-SHARE-026)"
-  # Result: failing since 2026-12-11 (unit, df32e8b): fails as expected, STA-268
-  # Fails with: photos/__tests__/albums-on-a-computer.test.tsx › "albums across devices and reloads > opens the same album again after the member reloads the page (PHOTOS-SHARE-026)": expected '' to match /^Trip/
-  # Defect: STA-268. A reload returns to the library.
   # Coverage: partial. No test runs the scenario in cloud Photos; the test runs Photos on a computer.
   Given the member has the album "Trip" open in Photos
   When the member reloads the page
@@ -732,7 +693,6 @@ Scenario: [PHOTOS-SHARE-039] A member stops sharing after confirming, and the al
 Scenario: [PHOTOS-SHARE-071] A member who stops sharing an album that got two links ends both
   # Intent: confirmed
   # Test: photos/__tests__/albums-on-a-computer.test.tsx › "an album that got two links > has none once the member stops sharing, the one this page never showed included (PHOTOS-SHARE-071)"
-  # Result: passing since 2026-12-11 (unit, 0fa3b28)
   # Coverage: partial. The test reads a fake cloud's links; no test opens the link's address.
   Given the member made a link to the album "Beach" in web Photos and another one on the phone, before either showed the other's link
   When the member opens the link dialog of "Beach" in web Photos, presses "Stop sharing", and confirms
@@ -745,7 +705,6 @@ Scenario: [PHOTOS-SHARE-071] A member who stops sharing an album that got two li
 Scenario: [PHOTOS-SHARE-078] A member who replaces the link of an album that got two links has one new address
   # Intent: confirmed
   # Test: photos/__tests__/albums-on-a-computer.test.tsx › "an album that got two links > is left with one address after the member replaces the link (PHOTOS-SHARE-078)"
-  # Result: passing since 2026-12-11 (unit, fb7796a)
   # Coverage: partial. The test reads a fake cloud's links; no test opens the link's address.
   # Note: Photos on the phone follows the same rule.
   Given the member made a link to the album "Beach" in web Photos and another one on the phone, before either showed the other's link
@@ -759,7 +718,6 @@ Scenario: [PHOTOS-SHARE-078] A member who replaces the link of an album that got
 Scenario: [PHOTOS-SHARE-079] A member whose "Create link" lost its answer in web Photos tries again and has one link
   # Intent: confirmed
   # Test: photos/__tests__/albums-on-a-computer.test.tsx › "a link change while the cloud turns away the read before it > makes no second link beside one whose answer got lost (PHOTOS-SHARE-079)"
-  # Result: passing since 2026-12-11 (unit, 400e493)
   # Coverage: partial. The test runs the link code without the dialog.
   # Note: Photos on the phone follows the same rule (PHOTOS-MOB-135 in photos-mobile.md).
   Given the member pressed "Create link" in the link dialog of the album "Beach", and the answer got lost after the cloud made the link
@@ -776,7 +734,6 @@ Scenario: [PHOTOS-SHARE-081] A member finds a link made on the phone in web Phot
   # Test: photos/__tests__/albums-on-a-computer.test.tsx › "a link that the page has not seen yet > shows in the dialog when another device made it since the page opened (PHOTOS-SHARE-081)"
   # Test: photos/__tests__/albums-on-a-computer.test.tsx › "a link that the page has not seen yet > keeps the dialog from offering a new link until the cloud answered (PHOTOS-SHARE-081)"
   # Test: photos/__tests__/albums-on-a-computer.test.tsx › "a link that the page has not seen yet > keeps the dialog from offering a new link while a newer read still runs (PHOTOS-SHARE-081)"
-  # Result: passing since 2026-12-11 (unit, 2cc2860)
   # Note: Photos on the phone does the same for a link made in web Photos (PHOTOS-MOB-129 in photos-mobile.md).
   Given the member has web Photos open, and then makes a link to the album "Beach" on the phone
   When the member opens the link dialog of "Beach" in web Photos, without reloading the page
@@ -789,7 +746,6 @@ Scenario: [PHOTOS-SHARE-081] A member finds a link made on the phone in web Phot
 Scenario: [PHOTOS-SHARE-082] A member whose "Create link" lost its answer in web Photos sees the link in the dialog
   # Intent: confirmed
   # Test: photos/__tests__/albums-on-a-computer.test.tsx › "a link that the page has not seen yet > shows in the dialog after the answer to its creation got lost (PHOTOS-SHARE-082)"
-  # Result: passing since 2026-12-11 (unit, 2cc2860)
   # Note: A dialog that kept offering "Create link" would deny a link that visitors can open. PHOTOS-SHARE-079 covers a second press.
   Given the member has the link dialog of the album "Beach" open in web Photos
   And the answer to the member's next request gets lost after the cloud made the link, and Photos reaches the cloud again at once
@@ -802,7 +758,6 @@ Scenario: [PHOTOS-SHARE-082] A member whose "Create link" lost its answer in web
 Scenario: [PHOTOS-SHARE-075] A member who closes the link dialog before a stop fails is told that sharing may still be on
   # Intent: confirmed
   # Test: photos/__tests__/albums-on-a-computer.test.tsx › "a stop that fails after the member closed the link dialog > tells the member that sharing may still be on (PHOTOS-SHARE-075)"
-  # Result: passing since 2026-12-11 (unit, 0fa3b28)
   Given the member's album "Beach" has a public link
   And the member's connection to the cloud is slow
   When the member presses "Stop sharing" in the link dialog of "Beach", confirms, and closes the dialog, and the connection then drops
@@ -814,7 +769,6 @@ Scenario: [PHOTOS-SHARE-075] A member who closes the link dialog before a stop f
 Scenario: [PHOTOS-SHARE-076] A member who closes the link dialog before a new link's answer gets lost is told that the link may not have been created
   # Intent: confirmed
   # Test: photos/__tests__/albums-on-a-computer.test.tsx › "a stop that fails after the member closed the link dialog > never says for certain that a link was not created, because its answer got lost (PHOTOS-SHARE-076)"
-  # Result: passing since 2026-12-11 (unit, 2cc2860)
   Given the member has the link dialog of the album "Beach" open in web Photos
   And the connection to the cloud drops right after Photos sent the request for a link
   When the member presses "Create link" and closes the dialog
@@ -827,7 +781,6 @@ Scenario: [PHOTOS-SHARE-076] A member who closes the link dialog before a new li
 Scenario: [PHOTOS-SHARE-040] A member who renames a shared album keeps the link working
   # Intent: confirmed
   # Test: photos/__tests__/album-changes.test.tsx › "changing an album > keeps the album's link and its address after a rename (PHOTOS-SHARE-040)"
-  # Result: passing since 2026-12-12 (unit, 302dcf3)
   # Coverage: partial. The test reads a fake cloud's links and the album's photos; no test opens the link's address.
   # Note: A link follows the album itself, not its name, so a rename never breaks a link. Visitors keep seeing the title the link was given (PHOTOS-SHARE-041).
   Given the member's album "Beach" has a public link
@@ -838,11 +791,8 @@ Scenario: [PHOTOS-SHARE-040] A member who renames a shared album keeps the link 
 ```gherkin
 @local @cloud
 Scenario: [PHOTOS-SHARE-041] A member changes the title visitors see on an existing link
-  # Intent: unclear Q81
+  # Intent: unclear
   # Test: photos/__tests__/albums-on-a-computer.test.tsx › "the public-link dialog > changes the title visitors see on an existing link and keeps its address (PHOTOS-SHARE-041)"
-  # Result: failing since 2026-12-11 (unit, df32e8b): fails as expected, STA-269
-  # Fails with: photos/__tests__/albums-on-a-computer.test.tsx › "the public-link dialog > changes the title visitors see on an existing link and keeps its address (PHOTOS-SHARE-041)": Unable to find a label with the text of: Title visitors see
-  # Defect: STA-269. The dialog of an existing link offers no "Title visitors see" field.
   # Coverage: partial. No test runs the scenario in cloud Photos; the test runs Photos on a computer. A fake cloud records the link's title; no test opens the link's address.
   Given the member's album "Beach" has a public link titled "Beach"
   When the member opens the link dialog, changes "Title visitors see" to "Summer", and saves the change
@@ -866,11 +816,8 @@ Scenario: [PHOTOS-SHARE-042] A member on a computer that is not signed in is tol
 ```gherkin
 @local
 Scenario: [PHOTOS-SHARE-043] A member on a computer with no cloud is told plainly that public links need one
-  # Intent: unclear Q82
+  # Intent: unclear
   # Test: photos/__tests__/albums-on-a-computer.test.tsx › "the public-link dialog > tells a member whose computer never joined a cloud that links need one, with no Try again (PHOTOS-SHARE-043)"
-  # Result: failing since 2026-12-11 (unit, df32e8b): fails as expected, STA-270
-  # Fails with: photos/__tests__/albums-on-a-computer.test.tsx › "the public-link dialog > tells a member whose computer never joined a cloud that links need one, with no Try again (PHOTOS-SHARE-043)": expected 'Public link: BeachPublic links need t…' to match /Starkeep cloud/i
-  # Defect: STA-270. The dialog shows the technical line "Cloud is not configured (no apiGatewayUrl / STARKEEP_CLOUD_URL)" and offers "Try again", which can never succeed.
   Given the member's computer has never joined a cloud
   When the member opens the link dialog of the album "Beach"
   Then the dialog says that public links need a Starkeep cloud, and that this computer is not connected to one
@@ -880,11 +827,8 @@ Scenario: [PHOTOS-SHARE-043] A member on a computer with no cloud is told plainl
 ```gherkin
 @local
 Scenario: [PHOTOS-SHARE-044] A member whose Photos was never approved to publish is told whom to ask
-  # Intent: unclear Q83
+  # Intent: unclear
   # Test: photos/__tests__/albums-on-a-computer.test.tsx › "the public-link dialog > tells a member whose Photos may not publish links to ask whoever manages the deployment (PHOTOS-SHARE-044)"
-  # Result: failing since 2026-12-11 (unit, df32e8b): fails as expected, STA-271
-  # Fails with: photos/__tests__/albums-on-a-computer.test.tsx › "the public-link dialog > tells a member whose Photos may not publish links to ask whoever manages the deployment (PHOTOS-SHARE-044)": expected 'Public link: BeachPhotos was not appr…' to match /\bask\b/i
-  # Defect: STA-271. The dialog says "Photos was not approved to publish public links when it was installed. Reinstall it from admin-web and approve public links to turn this on."
   # Note: A cloud operator who redeploys the current Photos to the cloud approves public links at that install. An album or photo that already has a link still shows it, so the member can stop it.
   Given the cloud operator installed Photos in the cloud from an older build that did not ask to publish public links
   And the member's computer, signed in to that cloud, runs a current Photos
@@ -898,11 +842,8 @@ Scenario: [PHOTOS-SHARE-044] A member whose Photos was never approved to publish
 ```gherkin
 @local
 Scenario: [PHOTOS-SHARE-045] A member making a link on a computer is told that photos added there appear after they sync
-  # Intent: unclear Q84
+  # Intent: unclear
   # Test: photos/__tests__/albums-on-a-computer.test.tsx › "the public-link dialog > says that photos added on this computer appear in the link after they sync (PHOTOS-SHARE-045)"
-  # Result: failing since 2026-12-11 (unit, df32e8b): fails as expected, STA-272
-  # Fails with: photos/__tests__/albums-on-a-computer.test.tsx › "the public-link dialog > says that photos added on this computer appear in the link after they sync (PHOTOS-SHARE-045)": expected 'Public link: BeachAnyone with the lin…' to contain 'Photos added on this computer appear …'
-  # Defect: STA-272. The dialog has no such line.
   # Note: A visitor sees a photo only once its display-size copies have reached the cloud (SHARED-155).
   Given the member's computer is signed in to the member's cloud
   When the member opens the link dialog of the album "Beach" in Photos on the computer
@@ -912,11 +853,8 @@ Scenario: [PHOTOS-SHARE-045] A member making a link on a computer is told that p
 ```gherkin
 @local @cloud
 Scenario: [PHOTOS-SHARE-046] A member making a link is told that visitors can save the photos they see
-  # Intent: unclear Q85
+  # Intent: unclear
   # Test: photos/__tests__/albums-on-a-computer.test.tsx › "the public-link dialog > says that visitors can save the photos they see (PHOTOS-SHARE-046)"
-  # Result: failing since 2026-12-11 (unit, df32e8b): fails as expected, STA-273
-  # Fails with: photos/__tests__/albums-on-a-computer.test.tsx › "the public-link dialog > says that visitors can save the photos they see (PHOTOS-SHARE-046)": expected 'Public link: BeachAnyone with the lin…' to match /\bsave\b/i
-  # Defect: STA-273. The dialog says only "Anyone with the link can see this album, including photos you add later."
   # Coverage: partial. No test runs the scenario in cloud Photos; the test runs Photos on a computer.
   Given the member's album "Beach" has no public link
   When the member opens the link dialog of "Beach"
@@ -976,11 +914,8 @@ Scenario: [PHOTOS-SHARE-050] A visitor sees "N+ items" while more of a large alb
 ```gherkin
 @cloud
 Scenario: [PHOTOS-SHARE-051] A visitor whose next photos of an album fail to load still gets the rest of the album
-  # Intent: unclear Q86
+  # Intent: unclear
   # Test: photos/__tests__/public-album-page.test.tsx › "the next photos of an album when the connection drops > loads the rest of the album without a reload once the connection works (PHOTOS-SHARE-051)"
-  # Result: failing since 2026-12-11 (unit, df32e8b): fails as expected, STA-274
-  # Fails with: photos/__tests__/public-album-page.test.tsx › "the next photos of an album when the connection drops > loads the rest of the album without a reload once the connection works (PHOTOS-SHARE-051)": requests to the link server: 2: expected '60+ items' to be '150 items' // Object.is equality
-  # Defect: STA-274. The page asks once for the next photos, keeps reading "60+ items", and does not ask again while the visitor waits.
   # Coverage: partial. No test asserts the message the page shows when the next photos still fail after a short while.
   Given a visitor has the page of a 150-photo album open, reading "60+ items"
   And the visitor's network connection dropped for a moment as the next photos loaded
@@ -992,11 +927,8 @@ Scenario: [PHOTOS-SHARE-051] A visitor whose next photos of an album fail to loa
 ```gherkin
 @cloud
 Scenario: [PHOTOS-SHARE-052] A visitor who keeps an album page open past an hour still sees its photos load
-  # Intent: unclear Q87
+  # Intent: unclear
   # Test: photos/__tests__/public-album-page.test.tsx › "an album page open for more than an hour > still loads every photo the visitor reaches by scrolling or by opening it large (PHOTOS-SHARE-052)"
-  # Result: failing since 2026-12-11 (unit, df32e8b): fails as expected, STA-275
-  # Fails with: photos/__tests__/public-album-page.test.tsx › "an album page open for more than an hour > still loads every photo the visitor reaches by scrolling or by opening it large (PHOTOS-SHARE-052)": photos showing as broken images: expected [ 'a0', 'a1', 'a2', 'a0' ] to deeply equal []
-  # Defect: STA-275. The photos the page listed before the hour show as broken images, in the grid and opened large, until the visitor reloads the page.
   Given a visitor opened an album link's page more than an hour ago and has not scrolled to its end
   When the visitor scrolls down or opens a photo large
   Then every photo the visitor reaches loads
@@ -1005,11 +937,8 @@ Scenario: [PHOTOS-SHARE-052] A visitor who keeps an album page open past an hour
 ```gherkin
 @cloud
 Scenario: [PHOTOS-SHARE-053] A visitor of an album whose photos are all still uploading is told how many are on their way
-  # Intent: unclear Q88
+  # Intent: unclear
   # Test: photos/__tests__/public-album-page.test.tsx › "an album whose photos are all still uploading > says how many photos are on their way, and to try again in a few minutes (PHOTOS-SHARE-053)"
-  # Result: failing since 2026-12-11 (unit, df32e8b): fails as expected, STA-284
-  # Fails with: photos/__tests__/public-album-page.test.tsx › "an album whose photos are all still uploading > says how many photos are on their way, and to try again in a few minutes (PHOTOS-SHARE-053)": expected 'Summer0 items' to match /\b(5|five)\b[^.]*still uploading/i
-  # Defect: STA-284. The page shows the album's title and "0 items" with no explanation.
   # Note: A photo appears once its display-size copies reach the cloud (SHARED-155).
   Given a member added five photos to a new album on a computer and made a public link to it
   And none of the photos' display-size copies has reached the cloud yet
@@ -1053,7 +982,7 @@ Scenario: [PHOTOS-SHARE-056] A visitor of a photo link whose photo was deleted i
 ```gherkin
 @cloud
 Scenario: [PHOTOS-SHARE-060] A visitor of a link to one video plays it at once
-  # Intent: unclear Q89
+  # Intent: unclear
   # Note: Most browsers refuse to start a video with sound on a page the visitor has not yet clicked, and then show the poster frame with the playback controls. A click on a video in an album's page counts as such a click (PHOTOS-SHARE-049).
   Given a member made a public link to one video
   When a visitor opens the link
@@ -1091,11 +1020,8 @@ Scenario: [PHOTOS-SHARE-058] A visitor of a malformed link address is told the l
 ```gherkin
 @cloud
 Scenario: [PHOTOS-SHARE-059] A visitor whose link page cannot load right now gets it once the connection works
-  # Intent: unclear Q90
+  # Intent: unclear
   # Test: photos/__tests__/public-link-one-photo.test.tsx › "the visitor's page for one photo when the connection drops > tries again on its own and shows the photo once the connection works (PHOTOS-SHARE-059)"
-  # Result: failing since 2026-12-11 (unit, df32e8b): fails as expected, STA-284
-  # Fails with: photos/__tests__/public-link-one-photo.test.tsx › "the visitor's page for one photo when the connection drops > tries again on its own and shows the photo once the connection works (PHOTOS-SHARE-059)": the page reads "This album could not be loaded. Try again in a moment." after 1 request(s): expected undefined to be 'https://cdn.example/shared/u/image/bb…' // Object.is equality
-  # Defect: STA-284. The page asks once, and then says "This album could not be loaded. Try again in a moment." for good, a photo's link included.
   # Coverage: partial. No test asserts the message the page shows when it still cannot load after a short while.
   # Note: The same holds for an album's link.
   Given a visitor opens a member's public link to one photo
@@ -1110,14 +1036,11 @@ Scenario: [PHOTOS-SHARE-059] A visitor whose link page cannot load right now get
 ```gherkin
 @cloud
 Scenario: [PHOTOS-SHARE-061] A member who pastes an album link into a chat sees the album's title in the link preview
-  # Intent: unclear Q91
+  # Intent: unclear
   # Test: photos/e2e-aws/photos-journey.test.ts › "tier-3 cloud journey: photos, on a real AWS account > a link preview of an album's public link names its title and shows one of its photos (PHOTOS-SHARE-061)"
-  # Result: failing since 2026-12-11 (aws, 5d64659): fails as expected, STA-284
-  # Fails with: photos/e2e-aws/photos-journey.test.ts › "tier-3 cloud journey: photos, on a real AWS account > a link preview of an album's public link names its title and shows one of its photos (PHOTOS-SHARE-061)": the preview's title; 200 from …/apps/photos/p/<token>, <head>: … <title>Photos</title> …: expected 'Photos' to match /\bBeach\b/
-  # Defect: STA-284. The link's page is the static index.html, titled "Photos", with no preview tags, so the preview names "Photos" and shows no image.
   # Coverage: partial. No test checks the preview a chat app draws, nor that the preview's image is one of the album's photos rather than any image.
   # Note: A chat app keeps its own copy of the preview image, which outlives "Stop sharing".
-  # Note: The test asserts this scenario as written. Q91 recommends instead that the preview names the album and shows no photo; an answer that picks it rewrites this scenario, its test and the `# Defect:` text in one commit.
+  # Note: The test asserts this scenario as written. The open question that names this scenario recommends instead that the preview names the album and shows no photo; an answer that picks it rewrites this scenario and its test in one commit.
   Given the member made a public link titled "Beach" to an album
   When the member pastes the link's address into a chat app that shows link previews
   Then the preview names "Beach"
@@ -1177,7 +1100,6 @@ Scenario: [PHOTOS-SHARE-064] A member sees a photo from the phone at a smaller s
 @cloud
 Scenario: [PHOTOS-SHARE-065] A member does not see a phone photo in cloud Photos until the phone uploads one of its files
   # Intent: confirmed
-  # Result: no test yet
   # Note: A blurred preview shows only while a file that exists is loading (PHOTOS-IMPORT-025). Cloud Photos keeps asking at a growing interval of up to one minute while its tab shows, and asks again as soon as a hidden tab shows. A photo that comes into view can hold an empty place for a moment before the grid closes the gap. A day with no other photos shows its heading for that moment.
   # Note: Coverage: Unit (`test`): `photos/__tests__/photos-app-waiting-photos.test.tsx` renders the app with a photo whose answer finds no file. E2e (`test:e2e`): `photos/e2e/photos-app.spec.ts` › "a photo whose files have not reached the computer" drives the same grid in local mode, with a record whose bytes are not on the computer. Aws (`test:aws`): `photos/e2e-aws/photos-journey.test.ts` › "the cloud grid leaves out a photo with no file, the viewer steps past it, and each file paints as it lands" drives cloud Photos with a photo whose record reached the cloud ahead of its files. The step passed on 2026-12-09 (aws, `42c1ff7`).
   Given the member's phone has sent a photo's details to the cloud, but none of its files yet
@@ -1201,7 +1123,6 @@ Scenario: [PHOTOS-SHARE-066] A member does not see "Cannot be displayed" on a ph
 @cloud
 Scenario: [PHOTOS-SHARE-068] A member stepping through photos in cloud Photos skips a phone photo whose files have not reached the cloud
   # Intent: confirmed
-  # Result: no test yet
   # Note: The viewer skips the photo as the grid leaves it out (PHOTOS-SHARE-065). A photo the member opens by a link stays open while its files are on their way. Stepping past the photos the grid has shown can land on such a photo, which shows its loading state.
   # Note: Coverage: Unit (`test`): `photos/__tests__/photos-app-waiting-photos.test.tsx` steps the viewer past a photo whose answer finds no file, and opens it by a link. E2e (`test:e2e`): `photos/e2e/photos-app.spec.ts` › "a photo whose files have not reached the computer" drives the same viewer in local mode. Aws (`test:aws`): `photos/e2e-aws/photos-journey.test.ts` › "the cloud grid leaves out a photo with no file, the viewer steps past it, and each file paints as it lands" steps the cloud viewer past such a photo in both directions. The step passed on 2026-12-09 (aws, `42c1ff7`).
   Given the member's phone has sent a photo's details to the cloud, but none of its files yet
@@ -1213,7 +1134,7 @@ Scenario: [PHOTOS-SHARE-068] A member stepping through photos in cloud Photos sk
 ```gherkin
 @local @cloud
 Scenario: [PHOTOS-SHARE-069] A member whose album holds only photos still on their way sees the album's full count and no empty message
-  # Intent: unclear Q94
+  # Intent: unclear
   # Note: The album's grid leaves the photos out as the library grid does (PHOTOS-SHARE-065). The album's card shows its cover once a photo in the album can show. On a computer, a photo is on its way until sync downloads a file for it (PHOTOS-MOBSYNC-026 in photos-mobile-sync.md).
   # Note: Coverage: Unit (`test`): `photos/__tests__/photos-app-waiting-photos.test.tsx` renders the app with an album whose photos all wait, and checks the card's count, the heading's count and the missing message. No test checks that the album shows a photo once its file arrives. No end-to-end test opens such an album.
   Given the member made the album "Beach" on the phone with two new photos
@@ -1227,7 +1148,7 @@ Scenario: [PHOTOS-SHARE-069] A member whose album holds only photos still on the
 ```gherkin
 @local @cloud
 Scenario: [PHOTOS-SHARE-070] A member whose photos are all still on their way sees no message that the library is empty
-  # Intent: unclear Q94
+  # Intent: unclear
   # Note: The grid leaves the photos out (PHOTOS-SHARE-065), and "No photos yet" (PHOTOS-LIB-016 in photos-library.md) would be false. An album whose photos all wait follows the same rule (PHOTOS-SHARE-069).
   # Note: Coverage: Unit (`test`): `photos/__tests__/photos-app-waiting-photos.test.tsx` › "a library whose photos all wait for their files" checks that no message shows. No test checks that a photo shows once its file arrives in this state. No end-to-end test covers it.
   Given the member's only two photos were taken on the phone

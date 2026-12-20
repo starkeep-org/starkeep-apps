@@ -60,11 +60,8 @@ Scenario: [PHOTOS-IMPORT-003] A member who adds a photo already in the library i
 ```gherkin
 @local @cloud
 Scenario: [PHOTOS-IMPORT-004] A member can add every kind of file Photos shows, videos and camera raw files included
-  # Intent: unclear Q1
+  # Intent: unclear
   # Test: photos/__tests__/add-photo.test.tsx › "adding a file with Add Photo > offers videos, camera raw and BMP files, and adds a picked video as a video (PHOTOS-IMPORT-004)"
-  # Result: failing since 2026-12-11 (unit, df32e8b): fails as expected, STA-195
-  # Fails with: add-photo.test.tsx › "adding a file with Add Photo > offers videos, camera raw and BMP files, and adds a picked video as a video (PHOTOS-IMPORT-004)": the chooser offers .bmp: expected [ '.jpg', '.jpeg', '.png', …(6) ] to include '.bmp'; with the chooser check skipped: expected 'image/jpeg' to match /^video\//
-  # Defect: STA-195. The file chooser offers only JPEG, PNG, GIF, WebP, HEIC, HEIF, AVIF and TIFF files, and a video picked through "All files" registers as a JPEG photo.
   Given the member's library shows videos and camera raw photos
   When the member presses "Add Photo" or "Upload Photo"
   Then the file chooser offers videos, camera raw files, and BMP files beside JPEG, PNG, GIF, WebP, HEIC, HEIF, AVIF, and TIFF photos
@@ -74,11 +71,8 @@ Scenario: [PHOTOS-IMPORT-004] A member can add every kind of file Photos shows, 
 ```gherkin
 @local @cloud
 Scenario: [PHOTOS-IMPORT-005] A member whose add fails reads what went wrong in plain words
-  # Intent: unclear Q2
+  # Intent: unclear
   # Test: photos/__tests__/add-photo.test.tsx › "adding a file with Add Photo > says in plain words that the file could not be added and can be tried again (PHOTOS-IMPORT-005)"
-  # Result: failing since 2026-12-11 (unit, df32e8b): fails as expected, STA-196
-  # Fails with: add-photo.test.tsx › "adding a file with Add Photo > says in plain words that the file could not be added and can be tried again (PHOTOS-IMPORT-005)": expected 'S3 PUT failed: 403 Forbidden' not to match /S3|PUT|403|Forbidden/
-  # Defect: STA-196. The alert above the library reads "S3 PUT failed: 403 Forbidden".
   Given the member's computer, or the cloud, cannot take new files at the moment
   When the member adds "beach.jpg" with "Add Photo" or "Upload Photo"
   Then Photos says in plain words that "beach.jpg" could not be added and that the member can try again
@@ -128,7 +122,7 @@ Scenario: [PHOTOS-IMPORT-008] A member who adds many photos at once sees small t
 ```gherkin
 @local
 Scenario: [PHOTOS-IMPORT-046] A member who adds many photos and videos at once sees the videos' poster frames only after every photo's sizes
-  # Intent: unclear Q3
+  # Intent: unclear
   # Note: Photos makes a video's poster frames together with its playable copy, in the last stage of a pass.
   Given Photos is running on the member's computer
   When the member copies a few thousand photos and a few videos into a watched folder
@@ -140,11 +134,8 @@ Scenario: [PHOTOS-IMPORT-046] A member who adds many photos and videos at once s
 ```gherkin
 @local
 Scenario: [PHOTOS-IMPORT-009] A member sees a Live Photo added to a watched folder as one photo, not a photo and a separate clip
-  # Intent: unclear Q4
+  # Intent: unclear
   # Test: photos/e2e/photos-system-flows.spec.ts › "a Live Photo copied into a watched folder › shows as one photo, with no separate tile for its clip (PHOTOS-IMPORT-009)"
-  # Result: failing since 2026-12-11 (e2e, d97b16d): fails as expected, STA-197
-  # Fails with: photos/e2e/photos-system-flows.spec.ts › "a Live Photo copied into a watched folder › shows as one photo, with no separate tile for its clip (PHOTOS-IMPORT-009)": expect(locator).toHaveCount(expected) failed; the clip's tile, locator('[data-testid="photo-tile"][data-record-id="<the clip's record>"]'); Expected: 0; Received: 1
-  # Defect: STA-197. Photos shows "IMG_0042.MOV" as a tile of its own beside the tile for "IMG_0042.HEIC".
   # Coverage: partial. The test copies stand-in bytes named "IMG_0042.HEIC" and "IMG_0042.MOV"; no test copies a real Live Photo's files.
   Given the member has an iPhone Live Photo exported as "IMG_0042.HEIC" and "IMG_0042.MOV"
   When the member copies both files into a watched folder
@@ -227,13 +218,9 @@ Scenario: [PHOTOS-IMPORT-015] A member sees a photo whose file names no time zon
 ```gherkin
 @local @cloud
 Scenario: [PHOTOS-IMPORT-016] A member reads a photo's date taken in the info panel as the camera's clock showed it
-  # Intent: unclear Q5
+  # Intent: unclear
   # Test: photos/__tests__/photo-info-panel.test.tsx › "the web info panel > shows the date taken as the camera's clock showed it, at the offset the file records (PHOTOS-IMPORT-016)"
   # Test: photos-mobile/__tests__/info-fields.test.ts › "the info sheet's date taken > shows the date taken as the camera's clock showed it, at the offset the file records (PHOTOS-IMPORT-016)"
-  # Result: failing since 2026-12-11 (unit, df32e8b): fails as expected, STA-198
-  # Fails with: photo-info-panel.test.tsx › "the web info panel > shows the date taken as the camera's clock showed it, at the offset the file records (PHOTOS-IMPORT-016)": expected '2026-04-04 16:29:21' to be '2026-04-04 10:29:21'
-  # Fails with: info-fields.test.ts › "the info sheet's date taken > shows the date taken as the camera's clock showed it, at the offset the file records (PHOTOS-IMPORT-016)": expected '2026-04-04 16:29:21' to be '2026-04-04 10:29:21'
-  # Defect: STA-198. The panel shows "2026-04-04 16:29:21", the moment in UTC with no zone, on the web and on the phone.
   Given the member's photo was taken at 10:29:21 on 4 April 2026 in a place six hours behind UTC, and the file records that offset
   When the member opens the photo's info panel
   Then the panel shows "Date taken" as "2026-04-04 10:29:21"
@@ -242,12 +229,9 @@ Scenario: [PHOTOS-IMPORT-016] A member reads a photo's date taken in the info pa
 ```gherkin
 @local @cloud
 Scenario: [PHOTOS-IMPORT-017] A member sees no date taken for a photo whose file states none
-  # Intent: unclear Q6
+  # Intent: unclear
   # Test: photos/__tests__/photo-info-panel.test.tsx › "the web info panel > shows the date taken row with no value for a screenshot whose file states no time taken (PHOTOS-IMPORT-017)"
-  # Result: failing since 2026-12-11 (unit, df32e8b): fails as expected, STA-199
-  # Fails with: photo-info-panel.test.tsx › "the web info panel > shows the date taken row with no value for a screenshot whose file states no time taken (PHOTOS-IMPORT-017)": expected '2026-11-30 08:15:00' to be ''
-  # Defect: STA-199. The web panel shows the date the photo was added under "Date taken".
-  # Note: The test asserts this scenario as written. Q6 recommends instead that the panel leaves the "Date taken" row out, as on the phone; an answer that picks it rewrites this scenario, its test and the `# Defect:` text in one commit.
+  # Note: The test asserts this scenario as written. The open question that names this scenario recommends instead that the panel leaves the "Date taken" row out, as on the phone; an answer that picks it rewrites this scenario and its test in one commit.
   Given the member's screenshot carries no time taken in its file
   When the member opens the screenshot's info panel in Photos on the web
   Then the panel shows the "Date taken" row with no value
@@ -329,9 +313,6 @@ Scenario Outline: [PHOTOS-IMPORT-022] A member reads a photo's dimensions, megap
 Scenario: [PHOTOS-IMPORT-023] A member sees a blank "Dimensions" row in the web info panel for a photo whose size no device could read
   # Intent: confirmed
   # Test: photos/__tests__/photo-info-panel.test.tsx › "the web info panel > shows the dimensions row with no value and no megapixels row for a photo whose size nobody read (PHOTOS-IMPORT-023)"
-  # Result: failing since 2026-12-11 (unit, df32e8b): fails as expected, STA-200
-  # Fails with: photo-info-panel.test.tsx › "the web info panel > shows the dimensions row with no value and no megapixels row for a photo whose size nobody read (PHOTOS-IMPORT-023)": expected '0 × 0px' to be ''
-  # Defect: STA-200. The "Dimensions" row reads "0 × 0px".
   # Note: The web panel always keeps its five core rows, "Filename", "Dimensions", "MIME type", "File size", and "Date taken", with a blank value when one is unknown, and leaves out every other unknown row.
   Given the member uploaded "IMG_0042.HEIC" through "Upload Photo" in cloud Photos, in a browser that cannot show HEIC files
   And no device has made previews for the photo
@@ -435,11 +416,8 @@ Scenario: [PHOTOS-IMPORT-031] A member who opens cloud Photos sees previews for 
 ```gherkin
 @cloud
 Scenario: [PHOTOS-IMPORT-032] A member sees a tile whose preview the busy cloud could not make fill in later without a reload
-  # Intent: unclear Q7
+  # Intent: unclear
   # Test: photos/__tests__/photo-thumbnail-renditions.test.tsx › "a preview the busy cloud could not make at first > fills in once the deployment has room, without a reload (PHOTOS-IMPORT-032)"
-  # Result: failing since 2026-12-11 (unit, df32e8b): fails as expected, STA-201
-  # Fails with: photo-thumbnail-renditions.test.tsx › "a preview the busy cloud could not make at first > fills in once the deployment has room, without a reload (PHOTOS-IMPORT-032)": the preview was asked for only once: expected 1 to be greater than 1
-  # Defect: STA-201. Photos asks for the preview once, never again after the busy answer, so the tile keeps its spinner until the member reloads the page.
   Given the member opens cloud Photos on photos that have no previews yet
   And the deployment is too busy to make one tile's preview at the first request
   When the member keeps cloud Photos open
@@ -478,11 +456,8 @@ Scenario: [PHOTOS-IMPORT-034] A member sees a camera raw photo as the camera's o
 ```gherkin
 @local
 Scenario Outline: [PHOTOS-IMPORT-035] A member sees "Cannot be displayed" and an accurate explanation on a photo the computer cannot read, for a HEIC photo off a Mac and a raw file with no preview
-  # Intent: unclear Q8
+  # Intent: unclear
   # Test: photos/__tests__/photo-thumbnail-renditions.test.tsx › "nothing here can derive it > explains on this computer why the photo cannot be shown, and promises no fix this computer will not make (PHOTOS-IMPORT-035)"
-  # Result: failing since 2026-12-11 (unit, df32e8b): fails as expected, STA-202
-  # Fails with: photo-thumbnail-renditions.test.tsx › "nothing here can derive it > explains on this computer why the photo cannot be shown, and promises no fix this computer will not make (PHOTOS-IMPORT-035)": image/heic: expected 'This photo is stored in a format this…' not to match /fix this automatically|machine that …/i; the raw row alone: image/nef: the same
-  # Defect: STA-202. In both rows the explanation says that the server cannot read the format, and that opening Photos on the machine that holds the photo, or on the mobile app, will fix it automatically.
   Given Photos is running on the member's computer
   And the member copied <photo> into a watched folder
   When the member opens Photos once Photos' pass has reached the photo
@@ -499,11 +474,8 @@ Scenario Outline: [PHOTOS-IMPORT-035] A member sees "Cannot be displayed" and an
 ```gherkin
 @cloud
 Scenario: [PHOTOS-IMPORT-036] A member sees "Cannot be displayed" and an accurate explanation in cloud Photos on a photo nothing can make previews for
-  # Intent: unclear Q9
+  # Intent: unclear
   # Test: photos/__tests__/photo-thumbnail-renditions.test.tsx › "nothing in cloud Photos can derive it > explains that cloud Photos cannot read HEIC photos, and promises no fix that no device will make (PHOTOS-IMPORT-036)"
-  # Result: failing since 2026-12-11 (unit, df32e8b): fails as expected, STA-202
-  # Fails with: photo-thumbnail-renditions.test.tsx › "nothing in cloud Photos can derive it > explains that cloud Photos cannot read HEIC photos, and promises no fix that no device will make (PHOTOS-IMPORT-036)": expected 'This photo is stored in a format this…' not to match /fix this automatically|machine that …/i
-  # Defect: STA-202. The explanation says that opening Photos on the machine that holds the photo, or on the mobile app, will fix it automatically, although no machine holds a photo uploaded through cloud Photos.
   Given the member uploaded "IMG_0042.HEIC" through "Upload Photo" in cloud Photos
   And no device has made previews for the photo
   When the member scrolls the photo into view in cloud Photos
@@ -563,11 +535,8 @@ Scenario: [PHOTOS-IMPORT-040] A member sees "Video data is syncing…" over the 
 ```gherkin
 @local
 Scenario: [PHOTOS-IMPORT-041] A member whose browser cannot play a video's original learns that the video is waiting for its playable copy
-  # Intent: unclear Q10
+  # Intent: unclear
   # Test: photos/__tests__/video-player.test.tsx › "VideoPlayer > says the video plays once Photos has made a copy this browser can play, then plays the copy (PHOTOS-IMPORT-041)"
-  # Result: failing since 2026-12-11 (unit, df32e8b): fails as expected, STA-203
-  # Fails with: video-player.test.tsx › "VideoPlayer > says the video plays once Photos has made a copy this browser can play, then plays the copy (PHOTOS-IMPORT-041)": expected 'Video data is syncing…' to match /copy this browser can play/i
-  # Defect: STA-203. The viewer shows "Video data is syncing…", although the video's file sits on this computer and nothing is syncing.
   Given the member copied an iPhone video recorded in HEVC into a watched folder on a computer
   And the member's browser cannot play HEVC video
   And Photos has not made the video's playable copy yet
@@ -590,12 +559,9 @@ Scenario: [PHOTOS-IMPORT-042] A member plays a phone video in cloud Photos once 
 ```gherkin
 @cloud
 Scenario: [PHOTOS-IMPORT-043] A member with no computer running Photos learns why phone videos do not play in cloud Photos
-  # Intent: unclear Q11
+  # Intent: unclear
   # Test: photos/__tests__/video-player.test.tsx › "VideoPlayer in cloud Photos > says a phone video becomes playable once Photos runs on one of the member's computers (PHOTOS-IMPORT-043)"
-  # Result: failing since 2026-12-11 (unit, df32e8b): fails as expected, STA-204
-  # Fails with: video-player.test.tsx › "VideoPlayer in cloud Photos > says a phone video becomes playable once Photos runs on one of the member's computers (PHOTOS-IMPORT-043)": expected 'Video data is syncing…' to match /once Photos runs on (one of )?your c…/i
-  # Defect: STA-204. The viewer shows "Video data is syncing…" with no end.
-  # Note: The test asserts this scenario as written. Q11 recommends instead that cloud Photos makes the playable copy itself; an answer that picks it rewrites this scenario, its test and the `# Defect:` text in one commit.
+  # Note: The test asserts this scenario as written. The open question that names this scenario recommends instead that cloud Photos makes the playable copy itself; an answer that picks it rewrites this scenario and its test in one commit.
   Given the member uses Photos on a phone and in the cloud, and no computer of the member's runs Photos
   And the member's phone finished uploading a video
   When the member opens the video in cloud Photos
@@ -605,11 +571,8 @@ Scenario: [PHOTOS-IMPORT-043] A member with no computer running Photos learns wh
 ```gherkin
 @local
 Scenario: [PHOTOS-IMPORT-044] A member whose computer lacks the video tools learns why videos get no previews there
-  # Intent: unclear Q12
+  # Intent: unclear
   # Test: photos/e2e/photos-system-flows.spec.ts › "a computer without ffmpeg › says the computer needs ffmpeg, and shows video tiles with their play mark and no spinner (PHOTOS-IMPORT-044)"
-  # Result: failing since 2026-12-11 (e2e, d97b16d): fails as expected, STA-205
-  # Fails with: photos/e2e/photos-system-flows.spec.ts › "a computer without ffmpeg › says the computer needs ffmpeg, and shows video tiles with their play mark and no spinner (PHOTOS-IMPORT-044)": expect(locator).toContainText(expected) failed; locator('body'); Expected pattern: /\bffmpeg\b/i; Received string: "PhotosAlbumsAdd Photo⚙"; and for each video tile, getByTestId('tile-loading-spinner'): Expected: 0; Received: 1
-  # Defect: STA-205. Photos says nothing about ffmpeg, and each video tile keeps its play mark and a spinner with no poster.
   Given Photos is running on a computer that has no ffmpeg installed
   When the member copies videos into a watched folder
   And the member opens Photos
@@ -620,10 +583,8 @@ Scenario: [PHOTOS-IMPORT-044] A member whose computer lacks the video tools lear
 ```gherkin
 @local
 Scenario: [PHOTOS-IMPORT-045] A local operator finds that a phone video's original does not stay on the computer after Photos made its playable copy
-  # Intent: unclear Q13
-  # Result: no test yet
-  # Defect: STA-206. The original stays on the computer until the local operator runs "Free up space", although the computer's video ceiling keeps no original.
-  # Note: starkeep-core's RESIDENCY-145 holds the test that showed the defect, because a phone's upload reaches the computer only through a cloud, and the local stack of tier 2 has none. One answer settles Q13 and starkeep-core Q66, the question of RESIDENCY-145.
+  # Intent: unclear
+  # Note: starkeep-core's RESIDENCY-145 holds the test that showed defect STA-206, because a phone's upload reaches the computer only through a cloud, and the local stack of tier 2 has none. One answer settles the open question that names this scenario and the open question of RESIDENCY-145.
   Given Photos is running on the local operator's computer
   And nobody changed the computer's ceilings, and "Keep originals here" is off
   And a member's phone uploaded a video, and Photos on the computer made the video's playable copy

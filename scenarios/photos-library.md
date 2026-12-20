@@ -35,9 +35,6 @@ Scenario: [PHOTOS-LIB-001] A member opens Photos on a computer and sees the libr
 Scenario: [PHOTOS-LIB-002] A member who follows a link to a photo while signed out sees that photo after signing in
   # Intent: confirmed
   # Test: photos/__tests__/sign-in-session-restore.test.tsx › "a signed-out member who follows a link to a photo > opens that photo after signing in (PHOTOS-LIB-002)"
-  # Result: failing since 2026-12-11 (unit, df32e8b): fails as expected, STA-207
-  # Fails with: a signed-out member who follows a link to a photo > opens that photo after signing in (PHOTOS-LIB-002): expected '/apps/photos/' to be '/apps/photos/photo/beach'
-  # Defect: STA-207. The sign-in returns the member to "/apps/photos/", the grid, and the member must find the photo again.
   # Coverage: partial. A fake round trip stands in for the platform's sign-in and the managed login page; the test checks the address the sign-in returns to, not the viewer that address opens.
   Given the member holds no session for cloud Photos
   And the member saved the address of one of the member's photos while signed in earlier
@@ -73,7 +70,7 @@ Scenario: [PHOTOS-LIB-004] A member sees photos and videos in one grid, the most
 ```gherkin
 @local @cloud
 Scenario: [PHOTOS-LIB-005] A member sees photos with no date taken after every dated photo, the most recently added first
-  # Intent: unclear Q14
+  # Intent: unclear
   Given the member's library holds photos taken in 2019 and in 2026
   And the member added two screenshots with no date taken, one last week and one today
   When the member opens the Photos tab
@@ -154,9 +151,6 @@ Scenario: [PHOTOS-LIB-011] A member sees no date headings until turning on "Date
 Scenario: [PHOTOS-LIB-012] A member sees an evening photo under the heading of the day it was taken, not the next day
   # Intent: confirmed
   # Test: photos/__tests__/capture-order.test.tsx › "the day a photo sits under > puts an evening photo under the day it was taken where the member lives (PHOTOS-LIB-012)"
-  # Result: failing since 2026-12-11 (unit, df32e8b): fails as expected, STA-208
-  # Fails with: the day a photo sits under > puts an evening photo under the day it was taken where the member lives (PHOTOS-LIB-012): expected 'November 24, 2026' to be 'November 23, 2026'
-  # Defect: STA-208. The photo sits under the next day's heading, "November 24, 2026".
   Given the member lives in New York and the browser runs on New York time
   And the member took a photo at 21:30 on 23 November 2026 in New York, and the photo's file records that time and its offset
   And "Date headings" is on
@@ -167,11 +161,8 @@ Scenario: [PHOTOS-LIB-012] A member sees an evening photo under the heading of t
 ```gherkin
 @local @cloud
 Scenario: [PHOTOS-LIB-013] A member who views the library in another time zone sees a photo under the day it was taken where it was taken
-  # Intent: unclear Q15
+  # Intent: unclear
   # Test: photos/__tests__/capture-order.test.tsx › "the day a photo sits under > puts a photo under the day it was taken where it was taken, viewed from another zone (PHOTOS-LIB-013)"
-  # Result: failing since 2026-12-11 (unit, df32e8b): fails as expected, STA-208
-  # Fails with: the day a photo sits under > puts a photo under the day it was taken where it was taken, viewed from another zone (PHOTOS-LIB-013): expected 'March 3, 2026' to be 'March 4, 2026'
-  # Defect: STA-208. The photo sits under the heading of the day in UTC, "March 3, 2026", not the day where it was taken.
   Given the member took a photo at 08:00 on 4 March 2026 in Tokyo, and the photo's file records that time and its offset
   And the member now opens Photos in a browser that runs on New York time, where that moment was 18:00 on 3 March
   And "Date headings" is on
@@ -182,12 +173,9 @@ Scenario: [PHOTOS-LIB-013] A member who views the library in another time zone s
 ```gherkin
 @local @cloud
 Scenario: [PHOTOS-LIB-014] A member sees photos with no date taken under a heading of their own at the end of the library
-  # Intent: unclear Q16
+  # Intent: unclear
   # Test: photos/__tests__/capture-order.test.tsx › "the day a photo sits under > puts photos with no date taken under their own heading at the end (PHOTOS-LIB-014)"
-  # Result: failing since 2026-12-11 (unit, df32e8b): fails as expected, STA-199
-  # Fails with: the day a photo sits under > puts photos with no date taken under their own heading at the end (PHOTOS-LIB-014): expected 'November 24, 2026' to match /unknown/i
-  # Defect: STA-199. The screenshot sits under a second "November 24, 2026" heading at the end of the library, named for the day it was added in UTC.
-  # Note: The test asserts this scenario as written. Q16 recommends instead that the photo follows the answer to Q14, which recommends a place by the date added, among the dated photos; an answer that picks it rewrites this scenario, its test and the `# Defect:` text in one commit.
+  # Note: The test asserts this scenario as written. The open question that names this scenario recommends instead that the photo follows the answer to the open question of PHOTOS-LIB-005, which recommends a place by the date added, among the dated photos; an answer that picks it rewrites this scenario and its test in one commit.
   Given the member's library holds photos taken on 24 November 2026
   And the member added a screenshot with no date taken on 24 November 2026
   And "Date headings" is on
@@ -212,7 +200,7 @@ Scenario: [PHOTOS-LIB-015] A member sees "Loading..." until the library first lo
 ```gherkin
 @local @cloud
 Scenario: [PHOTOS-LIB-016] A member with an empty library reads "No photos yet. Upload some to get started."
-  # Intent: unclear Q17
+  # Intent: unclear
   # Note: On a computer, the header's add button reads "Add Photo", and photos also arrive from watched folders. In cloud Photos the button reads "Upload Photo".
   Given the member's library holds no photos or videos
   When the member opens the Photos tab
@@ -224,9 +212,6 @@ Scenario: [PHOTOS-LIB-016] A member with an empty library reads "No photos yet. 
 Scenario: [PHOTOS-LIB-017] A member opens cloud Photos while the deployment is busy and sees the library with no error
   # Intent: confirmed
   # Test: photos/__tests__/photos-app-library-errors.test.tsx › "the library list when it does not come back > shows the library and no error after the deployment turns the list away for a moment (PHOTOS-LIB-017)"
-  # Result: failing since 2026-12-11 (unit, df32e8b): fails as expected, STA-209
-  # Fails with: the library list when it does not come back > shows the library and no error after the deployment turns the list away for a moment (PHOTOS-LIB-017): expected '/api/photos/library failed: 503 {"message":"Service Unavailable"}' to be null
-  # Defect: STA-209. The page shows the red error "/api/photos/library failed: 503 {"message":"Service Unavailable"}" and no photos, because Photos retries only requests for file links.
   # Coverage: partial. The test answers the library list with one 503 in a browser page with stubbed requests; no cloud run shows a busy deployment.
   Given the member's deployment is busy enough that it turns some requests away for a moment
   When the member opens cloud Photos
@@ -239,9 +224,6 @@ Scenario: [PHOTOS-LIB-017] A member opens cloud Photos while the deployment is b
 Scenario: [PHOTOS-LIB-018] A member whose library failed to load once sees the error go away once the library loads
   # Intent: confirmed
   # Test: photos/__tests__/photos-app-library-errors.test.tsx › "the library list when it does not come back > drops the error once a new photo reaches the library after a brief network failure (PHOTOS-LIB-018)"
-  # Result: failing since 2026-12-11 (unit, df32e8b): fails as expected, STA-210
-  # Fails with: the library list when it does not come back > drops the error once a new photo reaches the library after a brief network failure (PHOTOS-LIB-018): expected 'Failed to fetch' to be null
-  # Defect: STA-210. The grid shows the new photo, but the error "Failed to fetch" stays on the page until the member adds a photo or reloads.
   Given the member's Photos page showed an error after a brief network failure
   And the network works again
   When the member keeps the page open while a new photo reaches the library
@@ -252,11 +234,8 @@ Scenario: [PHOTOS-LIB-018] A member whose library failed to load once sees the e
 ```gherkin
 @local
 Scenario: [PHOTOS-LIB-019] A member whose library cannot load reads what went wrong in plain words
-  # Intent: unclear Q18
+  # Intent: unclear
   # Test: photos/__tests__/photos-app-library-errors.test.tsx › "the library list when it does not come back > says in plain words that the library cannot be reached, with no path or status code (PHOTOS-LIB-019)"
-  # Result: failing since 2026-12-11 (unit, df32e8b): fails as expected, STA-196
-  # Fails with: the library list when it does not come back > says in plain words that the library cannot be reached, with no path or status code (PHOTOS-LIB-019): expected '/api/photos/library failed: 500 Internal Server Error' not to match /\/api\//
-  # Defect: STA-196. The page shows "/api/photos/library failed: 500 Internal Server Error".
   # Coverage: partial. The test stands a 500 from Photos' library route in for the stopped data server, and checks only that the message names the library; no test asserts its wording.
   Given the data server on the member's computer has stopped while Photos stayed open
   When the member reloads the Photos page
@@ -454,7 +433,7 @@ Scenario: [PHOTOS-LIB-036] A member who opens a link to a photo sees it over the
 ```gherkin
 @local @cloud
 Scenario: [PHOTOS-LIB-037] A member who opens a link to a photo the library does not hold sees the grid
-  # Intent: unclear Q19
+  # Intent: unclear
   Given the member saved the address of a photo and deleted the photo afterwards
   When the member opens the saved address
   Then Photos shows the library grid once the library loads, with no viewer open
@@ -606,11 +585,8 @@ Scenario: [PHOTOS-LIB-050] A member whose photo failed to load in the viewer see
 ```gherkin
 @local
 Scenario: [PHOTOS-LIB-052] A member who opens a newly added large photo on the computer sees it sharp within seconds
-  # Intent: unclear Q20
+  # Intent: unclear
   # Test: photos/__tests__/photo-viewer-measured-resolution.test.tsx › "a new photo whose larger sizes are not made yet > shows the photo sharp at the viewer's size within a few seconds on the computer (PHOTOS-LIB-052)"
-  # Result: failing since 2026-12-11 (unit, df32e8b): fails as expected, STA-211
-  # Fails with: a new photo whose larger sizes are not made yet > shows the photo sharp at the viewer's size within a few seconds on the computer (PHOTOS-LIB-052): expected 'https://example.test/400' to be 'https://example.test/1280'
-  # Defect: STA-211. The viewer shows the 400-pixel preview, scaled up and blurry, until Photos' background pass reaches the larger sizes, which can take as long as the whole import.
   # Coverage: partial. The test stands a stubbed renditions route and derivation route in for the computer's Photos server; no test runs a 2,000-photo import.
   Given the member just copied 2,000 large photos into a watched folder
   And Photos on the computer has made the smallest previews for them, but not the larger ones yet
@@ -621,11 +597,8 @@ Scenario: [PHOTOS-LIB-052] A member who opens a newly added large photo on the c
 ```gherkin
 @local @cloud
 Scenario: [PHOTOS-LIB-053] A member who opens a photo that cannot be displayed reads why in the viewer
-  # Intent: unclear Q21
+  # Intent: unclear
   # Test: photos/__tests__/photo-viewer-skeleton.test.tsx › "PhotoViewer with a photo nothing here can read > says it cannot be displayed and offers the grid's explanation (PHOTOS-LIB-053)"
-  # Result: failing since 2026-12-11 (unit, df32e8b): fails as expected, STA-212
-  # Fails with: PhotoViewer with a photo nothing here can read > says it cannot be displayed and offers the grid's explanation (PHOTOS-LIB-053): expected <div aria-hidden="true" …(2)></div> to be null
-  # Defect: STA-212. The viewer shows its pulsing box, the skeleton, for as long as it stays open.
   Given the member's grid shows "Cannot be displayed" on a photo that Photos cannot read here, such as a HEIC photo on a computer that is not a Mac
   When the member opens the photo
   Then the viewer shows "Cannot be displayed" and the same explanation the grid offers
@@ -711,12 +684,9 @@ Scenario: [PHOTOS-LIB-060] A member finds no Photos caption in Drive
 ```gherkin
 @local @cloud
 Scenario: [PHOTOS-LIB-061] A member who types a caption longer than 2,000 characters learns that it was not saved
-  # Intent: unclear Q22
+  # Intent: unclear
   # Test: photos/__tests__/photo-info-panel-caption.test.tsx › "the caption box > says a caption over 2,000 characters was not saved, and keeps the text (PHOTOS-LIB-061)"
-  # Result: failing since 2026-12-11 (unit, df32e8b): fails as expected, STA-213
-  # Fails with: the caption box > says a caption over 2,000 characters was not saved, and keeps the text (PHOTOS-LIB-061): lengths of the captions shown under the photo: expected [ null, 2500 ] to not include 2500
-  # Defect: STA-213. The text shows under the photo as if saved, though Photos refused it.
-  # Note: The test asserts this scenario as written. Q22 recommends instead that the box stops at 2,000 characters with a counter, as on the phone; an answer that picks it rewrites this scenario, its test and the `# Defect:` text in one commit.
+  # Note: The test asserts this scenario as written. The open question that names this scenario recommends instead that the box stops at 2,000 characters with a counter, as on the phone; an answer that picks it rewrites this scenario and its test in one commit.
   Given the member has the info panel open on a photo
   When the member pastes 2,500 characters into the caption box and clicks outside the box
   Then the panel says that a caption holds at most 2,000 characters and that this one was not saved
@@ -760,7 +730,7 @@ Scenario: [PHOTOS-LIB-064] A member sees "Deleting…" while the delete runs
 ```gherkin
 @cloud
 Scenario: [PHOTOS-LIB-065] A member who deletes a photo in cloud Photos learns where to restore it
-  # Intent: unclear Q23
+  # Intent: unclear
   # Note: The question says "It moves to Drive's Trash, where you can restore it for as long as your library keeps deleted items." Drive's Trash runs only in Drive on a computer.
   Given the member uses cloud Photos and the phone, and runs Drive on no computer
   When the member chooses "Delete" on a photo in cloud Photos
@@ -770,11 +740,8 @@ Scenario: [PHOTOS-LIB-065] A member who deletes a photo in cloud Photos learns w
 ```gherkin
 @local
 Scenario: [PHOTOS-LIB-066] A member whose delete fails stays in the viewer and reads why in plain words
-  # Intent: unclear Q24
+  # Intent: unclear
   # Test: photos/__tests__/photos-app-library-errors.test.tsx › "a delete that fails > keeps the viewer open and says in plain words that the photo was not deleted (PHOTOS-LIB-066)"
-  # Result: failing since 2026-12-11 (unit, df32e8b): fails as expected, STA-196
-  # Fails with: a delete that fails > keeps the viewer open and says in plain words that the photo was not deleted (PHOTOS-LIB-066): expected '/api/photos/beach failed: 500 Internal Server Error' to match /could not delete/i
-  # Defect: STA-196. The viewer stays open and the photo stays in the grid, but the message reads "/api/photos/beach failed: 500 Internal Server Error".
   # Coverage: partial. The test stands a 500 from Photos' delete route in for the stopped data server, and checks only that the message says the photo could not be deleted; no test asserts that it says why.
   Given the data server on the member's computer has stopped while a photo stayed open in Photos
   When the member chooses "Delete" and confirms
@@ -796,11 +763,8 @@ Scenario: [PHOTOS-LIB-067] A member who restores a deleted photo in Drive sees i
 ```gherkin
 @local @cloud
 Scenario: [PHOTOS-LIB-068] A member who restores a deleted photo finds its caption again
-  # Intent: unclear Q25
+  # Intent: unclear
   # Test: photos/e2e/photos-system-flows.spec.ts › "a photo restored from Drive's Trash › shows its caption under the photo again (PHOTOS-LIB-068)"
-  # Result: failing since 2026-12-11 (e2e, d97b16d): fails as expected, STA-214
-  # Fails with: photos/e2e/photos-system-flows.spec.ts › "a photo restored from Drive's Trash › shows its caption under the photo again (PHOTOS-LIB-068)": expect(locator).toBeVisible() failed; Locator: getByTestId('photo-viewer').getByText('Grandma\'s 90th', { exact: true }).and(locator(':not(textarea)')); Error: element(s) not found
-  # Defect: STA-214. The restored photo opens with no caption under it, and its caption box reads "Add a caption…".
   # Coverage: partial. The test runs Photos and Drive on a computer; no test restores a photo in the cloud.
   Given the member's photo has the caption "Grandma's 90th"
   And the member deleted the photo in Photos and restored it from Drive's Trash
@@ -824,7 +788,7 @@ Scenario: [PHOTOS-LIB-069] A member opens Settings from the gear and closes it w
 ```gherkin
 @local
 Scenario: [PHOTOS-LIB-070] A member on a computer reads in Settings where the archive quality is set, with a link to it
-  # Intent: unclear Q26
+  # Intent: unclear
   # Note: The link goes to admin-web's default address on this computer. The setting itself is in starkeep-core's residency-and-stand-ins.md (https://github.com/starkeep-org/starkeep-core/blob/main/scenarios/residency-and-stand-ins.md).
   Given the member has Photos open on a computer
   When the member opens the Settings menu
@@ -835,7 +799,7 @@ Scenario: [PHOTOS-LIB-070] A member on a computer reads in Settings where the ar
 ```gherkin
 @cloud
 Scenario: [PHOTOS-LIB-071] A member in cloud Photos reads in Settings where the archive quality is set
-  # Intent: unclear Q27
+  # Intent: unclear
   Given the member has cloud Photos open
   When the member opens the Settings menu
   Then "Archive quality" reads "The quality kept when originals archive covers your whole Starkeep library, so Admin owns the setting. Change the setting in Admin → Data Server card menu → Storage."
@@ -878,11 +842,8 @@ Scenario: [PHOTOS-LIB-075] A member who picks a cover larger than 20 MB reads "C
 ```gherkin
 @cloud
 Scenario: [PHOTOS-LIB-076] A member sets a 10 MB cover in cloud Photos and sees it above the library
-  # Intent: unclear Q28
+  # Intent: unclear
   # Test: photos/e2e-aws/photos-journey.test.ts › "tier-3 cloud journey: photos, on a real AWS account > a member sets a 10 MB cover in cloud Photos and sees it above the library (PHOTOS-LIB-076)"
-  # Result: failing since 2026-12-11 (aws, 5d64659): fails as expected, STA-215
-  # Fails with: photos/e2e-aws/photos-journey.test.ts › "tier-3 cloud journey: photos, on a real AWS account > a member sets a 10 MB cover in cloud Photos and sees it above the library (PHOTOS-LIB-076)": the banner never showed the 10567130-byte picture; the Settings menu reads: … COVER IMAGE Set cover Upload failed (413) …: expected +0 to be 1884
-  # Defect: STA-215. The "Cover image" section shows "Upload failed (413)", and no banner shows.
   Given the member has cloud Photos open
   When the member chooses "Set cover" and picks a 10 MB picture
   Then the picture shows as the banner above the library grid

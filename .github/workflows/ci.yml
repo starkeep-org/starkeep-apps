@@ -21,6 +21,9 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v5
+        with:
+          # The scenario check's --diff needs the merge base with origin/main.
+          fetch-depth: 0
       - uses: pnpm/action-setup@v5
       - uses: actions/setup-node@v5
         with:
@@ -28,14 +31,15 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm check:links
-      # A pull request may cite an open question that still lives in its feature's
-      # pipeline/<feature>/owner-questions.md. On main, every question sits in questions.md.
+      # Every check reports a known-red test whose comment names no defect. On a pull
+      # request, the check also compares the scenario IDs with origin/main. The questions
+      # and defect records live outside this repository, so CI checks neither.
       - name: Scenarios
         run: |
           if [ "${{ github.event_name }}" = "pull_request" ]; then
             pnpm check:scenarios
           else
-            pnpm check:scenarios:strict
+            pnpm check:scenarios:main
           fi
       - run: pnpm typecheck
       - run: pnpm test

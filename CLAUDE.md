@@ -14,3 +14,5 @@ When reviewing code that touches a credential, a signing capability, a role assu
 The Gherkin scenarios in `scenarios/` specify Starkeep's intended behavior from the user's point of view. These scenarios must be maintained as changes are made.
 
 Follow `scenarios/README.md` and the `write-scenarios` skill when writing or changing a scenario.
+
+Process files: `starkeep-org/starkeep-internal`, folder `starkeep-apps/`

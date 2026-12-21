@@ -43,6 +43,8 @@ export type SyncTrigger =
   | "timer"
   | "media-change"
   | "button"
+  // The phone came online or moved to another network.
+  | "network"
   | "background"
   // A caption just saved, shipped on Photos' own channel.
   | "caption"

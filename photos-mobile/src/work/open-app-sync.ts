@@ -246,6 +246,12 @@ export function createOpenAppSync(options: OpenAppSyncOptions): OpenAppSync {
 
   async function request(trigger: SyncTrigger, channels: readonly SyncChannel[] = SYNC_CHANNELS): Promise<void> {
     if (!open) return;
+    // A move off Wi-Fi takes the right to mobile data from a tap that waits, so
+    // a tap first reads whether the phone has already left Wi-Fi.
+    if (trigger === "button" && onWifi) {
+      await readPhone();
+      if (!open) return;
+    }
     if (SYNC_CHANNELS.every((channel) => channels.includes(channel))) await requestBoth(trigger);
     else await Promise.all(channels.map((channel) => runners[channel].request(trigger)));
   }

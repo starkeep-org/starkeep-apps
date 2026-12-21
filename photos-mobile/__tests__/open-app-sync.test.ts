@@ -280,7 +280,10 @@ describe("a metered connection", () => {
     network = mobileData;
     await owner.request("timer", [DRIVE]);
     await owner.request("button", [DRIVE]);
-    expect(requests.slice(-3).map((request) => request.sendFiles)).toEqual([false, false, true]);
+    const sends = (tapped: boolean) =>
+      requests.filter((request) => (request.trigger === "button") === tapped).map((request) => request.sendFiles);
+    expect(sends(true)).toEqual([false, true]);
+    expect(sends(false)).not.toContain(true);
   });
 
   it("lets a tap that waits keep its right to files when a tick comes after it", async () => {
@@ -564,6 +567,8 @@ describe("an exchange that brings files when the phone leaves Wi-Fi", () => {
     owner.enter();
     await settle();
     void owner.request("button");
+    // The tap reads the network, and finds Wi-Fi.
+    await settle();
     network = mobileData;
     await owner.onNetwork(mobileData);
     await finish(DRIVE);
@@ -571,6 +576,27 @@ describe("an exchange that brings files when the phone leaves Wi-Fi", () => {
     expect(since()).toEqual([`${DRIVE} open`, `${DRIVE} network rows`, `${PHOTOS} network rows`]);
     expect(requests.map((request) => request.sendFiles)).toEqual([false, false, false]);
   });
+
+  it.each([
+    ["the event comes late", "event"],
+    ["Android stays silent", "tick"],
+  ] as const)(
+    "keeps the right to mobile data of a tap that waits and came after the phone left Wi-Fi, when %s (PHOTOS-MOBSYNC-453)",
+    async (_case, seen) => {
+      held[DRIVE] = [];
+      owner.enter();
+      await settle();
+      // The phone has left Wi-Fi, and nothing has read the network since.
+      network = mobileData;
+      void owner.request("button");
+      await settle();
+      if (seen === "event") await owner.onNetwork(mobileData);
+      else await ticks(1);
+      while (held[DRIVE]!.length > 0) await finish(DRIVE);
+      const tap = requests.find((request) => request.trigger === "button");
+      expect([tap?.downloadFiles, tap?.sendFiles]).toEqual([true, true]);
+    },
+  );
 
   it("goes on when a tap on mobile data asked for it, across a stretch on Wi-Fi", async () => {
     network = mobileData;

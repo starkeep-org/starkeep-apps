@@ -427,6 +427,19 @@ Scenario: [PHOTOS-MOBSYNC-451] A member who tapped "Sync now" on Wi-Fi and then 
 
 ```gherkin
 @mobile @cloud
+Scenario: [PHOTOS-MOBSYNC-453] A member who taps "Sync now" just after the phone left Wi-Fi receives the waiting files over mobile data
+  # Intent: confirmed
+  # Test: photos-mobile/__tests__/open-app-sync.test.ts › "an exchange that brings files when the phone leaves Wi-Fi > keeps the right to mobile data of a tap that waits and came after the phone left Wi-Fi, when the event comes late (PHOTOS-MOBSYNC-453)"
+  # Coverage: partial. The test scripts the network and the exchanges, and checks what the tap's exchange may move.
+  # Note: The tap counts as a tap on mobile data although Photos had not yet noticed the move off Wi-Fi. PHOTOS-MOBSYNC-451 states a tap that came on Wi-Fi.
+  Given the member's phone is signed in and on Wi-Fi, with Photos open
+  And 200 photos that the member added on the computer are downloading to the phone
+  When the phone leaves Wi-Fi for mobile data, and the member taps "Sync now" at once
+  Then the waiting files go on downloading over mobile data
+```
+
+```gherkin
+@mobile @cloud
 Scenario: [PHOTOS-MOBSYNC-070] A member who adds many photos on the computer keeps the phone's grid while they are on their way
   # Intent: confirmed
   # Test: photos-mobile/__ui_tests__/library-reload.test.tsx › "the grid while newer photos wait for their files › keeps every photo it showed, through many syncs (PHOTOS-MOBSYNC-070)"

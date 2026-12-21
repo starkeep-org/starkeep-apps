@@ -95,6 +95,7 @@ import {
 import { createChannelSyncStateStore } from "./work/channel-sync-state";
 import { createChangeSender } from "./work/send-changes";
 import { REAL_TIMERS, type Timers } from "./deadline";
+import type { NoticeCloud } from "./work/notices";
 import { createVersionGate, type VersionGate, type VersionGateOptions } from "./work/version-gate";
 import { createImportGateStore, importGateOf, type ImportGate } from "./media/import-gate";
 import { createCaptionStore, type CaptionStore } from "./photos/captions";
@@ -212,6 +213,8 @@ export interface MobileNodeOptions {
       readonly transport: SyncTransport;
       readonly remoteObjectStorage: ObjectStorageAdapter;
     };
+    /** Where an open app learns that the cloud changed. Absent, it asks on a timer alone. */
+    readonly notices?: NoticeCloud;
   };
   /**
    * The platform's whole-and-parts file hasher. "Free up space" proves a large
@@ -466,6 +469,8 @@ export interface MobileNode {
    * Returns an unsubscribe.
    */
   onChannelEnd(listener: ChannelEndListener): () => void;
+  /** Where an open app learns that the cloud changed, or null with no cloud. See `work/notices.ts`. */
+  readonly notices: NoticeCloud | null;
   /**
    * Whether the channel holds a change that no exchange has carried and that
    * nothing else sends: a stand-in this phone made, until an exchange that
@@ -1249,6 +1254,8 @@ async function assembleNode(
     },
 
     syncPhotos,
+
+    notices: cloud?.notices ?? null,
 
     onChannelEnd(listener) {
       channelEndListeners.add(listener);

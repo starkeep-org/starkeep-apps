@@ -47,7 +47,8 @@ export interface ForegroundWork {
   /**
    * A sync a person asked for. Unconstrained, unlike the automatic ones: a tap
    * is a person deciding to spend their own data, so it does not wait for
-   * Wi-Fi.
+   * Wi-Fi. A tap on Wi-Fi decides no such thing, and its files wait again once
+   * the phone leaves Wi-Fi.
    */
   syncNow: () => void;
   /**

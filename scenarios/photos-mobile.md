@@ -842,6 +842,7 @@ Scenario: [PHOTOS-MOB-089] A member who taps "Sign out" again is signed out and 
   When the member taps that line
   Then Settings reads "Sign in with the Starkeep account your admin created to sync this phone's photos." with a "Sign in" button, and shows no Sync section
   And the grid still shows every photo the phone showed before
+  And a photo that the member adds on the computer afterwards does not appear on the phone
 ```
 
 ```gherkin
@@ -929,6 +930,28 @@ Scenario: [PHOTOS-MOB-072] A member on mobile data reads that the waiting files 
   And 3 of the phone's files, 12 MB in all, wait to upload
   When the member opens Settings
   Then the Sync section reads "3 files (12 MB) to upload on Wi-Fi"
+```
+
+```gherkin
+@mobile @cloud
+Scenario: [PHOTOS-MOB-430] A member whose phone leaves Wi-Fi with Photos open sends no more waiting files over mobile data
+  # Intent: confirmed
+  # Note: A file that was already on its way may still finish. PHOTOS-MOB-431 states the way back onto Wi-Fi.
+  Given the member's phone is signed in and on Wi-Fi, with Photos open
+  And 200 of the phone's files, 2 GB in all, are uploading
+  When the phone leaves Wi-Fi for mobile data, and the member keeps Photos open
+  Then within a minute the Sync section in Settings reads that the remaining files are "to upload on Wi-Fi"
+  And the number of remaining files stays the same while the phone is on mobile data
+```
+
+```gherkin
+@mobile @cloud
+Scenario: [PHOTOS-MOB-431] A member whose phone joins Wi-Fi with Photos open sees the waiting files start to upload within a minute
+  # Intent: confirmed
+  Given the member's phone is signed in and on mobile data, with Photos open
+  And the Sync section in Settings reads "3 files (12 MB) to upload on Wi-Fi"
+  When the phone joins Wi-Fi, and the member keeps Photos open without tapping "Sync now"
+  Then within a minute the Sync section reads "Uploading 3 files (12 MB)"
 ```
 
 ```gherkin

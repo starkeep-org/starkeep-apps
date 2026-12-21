@@ -278,6 +278,18 @@ Scenario: [PHOTOS-MOBSYNC-021] A member whose Wi-Fi stopped answering during a b
   Then Photos on the computer shows the new photo within five minutes
 ```
 
+```gherkin
+@mobile @cloud
+Scenario: [PHOTOS-MOBSYNC-432] A member who left Photos closed overnight finds a photo added on the computer on the phone with no network
+  # Intent: confirmed
+  # Note: Photos' background work asks the cloud for changes at most every 15 minutes, and Android decides when the work runs. On mobile data the photo's files wait for Wi-Fi.
+  Given the member's phone is signed in and on Wi-Fi, with Battery Saver off
+  And the member used Photos on the phone earlier today, and Photos is closed now
+  When the member adds a photo on the computer, and leaves the phone charging on Wi-Fi overnight
+  And the member opens Photos on the phone the next morning with no network connection
+  Then the phone's grid shows the photo
+```
+
 ### Battery Saver and power
 
 ```gherkin

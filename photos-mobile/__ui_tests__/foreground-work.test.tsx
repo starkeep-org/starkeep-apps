@@ -507,8 +507,8 @@ describe("a pull down while a long download runs", () => {
   });
 });
 
-describe("a tap on Sync now on mobile data", () => {
-  it("reads as syncing until the files have gone up, while other changes keep arriving", async () => {
+describe("a tap on Sync now", () => {
+  it("on mobile data reads as syncing until the files have gone up, while other changes keep arriving", async () => {
     mockConditions.network = "CELLULAR";
     let sent!: () => void;
     upload = new Promise((resolve) => (sent = resolve));
@@ -531,6 +531,30 @@ describe("a tap on Sync now on mobile data", () => {
     ]);
 
     await act(async () => sent());
+    expect(result.current.syncing).toBe(false);
+  });
+
+  it("sends no file over mobile data when the tap came on Wi-Fi", async () => {
+    let downloaded!: () => void;
+    upload = new Promise(() => undefined);
+    const { result } = renderHook(() => useForegroundWork(onlyNode, quietLibrary, storage));
+    await advance(2_000);
+    download = new Promise((resolve) => (downloaded = resolve));
+    act(() => result.current.syncNow());
+    await advance(1_000);
+
+    mockConditions.network = "CELLULAR";
+    act(() => {
+      for (const listener of mockNetworkListeners) {
+        listener({ type: "CELLULAR", isConnected: true, isInternetReachable: true });
+      }
+    });
+    await advance(1_000);
+    expect(uploading).toBe(false);
+    download = null;
+    await act(async () => downloaded());
+    await advance(1_000);
+    // The files that wait would keep it true.
     expect(result.current.syncing).toBe(false);
   });
 });

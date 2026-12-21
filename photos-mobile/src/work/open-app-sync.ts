@@ -34,6 +34,11 @@ export interface ExchangeRequest {
   readonly signal: AbortSignal;
   /** False on a metered connection: rows and labels move, and files wait. */
   readonly downloadFiles: boolean;
+  /**
+   * Whether the phone's own waiting files go up once this exchange ends: true
+   * for a tap on a connection that the uploads may not use by themselves.
+   */
+  readonly sendFiles: boolean;
 }
 
 export interface OpenAppSyncOptions {
@@ -159,8 +164,10 @@ export function createOpenAppSync(options: OpenAppSyncOptions): OpenAppSync {
     const { device } = await options.readConditions();
     if (signal.aborted) return;
     // A tap is a person deciding to spend their own data, so no condition limits it.
-    const downloadFiles = trigger === "button" || mayAutoSync({ nodeReady: true, hasCloud: true, device });
-    await options.exchange(channel, { trigger, signal, downloadFiles }).catch((err: unknown) => {
+    const tapped = trigger === "button";
+    const unmetered = mayAutoSync({ nodeReady: true, hasCloud: true, device });
+    const request = { trigger, signal, downloadFiles: tapped || unmetered, sendFiles: tapped && !unmetered };
+    await options.exchange(channel, request).catch((err: unknown) => {
       console.warn(`[sync] the exchange on ${channel} failed: ${String(err)}`);
     });
   }

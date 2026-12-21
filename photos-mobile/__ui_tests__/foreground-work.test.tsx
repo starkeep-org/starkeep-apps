@@ -15,6 +15,7 @@
 import { act, renderHook } from "@testing-library/react-native";
 import { AppState, type AppStateStatus } from "react-native";
 import type { MobileNode } from "../src/node";
+import { fakeNoticeCloud, type FakeNoticeCloud } from "../__tests__/helpers/fake-notice-cloud";
 import { useForegroundWork } from "../src/ui/use-foreground-work";
 import type { LibraryState, NodeState, StorageState } from "../src/ui/use-library";
 
@@ -118,8 +119,8 @@ let download: Promise<void> | null;
 let uploading: boolean;
 let upload: Promise<void> | null;
 
-/** A ready node: signed in to a cloud, or importing without signing in. */
-function readyNode(options: { signedIn: boolean }): NodeState {
+/** A ready node: signed in to a cloud, which may offer change notices, or importing without signing in. */
+function readyNode(options: { signedIn: boolean; notices?: FakeNoticeCloud }): NodeState {
   const uploads = {
     stats: () => ({ state: uploading ? "running" : "stopped" }),
     start: async () => {
@@ -149,11 +150,12 @@ function readyNode(options: { signedIn: boolean }): NodeState {
     syncPhotos: exchange("photos"),
     onChannelEnd: () => () => undefined,
     owesChange: () => false,
+    notices: options.notices?.cloud ?? null,
   } as unknown as MobileNode;
   return {
     status: "ready",
     node,
-    identity: {} as never,
+    identity: { nodeId: "phone-a", created: false },
     clock: {} as never,
     connection: options.signedIn ? ({ baseUrl: "https://photos.example" } as never) : null,
   };
@@ -413,6 +415,83 @@ describe("the open app's syncs", () => {
     await advance(2_000);
     expect(mockRoll.imported).toBe(1);
     expect(syncs).toContainEqual({ channel: "drive", trigger: "after-import", downloadFiles: false });
+  });
+});
+
+describe("an open Photos on a cloud that offers change notices", () => {
+  const originalWebSocket = globalThis.WebSocket;
+  let cloud: FakeNoticeCloud;
+  beforeEach(() => {
+    jest.spyOn(console, "log").mockImplementation(() => undefined);
+    cloud = fakeNoticeCloud();
+    globalThis.WebSocket = function () {
+      return cloud.createSocket();
+    } as unknown as typeof WebSocket;
+  });
+  afterEach(() => {
+    globalThis.WebSocket = originalWebSocket;
+  });
+  /** Long enough for the connection's random start and its first catch-up. */
+  const CONNECTED_MS = 15_000;
+
+  it("asks as soon as a notice arrives, and on no timer", async () => {
+    const node = readyNode({ signedIn: true, notices: cloud });
+    renderHook(() => useForegroundWork(node, quietLibrary, storage));
+    await advance(CONNECTED_MS);
+    syncs = [];
+    await advance(5 * 60_000);
+    expect(syncs).toEqual([]);
+
+    cloud.publish("photos", "rows");
+    await advance(1_000);
+    expect(syncs).toEqual([{ channel: "photos", trigger: "notice", downloadFiles: true }]);
+  });
+
+  it("lets the grid try its missing previews again after a notice of a file", async () => {
+    const retryMissingFiles = jest.fn();
+    const node = readyNode({ signedIn: true, notices: cloud });
+    const library = { ...quietLibrary, retryMissingFiles };
+    renderHook(() => useForegroundWork(node, library, storage));
+    await advance(CONNECTED_MS);
+    retryMissingFiles.mockClear();
+    cloud.publish("starkeep-drive", "bytes");
+    await advance(1_000);
+    expect(retryMissingFiles).toHaveBeenCalledTimes(1);
+  });
+
+  it("holds no connection in the background, and one again after a return (PHOTOS-MOBSYNC-432)", async () => {
+    const node = readyNode({ signedIn: true, notices: cloud });
+    const { unmount } = renderHook(() => useForegroundWork(node, quietLibrary, storage));
+    await advance(CONNECTED_MS);
+    expect(cloud.open()).toBe(1);
+
+    switchApp("background");
+    expect(cloud.open()).toBe(0);
+    const tickets = cloud.asked.tickets.length;
+    await advance(60 * 60_000);
+    expect(cloud.asked.tickets).toHaveLength(tickets);
+
+    switchApp("active");
+    await advance(CONNECTED_MS);
+    expect(cloud.open()).toBe(1);
+    unmount();
+    expect(cloud.open()).toBe(0);
+  });
+
+  it("closes the connection of a sign-in that ended, and opens one for the next", async () => {
+    const { rerender } = renderHook(({ node }: { node: NodeState }) => useForegroundWork(node, quietLibrary, storage), {
+      initialProps: { node: readyNode({ signedIn: true, notices: cloud }) },
+    });
+    await advance(CONNECTED_MS);
+    rerender({ node: readyNode({ signedIn: false }) });
+    expect(cloud.open()).toBe(0);
+    await advance(CONNECTED_MS);
+    expect(cloud.accepted()).toBe(1);
+
+    rerender({ node: readyNode({ signedIn: true, notices: cloud }) });
+    await advance(CONNECTED_MS);
+    expect([cloud.open(), cloud.accepted()]).toEqual([1, 2]);
+    expect(cloud.asked.tickets).toHaveLength(2);
   });
 });
 

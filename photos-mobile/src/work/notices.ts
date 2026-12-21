@@ -7,7 +7,9 @@
  */
 
 import {
+  BytesDrainScheduler,
   DEPLOYMENT_SETTINGS_ROUTE,
+  NoticeConnection,
   PUSH_TICKET_ROUTE,
   type CloudTokenSource,
   type NoticeConnectionOptions,
@@ -15,6 +17,8 @@ import {
   type PushTicketResponse,
 } from "@starkeep/protocol-primitives";
 import { withDeadline, type Timers } from "../deadline";
+import type { SyncChannel } from "../node";
+import { SYNC_CHANNELS, type NoticeSwitch, type OpenAppSync } from "./open-app-sync";
 
 /** What the notice connection asks of the cloud. */
 export type NoticeCloud = Required<Pick<NoticeConnectionOptions, "readPushSettings" | "requestTicket">>;
@@ -81,5 +85,73 @@ export function createNoticeCloud(options: {
         if (!res.ok) throw new Error(`the cloud answered ${res.status} for a notice ticket`);
         return (await res.json()) as PushTicketResponse;
       }),
+  };
+}
+
+const isSyncChannel = (id: string): id is SyncChannel => (SYNC_CHANNELS as readonly string[]).includes(id);
+
+/**
+ * The connection of an open Photos: each notice asks for one exchange on the
+ * channel it names, and each connect and each renewal for one on every channel
+ * it covers.
+ *
+ * A notice says only that something changed. The phone reads its kind and its
+ * origin, and skips one that its own exchange caused. A bytes notice also lets
+ * the grid fetch a missing preview again, and a burst of them, such as an import
+ * on a computer, leads to exchanges 10, 20 and then 30 seconds apart.
+ */
+export function createNotices(options: {
+  readonly cloud: NoticeCloud;
+  /** This phone's node id, which a notice of its own changes names. */
+  readonly nodeId: string;
+  readonly sync: Pick<OpenAppSync, "request" | "onCoverage">;
+  /** See `OpenAppSyncOptions.retryMissingFiles`. */
+  readonly retryMissingFiles: () => void;
+  /** Only tests set it. The default is the platform's `WebSocket`. */
+  readonly createSocket?: NoticeConnectionOptions["createSocket"];
+}): NoticeSwitch {
+  const { cloud, sync } = options;
+  let on = false;
+  const drains = new Map(
+    SYNC_CHANNELS.map((channel) => [
+      channel,
+      new BytesDrainScheduler({
+        active: () => on,
+        drain: () => {
+          options.retryMissingFiles();
+          return sync.request("notice", [channel]);
+        },
+        // The phone's wall clock can go back in the middle of a burst.
+        now: () => performance.now(),
+      }),
+    ]),
+  );
+  const connection = new NoticeConnection({
+    ...cloud,
+    ...(options.createSocket ? { createSocket: options.createSocket } : {}),
+    channels: () => [...SYNC_CHANNELS],
+    onCoverage: (channels) => sync.onCoverage(channels.filter(isSyncChannel)),
+    onCatchUp: (channels) => {
+      // The files whose notices no connection received may be there now.
+      options.retryMissingFiles();
+      void sync.request("catch-up", channels.filter(isSyncChannel));
+    },
+    onNotice: (channel, notice) => {
+      if (!isSyncChannel(channel) || notice.origin === options.nodeId) return;
+      if (notice.kind === "bytes") drains.get(channel)!.onBytesNotice();
+      else void sync.request("notice", [channel]);
+    },
+  });
+
+  return {
+    start() {
+      on = true;
+      connection.start();
+    },
+    stop() {
+      on = false;
+      connection.stop();
+      for (const drain of drains.values()) drain.stop();
+    },
   };
 }

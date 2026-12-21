@@ -294,13 +294,13 @@ export function openPhone(options: {
 const sha256 = async (bytes: Uint8Array) => createHash("sha256").update(bytes).digest("hex");
 
 /** Make the previews that the phone makes while Photos is closed, of made-up bytes. */
-export function makePreviews(node: MobileNode) {
+export function makePreviews(node: MobileNode, nodeId = PHONE_NODE_ID) {
   return deriveRenditions(
     {
       aliases: node.mediaAliases!,
       database: node.databaseAdapter,
       objectStorage: node.objectStorage,
-      clock: createHLCClock({ nodeId: PHONE_NODE_ID }),
+      clock: createHLCClock({ nodeId }),
       cursor: node.derivationCursor!,
       hash: sha256,
       userId: () => node.userId(),

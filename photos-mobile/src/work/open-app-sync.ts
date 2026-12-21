@@ -76,6 +76,11 @@ export interface OpenAppSync {
   onCoverage(channels: readonly SyncChannel[]): void;
   /** Android reported the network, changed or not. */
   onNetwork(event: NetworkSnapshot): Promise<void>;
+  /**
+   * {@link leave}, then `run`, which ends the phone's sign-in. Nothing asks the
+   * cloud for anything while it runs, nor after it, unless it fails.
+   */
+  signOut(run: () => Promise<unknown>): Promise<void>;
   /** {@link leave} for good: the node closes. */
   close(): void;
 }
@@ -134,6 +139,9 @@ function createRunner(run: (trigger: SyncTrigger, signal: AbortSignal) => Promis
 export function createOpenAppSync(options: OpenAppSyncOptions): OpenAppSync {
   const { node } = options;
   let open = false;
+  /** Whether the app is in the foreground. It is open there, except from a sign-out on. */
+  let foreground = false;
+  let signingOut = false;
   let covered: readonly SyncChannel[] = [];
   /** The channels whose last exchange did not settle. */
   const unsettled = new Set<SyncChannel>();
@@ -237,7 +245,18 @@ export function createOpenAppSync(options: OpenAppSyncOptions): OpenAppSync {
     },
   });
 
-  function leave(): void {
+  function begin(): void {
+    if (open || !foreground || signingOut) return;
+    open = true;
+    heartbeat.start();
+    notices?.start();
+    // A file that was missing may have reached the cloud meanwhile.
+    options.retryMissingFiles();
+    void request("open");
+    void readPhone();
+  }
+
+  function end(): void {
     if (!open) return;
     open = false;
     readings += 1;
@@ -251,16 +270,13 @@ export function createOpenAppSync(options: OpenAppSyncOptions): OpenAppSync {
 
   const sync: OpenAppSync = {
     enter() {
-      if (open) return;
-      open = true;
-      heartbeat.start();
-      notices?.start();
-      // A file that was missing may have reached the cloud meanwhile.
-      options.retryMissingFiles();
-      void request("open");
-      void readPhone();
+      foreground = true;
+      begin();
     },
-    leave,
+    leave() {
+      foreground = false;
+      end();
+    },
     request,
     onCoverage(channels) {
       covered = [...channels];
@@ -268,8 +284,19 @@ export function createOpenAppSync(options: OpenAppSyncOptions): OpenAppSync {
     async onNetwork(event) {
       if (open) await readPhone(event);
     },
+    async signOut(run) {
+      signingOut = true;
+      end();
+      try {
+        await run();
+      } catch (err) {
+        signingOut = false;
+        begin();
+        throw err;
+      }
+    },
     close() {
-      leave();
+      sync.leave();
       unsubscribe();
     },
   };

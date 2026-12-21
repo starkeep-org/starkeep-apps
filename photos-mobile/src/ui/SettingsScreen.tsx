@@ -83,7 +83,7 @@ export function SettingsScreen({
         <AccountSection
           node={node}
           sessionEnded={sessionEnded}
-          syncing={work.syncing}
+          work={work}
           onSignIn={onSignIn}
           onSignedOut={onSignedOut}
         />
@@ -97,13 +97,13 @@ export function SettingsScreen({
 function AccountSection({
   node,
   sessionEnded,
-  syncing,
+  work,
   onSignIn,
   onSignedOut,
 }: {
   readonly node: NodeState;
   readonly sessionEnded: string | null;
-  readonly syncing: boolean;
+  readonly work: ForegroundWork;
   readonly onSignIn: () => void;
   readonly onSignedOut: () => Promise<void>;
 }) {
@@ -129,11 +129,12 @@ function AccountSection({
                 return;
               }
               setConfirming(false);
-              void signOutThisPhone()
+              void work
+                .signOut(signOutThisPhone)
                 .then(onSignedOut)
                 .catch((err: unknown) => setError(String(err)));
             }}
-            disabled={syncing}
+            disabled={work.syncing}
             style={{ paddingVertical: 8 }}
           >
             <Text style={confirming ? styles.error : styles.linkLabel}>

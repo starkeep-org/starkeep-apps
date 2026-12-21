@@ -91,6 +91,7 @@ const mockIdleWork: ForegroundWork = {
   updateNeeded: null,
   uploads: null,
   syncNow: () => undefined,
+  signOut: async () => undefined,
   catchUpNow: async () => undefined,
   mediaAccess: "granted",
   requestMediaAccess: async () => undefined,

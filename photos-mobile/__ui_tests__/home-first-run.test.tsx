@@ -45,6 +45,7 @@ function workWith(importGate: ImportGate | null, syncing = false): ForegroundWor
     updateNeeded: null,
     uploads: null,
     syncNow: jest.fn(),
+    signOut: jest.fn(async () => undefined),
     catchUpNow: jest.fn(async () => undefined),
     mediaAccess: null,
     requestMediaAccess: jest.fn(async () => undefined),

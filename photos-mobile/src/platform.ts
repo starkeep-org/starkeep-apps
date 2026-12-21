@@ -104,6 +104,7 @@ import { loadNodeIdentity, type NodeIdentity } from "./node-identity";
 import { createOpSqliteDriver, type OpSqliteModule } from "./db/op-sqlite-driver";
 import { createUpgradeCopies } from "./db/upgrade-copy";
 import { backgroundWindow, nativeTimers } from "./work/native-timers";
+import { createNoticeCloud } from "./work/notices";
 import { createFileMultipartSessions } from "./storage/multipart-sessions";
 import { requireOriginalUri } from "./media/original-uri";
 import { deleteLibraryRecord, type DeleteRecordOutcome } from "./photos/delete-record";
@@ -597,11 +598,17 @@ function sessionChannel(cloud: SessionCloud) {
     if (!token) throw new SignedOutError();
     return { userId: idTokenClaims(token).sub };
   });
+  const notices = createNoticeCloud({
+    channelUrl,
+    fetch: channelFetch(channelUrl),
+    tokens,
+    timers: nativeTimers,
+  });
   // The same signed fetch on Photos' channel carries its public-link calls.
   linkChannel = { baseUrl, fetch: channelFetch(`${baseUrl}/apps/${PHOTOS_APP_ID}`) };
   // Public, so the request carries neither the token nor a signature.
   const health = { url: `${baseUrl}/health`, fetch: boundedFetch() };
-  return { ...drive, health, photos: photosChannel(`${baseUrl}/apps/${PHOTOS_APP_ID}`, channelFetch) };
+  return { ...drive, health, notices, photos: photosChannel(`${baseUrl}/apps/${PHOTOS_APP_ID}`, channelFetch) };
 }
 
 /**

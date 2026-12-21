@@ -507,6 +507,43 @@ describe("a pull down while a long download runs", () => {
   });
 });
 
+describe("a phone that leaves Wi-Fi while files download", () => {
+  it("reads no message about a paused sync, and gets the files after its return to Wi-Fi", async () => {
+    const network = (type: "WIFI" | "CELLULAR") => {
+      mockConditions.network = type;
+      act(() => {
+        for (const listener of mockNetworkListeners) {
+          listener({ type, isConnected: true, isInternetReachable: true });
+        }
+      });
+    };
+    let downloaded!: () => void;
+    download = new Promise((resolve) => (downloaded = resolve));
+    const { result } = renderHook(() => useForegroundWork(onlyNode, quietLibrary, storage));
+    await advance(2_000);
+    expect(result.current.syncing).toBe(true);
+    syncs = [];
+
+    network("CELLULAR");
+    await advance(1_000);
+    download = null;
+    await act(async () => downloaded());
+    await advance(1_000);
+    expect(result.current.syncing).toBe(false);
+    expect(result.current.syncError).toBeNull();
+    expect(syncs).toEqual([
+      { channel: "drive", trigger: "network", downloadFiles: false },
+      { channel: "photos", trigger: "network", downloadFiles: false },
+    ]);
+
+    syncs = [];
+    network("WIFI");
+    await advance(1_000);
+    expect(syncs[0]).toEqual({ channel: "drive", trigger: "network", downloadFiles: true });
+    expect(result.current.syncError).toBeNull();
+  });
+});
+
 describe("a tap on Sync now", () => {
   it("on mobile data reads as syncing until the files have gone up, while other changes keep arriving", async () => {
     mockConditions.network = "CELLULAR";

@@ -399,6 +399,20 @@ Scenario: [PHOTOS-MOBSYNC-041] A member with Photos open on mobile data does not
 
 ```gherkin
 @mobile @cloud
+Scenario: [PHOTOS-MOBSYNC-450] A member whose phone leaves Wi-Fi with Photos open receives no more waiting files over mobile data
+  # Intent: confirmed
+  # Test: photos-mobile/__tests__/open-app-network.test.ts › "a phone that leaves Wi-Fi with Photos open > downloads no more files over mobile data, and the rest on Wi-Fi (PHOTOS-MOBSYNC-450)"
+  # Coverage: partial. The test counts the files that the phone asks a fake cloud for, over a scripted network.
+  # Note: A file that was already on its way may still finish. A sync that the member started with "Sync now" goes on. PHOTOS-MOB-430 in photos-mobile.md states the same for files that the phone sends. The previews that the grid shows still load over any network (PHOTOS-MOBSYNC-028).
+  Given the member's phone is signed in and on Wi-Fi, with Photos open
+  And 200 photos that the member added on the computer are downloading to the phone
+  When the phone leaves Wi-Fi for mobile data, and the member keeps Photos open without touching it
+  Then within a minute the phone downloads no more of the waiting files
+  And the waiting files arrive once the phone is on Wi-Fi again
+```
+
+```gherkin
+@mobile @cloud
 Scenario: [PHOTOS-MOBSYNC-070] A member who adds many photos on the computer keeps the phone's grid while they are on their way
   # Intent: confirmed
   # Test: photos-mobile/__ui_tests__/library-reload.test.tsx › "the grid while newer photos wait for their files › keeps every photo it showed, through many syncs (PHOTOS-MOBSYNC-070)"

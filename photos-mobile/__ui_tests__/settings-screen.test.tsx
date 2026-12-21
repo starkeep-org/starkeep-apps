@@ -4,8 +4,8 @@
  * sync-down ceilings.
  *
  * The screen runs with the real `useForegroundWork` where a row depends on a
- * sync. Around it sit a fake node whose `sync` the test supplies, the real
- * `readDeviceState` over a fake network, disk and battery, and a camera roll
+ * sync. Around it sit a fake node whose `syncDrive` the test supplies, the real
+ * `readPhoneConditions` over a fake network, disk and battery, and a camera roll
  * that has nothing new.
  */
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react-native";
@@ -33,12 +33,13 @@ jest.mock("../src/platform", () => ({
     onChange: () => ({ remove: () => undefined }),
   },
   mediaLocationGranted: () => true,
+  onNetworkChange: () => ({ remove: () => undefined }),
   signOutThisPhone: jest.fn(async () => "revoked"),
 }));
 
 jest.mock("../src/work/background-task", () => ({
-  readRealDeviceState: () =>
-    jest.requireActual("../src/work/device-state").readDeviceState({
+  readRealConditions: () =>
+    jest.requireActual("../src/work/device-state").readPhoneConditions({
       network: {
         getNetworkState: async () => ({
           type: mockNetwork.type,
@@ -92,8 +93,8 @@ const noUploads = {
   sent: { count: 0, bytes: 0 },
 };
 
-/** A phone signed in to the cloud, whose syncs do what `sync` does. */
-function signedInNode(sync: (options: { signal?: AbortSignal }) => Promise<unknown>): NodeState {
+/** A phone signed in to the cloud, whose exchanges on Drive's channel do what `syncDrive` does. */
+function signedInNode(syncDrive: (options: { signal?: AbortSignal }) => Promise<unknown>): NodeState {
   const node = {
     engine: {},
     uploads: {
@@ -106,7 +107,10 @@ function signedInNode(sync: (options: { signal?: AbortSignal }) => Promise<unkno
     importGate: () => "open",
     importWithoutPull: () => undefined,
     libraryOwner: () => "user-1",
-    sync: jest.fn(sync),
+    syncDrive: jest.fn(syncDrive),
+    syncPhotos: async () => null,
+    onChannelEnd: () => () => undefined,
+    owesChange: () => false,
   } as unknown as MobileNode;
   return {
     status: "ready",
@@ -129,7 +133,6 @@ function signedOutNode(): NodeState {
     importGate: () => "open",
     importWithoutPull: () => undefined,
     libraryOwner: () => "user-1",
-    sync: jest.fn(async () => null),
   } as unknown as MobileNode;
   return { status: "ready", node, identity: {} as never, clock: {} as never, connection: null };
 }

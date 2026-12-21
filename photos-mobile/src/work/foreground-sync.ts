@@ -7,15 +7,13 @@
  * sync of a pass also waited for import, four backfills and derivation, which
  * on a real camera roll is tens of seconds before a single row leaves.
  *
- * Three rules close that, and they live here so they run in Node against fakes
- * — `HomeScreen` performs them and decides nothing:
+ * These rules close that, and they live here so they run in Node against fakes:
  *
  *   - **Sync right after import**, then again once derivation has made the new
  *     rungs. A sync already running when the second is asked for runs the
- *     second when it finishes, rather than dropping it. See
- *     {@link createSyncFollowUp}.
- *   - **Sync every {@link FOREGROUND_SYNC_INTERVAL_MS} while open.** See
- *     {@link createForegroundSyncLoop}.
+ *     second when it finishes, rather than dropping it.
+ *   - **Look every {@link FOREGROUND_SYNC_INTERVAL_MS} while open** for a
+ *     channel that needs a sync. See {@link createForegroundSyncLoop}.
  *   - **Import and sync when the camera roll changes** while open, a few
  *     seconds after the last change. See {@link createDebouncer}.
  *   - **Upload continuously while open on Wi-Fi.** See {@link uploadsMayRun}.
@@ -23,20 +21,22 @@
  * Files keep the Wi-Fi gate the catch-up pass already had (decision 3 of
  * `plan-sync-latency-fixes-2026-10-14.md`): a file over cellular is the one
  * thing on this device that costs a person money. On a metered connection an
- * automatic sync moves rows and downloads no file; see {@link rowsOnly}.
- * "Sync now" stays the unconstrained override. Background windows follow the
- * same split in `tick.ts`.
+ * automatic sync moves rows and labels, which are small, and downloads no file:
+ * the files stay owed for the next sync on Wi-Fi. "Sync now" stays the
+ * unconstrained override. Background windows follow the same split in `tick.ts`.
+ *
+ * `open-app-sync.ts` decides when each rule applies.
  */
 
 import { canRun, jobSpec, type DeviceState } from "./job-graph";
 
 /**
- * How often an open app syncs when nothing else has asked it to.
+ * How often an open app looks for a channel that needs a sync.
  *
  * Matches the desktop's poll interval, so a phone and a desktop both open see
- * each other's work within a minute at worst. A sync with nothing to do is one
- * small exchange, so the steady-state cost is a request every half minute while
- * somebody is looking at the screen.
+ * each other's work within a minute at worst. While no connection carries change
+ * notices, every look is a sync, and a sync with nothing to do is one small
+ * exchange on each channel.
  */
 export const FOREGROUND_SYNC_INTERVAL_MS = 30_000;
 
@@ -60,8 +60,8 @@ export interface AutoSyncState {
 }
 
 /**
- * Whether an automatic sync may run now: a node with a cloud, on a connection
- * this device may upload originals over. The same gate the catch-up pass uses.
+ * Whether an automatic sync may move files now: a node with a cloud, on a
+ * connection this device may upload originals over.
  */
 export function mayAutoSync(state: AutoSyncState): boolean {
   return (
@@ -69,21 +69,6 @@ export function mayAutoSync(state: AutoSyncState): boolean {
     state.hasCloud &&
     state.device !== null &&
     canRun(jobSpec("push-blobs"), state.device)
-  );
-}
-
-/**
- * Whether an automatic sync must leave files for later: a node with a cloud,
- * on a metered connection. Rows and labels are small, so both channels move
- * them on any network, while files keep the Wi-Fi rule. The sync runs with
- * `downloadFiles: false`, and the files stay owed for the next sync on Wi-Fi.
- */
-export function rowsOnly(state: AutoSyncState): boolean {
-  return (
-    state.nodeReady &&
-    state.hasCloud &&
-    state.device !== null &&
-    !canRun(jobSpec("push-blobs"), state.device)
   );
 }
 

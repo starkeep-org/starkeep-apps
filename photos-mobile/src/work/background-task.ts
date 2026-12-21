@@ -34,7 +34,13 @@ import {
   importRecentFor,
 } from "../platform";
 import { acquireNode } from "./node-handle";
-import { readDeviceState } from "./device-state";
+import {
+  readDeviceState,
+  readPhoneConditions,
+  type DeviceStateDeps,
+  type NetworkSnapshot,
+  type PhoneConditions,
+} from "./device-state";
 import { inFlightJob, runWorkTick, type TickReport } from "./tick";
 import type { DeviceState } from "./job-graph";
 import { createTickReportStore } from "./tick-report-store";
@@ -361,6 +367,19 @@ export async function backgroundWorkStatus(): Promise<string> {
   return status === BackgroundTask.BackgroundTaskStatus.Available ? "available" : "restricted";
 }
 
+const REAL_DEVICE: DeviceStateDeps = {
+  network: {
+    getNetworkState: () => Network.getNetworkStateAsync(),
+    getIpAddress: () => Network.getIpAddressAsync(),
+  },
+  disk: {
+    readDisk: () => ({
+      availableBytes: Paths.availableDiskSpace,
+      totalBytes: Paths.totalDiskSpace,
+    }),
+  },
+};
+
 /**
  * The device conditions, read from the real modules.
  *
@@ -369,13 +388,10 @@ export async function backgroundWorkStatus(): Promise<string> {
  * scheduler it is meant to explain.
  */
 export function readRealDeviceState(): Promise<DeviceState> {
-  return readDeviceState({
-    network: { getNetworkState: () => Network.getNetworkStateAsync() },
-    disk: {
-      readDisk: () => ({
-        availableBytes: Paths.availableDiskSpace,
-        totalBytes: Paths.totalDiskSpace,
-      }),
-    },
-  });
+  return readDeviceState(REAL_DEVICE);
+}
+
+/** {@link readRealDeviceState} and the network's key, for the open app. See `readPhoneConditions`. */
+export function readRealConditions(event?: NetworkSnapshot): Promise<PhoneConditions> {
+  return readPhoneConditions(REAL_DEVICE, event);
 }

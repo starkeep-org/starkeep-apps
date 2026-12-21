@@ -16,24 +16,18 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AppState, Linking } from "react-native";
-import { deviceMedia, mediaLocationGranted } from "../platform";
+import { deviceMedia, mediaLocationGranted, onNetworkChange } from "../platform";
 import { shouldAskForMediaLocation } from "../media/original-uri";
 import { describeAccess, nextAccessStep, type MediaAccess } from "../media/device-library";
-import { planCatchUp } from "../work/foreground-catchup";
+import { mayCatchUp } from "../work/foreground-catchup";
 import type { ImportGate } from "../media/import-gate";
-import {
-  createDebouncer,
-  createForegroundSyncLoop,
-  createSyncFollowUp,
-  mayAutoSync,
-  rowsOnly,
-  uploadsMayRun,
-} from "../work/foreground-sync";
-import type { SyncTrigger } from "../work/sync-trace";
+import { createDebouncer } from "../work/foreground-sync";
+import { createOpenAppSync, type ExchangeRequest, type OpenAppSync } from "../work/open-app-sync";
 import { CloudUnansweredError } from "../work/version-gate";
 import type { UpdateNeeded } from "./UpdateBanner";
 import type { UploaderStats } from "@starkeep/sync-engine";
-import { readRealDeviceState, registerBackgroundWork } from "../work/background-task";
+import { readRealConditions, registerBackgroundWork } from "../work/background-task";
+import type { SyncChannel } from "../node";
 import type { LibraryState, NodeState, StorageState } from "./use-library";
 
 export interface ForegroundWork {
@@ -56,9 +50,9 @@ export interface ForegroundWork {
    */
   syncNow: () => void;
   /**
-   * The open-the-app pass, on demand: import, then sync under the automatic
-   * rule. Pull-to-refresh calls it, and skips the interval guard, because a
-   * person pulling is asking for exactly this now.
+   * The open-the-app work, on demand: a sync under the automatic rule, and the
+   * import pass. Pull-to-refresh calls it, and skips the pass's interval guard,
+   * because a person pulling is asking for exactly this now.
    */
   catchUpNow: () => Promise<void>;
   /** Whether this app may read the camera roll; null until asked. */
@@ -87,6 +81,10 @@ export function useForegroundWork(
   storage: StorageState,
 ): ForegroundWork {
   const [syncing, setSyncing] = useState(false);
+  /** True from a tap on "Sync now" until its exchanges end, a wait behind another one included. */
+  const [tapped, setTapped] = useState(false);
+  /** True while a tap's upload runs. See {@link drainUploads}. */
+  const [draining, setDraining] = useState(false);
   const [syncError, setSyncError] = useState<string | null>(null);
   /**
    * See {@link ForegroundWork.importGate}. Read again after each round, because
@@ -94,31 +92,12 @@ export function useForegroundWork(
    */
   const [importGate, setImportGate] = useState<ImportGate | null>(null);
   /**
-   * Aborts the running sync when this screen goes away or the app leaves the
-   * foreground.
-   *
-   * A tap starts an unbounded drain — a first upload of a real library is
-   * hundreds of rounds and can run for as long as the OS lets it. Without a
-   * signal, backgrounding the app left that loop issuing requests until the
-   * platform froze the process mid-round, which is the one way to stop it that
-   * nobody chose. `sync()` checks the signal between rounds and returns what it
-   * has, and every round has already persisted its own watermarks, so stopping
-   * costs at most the round in flight and the next tap resumes in place.
+   * When this node syncs while the app is open, or null with no cloud. See
+   * `work/open-app-sync.ts`.
    */
-  const syncAbort = useRef<AbortController | null>(null);
-  /** True while a sync is in flight, readable from an event handler. */
-  const syncingRef = useRef(false);
-  /**
-   * At most one sync running and one waiting behind it. A sync asked for while
-   * one runs — the rungs a derivation just made, a photograph imported a
-   * moment ago — runs when that one ends instead of being dropped. See
-   * `work/foreground-sync.ts`.
-   */
-  const syncFollowUp = useRef(createSyncFollowUp());
-  /** What asked for the waiting follow-up, for the trace. The latest wins. */
-  const followUpTrigger = useRef<SyncTrigger>("button");
-  /** Whether the app is in the foreground, readable from a sync's `finally`. */
-  const appActive = useRef(AppState.currentState === "active");
+  const openAppSync = useRef<OpenAppSync | null>(null);
+  /** Stops the upload that a tap started, when the app leaves the foreground. */
+  const drainAbort = useRef<AbortController | null>(null);
   /** When the last catch-up that actually ran finished. Feeds the interval guard. */
   const catchUpAt = useRef<number | null>(null);
   /** True while a catch-up is deciding or importing, so two cannot overlap. */
@@ -149,54 +128,24 @@ export function useForegroundWork(
   const renditionsDerived = useRef(false);
 
   /**
-   * Run a sync, from a tap or from a foreground catch-up.
+   * A Drive exchange with files, from a tap or from the app's own schedule.
    *
-   * Extracted from the button so the two callers are the same code. A catch-up
-   * sync that differed from a tapped one would be a second implementation of
-   * the only path that matters on this screen, and the difference would show up
-   * exactly once, on a handset, as a library that stopped halfway.
+   * One function for both, because an automatic sync that differed from a
+   * tapped one would be a second implementation of the only path that matters
+   * on this screen, and the difference would show up exactly once, on a
+   * handset, as a library that stopped halfway.
    *
-   * **The button is the unconstrained one.** A catch-up decides whether the
-   * connection allows an upload before it gets here (see `planCatchUp`); a tap
-   * does not, because a tap is a person deciding to spend their own data.
-   *
-   * `sync()`, not `exchange()`: a round carries at most one round's budget, so
-   * one tap per round would make a first upload of a real library hundreds of
-   * taps.
+   * `syncDrive()`, not `exchange()`: a round carries at most one round's budget,
+   * so one tap per round would make a first upload of a real library hundreds
+   * of taps.
    */
-  const startSyncRef = useRef<((trigger: SyncTrigger) => void) | null>(null);
-  const runSync = useCallback(
-    (trigger: SyncTrigger = "button") => {
-      if (node.status !== "ready" || node.node.engine === null) return;
-      // A catch-up, a timer tick and a tap can race — the app comes back to the
-      // foreground while a sync the user started is already draining. A second
-      // sync against the same engine would serialize behind the first anyway
-      // and double the progress counter on the way, so it waits instead, and
-      // many waiting requests collapse into one.
-      if (syncFollowUp.current.request() === "queued") {
-        followUpTrigger.current = trigger;
-        return;
-      }
-      startSyncRef.current?.(trigger);
-    },
-    [node],
-  );
-
-  const startSync = useCallback((trigger: SyncTrigger) => {
-    if (node.status !== "ready" || node.node.engine === null) {
-      // Nothing to run against, so nothing is running and nothing waits.
-      while (syncFollowUp.current.finished());
-      return;
-    }
-    syncingRef.current = true;
+  const syncDrive = useCallback(async ({ trigger, signal }: ExchangeRequest): Promise<void> => {
+    if (node.status !== "ready") return;
     setSyncing(true);
-    syncAbort.current?.abort();
-    const abort = new AbortController();
-    syncAbort.current = abort;
-    void node.node
-      .sync({
+    await node.node
+      .syncDrive({
         trigger,
-        signal: abort.signal,
+        signal,
         onRound: (result, rounds) => {
           // The round that drains the cloud's rows opens a fresh library's
           // import, while this sync keeps downloading files.
@@ -220,7 +169,7 @@ export function useForegroundWork(
         },
       })
       .then(async (result) => {
-        // Every outcome, named. `sync()` has four exits and three
+        // Every outcome, named. `syncDrive()` has four exits and three
         // of them used to render identically to success: the round
         // cap, an abort, and a drained-but-incomplete return all
         // set `complete: false` with `stalled: false`, and the
@@ -235,7 +184,7 @@ export function useForegroundWork(
           `[sync] rounds=${result?.rounds} applied=${result?.applied} ` +
             `shipped=${result?.shipped} elided=${result?.elided} ` +
             `complete=${result?.complete} stalled=${result?.stalled} ` +
-            `aborted=${abort.signal.aborted}`,
+            `aborted=${signal.aborted}`,
         );
         // A stalled sync is not an error and not a success: the
         // loop stopped because a round achieved nothing while work
@@ -247,7 +196,7 @@ export function useForegroundWork(
         // is the only outcome the user caused and the only one
         // whose remedy is simply tapping again.
         setSyncError(
-          abort.signal.aborted
+          signal.aborted
             ? "Sync paused while the app was in the background. It carries on from where it stopped when you come back."
             : result?.stalled
               ? "Sync stopped making progress — something could not transfer. It will retry."
@@ -259,107 +208,109 @@ export function useForegroundWork(
                     ? "Sync stopped before it finished. Tap Sync now to carry on."
                     : null,
         );
-        // A tap is a person deciding to spend their own data, so it sends
-        // the files too when the uploader is not running — on a metered
-        // connection, typically. Bounded by the same abort as the sync.
-        const uploads = node.node.uploads;
-        if (trigger === "button" && uploads && uploads.stats().state === "stopped") {
-          await uploads.drain({ signal: abort.signal }).catch((err: unknown) => {
-            console.warn(`[upload] Sync now could not send files: ${String(err)}`);
-          });
-        }
         await library.reload();
         storage.refresh();
       })
       .catch((err: unknown) => setSyncError(err instanceof CloudUnansweredError ? err.message : String(err)))
       .finally(() => {
-        syncingRef.current = false;
         setSyncing(false);
         // A completed first pull opens a fresh library's import.
         setImportGate(node.node.importGate());
-        // A sync asked for while this one ran. Not after the app has left the
-        // foreground: the waiting request was for an open app, and the
-        // background windows have their own sync.
-        if (syncFollowUp.current.finished()) {
-          if (appActive.current) startSyncRef.current?.(followUpTrigger.current);
-          else syncFollowUp.current.finished();
-        }
       });
   }, [node, library, storage]);
 
-  useEffect(() => {
-    startSyncRef.current = startSync;
-  }, [startSync]);
-
   /**
-   * Start or stop the uploader for the app's state and the connection now.
-   *
-   * Uploads run beside the syncs, continuously, while the app is open on an
-   * unmetered connection. Checked on entering the foreground and on every timer
-   * tick, so a phone that moves onto Wi-Fi starts uploading within a tick and
-   * one that moves off it stops.
+   * A tap is a person deciding to spend their own data, so it sends the files
+   * too when the uploader is not running — on a metered connection, typically.
+   * Apart from the exchange, which would otherwise hold back every later one
+   * for as long as the files take.
    */
-  const updateUploads = useCallback(async () => {
-    if (node.status !== "ready" || node.node.uploads === null) return;
-    const uploads = node.node.uploads;
-    const conditions = await readRealDeviceState().catch(() => null);
-    const allowed = uploadsMayRun({
-      nodeReady: true,
-      hasCloud: true,
-      device: conditions,
-      foreground: appActive.current,
-    });
-    if (!allowed) {
-      uploads.stop();
-      return;
+  const drainUploads = useCallback(async () => {
+    const uploads = node.status === "ready" ? node.node.uploads : null;
+    if (!uploads || uploads.stats().state !== "stopped") return;
+    const abort = new AbortController();
+    drainAbort.current = abort;
+    setDraining(true);
+    try {
+      await uploads.drain({ signal: abort.signal });
+    } catch (err) {
+      console.warn(`[upload] Sync now could not send files: ${String(err)}`);
+    } finally {
+      setDraining(false);
+      storage.refresh();
     }
-    await uploads.start().catch((err: unknown) => {
-      console.warn(`[upload] could not start uploads: ${String(err)}`);
-    });
-  }, [node]);
+  }, [node, storage]);
 
-  /**
-   * Rows and labels on both channels, and no file, for a metered connection.
-   * See `rowsOnly`. The node queues its syncs, so a call while one runs waits
-   * rather than racing it. Quiet, like the automatic syncs: no button state and
-   * no error line, because the files it leaves are owed, not failed.
-   */
-  const syncRowsOnly = useCallback(
-    (trigger: SyncTrigger) => {
+  /** One exchange on one channel, for the schedule in `work/open-app-sync.ts`. */
+  const exchange = useCallback(
+    async (channel: SyncChannel, request: ExchangeRequest) => {
       if (node.status !== "ready") return;
-      void node.node
-        .sync({ trigger, downloadFiles: false })
-        .then(async () => {
-          // The rows a fresh library's import waits for can all arrive here.
-          setImportGate(node.node.importGate());
-          await library.reload();
-        })
-        .catch((err: unknown) => {
-          console.warn(`[sync] the rows-only sync failed: ${String(err)}`);
-        });
+      if (channel === "photos") {
+        const result = await node.node.syncPhotos(request);
+        // The albums on screen follow the library's reload.
+        if (result && result.applied > 0) await library.reload();
+        return;
+      }
+      if (request.downloadFiles) {
+        await syncDrive(request);
+        if (request.trigger === "button" && !request.signal.aborted) void drainUploads();
+        return;
+      }
+      // Rows and labels alone, on a metered connection. Quiet: no button state
+      // and no error line, because the files it leaves are owed, not failed.
+      try {
+        await node.node.syncDrive(request);
+      } finally {
+        // The rows a fresh library's import waits for can all arrive here.
+        setImportGate(node.node.importGate());
+      }
+      await library.reload();
     },
-    [node, library],
+    [node, library, syncDrive, drainUploads],
   );
-
   /**
-   * A sync nobody tapped for: a timer tick, a photograph just taken. Kept to
-   * the catch-up's rule — no file over a metered connection — because the
-   * sync downloads stand-ins. See `mayAutoSync` and `rowsOnly`.
+   * The latest {@link exchange}, for the schedule, which lives as long as the
+   * node: building it again on a new callback would abort the running sync.
    */
-  const autoSync = useCallback(
-    async (trigger: SyncTrigger) => {
-      const conditions = await readRealDeviceState().catch(() => null);
-      const state = {
-        nodeReady: node.status === "ready",
-        hasCloud: node.status === "ready" && node.node.engine !== null,
-        device: conditions,
-      };
-      if (mayAutoSync(state)) runSync(trigger);
-      else if (rowsOnly(state)) syncRowsOnly(trigger);
-      if (trigger === "timer") await updateUploads();
-    },
-    [node, runSync, syncRowsOnly, updateUploads],
-  );
+  const exchangeRef = useRef(exchange);
+  useEffect(() => {
+    exchangeRef.current = exchange;
+  }, [exchange]);
+
+  useEffect(() => {
+    if (node.status !== "ready" || node.node.engine === null) return;
+    const sync = createOpenAppSync({
+      node: node.node,
+      exchange: (channel, request) => exchangeRef.current(channel, request),
+      readConditions: readRealConditions,
+    });
+    openAppSync.current = sync;
+    let network: { remove(): void } | null = null;
+    const enter = (): void => {
+      network ??= onNetworkChange((event) => void sync.onNetwork(event));
+      sync.enter();
+    };
+    const leave = (): void => {
+      network?.remove();
+      network = null;
+      drainAbort.current?.abort();
+      // Stopping is cheap — every round has persisted its watermarks — and it
+      // is what keeps an unbounded drain from running into the moment the OS
+      // freezes the process. The way back exchanges on every channel.
+      sync.leave();
+    };
+    if (AppState.currentState === "active") enter();
+    const subscription = AppState.addEventListener("change", (state) => {
+      if (state === "active") enter();
+      else leave();
+    });
+    return () => {
+      subscription.remove();
+      leave();
+      sync.close();
+      openAppSync.current = null;
+    };
+  }, [node]);
 
   /**
    * The camera roll changed while the app is open: import what is new, ship
@@ -378,13 +329,13 @@ export function useForegroundWork(
       const permission = await deviceMedia.getPermissions().catch(() => null);
       if (!permission?.granted) return;
       await library.importQuietly();
-      await autoSync("media-change");
+      void openAppSync.current?.request("media-change");
       await library.deriveRenditions();
-      await autoSync("after-derive");
+      void openAppSync.current?.request("after-derive");
     } finally {
       catchingUpRef.current = false;
     }
-  }, [node, library, autoSync]);
+  }, [node, library]);
 
   /**
    * Bring the library up to date because somebody opened the app.
@@ -394,11 +345,12 @@ export function useForegroundWork(
    * thirty seconds ago entered the node when somebody tapped "Add photos", or
    * when a background window fired up to fifteen minutes later.
    *
-   * The decisions are `planCatchUp`'s and none of them are made here — which is
-   * what lets every branch of them be tested in Node. This performs the plan.
+   * The import alone, and the repairs beside it: the sync that belongs to an
+   * open app is the schedule's, which asks on every return, without this pass's
+   * interval guard. The decision is `mayCatchUp`'s, so every branch of it is
+   * tested in Node.
    *
-   * `force` skips the interval guard, for a person pulling to refresh. The
-   * other guards stay: a pull still waits for Wi-Fi before it uploads.
+   * `force` skips the interval guard, for a person pulling to refresh.
    */
   const runCatchUp = useCallback(async ({ force = false }: { force?: boolean } = {}) => {
     // Two `active` transitions can arrive while the first pass is still
@@ -407,50 +359,29 @@ export function useForegroundWork(
     if (catchingUpRef.current) return;
     catchingUpRef.current = true;
     try {
-      // Read per pass rather than once on mount: a phone that was on cellular
-      // when the app opened and is on Wi-Fi now must be allowed to upload now.
-      const conditions = await readRealDeviceState().catch(() => null);
       const permission = await deviceMedia.getPermissions().catch(() => null);
-
-      const plan = planCatchUp({
-        nodeReady: node.status === "ready",
-        syncing: syncingRef.current,
-        mediaPermissionGranted: permission?.granted ?? false,
-        hasCloud: node.status === "ready" && node.node.engine !== null,
-        device: conditions,
-        lastRunMs: force ? null : catchUpAt.current,
-        nowMs: Date.now(),
-      });
-      // On a metered connection the files wait for Wi-Fi, and the rows sync.
       if (
-        !plan.sync &&
-        rowsOnly({
+        !mayCatchUp({
           nodeReady: node.status === "ready",
-          hasCloud: node.status === "ready" && node.node.engine !== null,
-          device: conditions,
+          mediaPermissionGranted: permission?.granted ?? false,
+          lastRunMs: force ? null : catchUpAt.current,
+          nowMs: Date.now(),
         })
       ) {
-        syncRowsOnly("open");
-      }
-      if (!plan.import && !plan.sync) {
-        // Nothing ran, so nothing is recorded and nothing is said. The interval
-        // guard must not be armed by a pass that declined everything, or a node
-        // that was not ready yet would suppress the pass that follows it.
         return;
       }
 
-      if (plan.import) await library.importQuietly();
+      const outcome = await library.importQuietly();
 
       // Rows first. A photograph this pass noticed ships now, rather than after
       // four backfills and a derivation pass, which on a real camera roll is
       // tens of seconds. The sizes derivation makes ship in a second sync,
       // below. `tick.ts` orders import before sync the same way.
-      if (plan.sync) runSync(plan.import ? "after-import" : "open");
+      if (outcome?.imported) void openAppSync.current?.request("after-import");
 
       // One batch of repair per app open, and only while there is repair left.
-      // Gated on the import half's permission, because it reads the same media
-      // store. See `backfillVideoDurations`.
-      if (plan.import && !durationsBackfilled.current) {
+      // See `backfillVideoDurations`.
+      if (!durationsBackfilled.current) {
         durationsBackfilled.current = await library.backfillDurations();
       }
 
@@ -458,14 +389,14 @@ export function useForegroundWork(
       // tile sits: the grid is ordered by capture time, and a record with none
       // falls into the bucket at the end. Runs until it reports that it has
       // reached the end of the roll. See `backfillImageExif`.
-      if (plan.import && !exifBackfilled.current) {
+      if (!exifBackfilled.current) {
         exifBackfilled.current = await library.backfillExif();
       }
 
       // A video's posters and capture time, for the clips imported before this
       // device made them. Beside the EXIF repair, because the capture time
       // decides where the tile sits too. See `backfillVideoPosters`.
-      if (plan.import && !postersBackfilled.current) {
+      if (!postersBackfilled.current) {
         postersBackfilled.current = await library.backfillPosters();
       }
 
@@ -477,7 +408,7 @@ export function useForegroundWork(
       //
       // Unlike those two it does not finish in one open, and does not need to.
       // See `MAX_THUMB_HASH_BACKFILL_PASSES`.
-      if (plan.import && !thumbHashesBackfilled.current) {
+      if (!thumbHashesBackfilled.current) {
         thumbHashesBackfilled.current = await library.backfillThumbHashes();
       }
 
@@ -491,7 +422,7 @@ export function useForegroundWork(
       // cannot carry it. Ninety seconds, shared with import and sync, six or
       // seven times a day, is a handful of records — against a camera roll with
       // thousands. See `DERIVE_RECORDS_PER_OPEN`.
-      if (plan.import && !renditionsDerived.current) {
+      if (!renditionsDerived.current) {
         renditionsDerived.current = await library.deriveRenditions();
       }
 
@@ -500,79 +431,49 @@ export function useForegroundWork(
       // probes and a screenshot taken while the app is open would otherwise wait
       // for a relaunch to be noticed. The catch-up's own interval guard is what
       // bounds how often that happens. See `importNullModified`.
-      if (plan.import) await library.sweepNullModified();
+      await library.sweepNullModified();
 
-      // Again, for the rungs derivation just made. If the first sync is still
-      // running this one waits behind it and runs when it ends.
-      if (plan.sync && plan.import) runSync("after-derive");
+      // For the rungs derivation just made. If a sync is still running, this
+      // one waits behind it and runs when it ends.
+      void openAppSync.current?.request("after-derive");
 
       catchUpAt.current = Date.now();
     } finally {
       catchingUpRef.current = false;
     }
-  }, [node, library, runSync, syncRowsOnly]);
+  }, [node, library]);
 
   /**
    * The latest {@link runCatchUp}, reachable from the subscription below.
    *
-   * A ref rather than a dependency, because the effect's cleanup aborts the
-   * running sync: re-subscribing whenever the callback's identity changed would
-   * abort the very sync this is meant to keep alive, on every render.
+   * A ref rather than a dependency, because a new subscription for every new
+   * callback would drop a camera-roll change that waits out its debounce.
    */
   const runCatchUpRef = useRef<((options?: { force?: boolean }) => void) | null>(null);
   useEffect(() => {
     runCatchUpRef.current = (options) => void runCatchUp(options);
   }, [runCatchUp]);
 
-  /** The latest {@link autoSync} and {@link onMediaChange}, for the same reason. */
-  const autoSyncRef = useRef<((trigger: SyncTrigger) => Promise<void>) | null>(null);
+  /** The latest {@link onMediaChange}, for the same reason. */
   const onMediaChangeRef = useRef<(() => Promise<void>) | null>(null);
-  const updateUploadsRef = useRef<(() => Promise<void>) | null>(null);
-  const uploadsRef = useRef<{ stop(): void } | null>(null);
   useEffect(() => {
-    autoSyncRef.current = autoSync;
     onMediaChangeRef.current = onMediaChange;
-    updateUploadsRef.current = updateUploads;
-    uploadsRef.current = node.status === "ready" ? node.node.uploads : null;
-  }, [autoSync, onMediaChange, updateUploads, node]);
-
-  // The node opening is a foreground event of its own: the first chance to
-  // start uploading on this launch.
-  useEffect(() => {
-    void updateUploads();
-  }, [updateUploads]);
+  }, [onMediaChange]);
 
   useEffect(() => {
-    // While the app is open: a sync every thirty seconds, and an import and a
-    // sync a few seconds after the camera roll changes. Both stop the moment
-    // the app leaves the foreground; background windows are their own thing.
-    const loop = createForegroundSyncLoop({ onTick: () => autoSyncRef.current?.("timer") });
+    // While the app is open: an import and a sync a few seconds after the
+    // camera roll changes. Background windows are their own thing.
     const mediaChange = createDebouncer(() => void onMediaChangeRef.current?.());
     mediaChangeRetry.current = () => mediaChange.trigger();
     let mediaSubscription: { remove(): void } | null = null;
 
     const enterForeground = (): void => {
-      appActive.current = true;
-      loop.start();
       mediaSubscription ??= deviceMedia.onChange?.(() => mediaChange.trigger()) ?? null;
-      void updateUploadsRef.current?.();
     };
     const leaveForeground = (): void => {
-      appActive.current = false;
-      loop.stop();
       mediaChange.cancel();
       mediaSubscription?.remove();
       mediaSubscription = null;
-      // A sync waiting behind the running one was asked for by an open app.
-      syncFollowUp.current.cancel();
-      // Stopping is cheap — every round has persisted its watermarks — and it
-      // is what keeps an unbounded drain from running into the moment the OS
-      // freezes the process. Nothing is armed for the way back: coming to the
-      // foreground starts a pass unconditionally, and that pass syncs.
-      syncAbort.current?.abort();
-      // Uploads in flight finish; nothing new starts. Background windows drain
-      // the queue through the `push-blobs` job.
-      uploadsRef.current?.stop();
     };
 
     if (AppState.currentState === "active") enterForeground();
@@ -633,22 +534,16 @@ export function useForegroundWork(
    * **Not before the import gate opens.** A fresh library imports nothing until
    * the person signs in and the first pull's rows arrive, or chooses to import
    * without waiting, so a permission dialog before then would ask for
-   * something the screen cannot use yet. The pass still runs while the gate
-   * is closed, because its sync half is the first pull. The pass that follows
-   * the gate opening skips the interval guard: the first pull's own pass has
-   * just armed it, and the import is what the person is waiting for.
+   * something the screen cannot use yet. The first pull is the schedule's, which
+   * exchanges as the node opens.
    *
-   * The gate usually opens in the middle of the first sync, which goes on
-   * downloading files after the rows drain. A catch-up declines while a sync
-   * runs, so the import then takes the camera-roll-change path, which imports
-   * beside a running sync and queues the sync after it.
+   * The gate usually opens in the middle of that first sync, which goes on
+   * downloading files after the rows drain. The pass imports beside it, and its
+   * own syncs wait behind it. It skips the interval guard: a pass while the gate
+   * was closed may have armed it, and the import is what the person waits for.
    */
   useEffect(() => {
-    if (!nodeReady || importGate === null) return;
-    if (importGate !== "open") {
-      runCatchUpRef.current?.();
-      return;
-    }
+    if (!nodeReady || importGate !== "open") return;
     void (async () => {
       const permission = await readMediaAccess();
       const access = permission ? describeAccess(permission) : null;
@@ -675,8 +570,7 @@ export function useForegroundWork(
           `[import] media-location permission ${mediaLocationGranted() ? "granted" : "still not granted"}`,
         );
       }
-      if (syncingRef.current) void onMediaChangeRef.current?.();
-      else runCatchUpRef.current?.({ force: true });
+      runCatchUpRef.current?.({ force: true });
     })();
   }, [nodeReady, importGate, readMediaAccess]);
 
@@ -763,11 +657,19 @@ export function useForegroundWork(
     };
   }, [node]);
 
-  const syncNow = useCallback(() => runSync("button"), [runSync]);
-  const catchUpNow = useCallback(() => runCatchUp({ force: true }), [runCatchUp]);
+  const syncNow = useCallback(() => {
+    const sync = openAppSync.current;
+    if (!sync) return;
+    setTapped(true);
+    void sync.request("button").finally(() => setTapped(false));
+  }, []);
+  const catchUpNow = useCallback(() => {
+    void openAppSync.current?.request("open");
+    return runCatchUp({ force: true });
+  }, [runCatchUp]);
 
   return {
-    syncing,
+    syncing: syncing || tapped || draining,
     syncError,
     updateNeeded,
     uploads: uploadStats,

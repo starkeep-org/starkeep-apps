@@ -1,6 +1,6 @@
 /**
  * When an open Photos syncs, and on which channel: the owner alone, over a
- * node, a cloud and a phone that this file scripts. `open-app-upkeep.test.ts`
+ * node, a cloud and a phone that this file scripts. `open-app-network.test.ts`
  * runs it over the real node.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";

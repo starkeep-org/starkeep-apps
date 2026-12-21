@@ -936,6 +936,8 @@ Scenario: [PHOTOS-MOB-072] A member on mobile data reads that the waiting files 
 @mobile @cloud
 Scenario: [PHOTOS-MOB-430] A member whose phone leaves Wi-Fi with Photos open sends no more waiting files over mobile data
   # Intent: confirmed
+  # Test: photos-mobile/__tests__/open-app-network.test.ts › "a phone that leaves Wi-Fi with Photos open > sends no more waiting files over mobile data (PHOTOS-MOB-430)"
+  # Coverage: partial. The test uploads 100 small files over a scripted network, and checks the line's text apart from the screen.
   # Note: A file that was already on its way may still finish. PHOTOS-MOB-431 states the way back onto Wi-Fi.
   Given the member's phone is signed in and on Wi-Fi, with Photos open
   And 200 of the phone's files, 2 GB in all, are uploading
@@ -948,6 +950,8 @@ Scenario: [PHOTOS-MOB-430] A member whose phone leaves Wi-Fi with Photos open se
 @mobile @cloud
 Scenario: [PHOTOS-MOB-431] A member whose phone joins Wi-Fi with Photos open sees the waiting files start to upload within a minute
   # Intent: confirmed
+  # Test: photos-mobile/__tests__/open-app-network.test.ts › "a phone that joins Wi-Fi with Photos open > starts to upload the waiting files (PHOTOS-MOB-431)"
+  # Coverage: partial. The test scripts the network, and checks the line's text apart from the screen.
   Given the member's phone is signed in and on mobile data, with Photos open
   And the Sync section in Settings reads "3 files (12 MB) to upload on Wi-Fi"
   When the phone joins Wi-Fi, and the member keeps Photos open without tapping "Sync now"

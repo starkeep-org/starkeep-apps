@@ -381,6 +381,9 @@ Scenario: [PHOTOS-MOBSYNC-028] A member with Photos open on mobile data sees a p
 @mobile @cloud
 Scenario: [PHOTOS-MOBSYNC-041] A member with Photos open on mobile data does not see a photo that has no preview in the cloud
   # Intent: confirmed
+  # Test: photos-mobile/__tests__/open-app-network.test.ts › "a phone that joins Wi-Fi with Photos open > shows a photo that has no preview in the cloud, and not before (PHOTOS-MOBSYNC-041)"
+  # Test: photos-mobile/__tests__/open-app-network.test.ts › "a phone that joins Wi-Fi with Photos open > shows a photo of a camera's size that has no preview in the cloud (PHOTOS-MOBSYNC-041)"
+  # Coverage: partial. The tests script the network, and check the photos that the grid lists, not the tiles.
   # Note: "Sync now" brings the photo at once (PHOTOS-MOB-073 in photos-mobile.md). A blurred preview shows only while a file that exists is loading (PHOTOS-IMPORT-025 in photos-import-and-processing.md).
   Given the member's phone is signed in and on mobile data
   And the cloud holds the original of a photo added on the computer, but none of its previews
@@ -542,6 +545,8 @@ Scenario: [PHOTOS-MOBSYNC-434] A cloud operator finds an idle open Photos with c
 @mobile @cloud
 Scenario Outline: [PHOTOS-MOBSYNC-435] A member who returns to Photos sees the changes made meanwhile within about ten seconds
   # Intent: confirmed
+  # Test: photos-mobile/__ui_tests__/foreground-work.test.tsx › "a member who returns to Photos on a signed-in phone › gets the changes made meanwhile, after 30 seconds as after an hour (PHOTOS-MOBSYNC-435)"
+  # Coverage: partial. The test checks that Photos asks for the changes and reads the library again within a second of the return, not the tile.
   # Note: Photos listens for change notices only while it is open, so it asks for every change it missed on each return.
   Given the member's phone is signed in and on Wi-Fi, and the cloud offers change notices
   And the member switched from Photos to another app <time> ago

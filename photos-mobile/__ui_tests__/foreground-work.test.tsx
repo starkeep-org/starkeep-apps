@@ -4,9 +4,9 @@
  * nearly full phone.
  *
  * The hook runs as the app runs it. Around it sit a fake camera roll behind
- * `deviceMedia` and the library's `importQuietly`, the real `readDeviceState`
- * over a fake network, disk and battery, and a node whose `sync` records what
- * each sync was asked to move.
+ * `deviceMedia` and the library's `importQuietly`, the real
+ * `readPhoneConditions` over a fake network, disk and battery, and a node whose
+ * exchanges record what each was asked to move.
  *
  * `importQuietly` here does what the library's does: one import pass over the
  * media store, at most `FOREGROUND_IMPORT_LIMIT` assets, the oldest first. A fix
@@ -31,6 +31,9 @@ let mockRoll: {
 /** The phone's conditions, as the real modules would report them. */
 let mockConditions: { network: "WIFI" | "CELLULAR"; availableBytes: number; totalBytes: number };
 
+/** Android's network callbacks that the app registered. */
+let mockNetworkListeners: Set<(event: unknown) => void>;
+
 jest.mock("../src/platform", () => ({
   deviceMedia: {
     getPermissions: async () => ({ granted: true, canAskAgain: true }),
@@ -42,28 +45,35 @@ jest.mock("../src/platform", () => ({
     },
   },
   mediaLocationGranted: () => true,
+  onNetworkChange: (listener: (event: unknown) => void) => {
+    mockNetworkListeners.add(listener);
+    return { remove: () => mockNetworkListeners.delete(listener) };
+  },
 }));
 
 jest.mock("../src/work/background-task", () => ({
-  readRealDeviceState: () =>
-    jest.requireActual("../src/work/device-state").readDeviceState({
-      network: {
-        getNetworkState: async () => ({
-          type: mockConditions.network,
-          isConnected: true,
-          isInternetReachable: true,
-        }),
+  readRealConditions: (event?: unknown) =>
+    jest.requireActual("../src/work/device-state").readPhoneConditions(
+      {
+        network: {
+          getNetworkState: async () => ({
+            type: mockConditions.network,
+            isConnected: true,
+            isInternetReachable: true,
+          }),
+        },
+        disk: {
+          readDisk: () => ({
+            availableBytes: mockConditions.availableBytes,
+            totalBytes: mockConditions.totalBytes,
+          }),
+        },
+        power: {
+          getPowerState: async () => ({ batteryLevel: 0.8, batteryState: 1, lowPowerMode: false }),
+        },
       },
-      disk: {
-        readDisk: () => ({
-          availableBytes: mockConditions.availableBytes,
-          totalBytes: mockConditions.totalBytes,
-        }),
-      },
-      power: {
-        getPowerState: async () => ({ batteryLevel: 0.8, batteryState: 1, lowPowerMode: false }),
-      },
-    }),
+      event,
+    ),
   registerBackgroundWork: async () => undefined,
 }));
 
@@ -99,27 +109,45 @@ function fakeLibrary(): LibraryState {
   } as unknown as LibraryState;
 }
 
-/** What each sync the node ran was asked to move. */
-let syncs: { trigger?: string; downloadFiles?: boolean }[];
+/** What each exchange the node ran was asked to move, and on which channel. */
+let syncs: { channel: "drive" | "photos"; trigger?: string; downloadFiles: boolean }[];
+/** Holds Drive's exchanges open, as a long download does. */
+let download: Promise<void> | null;
+/** Whether the phone uploads, and what holds the upload of a tap open. */
+let uploading: boolean;
+let upload: Promise<void> | null;
 
 /** A ready node: signed in to a cloud, or importing without signing in. */
 function readyNode(options: { signedIn: boolean }): NodeState {
   const uploads = {
-    stats: () => ({ state: "running" }),
-    start: async () => undefined,
-    stop: () => undefined,
+    stats: () => ({ state: uploading ? "running" : "stopped" }),
+    start: async () => {
+      uploading = true;
+    },
+    stop: () => {
+      uploading = false;
+    },
     onChange: () => () => undefined,
-    drain: async () => undefined,
+    drain: async () => {
+      await upload;
+    },
   };
+  const exchange =
+    (channel: "drive" | "photos") =>
+    async (opts: { trigger?: string; downloadFiles?: boolean } = {}) => {
+      syncs.push({ channel, trigger: opts.trigger, downloadFiles: opts.downloadFiles !== false });
+      if (channel === "drive") await download;
+      return { rounds: 1, applied: 0, shipped: 0, elided: 0, complete: true, stalled: false };
+    };
   const node = {
     engine: options.signedIn ? {} : null,
     uploads: options.signedIn ? uploads : null,
     importGate: () => "open",
     importWithoutPull: () => undefined,
-    sync: jest.fn(async (opts: { trigger?: string; downloadFiles?: boolean } = {}) => {
-      syncs.push({ trigger: opts.trigger, downloadFiles: opts.downloadFiles });
-      return { rounds: 1, applied: 0, shipped: 0, elided: 0, complete: true, stalled: false };
-    }),
+    syncDrive: exchange("drive"),
+    syncPhotos: exchange("photos"),
+    onChannelEnd: () => () => undefined,
+    owesChange: () => false,
   } as unknown as MobileNode;
   return {
     status: "ready",
@@ -143,7 +171,9 @@ let appStateListeners: ((state: AppStateStatus) => void)[];
 
 function switchApp(state: AppStateStatus): void {
   appState = state;
-  for (const listener of [...appStateListeners]) listener(state);
+  act(() => {
+    for (const listener of [...appStateListeners]) listener(state);
+  });
 }
 
 async function advance(ms: number): Promise<void> {
@@ -162,6 +192,10 @@ beforeEach(() => {
   mockRoll = { waiting: 0, imported: 0, listeners: new Set() };
   mockConditions = { network: "WIFI", availableBytes: 50_000_000_000, totalBytes: 128_000_000_000 };
   syncs = [];
+  download = null;
+  uploading = false;
+  upload = null;
+  mockNetworkListeners = new Set();
   appState = "active";
   appStateListeners = [];
   Object.defineProperty(AppState, "currentState", { get: () => appState, configurable: true });
@@ -246,11 +280,161 @@ describe("a signed-in phone on Wi-Fi with less than a tenth of its storage free"
       renderHook(() => useForegroundWork(node, library, storage));
       await advance(2 * 60_000);
 
-      expect(syncs.length).toBeGreaterThan(0);
-      // The trigger of each sync that downloads files.
-      expect(
-        syncs.filter((sync) => sync.downloadFiles !== false).map((sync) => sync.trigger),
-      ).toEqual([]);
+      // Drive's channel carries the previews; Photos' own carries no files.
+      const drive = syncs.filter((sync) => sync.channel === "drive");
+      expect(drive.length).toBeGreaterThan(0);
+      // The trigger of each exchange that downloads files.
+      expect(drive.filter((sync) => sync.downloadFiles).map((sync) => sync.trigger)).toEqual([]);
     },
   );
+});
+
+/** One signed-in node and one library for a whole test, however often the hook renders. */
+let onlyNode: NodeState;
+let quietLibrary: LibraryState;
+beforeEach(() => {
+  onlyNode = readyNode({ signedIn: true });
+  quietLibrary = fakeLibrary();
+});
+
+describe("a member who returns to Photos on a signed-in phone", () => {
+  it("gets the changes made meanwhile, after 30 seconds as after an hour (PHOTOS-MOBSYNC-435)", async () => {
+    const node = readyNode({ signedIn: true });
+    const reload = jest.fn(async () => undefined);
+    const library = { ...fakeLibrary(), reload };
+    renderHook(() => useForegroundWork(node, library, storage));
+    await advance(2_000);
+
+    for (const away of [30_000, 60 * 60_000]) {
+      switchApp("background");
+      await advance(1_000);
+      syncs = [];
+      await advance(away - 1_000);
+      // Nothing runs while the member uses another app.
+      expect(syncs).toEqual([]);
+      reload.mockClear();
+
+      switchApp("active");
+      await advance(1_000);
+
+      expect(syncs[0]).toEqual({ channel: "drive", trigger: "open", downloadFiles: true });
+      expect(syncs).toContainEqual({ channel: "photos", trigger: "open", downloadFiles: true });
+      // The grid reads what the exchange brought.
+      expect(reload).toHaveBeenCalled();
+    }
+  });
+
+  it("asks for rows alone on mobile data", async () => {
+    mockConditions.network = "CELLULAR";
+    renderHook(() => useForegroundWork(onlyNode, quietLibrary, storage));
+    await advance(2_000);
+    switchApp("background");
+    await advance(5_000);
+    syncs = [];
+    switchApp("active");
+    await advance(1_000);
+    expect(syncs).toEqual([
+      { channel: "drive", trigger: "open", downloadFiles: false },
+      { channel: "photos", trigger: "open", downloadFiles: false },
+    ]);
+  });
+});
+
+describe("the open app's syncs", () => {
+  it("end while Photos is in the background, with the uploads and the network listener", async () => {
+    const { unmount } = renderHook(() => useForegroundWork(onlyNode, quietLibrary, storage));
+    await advance(2_000);
+    expect(mockNetworkListeners.size).toBe(1);
+    expect(uploading).toBe(true);
+
+    switchApp("background");
+    expect(mockNetworkListeners.size).toBe(0);
+    expect(uploading).toBe(false);
+    syncs = [];
+    await advance(5 * 60_000);
+    expect(syncs).toEqual([]);
+
+    switchApp("active");
+    expect(mockNetworkListeners.size).toBe(1);
+    unmount();
+    expect(mockNetworkListeners.size).toBe(0);
+  });
+
+  it("follow a network event at once", async () => {
+    renderHook(() => useForegroundWork(onlyNode, quietLibrary, storage));
+    await advance(2_000);
+    syncs = [];
+    mockConditions.network = "CELLULAR";
+    for (const listener of mockNetworkListeners) {
+      listener({ type: "CELLULAR", isConnected: true, isInternetReachable: true });
+    }
+    await advance(1_000);
+    expect(syncs.map((sync) => `${sync.channel} ${sync.trigger} ${sync.downloadFiles}`)).toEqual([
+      "drive network false",
+      "photos network false",
+    ]);
+    expect(uploading).toBe(false);
+  });
+
+  it("belong to one node: another node gets its own, and the first one's end", async () => {
+    const { rerender } = renderHook(({ node }: { node: NodeState }) => useForegroundWork(node, quietLibrary, storage), {
+      initialProps: { node: onlyNode },
+    });
+    await advance(2_000);
+    rerender({ node: readyNode({ signedIn: false }) });
+    syncs = [];
+    await advance(2 * 60_000);
+    expect(syncs).toEqual([]);
+    expect(mockNetworkListeners.size).toBe(0);
+  });
+
+  it("follow an import on mobile data without waiting for the repairs after it", async () => {
+    mockConditions.network = "CELLULAR";
+    mockRoll.waiting = 1;
+    const library = { ...quietLibrary, backfillExif: () => new Promise<boolean>(() => undefined) };
+    renderHook(() => useForegroundWork(onlyNode, library, storage));
+    await advance(2_000);
+    expect(mockRoll.imported).toBe(1);
+    expect(syncs).toContainEqual({ channel: "drive", trigger: "after-import", downloadFiles: false });
+  });
+});
+
+describe("a pull down while a long download runs", () => {
+  it("imports the new photos", async () => {
+    download = new Promise(() => undefined);
+    const { result } = renderHook(() => useForegroundWork(onlyNode, quietLibrary, storage));
+    await advance(2_000);
+    expect(result.current.syncing).toBe(true);
+    mockRoll.waiting = 3;
+    await act(() => result.current.catchUpNow());
+    expect(mockRoll.waiting).toBe(0);
+  });
+});
+
+describe("a tap on Sync now on mobile data", () => {
+  it("reads as syncing until the files have gone up, while other changes keep arriving", async () => {
+    mockConditions.network = "CELLULAR";
+    let sent!: () => void;
+    upload = new Promise((resolve) => (sent = resolve));
+    const { result } = renderHook(() => useForegroundWork(onlyNode, quietLibrary, storage));
+    await advance(2_000);
+    expect(result.current.syncing).toBe(false);
+    syncs = [];
+
+    act(() => result.current.syncNow());
+    expect(result.current.syncing).toBe(true);
+    await advance(61_000);
+    expect(result.current.syncing).toBe(true);
+    expect(syncs.map((sync) => `${sync.channel} ${sync.trigger} ${sync.downloadFiles}`)).toEqual([
+      "drive button true",
+      "photos button true",
+      "drive timer false",
+      "photos timer false",
+      "drive timer false",
+      "photos timer false",
+    ]);
+
+    await act(async () => sent());
+    expect(result.current.syncing).toBe(false);
+  });
 });

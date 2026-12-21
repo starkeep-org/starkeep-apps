@@ -837,6 +837,9 @@ Scenario: [PHOTOS-MOB-065] A member who taps "Sign out" once is asked to tap aga
 @mobile @cloud
 Scenario: [PHOTOS-MOB-089] A member who taps "Sign out" again is signed out and keeps every photo on the phone
   # Intent: confirmed
+  # Test: photos-mobile/__ui_tests__/settings-screen.test.tsx › "a member who taps Sign out twice › is signed out, and the phone listens for no change while the deployment has yet to answer (PHOTOS-MOB-089)"
+  # Test: photos-mobile/__tests__/open-app-notices.test.ts › "a sign-out > leaves the phone's photos, and no later photo from the computer arrives (PHOTOS-MOB-089)"
+  # Coverage: partial. One test checks Settings and the other the photos that the grid lists, both over a fake cloud.
   # Note: The phone ends the sign-in at the deployment as soon as the deployment answers, at the next launch if it is offline.
   Given Settings reads "Tap again to sign out. Syncing stops until you sign in again."
   When the member taps that line

@@ -119,13 +119,15 @@ export function fakeNoticeCloud() {
   class FakeSocket implements WebSocketLike {
     binaryType = "blob";
     readyState = 0;
+    /** No byte passes any more, and neither side hears of it. */
+    lost = false;
     onopen: WebSocketLike["onopen"] = null;
     onmessage: WebSocketLike["onmessage"] = null;
     onclose: WebSocketLike["onclose"] = null;
     onerror: WebSocketLike["onerror"] = null;
     readonly session = brokerSession(
       (bytes) => {
-        if (this.readyState === 1) this.onmessage?.({ data: bytes.slice().buffer });
+        if (this.readyState === 1 && !this.lost) this.onmessage?.({ data: bytes.slice().buffer });
       },
       () => this.end(),
     );
@@ -138,11 +140,12 @@ export function fakeNoticeCloud() {
       }, state.openMs);
     }
     send(bytes: Uint8Array): void {
+      if (this.lost) return;
       const before = this.session.connected();
       this.session.receive(bytes);
       if (before || !this.session.connected()) return;
       accepted += 1;
-      setTimeout(() => this.end(), this.session.endsAt() - Date.now());
+      setTimeout(() => !this.lost && this.end(), this.session.endsAt() - Date.now());
     }
     close(): void {
       if (this.readyState === 1) this.end();
@@ -185,9 +188,10 @@ export function fakeNoticeCloud() {
     publish(channel: SyncChannel, kind: ChangeNoticeKind, origin: string | null = "computer"): void {
       for (const socket of [...sockets]) socket.session.publish(channel, kind, origin);
     },
-    /** End every connection, as the service does during maintenance. */
-    drop(): void {
-      for (const socket of [...sockets]) socket.end();
+    /** Lose every connection without a word, as a phone does that leaves its network. */
+    cut(): void {
+      for (const socket of sockets) socket.lost = true;
+      sockets.clear();
     },
   };
 }

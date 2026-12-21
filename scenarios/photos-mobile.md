@@ -916,6 +916,19 @@ Scenario: [PHOTOS-MOB-070] A member taps "Sync now" and sees "Syncing…" until 
 
 ```gherkin
 @mobile @cloud
+Scenario: [PHOTOS-MOB-452] A member who left Photos during a sync and comes back on mobile data no longer reads that the sync paused
+  # Intent: confirmed
+  # Test: photos-mobile/__ui_tests__/foreground-work.test.tsx › "the message of a sync that the member interrupted › goes away once a sync on mobile data brought the changes (PHOTOS-MOB-452)"
+  # Coverage: partial. The test checks the message that Settings shows, apart from the screen.
+  Given the member's phone is signed in and on Wi-Fi, with Photos open
+  And photos that the member added on the computer are downloading to the phone
+  And the member switches to another app, and the phone leaves Wi-Fi for mobile data
+  When the member returns to Photos and opens Settings
+  Then within a minute the Sync section reads no message about a paused sync
+```
+
+```gherkin
+@mobile @cloud
 Scenario: [PHOTOS-MOB-071] A member on Wi-Fi with Photos open sees waiting files upload without tapping anything
   # Intent: confirmed
   Given the member's phone is signed in and on Wi-Fi, with Photos open

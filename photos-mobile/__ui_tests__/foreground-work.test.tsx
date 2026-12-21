@@ -556,7 +556,7 @@ describe("a pull down", () => {
 });
 
 describe("the message of a sync that the member interrupted", () => {
-  it("goes away once a sync on mobile data brought the changes", async () => {
+  it("goes away once a sync on mobile data brought the changes (PHOTOS-MOB-452)", async () => {
     let downloaded!: () => void;
     download = new Promise((resolve) => (downloaded = resolve));
     const { result } = renderHook(() => useForegroundWork(onlyNode, quietLibrary, storage));

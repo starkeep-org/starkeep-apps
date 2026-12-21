@@ -276,6 +276,7 @@ export function useForegroundWork(
   useEffect(() => {
     exchangeRef.current = exchange;
   }, [exchange]);
+  const { retryMissingFiles } = library;
 
   useEffect(() => {
     if (node.status !== "ready" || node.node.engine === null) return;
@@ -283,6 +284,7 @@ export function useForegroundWork(
       node: node.node,
       exchange: (channel, request) => exchangeRef.current(channel, request),
       readConditions: readRealConditions,
+      retryMissingFiles,
     });
     openAppSync.current = sync;
     let network: { remove(): void } | null = null;
@@ -310,7 +312,7 @@ export function useForegroundWork(
       sync.close();
       openAppSync.current = null;
     };
-  }, [node]);
+  }, [node, retryMissingFiles]);
 
   /**
    * The camera roll changed while the app is open: import what is new, ship

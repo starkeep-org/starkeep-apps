@@ -58,6 +58,7 @@ function libraryStub() {
     backfillThumbHashes: jest.fn(async () => true),
     backfillPosters: jest.fn(async () => true),
     deriveRenditions: jest.fn(async () => true),
+    retryMissingFiles: () => undefined,
     sweepNullModified: jest.fn(async () => undefined),
   } as unknown as LibraryState & { importQuietly: jest.Mock };
 }

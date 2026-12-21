@@ -105,6 +105,7 @@ function fakeLibrary(): LibraryState {
     backfillPosters: async () => true,
     backfillThumbHashes: async () => true,
     deriveRenditions: async () => true,
+    retryMissingFiles: () => undefined,
     sweepNullModified: async () => undefined,
   } as unknown as LibraryState;
 }
@@ -358,6 +359,22 @@ describe("the open app's syncs", () => {
     expect(mockNetworkListeners.size).toBe(1);
     unmount();
     expect(mockNetworkListeners.size).toBe(0);
+  });
+
+  it("let the grid try its missing previews again on a return, and not on a timer", async () => {
+    const retryMissingFiles = jest.fn();
+    const library = { ...quietLibrary, retryMissingFiles };
+    renderHook(() => useForegroundWork(onlyNode, library, storage));
+    await advance(2_000);
+    retryMissingFiles.mockClear();
+    syncs = [];
+    await advance(5 * 60_000);
+    expect(syncs.map((sync) => sync.trigger)).toContain("timer");
+    expect(retryMissingFiles).not.toHaveBeenCalled();
+
+    switchApp("background");
+    switchApp("active");
+    expect(retryMissingFiles).toHaveBeenCalledTimes(1);
   });
 
   it("follow a network event at once", async () => {

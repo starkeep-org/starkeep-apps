@@ -47,6 +47,8 @@ export interface OpenAppSyncOptions {
   exchange(channel: SyncChannel, request: ExchangeRequest): Promise<unknown>;
   /** The phone's conditions now, or with the network that an event described. Never rejects. */
   readConditions(event?: NetworkSnapshot): Promise<PhoneConditions>;
+  /** Let the grid fetch again the previews it could not fetch, once the next exchange ends. */
+  retryMissingFiles(): void;
   /** The connection that carries change notices, on a node that has one. */
   readonly notices?: { start(): void; stop(): void };
 }
@@ -246,6 +248,8 @@ export function createOpenAppSync(options: OpenAppSyncOptions): OpenAppSync {
       open = true;
       heartbeat.start();
       notices?.start();
+      // A file that was missing may have reached the cloud meanwhile.
+      options.retryMissingFiles();
       void request("open");
       void readPhone();
     },

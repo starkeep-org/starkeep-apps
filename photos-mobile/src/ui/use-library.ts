@@ -418,6 +418,13 @@ export interface LibraryState {
    */
   importQuietly: () => Promise<ImportOutcome | null>;
   /**
+   * Let the next reload fetch again the previews whose fetch failed. A preview's
+   * record can reach this phone before the preview's file reaches the cloud, and
+   * its tile then stays blurred. Not for every sync: a file that never arrives
+   * would cost a request per tile each time.
+   */
+  retryMissingFiles: () => void;
+  /**
    * Repair one batch of clips imported before a record carried a duration.
    *
    * Resolves true when there is nothing left to repair, which is the caller's
@@ -1317,25 +1324,29 @@ export function useLibrary(node: NodeState): LibraryState {
   );
 
   /**
-   * What this run has already gone after, whether by fetching or by deriving.
+   * The renditions this run already went after, by the rendition record's id.
    *
    * A record of *attempts*, not of successes, and it is what stops a failure
    * from being retried on every reload. A rendition that arrives makes its own
    * repeat impossible — the next page resolves it as resident and reports
    * nothing missing — so the only thing this changes is the failing case, which
-   * waits for the next launch or for the viewer's own control rather than
-   * hammering.
-   *
-   * **Two kinds of key in one set, and they cannot collide.** A fetch is keyed
-   * on the rendition record's id and a derivation on the parent record's, and a
-   * record is never both — see the effect below. One set rather than two because
-   * the question it answers is the same one for both: has this run already tried
-   * to make this tile paint?
+   * waits for {@link retryMissingFiles} or for the viewer's own control rather
+   * than hammering.
    *
    * A ref and not state: nothing on screen depends on it, and setting state here
    * would re-render the grid for a bookkeeping entry.
    */
-  const attempted = useRef(new Set<string>());
+  const triedFetches = useRef(new Set<string>());
+  /**
+   * The same for the photos this run tried to make a rung for, by the photo's
+   * record id. A photo that this phone cannot decode stays that way, so only a
+   * launch empties this set.
+   */
+  const triedDerivations = useRef(new Set<string>());
+
+  const retryMissingFiles = useCallback(() => {
+    triedFetches.current.clear();
+  }, []);
 
   /**
    * Give this page the rungs it needs to paint: fetch what exists, make what
@@ -1394,14 +1405,14 @@ export function useLibrary(node: NodeState): LibraryState {
         // for the reason the fetch side gives: a record that derives makes its
         // own repeat impossible, so this only bounds the failing case.
         if (item.missingRendition === null) {
-          if (attempted.current.has(item.record.id)) continue;
-          attempted.current.add(item.record.id);
+          if (triedDerivations.current.has(item.record.id)) continue;
+          triedDerivations.current.add(item.record.id);
           await deriveNow(item, "tile");
           continue;
         }
 
-        if (attempted.current.has(item.missingRendition)) continue;
-        attempted.current.add(item.missingRendition);
+        if (triedFetches.current.has(item.missingRendition)) continue;
+        triedFetches.current.add(item.missingRendition);
         // Awaited in sequence rather than fired in parallel. The concurrency cap
         // would hold either way, but a loop that awaits leaves the thread between
         // records instead of queueing a page's worth in one frame.
@@ -1425,6 +1436,7 @@ export function useLibrary(node: NodeState): LibraryState {
     reload,
     loadMore,
     importQuietly,
+    retryMissingFiles,
     backfillDurations,
     backfillExif,
     backfillThumbHashes,

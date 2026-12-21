@@ -8,9 +8,10 @@ import { MockDatabaseAdapter } from "@starkeep/storage-adapter";
 import { libraryPageSize, MAX_RELOADED_PAGES, useLibrary, type NodeState } from "../src/ui/use-library";
 
 // Making a preview is native work. Here it never finishes, so no tile changes by itself.
+const mockDerive = jest.fn(() => new Promise(() => undefined));
 const mockRemoveUpgradeCopies = jest.fn();
 jest.mock("../src/platform", () => ({
-  deriveRecordFor: () => new Promise(() => undefined),
+  deriveRecordFor: () => mockDerive(),
   removeUpgradeCopies: () => mockRemoveUpgradeCopies(),
 }));
 jest.mock("../src/work/node-handle", () => ({}));
@@ -23,6 +24,10 @@ let database: MockDatabaseAdapter;
 let files: Set<string>;
 let node: NodeState;
 let seq = 0;
+/** The previews whose file the cloud holds, by record id. */
+let inCloud: Set<string>;
+/** Each fetch of a preview that the grid asked for. */
+let fetched: string[];
 
 /** Photos taken one after another, the last one newest, with or without a file here. */
 async function add(count: number, options: { readonly files: boolean }): Promise<DataRecord[]> {
@@ -52,6 +57,9 @@ beforeEach(async () => {
   database = new MockDatabaseAdapter();
   await database.init();
   files = new Set();
+  inCloud = new Set();
+  fetched = [];
+  mockDerive.mockReset().mockReturnValue(new Promise(() => undefined));
   node = {
     status: "ready",
     node: {
@@ -60,6 +68,13 @@ beforeEach(async () => {
       mediaAliases: null,
       motionIndex: null,
       librarySettings: { standards: () => undefined },
+      engine: {},
+      fetchBlob: async (record: DataRecord) => {
+        fetched.push(record.id);
+        if (!inCloud.has(record.id)) return false;
+        files.add(record.objectStorageKey!);
+        return true;
+      },
     },
   } as unknown as NodeState;
 });
@@ -76,6 +91,8 @@ async function openLibrary() {
     ids: () => result.current.items.map((item) => item.record.id),
     loadMore: () => act(async () => result.current.loadMore()),
     reload: () => act(async () => result.current.reload()),
+    /** Let the grid's own fetches and encodes end. */
+    settle: () => act(async () => new Promise((resolve) => setTimeout(resolve, 20))),
   };
 }
 
@@ -191,5 +208,63 @@ describe("the grid while newer photos wait for their files", () => {
     const read = (await Promise.all(query.mock.results.map((r) => r.value as ReturnType<typeof database.query>)))
       .reduce((sum, page) => sum + page.records.length, 0);
     expect(read).toBeLessThanOrEqual((MAX_RELOADED_PAGES + 1) * PAGE);
+  });
+});
+
+describe("a photo whose preview's record reached the phone before the preview's file reached the cloud", () => {
+  /** Give a photo a preview, as the device that made it does. */
+  async function addPreview(photo: DataRecord): Promise<DataRecord> {
+    const preview = createDataRecord(
+      {
+        type: "image/webp",
+        originAppId: "photos",
+        contentHash: photo.contentHash!.replace(/^0/, "f"),
+        objectStorageKey: `${photo.objectStorageKey}-640`,
+        sizeBytes: 512,
+        originalFilename: photo.originalFilename!,
+        parentId: photo.id,
+        standInRole: "smaller",
+        fidelity: 640,
+      },
+      clock,
+    );
+    await database.put(preview);
+    return preview;
+  }
+
+  it("stays blurred through later syncs, and shows after the member returns to Photos", async () => {
+    const [photo] = await add(1, { files: false });
+    const preview = await addPreview(photo!);
+    const library = await openLibrary();
+    const picture = () => library.state().items[0]!.paintedRendition;
+    expect(library.ids()).toEqual([photo!.id]);
+    await library.settle();
+    expect(fetched).toEqual([preview.id]);
+
+    // The file reaches the cloud. A sync alone sends no request for it.
+    inCloud.add(preview.id);
+    for (let sync = 0; sync < 3; sync += 1) await library.reload();
+    await library.settle();
+    expect(fetched).toEqual([preview.id]);
+    expect(picture()).toBeNull();
+
+    // A return lets the grid try again, once its sync ends.
+    act(() => library.state().retryMissingFiles());
+    await library.reload();
+    await library.settle();
+    expect(fetched).toEqual([preview.id, preview.id]);
+    expect(picture()).toBe(preview.id);
+  });
+
+  it("does not make the phone try again to read a photo it could not read", async () => {
+    await add(1, { files: true });
+    mockDerive.mockResolvedValue(null);
+    const library = await openLibrary();
+    await library.settle();
+    expect(mockDerive).toHaveBeenCalledTimes(1);
+    act(() => library.state().retryMissingFiles());
+    await library.reload();
+    await library.settle();
+    expect(mockDerive).toHaveBeenCalledTimes(1);
   });
 });

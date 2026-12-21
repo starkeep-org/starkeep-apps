@@ -369,7 +369,7 @@ Scenario: [PHOTOS-MOBSYNC-027] A member whose phone uses another phone's hotspot
 @mobile @cloud
 Scenario: [PHOTOS-MOBSYNC-028] A member with Photos open on mobile data sees a photo added on the computer within a minute when the phone gets no change notices
   # Intent: confirmed
-  # Note: PHOTOS-MOBSYNC-433 states how soon the photo arrives with change notices. The phone downloads the grid's small previews over any network. The full-size photo waits for Wi-Fi. A photo with no preview in the cloud stays off the grid (PHOTOS-MOBSYNC-041). Implementation gap: when the photo's preview record reaches the phone before the preview's file reaches the cloud, the tile's one download fails, and the grid shows the photo's blurred preview until the app restarts.
+  # Note: PHOTOS-MOBSYNC-433 states how soon the photo arrives with change notices. The phone downloads the grid's small previews over any network. The full-size photo waits for Wi-Fi. A photo with no preview in the cloud stays off the grid (PHOTOS-MOBSYNC-041). Implementation gap: when the photo's preview record reaches the phone before the preview's file reaches the cloud, the tile's one download fails, and the grid shows the photo's blurred preview until the member leaves Photos and comes back.
   Given the member's phone is signed in and on mobile data
   And the cloud runs a version from before change notices
   And a photo the member added on the computer shows in cloud Photos with its thumbnail
@@ -384,7 +384,7 @@ Scenario: [PHOTOS-MOBSYNC-041] A member with Photos open on mobile data does not
   # Test: photos-mobile/__tests__/open-app-network.test.ts › "a phone that joins Wi-Fi with Photos open > shows a photo that has no preview in the cloud, and not before (PHOTOS-MOBSYNC-041)"
   # Test: photos-mobile/__tests__/open-app-network.test.ts › "a phone that joins Wi-Fi with Photos open > shows a photo of a camera's size that has no preview in the cloud (PHOTOS-MOBSYNC-041)"
   # Coverage: partial. The tests script the network, and check the photos that the grid lists, not the tiles.
-  # Note: "Sync now" brings the photo at once (PHOTOS-MOB-073 in photos-mobile.md). A blurred preview shows only while a file that exists is loading (PHOTOS-IMPORT-025 in photos-import-and-processing.md).
+  # Note: "Sync now" brings the photo at once (PHOTOS-MOB-073 in photos-mobile.md). A blurred preview shows only while a file that exists is loading (PHOTOS-IMPORT-025 in photos-import-and-processing.md). Implementation gap: the phone downloads no original larger than the previews it keeps, so on Wi-Fi a photo of a camera's size still waits for a preview.
   Given the member's phone is signed in and on mobile data
   And the cloud holds the original of a photo added on the computer, but none of its previews
   When the member keeps Photos open on the phone for five minutes without tapping "Sync now"

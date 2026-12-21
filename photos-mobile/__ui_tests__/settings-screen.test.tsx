@@ -10,6 +10,7 @@
  */
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react-native";
 import { useState } from "react";
+import { AppState } from "react-native";
 import {
   ceilingChoices,
   DEFAULT_STAND_IN_STANDARDS,
@@ -18,6 +19,7 @@ import {
   type SyncDownCeilings,
 } from "@starkeep/protocol-primitives";
 import type { MobileNode } from "../src/node";
+import { fakeNoticeCloud } from "../__tests__/helpers/fake-notice-cloud";
 import { signOutThisPhone } from "../src/platform";
 import { SettingsScreen } from "../src/ui/SettingsScreen";
 import { useForegroundWork, type ForegroundWork } from "../src/ui/use-foreground-work";
@@ -95,7 +97,10 @@ const noUploads = {
 };
 
 /** A phone signed in to the cloud, whose exchanges on Drive's channel do what `syncDrive` does. */
-function signedInNode(syncDrive: (options: { signal?: AbortSignal }) => Promise<unknown>): NodeState {
+function signedInNode(
+  syncDrive: (options: { signal?: AbortSignal }) => Promise<unknown>,
+  notices: MobileNode["notices"] = null,
+): NodeState {
   const node = {
     engine: {},
     uploads: {
@@ -112,6 +117,7 @@ function signedInNode(syncDrive: (options: { signal?: AbortSignal }) => Promise<
     syncPhotos: async () => null,
     onChannelEnd: () => () => undefined,
     owesChange: () => false,
+    notices,
   } as unknown as MobileNode;
   return {
     status: "ready",
@@ -203,6 +209,7 @@ function StorageSettings({
     updateNeeded: null,
     uploads: null,
     syncNow: () => undefined,
+    signOut: async () => undefined,
     catchUpNow: async () => undefined,
     mediaAccess: "granted",
     requestMediaAccess: async () => undefined,
@@ -248,6 +255,8 @@ function controlLabels(): string[] {
 }
 
 beforeEach(() => {
+  // Settings is on screen, so Photos is open, and it syncs only then.
+  Object.defineProperty(AppState, "currentState", { get: () => "active", configurable: true });
   mockNetwork = { type: "WIFI", isConnected: true };
   // The sync log lines say nothing a test reads.
   jest.spyOn(console, "warn").mockImplementation(() => undefined);
@@ -290,6 +299,46 @@ describe("a signed-in phone whose sync is running", () => {
       );
     },
   );
+});
+
+describe("a member who taps Sign out twice", () => {
+  const originalWebSocket = globalThis.WebSocket;
+  afterEach(() => {
+    globalThis.WebSocket = originalWebSocket;
+    jest.useRealTimers();
+  });
+
+  it("is signed out, and the phone listens for no change while the deployment has yet to answer (PHOTOS-MOB-089)", async () => {
+    jest.useFakeTimers();
+    jest.spyOn(console, "log").mockImplementation(() => undefined);
+    const cloud = fakeNoticeCloud();
+    globalThis.WebSocket = function () {
+      return cloud.createSocket();
+    } as unknown as typeof WebSocket;
+    let answer!: (outcome: "revoked") => void;
+    jest.mocked(signOutThisPhone).mockImplementationOnce(() => new Promise((resolve) => (answer = resolve)));
+    const syncDrive = jest.fn(async () => null);
+    render(<WorkingSettings initial={signedInNode(syncDrive, cloud.cloud)} />);
+    await act(() => jest.advanceTimersByTimeAsync(15_000));
+    expect(cloud.open()).toBe(1);
+
+    fireEvent.press(screen.getByText("Sign out"));
+    fireEvent.press(screen.getByText("Tap again to sign out. Syncing stops until you sign in again."));
+    expect(cloud.open()).toBe(0);
+    syncDrive.mockClear();
+    const tickets = cloud.asked.tickets.length;
+    await act(() => jest.advanceTimersByTimeAsync(5 * 60_000));
+    await act(async () => answer("revoked"));
+
+    expect(
+      screen.getByText("Sign in with the Starkeep account your admin created to sync this phone’s photos."),
+    ).toBeTruthy();
+    expect(screen.getByText("Sign in")).toBeTruthy();
+    expect(screen.queryByText("Sync")).toBeNull();
+    await act(() => jest.advanceTimersByTimeAsync(20 * 60_000));
+    expect(syncDrive).not.toHaveBeenCalled();
+    expect(cloud.asked.tickets).toHaveLength(tickets);
+  });
 });
 
 describe("a signed-in phone with no network connection", () => {

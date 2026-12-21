@@ -437,3 +437,58 @@ describe("leaving Photos", () => {
     expect(listeners.size).toBe(0);
   });
 });
+
+describe("a sign-out", () => {
+  it("ends the syncs and the connection before the sign-in service answers, and for good", async () => {
+    await openApp();
+    held[DRIVE] = [];
+    void owner.request("timer", [DRIVE]);
+    await settle();
+    requests.length = 0;
+    let answer!: () => void;
+    const signedOut = owner.signOut(() => {
+      // Closed by the time the sign-in service is asked.
+      expect(connection).toEqual(["stop"]);
+      expect(uploads.state).toBe("stopped");
+      return new Promise<void>((resolve) => (answer = resolve));
+    });
+    await finish(DRIVE);
+    since();
+
+    // The member leaves and comes back while the phone waits for the answer.
+    owner.leave();
+    owner.enter();
+    await owner.onNetwork(mobileData);
+    await ticks(2);
+    answer();
+    await signedOut;
+    owner.leave();
+    owner.enter();
+    await ticks(10);
+    expect(since()).toEqual([]);
+    expect(connection).toEqual(["stop"]);
+  });
+
+  it("that fails brings them back", async () => {
+    await openApp();
+    await expect(owner.signOut(async () => Promise.reject(new Error("no Keystore")))).rejects.toThrow("no Keystore");
+    await settle();
+    expect(connection).toEqual(["stop", "start"]);
+    expect(since()).toEqual([`${DRIVE} open`, `${PHOTOS} open`]);
+  });
+
+  it("that fails in the background brings them back on the return", async () => {
+    await openApp();
+    let fail!: (err: Error) => void;
+    const signedOut = owner.signOut(() => new Promise((_, reject) => (fail = reject)));
+    owner.leave();
+    fail(new Error("no Keystore"));
+    await expect(signedOut).rejects.toThrow();
+    await ticks(1);
+    expect(since()).toEqual([]);
+    owner.enter();
+    await settle();
+    expect(connection).toEqual(["stop", "start"]);
+    expect(since()).toEqual([`${DRIVE} open`, `${PHOTOS} open`]);
+  });
+});

@@ -31,6 +31,7 @@ jest.mock("../src/ui/use-foreground-work", () => ({
     updateNeeded: null,
     uploads: null,
     syncNow: () => undefined,
+    signOut: async () => undefined,
     catchUpNow: async () => undefined,
     mediaAccess: "granted",
     requestMediaAccess: async () => undefined,

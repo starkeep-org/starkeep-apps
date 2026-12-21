@@ -51,6 +51,11 @@ export interface ForegroundWork {
    */
   syncNow: () => void;
   /**
+   * End the phone's sign-in with `run`. Every sync and the notice connection
+   * stop first, because `run` waits for the sign-in service.
+   */
+  signOut: (run: () => Promise<unknown>) => Promise<void>;
+  /**
    * The open-the-app work, on demand: a sync under the automatic rule, and the
    * import pass. Pull-to-refresh calls it, and skips the pass's interval guard,
    * because a person pulling is asking for exactly this now.
@@ -669,6 +674,11 @@ export function useForegroundWork(
     setTapped(true);
     void sync.request("button").finally(() => setTapped(false));
   }, []);
+  const signOut = useCallback(async (run: () => Promise<unknown>) => {
+    const sync = openAppSync.current;
+    if (sync) await sync.signOut(run);
+    else await run();
+  }, []);
   const catchUpNow = useCallback(() => {
     void openAppSync.current?.request("open");
     return runCatchUp({ force: true });
@@ -680,6 +690,7 @@ export function useForegroundWork(
     updateNeeded,
     uploads: uploadStats,
     syncNow,
+    signOut,
     catchUpNow,
     mediaAccess,
     requestMediaAccess,

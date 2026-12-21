@@ -122,6 +122,7 @@ const mockWork: ForegroundWork = {
   updateNeeded: null,
   uploads: null,
   syncNow: jest.fn(),
+  signOut: jest.fn(async () => undefined),
   catchUpNow: jest.fn(async () => undefined),
   mediaAccess: "granted",
   requestMediaAccess: jest.fn(async () => undefined),

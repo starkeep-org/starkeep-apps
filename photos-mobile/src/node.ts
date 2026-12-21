@@ -149,6 +149,8 @@ export const MOBILE_TRANSFER_CONCURRENCY = 3;
  */
 export const MOBILE_SCAN_RECORDS = 2000;
 
+const DRIVE_CHANNEL: SyncChannel = "starkeep-drive";
+
 export interface MobileNodeOptions {
   readonly nodeId: string;
   /** Where op-sqlite should put the database. */
@@ -248,6 +250,18 @@ export interface MobileNodeOptions {
     readonly fs: ExpoFileSystem;
   };
 }
+
+/**
+ * The two channels this phone syncs, by the id the cloud knows each under:
+ * Drive's, with the photos, and Photos' own, with the captions and albums.
+ */
+export type SyncChannel = "starkeep-drive" | typeof PHOTOS_APP_ID;
+
+/**
+ * Hears of each finished exchange. `settled` is false when the exchange threw,
+ * stalled, or was held back because the sync versions differ.
+ */
+export type ChannelEndListener = (channel: SyncChannel, settled: boolean) => void;
 
 export interface MobileNode {
   readonly databaseAdapter: DatabaseAdapter;
@@ -431,6 +445,11 @@ export interface MobileNode {
    */
   sync(options?: SyncOptions & { readonly trigger?: SyncTrigger }): Promise<SyncResult | null>;
   /**
+   * Sync Drive's channel alone, until drained: {@link sync} without its second
+   * half, under the same contract.
+   */
+  syncDrive(options?: SyncOptions & { readonly trigger?: SyncTrigger }): Promise<SyncResult | null>;
+  /**
    * Sync Photos' own channel alone, until drained. Rows only: the channel
    * downloads no private files, so it may run on any network.
    *
@@ -440,6 +459,19 @@ export interface MobileNode {
    * Resolves null on a node with no Photos channel.
    */
   syncPhotos(options?: SyncOptions & { readonly trigger?: SyncTrigger }): Promise<SyncResult | null>;
+  /**
+   * Hear of each exchange of {@link sync}, {@link syncDrive} and
+   * {@link syncPhotos} as it ends, whoever asked for it: a timer, a caption, an
+   * album's change. An exchange that its caller aborted reports nothing.
+   * Returns an unsubscribe.
+   */
+  onChannelEnd(listener: ChannelEndListener): () => void;
+  /**
+   * Whether the channel holds a change that no exchange has carried and that
+   * nothing else sends: a stand-in this phone made, until an exchange that
+   * started afterwards settles.
+   */
+  owesChange(channel: SyncChannel): boolean;
   /**
    * Send this phone's rows and labels to the cloud now, on any network, and
    * download no file. For a change that visitors of a public link see. Returns
@@ -510,7 +542,8 @@ export interface MobileNode {
   /**
    * Record bytes this node produced itself — a stand-in the derivation pass
    * encoded — so the Storage section counts them at once rather than after the
-   * next catalogue scan adopts them.
+   * next catalogue scan adopts them. The stand-in's record is then owed on
+   * Drive's channel; see {@link owesChange}.
    */
   noteDerived(record: DataRecord): Promise<void>;
   /**
@@ -766,7 +799,7 @@ async function assembleNode(
         // the queue names files those rows describe.
         uploadQueue: createSqliteUploadQueueStore({
           db: databaseAdapter.getRawDatabase(),
-          channel: "starkeep-drive",
+          channel: DRIVE_CHANNEL,
         }),
       })
     : null;
@@ -925,26 +958,117 @@ async function assembleNode(
   // the photo library.
   const serializedPhotos = queue();
 
+  const channelEndListeners = new Set<ChannelEndListener>();
+  /** Tell the listeners how an exchange ended, unless its caller stopped it. */
+  function channelEnded(channel: SyncChannel, settled: boolean, signal: SyncOptions["signal"]): void {
+    if (signal?.aborted) return;
+    for (const listener of channelEndListeners) listener(channel, settled);
+  }
+
+  /** {@link channelEnded} for one exchange on one channel, whatever `run` answers or throws. */
+  async function reportingEnd(
+    channel: SyncChannel,
+    signal: SyncOptions["signal"],
+    run: () => Promise<SyncResult | null>,
+  ): Promise<SyncResult | null> {
+    let settled = false;
+    try {
+      const result = await run();
+      settled = result !== null && !result.stalled;
+      return result;
+    } finally {
+      channelEnded(channel, settled, signal);
+    }
+  }
+
+  /** The stand-ins this phone made, and how many of them Drive's exchanges have carried. */
+  let standInsMade = 0;
+  let standInsCarried = 0;
+
+  type ChannelSyncOptions = SyncOptions & { readonly trigger?: SyncTrigger };
+
+  /**
+   * Run `body` if the sync versions match, with a sync id the trace files its
+   * rounds under. A tap does not wait out the minute that one answer holds.
+   */
+  async function whileSyncMayRun(
+    trigger: SyncTrigger,
+    body: (syncId: string, startedAt: number) => Promise<SyncResult | null>,
+  ): Promise<SyncResult | null> {
+    const syncId = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
+    const startedAt = Date.now();
+    try {
+      if (!(await versionGate!.allows({ now: trigger === "button" }))) return null;
+    } catch (err) {
+      finishTrace(syncId, trigger, startedAt, stopReasonOf(null, false, err));
+      throw err;
+    }
+    return body(syncId, startedAt);
+  }
+
+  /** Drive's half of a sync, once the versions are known to match. */
+  function runDrive(
+    syncId: string,
+    startedAt: number,
+    { trigger = "button", ...engineOptions }: ChannelSyncOptions,
+  ): Promise<SyncResult | null> {
+    let roundStartedAt = startedAt;
+    return serialized(async () => {
+      try {
+        await ensureBound();
+        const made = standInsMade;
+        const result = await engine!.sync({
+          ...engineOptions,
+          onRound: (round, rounds) => {
+            // The rows a fresh library's import waits for have all arrived
+            // once the cloud has no more to send. Files keep downloading
+            // after this, against their own watermark, and the import does
+            // not need them. See `media/import-gate.ts`.
+            if (!round.hasMore) importGateStore.markDrivePulled();
+            // The trace must never cost a sync its round: a write that fails
+            // is a lost line of diagnostics, not a failed upload.
+            try {
+              syncTrace.recordRound(syncId, trigger, rounds, roundStartedAt, round);
+            } catch (err) {
+              console.warn(`[sync] could not record a round in the trace: ${String(err)}`);
+            }
+            roundStartedAt = Date.now();
+            engineOptions.onRound?.(round, rounds);
+          },
+        });
+        const aborted = engineOptions.signal?.aborted ?? false;
+        if (!aborted && !result.stalled) standInsCarried = made;
+        finishTrace(syncId, trigger, startedAt, stopReasonOf(result, aborted));
+        return afterRound(result);
+      } catch (err) {
+        finishTrace(syncId, trigger, startedAt, stopReasonOf(null, false, err));
+        if (!(err instanceof SyncVersionMismatchError)) throw err;
+        versionGate!.block(err);
+        return null;
+      }
+    });
+  }
+
   /**
    * Sync the Photos channel until drained, and record its first completed
    * pull. See {@link MobileNode.syncPhotos}.
    */
-  async function syncPhotos(
-    syncOptions?: SyncOptions & { readonly trigger?: SyncTrigger },
-  ): Promise<SyncResult | null> {
+  async function syncPhotos(syncOptions?: ChannelSyncOptions): Promise<SyncResult | null> {
     if (!photosEngine) return null;
     const { trigger = "button", ...engineOptions } = syncOptions ?? {};
-    return whileVersionsMatch(() =>
-      serializedPhotos(async () => {
-        await ensureBound();
-        const result = await photosEngine.sync(engineOptions);
-        console.log(
-          `[sync] channel=${PHOTOS_APP_ID} trigger=${trigger} rounds=${result.rounds} ` +
-            `applied=${result.applied} shipped=${result.shipped} complete=${result.complete}`,
-        );
-        if (result.complete) photosSyncState.markPulled();
-        return result;
-      }),
+    return reportingEnd(PHOTOS_APP_ID, engineOptions.signal, () =>
+      whileVersionsMatch(() =>
+        serializedPhotos(async () => {
+          await ensureBound();
+          const result = await photosEngine.sync(engineOptions);
+          console.log(
+            `[sync] channel=${PHOTOS_APP_ID} trigger=${trigger} rounds=${result.rounds} ` +
+              `applied=${result.applied} shipped=${result.shipped} complete=${result.complete}`,
+          );
+          if (result.complete) photosSyncState.markPulled();
+          return result;
+        }),
+      ),
     );
   }
 
@@ -1085,67 +1209,53 @@ async function assembleNode(
         : null,
     sync: async (syncOptions) => {
       if (!engine) return null;
-      const { trigger = "button", ...engineOptions } = syncOptions ?? {};
-      const syncId = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
-      const syncStartedAt = Date.now();
-      let roundStartedAt = syncStartedAt;
-      // Before both channels, so a held sync asks the cloud once. A tap does
-      // not wait out the minute that one answer holds.
+      const { trigger = "button", signal, downloadFiles } = syncOptions ?? {};
+      let ran = false;
       try {
-        if (!(await versionGate!.allows({ now: trigger === "button" }))) return null;
-      } catch (err) {
-        finishTrace(syncId, trigger, syncStartedAt, stopReasonOf(null, false, err));
-        throw err;
-      }
-      try {
-        return await serialized(async () => {
+        // Before both channels, so a held sync asks the cloud once.
+        return await whileSyncMayRun(trigger, async (syncId, startedAt) => {
+          ran = true;
           try {
-            await ensureBound();
-            const result = await engine.sync({
-              ...engineOptions,
-              onRound: (round, rounds) => {
-                // The rows a fresh library's import waits for have all arrived
-                // once the cloud has no more to send. Files keep downloading
-                // after this, against their own watermark, and the import does
-                // not need them. See `media/import-gate.ts`.
-                if (!round.hasMore) importGateStore.markDrivePulled();
-                // The trace must never cost a sync its round: a write that fails
-                // is a lost line of diagnostics, not a failed upload.
-                try {
-                  syncTrace.recordRound(syncId, trigger, rounds, roundStartedAt, round);
-                } catch (err) {
-                  console.warn(`[sync] could not record a round in the trace: ${String(err)}`);
-                }
-                roundStartedAt = Date.now();
-                engineOptions.onRound?.(round, rounds);
-              },
-            });
-            finishTrace(syncId, trigger, syncStartedAt, stopReasonOf(result, engineOptions.signal?.aborted ?? false));
-            return afterRound(result);
-          } catch (err) {
-            finishTrace(syncId, trigger, syncStartedAt, stopReasonOf(null, false, err));
-            if (!(err instanceof SyncVersionMismatchError)) throw err;
-            versionGate!.block(err);
-            return null;
+            return await reportingEnd(DRIVE_CHANNEL, signal, () => runDrive(syncId, startedAt, syncOptions ?? {}));
+          } finally {
+            // Drive's channel first, because photos matter more than captions, and
+            // then Photos' own. A failure on the Photos channel is logged and never
+            // fails the sync: the result is Drive's.
+            if (!(signal?.aborted ?? false)) {
+              await syncPhotos({
+                trigger,
+                ...(signal ? { signal } : {}),
+                ...(downloadFiles === false ? { downloadFiles: false } : {}),
+              }).catch((err: unknown) => {
+                console.warn(`[sync] the Photos channel's sync failed: ${String(err)}`);
+              });
+            }
           }
         });
       } finally {
-        // Drive's channel first, because photos matter more than captions, and
-        // then Photos' own. A failure on the Photos channel is logged and never
-        // fails the sync: the result is Drive's.
-        if (!(engineOptions.signal?.aborted ?? false)) {
-          await syncPhotos({
-            trigger,
-            ...(engineOptions.signal ? { signal: engineOptions.signal } : {}),
-            ...(engineOptions.downloadFiles === false ? { downloadFiles: false } : {}),
-          }).catch((err: unknown) => {
-            console.warn(`[sync] the Photos channel's sync failed: ${String(err)}`);
-          });
+        if (!ran) {
+          channelEnded(DRIVE_CHANNEL, false, signal);
+          if (photosEngine) channelEnded(PHOTOS_APP_ID, false, signal);
         }
       }
     },
 
+    syncDrive: async (syncOptions) => {
+      if (!engine) return null;
+      const { trigger = "button", signal } = syncOptions ?? {};
+      return reportingEnd(DRIVE_CHANNEL, signal, () =>
+        whileSyncMayRun(trigger, (syncId, startedAt) => runDrive(syncId, startedAt, syncOptions ?? {})),
+      );
+    },
+
     syncPhotos,
+
+    onChannelEnd(listener) {
+      channelEndListeners.add(listener);
+      return () => channelEndListeners.delete(listener);
+    },
+
+    owesChange: (channel) => channel === DRIVE_CHANNEL && standInsMade > standInsCarried,
 
     sendChanges,
 
@@ -1241,6 +1351,7 @@ async function assembleNode(
     },
 
     async noteDerived(record) {
+      if (engine) standInsMade += 1;
       await residency.noteArrival(candidateOf(record));
       // A new stand-in is the fast tier's whole business.
       engine?.uploader.nudge();

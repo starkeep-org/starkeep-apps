@@ -537,6 +537,48 @@ describe("an exchange that brings files when the phone leaves Wi-Fi", () => {
     expect([tapped.downloadFiles, tapped.signal.aborted]).toEqual([true, false]);
   });
 
+  it("stops too when a tap on Wi-Fi asked for it", async () => {
+    await openApp();
+    held[DRIVE] = [];
+    void owner.request("button");
+    await settle();
+    // The loss of Wi-Fi can come as a moment without any network.
+    await owner.onNetwork(offline);
+    network = mobileData;
+    await owner.onNetwork(mobileData);
+    expect([requests.at(-1)!.signal.aborted, requests.at(-1)!.movedOffWifi()]).toEqual([true, true]);
+    await finish(DRIVE);
+    await finish(DRIVE);
+    expect(since()).toEqual([`${DRIVE} button`, `${DRIVE} network rows`, `${PHOTOS} network rows`]);
+  });
+
+  it("takes the right to mobile data from a tap on Wi-Fi that still waits", async () => {
+    held[DRIVE] = [];
+    owner.enter();
+    await settle();
+    void owner.request("button");
+    network = mobileData;
+    await owner.onNetwork(mobileData);
+    await finish(DRIVE);
+    await finish(DRIVE);
+    expect(since()).toEqual([`${DRIVE} open`, `${DRIVE} network rows`, `${PHOTOS} network rows`]);
+    expect(requests.map((request) => request.sendFiles)).toEqual([false, false, false]);
+  });
+
+  it("goes on when a tap on mobile data asked for it, across a stretch on Wi-Fi", async () => {
+    network = mobileData;
+    await openApp();
+    held[DRIVE] = [];
+    void owner.request("button");
+    await settle();
+    network = wifi();
+    await owner.onNetwork(wifi());
+    network = mobileData;
+    await owner.onNetwork(mobileData);
+    await ticks(1);
+    expect(requests.at(-1)!.signal.aborted).toBe(false);
+  });
+
   it("reads as left, not as moved, when the member leaves Photos", async () => {
     held[DRIVE] = [];
     owner.enter();

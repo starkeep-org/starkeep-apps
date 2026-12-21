@@ -137,11 +137,19 @@ describe("a phone that leaves Wi-Fi with Photos open", () => {
   it("sends no more waiting files over mobile data (PHOTOS-MOB-430)", () => leavesWifi("reports it"));
   it("sends none either when Android reports no network change", () => leavesWifi("stays silent"));
 
-  async function leavesWifiDuringDownloads(android: "reports it" | "stays silent"): Promise<void> {
+  async function leavesWifiDuringDownloads(
+    android: "reports it" | "stays silent",
+    { taps = false }: { taps?: boolean } = {},
+  ): Promise<void> {
+    if (taps) {
+      keepOpen(WIFI);
+      await pass(5);
+    }
     const originals: DataRecord[] = [];
     for (const n of FROM_COMPUTER) originals.push(await addFromComputer(n));
     const asked = slowDownloads();
-    keepOpen(WIFI);
+    if (taps) void photos!.request("button");
+    else keepOpen(WIFI);
     await pass(15);
     expect(asked.length).toBeGreaterThan(0);
 
@@ -167,6 +175,9 @@ describe("a phone that leaves Wi-Fi with Photos open", () => {
     leavesWifiDuringDownloads("reports it"));
   it("downloads none either when Android reports no network change", () => leavesWifiDuringDownloads("stays silent"));
 
+  it("downloads no more files of a sync that the member tapped for on Wi-Fi (PHOTOS-MOBSYNC-451)", () =>
+    leavesWifiDuringDownloads("reports it", { taps: true }));
+
   it("still loads the photo that the member looks at while the last files finish", async () => {
     for (const n of FROM_COMPUTER) await addFromComputer(n);
     const asked = slowDownloads();
@@ -181,7 +192,7 @@ describe("a phone that leaves Wi-Fi with Photos open", () => {
     expect(await loaded).toBe(true);
   });
 
-  it("goes on with the files of a sync that the member tapped for", async () => {
+  it("goes on with the files of a sync that the member tapped for on mobile data", async () => {
     for (const n of FROM_COMPUTER) await addFromComputer(n);
     const asked = slowDownloads();
     keepOpen(MOBILE_DATA);

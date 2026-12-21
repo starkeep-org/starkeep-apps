@@ -403,12 +403,26 @@ Scenario: [PHOTOS-MOBSYNC-450] A member whose phone leaves Wi-Fi with Photos ope
   # Intent: confirmed
   # Test: photos-mobile/__tests__/open-app-network.test.ts › "a phone that leaves Wi-Fi with Photos open > downloads no more files over mobile data, and the rest on Wi-Fi (PHOTOS-MOBSYNC-450)"
   # Coverage: partial. The test counts the files that the phone asks a fake cloud for, over a scripted network.
-  # Note: A file that was already on its way may still finish. A sync that the member started with "Sync now" goes on. PHOTOS-MOB-430 in photos-mobile.md states the same for files that the phone sends. The previews that the grid shows still load over any network (PHOTOS-MOBSYNC-028).
+  # Note: A file that was already on its way may still finish. A sync that the member started with "Sync now" on mobile data goes on, and PHOTOS-MOBSYNC-451 states the case of a tap on Wi-Fi. PHOTOS-MOB-430 in photos-mobile.md states the same for files that the phone sends. The previews that the grid shows still load over any network (PHOTOS-MOBSYNC-028).
   Given the member's phone is signed in and on Wi-Fi, with Photos open
   And 200 photos that the member added on the computer are downloading to the phone
   When the phone leaves Wi-Fi for mobile data, and the member keeps Photos open without touching it
   Then within a minute the phone downloads no more of the waiting files
   And the waiting files arrive once the phone is on Wi-Fi again
+```
+
+```gherkin
+@mobile @cloud
+Scenario: [PHOTOS-MOBSYNC-451] A member who tapped "Sync now" on Wi-Fi and then leaves Wi-Fi receives no more waiting files over mobile data
+  # Intent: confirmed
+  # Test: photos-mobile/__tests__/open-app-network.test.ts › "a phone that leaves Wi-Fi with Photos open > downloads no more files of a sync that the member tapped for on Wi-Fi (PHOTOS-MOBSYNC-451)"
+  # Coverage: partial. The test counts the files that the phone asks a fake cloud for, over a scripted network.
+  # Note: A tap on Wi-Fi decides nothing about mobile data. A tap on mobile data moves the files at once (PHOTOS-MOB-073 in photos-mobile.md). A file that was already on its way may still finish.
+  Given the member's phone is signed in and on Wi-Fi, with Photos open
+  And the member tapped "Sync now", and 200 photos that the member added on the computer are downloading to the phone
+  When the phone leaves Wi-Fi for mobile data
+  Then within a minute the phone downloads no more of the waiting files
+  And the waiting files arrive once the phone is on Wi-Fi again, without another tap
 ```
 
 ```gherkin

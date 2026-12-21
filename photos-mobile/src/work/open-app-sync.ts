@@ -99,8 +99,12 @@ export interface OpenAppSync {
 interface Runner {
   /** Resolves with the trigger the exchange ran under, or null when it was stopped or dropped. */
   request(trigger: SyncTrigger): Promise<SyncTrigger | null>;
-  /** Stop the running exchange if it may download files that no tap asked for. Answers whether it did. */
-  stopFiles(): boolean;
+  /**
+   * Stop the running exchange if it may download files that nobody asked to
+   * spend mobile data on. Answers whether it did. `leftWifi` says that the
+   * phone was on Wi-Fi until now, so a tap that runs or waits came there.
+   */
+  stopFiles(leftWifi: boolean): boolean;
   stop(): void;
 }
 
@@ -110,6 +114,8 @@ interface Run {
   readonly abort: AbortController;
   /** True until the phone's conditions rule the files out. */
   downloadsFiles: boolean;
+  /** Whether a tap on a metered connection asked for it, a decision to spend mobile data. */
+  paysForData: boolean;
   movedOffWifi: boolean;
 }
 
@@ -123,7 +129,13 @@ function createRunner(run: (current: Run) => Promise<void>): Runner {
   let waiting: Waiting | null = null;
 
   async function start(trigger: SyncTrigger): Promise<SyncTrigger | null> {
-    const current: Run = { trigger, abort: new AbortController(), downloadsFiles: true, movedOffWifi: false };
+    const current: Run = {
+      trigger,
+      abort: new AbortController(),
+      downloadsFiles: true,
+      paysForData: false,
+      movedOffWifi: false,
+    };
     running = current;
     try {
       await run(current);
@@ -149,8 +161,11 @@ function createRunner(run: (current: Run) => Promise<void>): Runner {
       waiting = { trigger, ended, end };
       return ended;
     },
-    stopFiles() {
-      if (!running?.downloadsFiles || running.trigger === "button" || running.abort.signal.aborted) return false;
+    stopFiles(leftWifi) {
+      if (leftWifi && waiting?.trigger === "button") waiting.trigger = "network";
+      if (!running?.downloadsFiles || running.paysForData || running.abort.signal.aborted) return false;
+      // Without a move, the tap may have come before anything read the network.
+      if (running.trigger === "button" && !leftWifi) return false;
       running.movedOffWifi = true;
       running.abort.abort();
       return true;
@@ -174,6 +189,8 @@ export function createOpenAppSync(options: OpenAppSyncOptions): OpenAppSync {
   const unsettled = new Set<SyncChannel>();
   /** The network as last seen, null for none, and undefined until the first reading after an open. */
   let network: string | null | undefined;
+  /** Whether the last network that the open app saw was unmetered. A moment without any changes nothing. */
+  let onWifi = false;
   /** Counts what makes a reading in progress worthless: an event, and the app leaving. */
   let readings = 0;
 
@@ -191,12 +208,13 @@ export function createOpenAppSync(options: OpenAppSyncOptions): OpenAppSync {
     const tapped = trigger === "button";
     const unmetered = mayAutoSync({ nodeReady: true, hasCloud: true, device });
     current.downloadsFiles = tapped || unmetered;
+    current.paysForData = tapped && !unmetered;
     const request: ExchangeRequest = {
       trigger,
       signal,
       movedOffWifi: () => current.movedOffWifi,
       downloadFiles: current.downloadsFiles,
-      sendFiles: tapped && !unmetered,
+      sendFiles: current.paysForData,
     };
     await options.exchange(channel, request).catch((err: unknown) => {
       console.warn(`[sync] the exchange on ${channel} failed: ${String(err)}`);
@@ -268,9 +286,11 @@ export function createOpenAppSync(options: OpenAppSyncOptions): OpenAppSync {
       notices?.stop();
       notices?.start();
     }
+    const leftWifi = onWifi && !conditions.device.isUnmetered;
+    onWifi = conditions.device.isUnmetered;
     let stopped = false;
-    if (!conditions.device.isUnmetered) {
-      for (const channel of SYNC_CHANNELS) stopped = runners[channel].stopFiles() || stopped;
+    if (!onWifi) {
+      for (const channel of SYNC_CHANNELS) stopped = runners[channel].stopFiles(leftWifi) || stopped;
     }
     // Behind a stopped exchange, this one brings the rows that it left.
     if (changed || stopped) void request("network");
@@ -306,6 +326,7 @@ export function createOpenAppSync(options: OpenAppSyncOptions): OpenAppSync {
     open = false;
     readings += 1;
     network = undefined;
+    onWifi = false;
     heartbeat.stop();
     notices?.stop();
     covered = [];

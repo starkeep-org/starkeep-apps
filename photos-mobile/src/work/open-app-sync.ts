@@ -204,9 +204,11 @@ export function createOpenAppSync(options: OpenAppSyncOptions): OpenAppSync {
     const { signal } = current.abort;
     const { device } = await options.readConditions();
     if (signal.aborted) return;
-    // A tap is a person deciding to spend their own data, so no condition limits it.
-    const tapped = trigger === "button";
     const unmetered = mayAutoSync({ nodeReady: true, hasCloud: true, device });
+    // A tap is a person deciding to spend their own data, so no condition limits
+    // it. A tap that Photos last saw on Wi-Fi came there, and decides nothing
+    // about the mobile data that the phone has moved to since.
+    const tapped = trigger === "button" && (unmetered || !onWifi);
     current.downloadsFiles = tapped || unmetered;
     current.paysForData = tapped && !unmetered;
     const request: ExchangeRequest = {

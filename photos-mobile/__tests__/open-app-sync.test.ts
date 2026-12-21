@@ -274,6 +274,15 @@ describe("a metered connection", () => {
     ]);
   });
 
+  it("lets only a tap on it send the files that wait for Wi-Fi", async () => {
+    await openApp();
+    await owner.request("button", [DRIVE]);
+    network = mobileData;
+    await owner.request("timer", [DRIVE]);
+    await owner.request("button", [DRIVE]);
+    expect(requests.slice(-3).map((request) => request.sendFiles)).toEqual([false, false, true]);
+  });
+
   it("lets a tap that waits keep its right to files when a tick comes after it", async () => {
     network = mobileData;
     await openApp();

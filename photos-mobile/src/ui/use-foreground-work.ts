@@ -226,8 +226,9 @@ export function useForegroundWork(
   }, [node, library, storage]);
 
   /**
-   * A tap is a person deciding to spend their own data, so it sends the files
-   * too when the uploader is not running — on a metered connection, typically.
+   * A tap is a person deciding to spend their own data, so on a metered
+   * connection it sends the files too, which otherwise wait for Wi-Fi. A tap on
+   * Wi-Fi decides no such thing, even when the phone leaves Wi-Fi meanwhile.
    * Apart from the exchange, which would otherwise hold back every later one
    * for as long as the files take.
    */
@@ -259,7 +260,7 @@ export function useForegroundWork(
       }
       if (request.downloadFiles) {
         await syncDrive(request);
-        if (request.trigger === "button" && !request.signal.aborted) void drainUploads();
+        if (request.sendFiles && !request.signal.aborted) void drainUploads();
         return;
       }
       // Rows and labels alone, on a metered connection. Quiet: no button state

@@ -271,7 +271,9 @@ export function useForegroundWork(
       // Rows and labels alone, on a metered connection. Quiet: no button state
       // and no error line, because the files it leaves are owed, not failed.
       try {
-        await node.node.syncDrive(request);
+        const result = await node.node.syncDrive(request);
+        // Why an earlier sync stopped short no longer holds.
+        if (result?.complete) setSyncError(null);
       } finally {
         // The rows a fresh library's import waits for can all arrive here.
         setImportGate(node.node.importGate());

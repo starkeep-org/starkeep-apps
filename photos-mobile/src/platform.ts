@@ -28,7 +28,6 @@ import * as Network from "expo-network";
 // computed in JavaScript.
 import { Image } from "expo-image";
 import {
-  createCloudTokenSource,
   DEPLOYMENT_SETTINGS_ROUTE,
   generateId,
   idTokenClaims,
@@ -50,7 +49,7 @@ import {
   type UploadFileRange,
 } from "@starkeep/sync-engine";
 import {
-  cognitoFor,
+  createPhoneTokens,
   createSessionStore,
   finishPendingSignOut,
   loadSignedIn,
@@ -581,9 +580,10 @@ function boundedFetch(): typeof fetch {
 function sessionChannel(cloud: SessionCloud) {
   const baseUrl = cloud.baseUrl.replace(/\/+$/, "");
   const channelUrl = `${baseUrl}/apps/${DRIVE_APP_ID}`;
-  const tokens = createCloudTokenSource({
-    client: cognitoFor(cloud),
-    store: createSessionStore(SecureStore),
+  const tokens = createPhoneTokens({
+    cloud,
+    store: SecureStore,
+    timers: nativeTimers,
     // The pool ended the sign-in. The session is already cleared; the screen
     // hears of it and reopens the node without a cloud.
     onRejected: notifySessionRejected,

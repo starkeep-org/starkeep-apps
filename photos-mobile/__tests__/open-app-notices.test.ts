@@ -5,8 +5,8 @@
  * `notices.test.ts` and `open-app-sync.test.ts` cover the rules one by one.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { createCloudTokenSource, USER_TOKEN_HEADER, withUserToken } from "@starkeep/protocol-primitives";
-import { cognitoFor, createSessionStore } from "../src/auth/session";
+import { USER_TOKEN_HEADER, withUserToken } from "@starkeep/protocol-primitives";
+import { createPhoneTokens, createSessionStore } from "../src/auth/session";
 import { REAL_TIMERS } from "../src/deadline";
 import type { MobileNode, SyncChannel } from "../src/node";
 import type { NetworkSnapshot } from "../src/work/device-state";
@@ -500,42 +500,49 @@ describe("a sign-out", () => {
   });
 });
 
-describe("a member whom a cloud operator signed out of all devices", () => {
-  /** The member's sign-in, at a user pool that a cloud operator can end it at. */
-  async function signIn(onRejected: () => void) {
-    const auth = { region: "us-east-2", userPoolId: "us-east-2_Pool1", mobileClientId: "client1", cognitoDomain: "x.example" };
-    const pool = { ended: false, refreshes: 0 };
-    const client = cognitoFor({ baseUrl: "https://d1.cloudfront.net", auth }, (async () => {
-      pool.refreshes += 1;
-      if (pool.ended) {
-        return new Response(JSON.stringify({ __type: "NotAuthorizedException", message: "Refresh Token has been revoked" }), {
-          status: 400,
-        });
-      }
-      const exp = Math.floor(Date.now() / 1_000) + 15 * 60;
-      const claims = Buffer.from(JSON.stringify({ sub: "user-1", exp, "cognito:groups": ["starkeep-users"] })).toString("base64url");
-      return new Response(JSON.stringify({ AuthenticationResult: { IdToken: `h.${claims}.s`, AccessToken: "a", ExpiresIn: 900 } }));
-    }) as typeof fetch);
-    const store = createSessionStore(fakeSecureStore().store);
-    await store.write({ refreshToken: "refresh-1", email: "sam@example.com" });
-    const tokens = createCloudTokenSource({ client, store, onRejected });
-    const channelUrl = "https://d1.cloudfront.net/apps/starkeep-drive";
-    const cloudFetch = (async (url: string, init: RequestInit) => {
-      expect(new Headers(init.headers).get(USER_TOKEN_HEADER)).toMatch(/^h\./);
-      const body = url.endsWith("/push/ticket")
-        ? await notices.cloud.requestTicket([DRIVE, PHOTOS])
-        : { settings: null, push: await notices.cloud.readPushSettings() };
-      return new Response(JSON.stringify(body));
-    }) as typeof fetch;
-    const noticeCloud = createNoticeCloud({
-      channelUrl,
-      fetch: withUserToken(cloudFetch, channelUrl, tokens),
-      tokens,
-      timers: REAL_TIMERS,
-    });
-    return { pool, noticeCloud };
-  }
+/** The member's sign-in, at a user pool that a cloud operator can end it at. */
+async function signIn(onRejected: () => void) {
+  const auth = { region: "us-east-2", userPoolId: "us-east-2_Pool1", mobileClientId: "client1", cognitoDomain: "x.example" };
+  const pool = { ended: false, silent: false, refreshes: 0 };
+  const poolFetch = (async () => {
+    pool.refreshes += 1;
+    if (pool.silent) return new Promise(() => undefined);
+    if (pool.ended) {
+      return new Response(JSON.stringify({ __type: "NotAuthorizedException", message: "Refresh Token has been revoked" }), {
+        status: 400,
+      });
+    }
+    const exp = Math.floor(Date.now() / 1_000) + 15 * 60;
+    const claims = Buffer.from(JSON.stringify({ sub: "user-1", exp, "cognito:groups": ["starkeep-users"] })).toString("base64url");
+    return new Response(JSON.stringify({ AuthenticationResult: { IdToken: `h.${claims}.s`, AccessToken: "a", ExpiresIn: 900 } }));
+  }) as typeof fetch;
+  const { store } = fakeSecureStore();
+  await createSessionStore(store).write({ refreshToken: "refresh-1", email: "sam@example.com" });
+  const tokens = createPhoneTokens({
+    cloud: { baseUrl: "https://d1.cloudfront.net", auth },
+    store,
+    timers: REAL_TIMERS,
+    onRejected,
+    fetch: poolFetch,
+  });
+  const channelUrl = "https://d1.cloudfront.net/apps/starkeep-drive";
+  const cloudFetch = (async (url: string, init: RequestInit) => {
+    expect(new Headers(init.headers).get(USER_TOKEN_HEADER)).toMatch(/^h\./);
+    const body = url.endsWith("/push/ticket")
+      ? await notices.cloud.requestTicket([DRIVE, PHOTOS])
+      : { settings: null, push: await notices.cloud.readPushSettings() };
+    return new Response(JSON.stringify(body));
+  }) as typeof fetch;
+  const noticeCloud = createNoticeCloud({
+    channelUrl,
+    fetch: withUserToken(cloudFetch, channelUrl, tokens),
+    tokens,
+    timers: REAL_TIMERS,
+  });
+  return { pool, noticeCloud };
+}
 
+describe("a member whom a cloud operator signed out of all devices", () => {
   it("sees no later caption on a phone left open, which asks for nothing more (PHOTOS-MOBSYNC-438)", async () => {
     let reopened: Promise<void> | null = null;
     const rejected = vi.fn(() => (reopened = reopenSignedOut()));
@@ -568,5 +575,20 @@ describe("a member whom a cloud operator signed out of all devices", () => {
     await pass(60 * 60);
     expect([notices.asked.tickets.length, cloud.state.requests, pool.refreshes]).toEqual(before);
     expect(await phone.captions.get(photo.id)).toBe("Old caption");
+  });
+});
+
+describe("a token refresh whose answer never arrives", () => {
+  it("holds the notice connection back for a few minutes, and not until a restart", async () => {
+    const { pool, noticeCloud } = await signIn(() => undefined);
+    await phone.close();
+    phone = await openSignedIn(noticeCloud);
+    pool.silent = true;
+    keepOpen();
+    await pass(65);
+    expect(pool.refreshes).toBe(1);
+    pool.silent = false;
+    await pass(10 * 60);
+    expect(notices.open()).toBe(1);
   });
 });

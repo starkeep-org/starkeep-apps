@@ -31,6 +31,7 @@
  */
 
 import {
+  createCloudTokenSource,
   createCognitoClient,
   DATA_GROUP,
   endReplacedSession,
@@ -40,12 +41,15 @@ import {
   revokePendingSignOut,
   signOut,
   storeSignIn,
+  type CloudTokenSource,
   type CognitoClient,
   type CognitoClientFor,
   type MobileAuthConfig,
   type RevocationOutcome,
   type SessionStore,
 } from "@starkeep/protocol-primitives";
+import { withinAnswerLimit } from "../answer-limit";
+import type { Timers } from "../deadline";
 import {
   forgetAttestedKey,
   registerAttestedKey,
@@ -149,6 +153,27 @@ export async function loadSignedIn(
 /** A Cognito client for a cloud's mobile-apps client. */
 export function cognitoFor(cloud: SessionCloud, fetchImpl?: typeof fetch): CognitoClient {
   return clientsFor(fetchImpl)(cloud.auth);
+}
+
+/**
+ * The ID token that the phone's requests to its cloud carry. Every request
+ * waits for the one refresh in progress, so a refresh whose answer got lost
+ * ends within the limit of `answer-limit.ts`, and the next request starts
+ * another.
+ */
+export function createPhoneTokens(options: {
+  readonly cloud: SessionCloud;
+  readonly store: SecureStore;
+  readonly timers: Timers;
+  readonly onRejected: (reason: string) => void;
+  readonly fetch?: typeof fetch;
+}): CloudTokenSource {
+  const client = cognitoFor(options.cloud, options.fetch);
+  return createCloudTokenSource({
+    client: { ...client, refresh: (token) => withinAnswerLimit(client.refresh(token), options.timers) },
+    store: createSessionStore(options.store),
+    onRejected: options.onRejected,
+  });
 }
 
 /** Cognito clients for any pool, over one `fetch`. */

@@ -333,6 +333,13 @@ describe("a network change", () => {
     expect(since()).toEqual([]);
   });
 
+  it("asks once at the tick that finds it, also while no connection covers a channel", async () => {
+    await openApp();
+    network = mobileData;
+    await ticks(1);
+    expect(since()).toEqual([`${DRIVE} network rows`, `${PHOTOS} network rows`]);
+  });
+
   it("to no network closes the connection and stops the uploads, until the phone is online again", async () => {
     await openApp();
     owner.onCoverage(BOTH);

@@ -118,6 +118,10 @@ let download: Promise<void> | null;
 /** Whether the phone uploads, and what holds the upload of a tap open. */
 let uploading: boolean;
 let upload: Promise<void> | null;
+/** Stops the upload of a tap. */
+let uploadSignal: AbortSignal | undefined;
+/** How many rows each exchange brings. */
+let applied: number;
 
 /** A ready node: signed in to a cloud, which may offer change notices, or importing without signing in. */
 function readyNode(options: { signedIn: boolean; notices?: FakeNoticeCloud }): NodeState {
@@ -130,7 +134,8 @@ function readyNode(options: { signedIn: boolean; notices?: FakeNoticeCloud }): N
       uploading = false;
     },
     onChange: () => () => undefined,
-    drain: async () => {
+    drain: async (opts?: { signal?: AbortSignal }) => {
+      uploadSignal = opts?.signal;
       await upload;
     },
   };
@@ -139,7 +144,7 @@ function readyNode(options: { signedIn: boolean; notices?: FakeNoticeCloud }): N
     async (opts: { trigger?: string; downloadFiles?: boolean } = {}) => {
       syncs.push({ channel, trigger: opts.trigger, downloadFiles: opts.downloadFiles !== false });
       if (channel === "drive") await download;
-      return { rounds: 1, applied: 0, shipped: 0, elided: 0, complete: true, stalled: false };
+      return { rounds: 1, applied, shipped: 0, elided: 0, complete: true, stalled: false };
     };
   const node = {
     engine: options.signedIn ? {} : null,
@@ -198,6 +203,8 @@ beforeEach(() => {
   download = null;
   uploading = false;
   upload = null;
+  uploadSignal = undefined;
+  applied = 0;
   mockNetworkListeners = new Set();
   appState = "active";
   appStateListeners = [];
@@ -447,6 +454,25 @@ describe("an open Photos on a cloud that offers change notices", () => {
     expect(syncs).toEqual([{ channel: "photos", trigger: "notice", downloadFiles: true }]);
   });
 
+  it.each([
+    ["starkeep-drive", "WIFI"],
+    ["starkeep-drive", "CELLULAR"],
+    ["photos", "WIFI"],
+    ["photos", "CELLULAR"],
+  ] as const)("reads the library again once a notice on %s brought rows on %s", async (channel, type) => {
+    mockConditions.network = type;
+    const reload = jest.fn(async () => undefined);
+    const node = readyNode({ signedIn: true, notices: cloud });
+    const library = { ...quietLibrary, reload };
+    renderHook(() => useForegroundWork(node, library, storage));
+    await advance(CONNECTED_MS);
+    reload.mockClear();
+    applied = 1;
+    cloud.publish(channel, "rows");
+    await advance(1_000);
+    expect(reload).toHaveBeenCalledTimes(1);
+  });
+
   it("lets the grid try its missing previews again after a notice of a file", async () => {
     const retryMissingFiles = jest.fn();
     const node = readyNode({ signedIn: true, notices: cloud });
@@ -507,6 +533,28 @@ describe("a pull down while a long download runs", () => {
   });
 });
 
+describe("a pull down", () => {
+  it("asks for changes at once, before the import ends", async () => {
+    let imported!: () => void;
+    let importing: Promise<void> | null = null;
+    const library = {
+      ...quietLibrary,
+      importQuietly: async () => {
+        await importing;
+        return null;
+      },
+    };
+    const { result } = renderHook(() => useForegroundWork(onlyNode, library, storage));
+    await advance(2_000);
+    syncs = [];
+    importing = new Promise((resolve) => (imported = resolve));
+    act(() => void result.current.catchUpNow());
+    await advance(1_000);
+    expect(syncs[0]).toEqual({ channel: "drive", trigger: "open", downloadFiles: true });
+    await act(async () => imported());
+  });
+});
+
 describe("a phone that leaves Wi-Fi while files download", () => {
   it("reads no message about a paused sync, and gets the files after its return to Wi-Fi", async () => {
     const network = (type: "WIFI" | "CELLULAR") => {
@@ -542,6 +590,25 @@ describe("a phone that leaves Wi-Fi while files download", () => {
     expect(syncs[0]).toEqual({ channel: "drive", trigger: "network", downloadFiles: true });
     expect(result.current.syncError).toBeNull();
   });
+
+  it("reads no error either when the loss of Wi-Fi ended the sync's request", async () => {
+    let lost!: (err: Error) => void;
+    download = new Promise((_, reject) => (lost = reject));
+    const { result } = renderHook(() => useForegroundWork(onlyNode, quietLibrary, storage));
+    await advance(2_000);
+    mockConditions.network = "CELLULAR";
+    act(() => {
+      for (const listener of mockNetworkListeners) {
+        listener({ type: "CELLULAR", isConnected: true, isInternetReachable: true });
+      }
+    });
+    await advance(1_000);
+    download = null;
+    await act(async () => lost(new Error("Software caused connection abort")));
+    await advance(1_000);
+    expect(result.current.syncing).toBe(false);
+    expect(result.current.syncError).toBeNull();
+  });
 });
 
 describe("a tap on Sync now", () => {
@@ -569,6 +636,18 @@ describe("a tap on Sync now", () => {
 
     await act(async () => sent());
     expect(result.current.syncing).toBe(false);
+  });
+
+  it("stops sending the files when the member leaves Photos", async () => {
+    mockConditions.network = "CELLULAR";
+    upload = new Promise(() => undefined);
+    const { result } = renderHook(() => useForegroundWork(onlyNode, quietLibrary, storage));
+    await advance(2_000);
+    act(() => result.current.syncNow());
+    await advance(1_000);
+    expect(uploadSignal?.aborted).toBe(false);
+    switchApp("background");
+    expect(uploadSignal?.aborted).toBe(true);
   });
 
   it("sends no file over mobile data when the tap came on Wi-Fi", async () => {

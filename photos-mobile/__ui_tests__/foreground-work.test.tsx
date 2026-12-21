@@ -591,6 +591,36 @@ describe("the message of a sync that the member interrupted", () => {
     expect(syncs.at(-1)).toMatchObject({ trigger: "open", downloadFiles: false });
     expect(result.current.syncError).toMatch(/^Sync stopped making progress/);
   });
+
+  it.each([
+    ["a sync on Wi-Fi", "wifi"],
+    ["a tap on mobile data", "tap"],
+  ] as const)("goes away once %s moved the files after a stall", async (_case, how) => {
+    driveOutcome = { complete: false, stalled: true };
+    const { result } = renderHook(() => useForegroundWork(onlyNode, quietLibrary, storage));
+    await advance(2_000);
+    driveOutcome = {};
+    switchApp("background");
+    mockConditions.network = "CELLULAR";
+    switchApp("active");
+    await advance(2_000);
+    expect(result.current.syncError).toMatch(/^Sync stopped making progress/);
+
+    syncs = [];
+    if (how === "wifi") {
+      mockConditions.network = "WIFI";
+      act(() => {
+        for (const listener of mockNetworkListeners) {
+          listener({ type: "WIFI", isConnected: true, isInternetReachable: true });
+        }
+      });
+    } else {
+      act(() => result.current.syncNow());
+    }
+    await advance(2_000);
+    expect(syncs.find((sync) => sync.channel === "drive")).toMatchObject({ downloadFiles: true });
+    expect(result.current.syncError).toBeNull();
+  });
 });
 
 describe("a phone that leaves Wi-Fi while files download", () => {

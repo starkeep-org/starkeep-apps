@@ -929,6 +929,20 @@ Scenario: [PHOTOS-MOB-452] A member who left Photos during a sync and comes back
 
 ```gherkin
 @mobile @cloud
+Scenario: [PHOTOS-MOB-454] A member whose sync stopped making progress on Wi-Fi still reads so after a return on mobile data
+  # Intent: confirmed
+  # Test: photos-mobile/__ui_tests__/foreground-work.test.tsx › "the message of a sync that the member interrupted › stays after a sync on mobile data when the files could not transfer on Wi-Fi (PHOTOS-MOB-454)"
+  # Coverage: partial. The test checks the message that Settings shows, apart from the screen.
+  # Note: A sync on mobile data moves no waiting file, so it cannot show that the file transfers now. The next sync on Wi-Fi replaces the message.
+  Given the member's phone is signed in and on Wi-Fi, with Photos open
+  And Settings reads "Sync stopped making progress — something could not transfer. It will retry."
+  And the member switches to another app, and the phone leaves Wi-Fi for mobile data
+  When the member returns to Photos and opens Settings
+  Then the Sync section still reads "Sync stopped making progress — something could not transfer. It will retry."
+```
+
+```gherkin
+@mobile @cloud
 Scenario: [PHOTOS-MOB-071] A member on Wi-Fi with Photos open sees waiting files upload without tapping anything
   # Intent: confirmed
   Given the member's phone is signed in and on Wi-Fi, with Photos open

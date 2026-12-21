@@ -31,6 +31,9 @@ import { readRealConditions, registerBackgroundWork } from "../work/background-t
 import type { SyncChannel } from "../node";
 import type { LibraryState, NodeState, StorageState } from "./use-library";
 
+/** Something would not transfer, often a file, which a sync for rows alone never tries. */
+const STALLED = "Sync stopped making progress — something could not transfer. It will retry.";
+
 export interface ForegroundWork {
   /** True while a sync is running. */
   readonly syncing: boolean;
@@ -207,7 +210,7 @@ export function useForegroundWork(
             : signal.aborted
               ? "Sync paused while the app was in the background. It carries on from where it stopped when you come back."
               : result?.stalled
-                ? "Sync stopped making progress — something could not transfer. It will retry."
+                ? STALLED
                 : result?.refusedAuthors?.length
                   ? "Some of this device's records are not reaching the cloud. Sync again to retry."
                   : result?.peerCoverageDegraded
@@ -272,8 +275,8 @@ export function useForegroundWork(
       // and no error line, because the files it leaves are owed, not failed.
       try {
         const result = await node.node.syncDrive(request);
-        // Why an earlier sync stopped short no longer holds.
-        if (result?.complete) setSyncError(null);
+        // Why an earlier sync stopped short no longer holds, except a stall: its file may still not transfer.
+        if (result?.complete) setSyncError((shown) => (shown === STALLED ? shown : null));
       } finally {
         // The rows a fresh library's import waits for can all arrive here.
         setImportGate(node.node.importGate());

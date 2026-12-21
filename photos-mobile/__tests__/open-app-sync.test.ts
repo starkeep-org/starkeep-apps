@@ -577,6 +577,20 @@ describe("an exchange that brings files when the phone leaves Wi-Fi", () => {
     expect(requests.map((request) => request.sendFiles)).toEqual([false, false, false]);
   });
 
+  it("gives a tap on Wi-Fi no right to mobile data when it starts before Photos read the move off Wi-Fi (PHOTOS-MOBSYNC-451)", async () => {
+    held[DRIVE] = [];
+    owner.enter();
+    await settle();
+    void owner.request("button");
+    // The tap reads the network, and finds Wi-Fi.
+    await settle();
+    // The phone leaves Wi-Fi, and the sync before the tap ends before Android's event.
+    network = mobileData;
+    await finish(DRIVE);
+    const tap = requests.find((request) => request.trigger === "button");
+    expect([tap?.downloadFiles, tap?.sendFiles]).toEqual([false, false]);
+  });
+
   it.each([
     ["the event comes late", "event"],
     ["Android stays silent", "tick"],

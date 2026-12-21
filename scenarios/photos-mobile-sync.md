@@ -416,6 +416,7 @@ Scenario: [PHOTOS-MOBSYNC-450] A member whose phone leaves Wi-Fi with Photos ope
 Scenario: [PHOTOS-MOBSYNC-451] A member who tapped "Sync now" on Wi-Fi and then leaves Wi-Fi receives no more waiting files over mobile data
   # Intent: confirmed
   # Test: photos-mobile/__tests__/open-app-network.test.ts › "a phone that leaves Wi-Fi with Photos open > downloads no more files of a sync that the member tapped for on Wi-Fi (PHOTOS-MOBSYNC-451)"
+  # Test: photos-mobile/__tests__/open-app-sync.test.ts › "an exchange that brings files when the phone leaves Wi-Fi > gives a tap on Wi-Fi no right to mobile data when it starts before Photos read the move off Wi-Fi (PHOTOS-MOBSYNC-451)"
   # Coverage: partial. The test counts the files that the phone asks a fake cloud for, over a scripted network.
   # Note: A tap on Wi-Fi decides nothing about mobile data. A tap on mobile data moves the files at once (PHOTOS-MOB-073 in photos-mobile.md). A file that was already on its way may still finish.
   Given the member's phone is signed in and on Wi-Fi, with Photos open

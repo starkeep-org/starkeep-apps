@@ -27,7 +27,7 @@ export const HEALTH_TIMEOUT_MS = 10_000;
 /** The pauses before asking a cloud again that turned the request away. */
 export const HEALTH_RETRY_MS: readonly number[] = [1_000, 3_000];
 
-/** The cloud has not named its sync version since this node opened. */
+/** The cloud has not named its sync version since this node opened, or did not answer a sync in time. */
 export class CloudUnansweredError extends Error {
   constructor() {
     super("Photos cannot reach the cloud.");

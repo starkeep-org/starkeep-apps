@@ -9,6 +9,7 @@
 
 import type { SyncTransport } from "@starkeep/sync-engine";
 import { withDeadline, type Timers } from "./deadline";
+import { CloudUnansweredError } from "./work/version-gate";
 
 /**
  * The cloud answers or refuses within half a minute. The rest is for a slow
@@ -22,7 +23,7 @@ export function withinAnswerLimit<T>(answer: Promise<T>, timers: Timers): Promis
   return withDeadline(answer, {
     ms: CLOUD_ANSWER_LIMIT_MS,
     timers,
-    onExpiry: () => new Error("the cloud did not answer in time"),
+    onExpiry: () => new CloudUnansweredError(),
   });
 }
 

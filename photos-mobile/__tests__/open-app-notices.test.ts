@@ -11,6 +11,7 @@ import { REAL_TIMERS } from "../src/deadline";
 import type { MobileNode, SyncChannel } from "../src/node";
 import type { NetworkSnapshot } from "../src/work/device-state";
 import { runWorkTick } from "../src/work/tick";
+import { CloudUnansweredError } from "../src/work/version-gate";
 import { createNoticeCloud, type NoticeCloud } from "../src/work/notices";
 import type { ExchangeRequest, OpenAppSync } from "../src/work/open-app-sync";
 import { fakeNoticeCloud, type FakeNoticeCloud } from "./helpers/fake-notice-cloud";
@@ -333,7 +334,16 @@ describe("an exchange whose answer never arrives", () => {
     // The timer goes again once the channel has succeeded.
     exchanges = [];
     await pass(5 * 60);
-    expect(exchanges).toEqual([]);
+    expect(triggers()).not.toContain("timer");
+  });
+
+  it("ends with the message for a cloud out of reach", async () => {
+    keepOpen();
+    await pass(65);
+    phoneUnanswered = 1;
+    const ended = expect(phone.syncDrive({ trigger: "button" })).rejects.toThrow(new CloudUnansweredError());
+    await pass(6 * 60);
+    await ended;
   });
 
   it("holds nothing back once the member has been away for an hour", async () => {

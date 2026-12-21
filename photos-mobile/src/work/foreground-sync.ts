@@ -1,13 +1,10 @@
 /**
  * Syncing while the app is open.
  *
- * Opening the app used to run one catch-up pass and nothing after it: a phone
- * left open on the grid never synced again, and a photograph taken while it was
- * open waited for the next time somebody switched away and back. The first
- * sync of a pass also waited for import, four backfills and derivation, which
- * on a real camera roll is tens of seconds before a single row leaves.
- *
- * These rules close that, and they live here so they run in Node against fakes:
+ * A catch-up pass runs once per open, and its import, four backfills and
+ * derivation take tens of seconds on a real camera roll. The rules here keep a
+ * phone that stays open in sync beside that pass, and they live here so they run
+ * in Node against fakes:
  *
  *   - **Sync right after import**, then again once derivation has made the new
  *     rungs. A sync already running when the second is asked for runs the
@@ -18,9 +15,8 @@
  *     seconds after the last change. See {@link createDebouncer}.
  *   - **Upload continuously while open on Wi-Fi.** See {@link uploadsMayRun}.
  *
- * Files keep the Wi-Fi gate the catch-up pass already had (decision 3 of
- * `plan-sync-latency-fixes-2026-10-14.md`): a file over cellular is the one
- * thing on this device that costs a person money. On a metered connection an
+ * Files wait for Wi-Fi, because a file over cellular is the one thing on this
+ * device that costs a person money. On a metered connection an
  * automatic sync moves rows and labels, which are small, and downloads no file:
  * the files stay owed for the next sync on Wi-Fi. "Sync now" stays the
  * unconstrained override. Background windows follow the same split in `tick.ts`.

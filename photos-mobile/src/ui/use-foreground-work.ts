@@ -176,16 +176,14 @@ export function useForegroundWork(
       })
       .then(async (result) => {
         // Every outcome, named. `syncDrive()` has four exits and three
-        // of them used to render identically to success: the round
-        // cap, an abort, and a drained-but-incomplete return all
-        // set `complete: false` with `stalled: false`, and the
-        // chain below tested none of that. On a first library sync
-        // — where one 10 MB round carries one camera original, so
-        // sixty photographs need dozens of rounds — the abort is
-        // not the rare case. It fires every time the app loses
-        // focus, which is what checking whether the photos arrived
-        // does. The one state indistinguishable from success was
-        // the one that happened most.
+        // of them look alike in its result: the round cap, an abort,
+        // and a drained-but-incomplete return all set
+        // `complete: false` with `stalled: false`. On a first
+        // library sync — where one 10 MB round carries one camera
+        // original, so sixty photographs need dozens of rounds —
+        // the abort is not the rare case. It fires every time the
+        // app loses focus, which is what checking whether the
+        // photos arrived does.
         console.warn(
           `[sync] rounds=${result?.rounds} applied=${result?.applied} ` +
             `shipped=${result?.shipped} elided=${result?.elided} ` +
@@ -353,9 +351,8 @@ export function useForegroundWork(
    * Bring the library up to date because somebody opened the app.
    *
    * Opening the app is the strongest signal this app ever gets that a person
-   * wants their library current, and it used to be ignored: a photograph taken
-   * thirty seconds ago entered the node when somebody tapped "Add photos", or
-   * when a background window fired up to fifteen minutes later.
+   * wants their library current. Without this pass, a photograph taken thirty
+   * seconds ago would wait for a background window, up to fifteen minutes.
    *
    * The import alone, and the repairs beside it: the sync that belongs to an
    * open app is the schedule's, which asks on every return, without this pass's

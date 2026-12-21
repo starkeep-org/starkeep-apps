@@ -30,14 +30,12 @@ jest.mock("../src/platform", () => ({
     onChange: () => ({ remove: () => undefined }),
   },
   mediaLocationGranted: () => true,
+  onNetworkChange: () => ({ remove: () => undefined }),
 }));
 jest.mock("../src/work/background-task", () => ({
-  readRealDeviceState: async () => ({
-    hasNetwork: true,
-    isUnmetered: true,
-    isCharging: true,
-    isStorageLow: false,
-    batteryLevel: 1,
+  readRealConditions: async () => ({
+    device: { hasNetwork: true, isUnmetered: true, isCharging: true, isStorageLow: false, batteryLevel: 1 },
+    networkKey: "WIFI",
   }),
   registerBackgroundWork: async () => undefined,
 }));
@@ -116,6 +114,10 @@ function signedInNode(phoneVersion: number) {
     version: phoneVersion,
     timers: REAL_TIMERS,
   });
+  const exchange = async ({ trigger }: { trigger?: string } = {}) =>
+    (await gate.allows({ now: trigger === "button" }))
+      ? { rounds: 1, applied: 0, shipped: 0, elided: 0, complete: true, stalled: false }
+      : null;
   return {
     engine: {},
     syncVersion: gate,
@@ -132,10 +134,10 @@ function signedInNode(phoneVersion: number) {
     },
     importGate: () => importGate,
     importWithoutPull: () => undefined,
-    sync: async ({ trigger }: { trigger?: string } = {}) =>
-      (await gate.allows({ now: trigger === "button" }))
-        ? { rounds: 1, applied: 0, shipped: 0, elided: 0, complete: true, stalled: false }
-        : null,
+    syncDrive: exchange,
+    syncPhotos: () => exchange(),
+    onChannelEnd: () => () => undefined,
+    owesChange: () => false,
   };
 }
 
@@ -146,7 +148,6 @@ function signedOutNode() {
     uploads: null,
     importGate: () => "open",
     importWithoutPull: () => undefined,
-    sync: async () => null,
   };
 }
 

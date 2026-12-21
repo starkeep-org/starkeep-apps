@@ -1,124 +1,41 @@
 /**
- * What opening the app should set in motion.
+ * Whether opening the app looks at the camera roll.
  *
- * Every branch here is a rule about *not* doing something — not prompting for a
- * permission nobody asked about, not uploading originals over cellular, not
- * starting a second sync behind a running one, not repeating a pass because
- * somebody glanced at another app. The half that runs is easy; the halves that
- * must not are what this file is for.
+ * Every branch here is a rule about *not* doing something — not reading a
+ * camera roll nobody granted, not repeating a pass because somebody glanced at
+ * another app. What the open app syncs has its tests in `open-app-sync.test.ts`.
  */
 import { describe, it, expect } from "vitest";
-import {
-  planCatchUp,
-  CATCH_UP_MIN_INTERVAL_MS,
-  type CatchUpState,
-} from "../src/work/foreground-catchup";
-import type { DeviceState } from "../src/work/job-graph";
-
-const WIFI: DeviceState = {
-  hasNetwork: true,
-  isUnmetered: true,
-  isCharging: false,
-  isStorageLow: false,
-};
+import { mayCatchUp, CATCH_UP_MIN_INTERVAL_MS, type CatchUpState } from "../src/work/foreground-catchup";
 
 const NOW = 1_700_000_000_000;
 
 function state(overrides: Partial<CatchUpState> = {}): CatchUpState {
-  return {
-    nodeReady: true,
-    syncing: false,
-    mediaPermissionGranted: true,
-    hasCloud: true,
-    device: WIFI,
-    lastRunMs: null,
-    nowMs: NOW,
-    ...overrides,
-  };
+  return { nodeReady: true, mediaPermissionGranted: true, lastRunMs: null, nowMs: NOW, ...overrides };
 }
 
-describe("the pass that does both halves", () => {
-  it("imports and syncs on a ready node, on Wi-Fi, with permission held", async () => {
-    expect(planCatchUp(state())).toEqual({ import: true, sync: true });
-  });
-});
-
-describe("what stops a pass entirely", () => {
-  it("plans nothing before the node is open", () => {
-    // Not a decline: there is no node yet and the screen already says so.
-    expect(planCatchUp(state({ nodeReady: false }))).toEqual({
-      import: false,
-      sync: false,
-    });
+describe("a catch-up pass", () => {
+  it("runs on a ready node with permission held", () => {
+    expect(mayCatchUp(state())).toBe(true);
   });
 
-  it("plans nothing while a sync is running", () => {
-    // A second caller would serialize behind the first and double the progress
-    // counter on the way, and the import half would race the sync it feeds.
-    expect(planCatchUp(state({ syncing: true }))).toEqual({
-      import: false,
-      sync: false,
-    });
+  it("waits for the node to open", () => {
+    expect(mayCatchUp(state({ nodeReady: false }))).toBe(false);
   });
 
-  it("plans nothing inside the interval since the last pass", () => {
+  it("does not run without the permission", () => {
+    // Never requested from an automatic pass: a system dialog on app launch
+    // asks for something before saying what for.
+    expect(mayCatchUp(state({ mediaPermissionGranted: false }))).toBe(false);
+  });
+
+  it("does not run inside the interval since the last pass", () => {
     // Returning from the permission dialog, the sign-in screen and the share
     // sheet each deliver an `active` transition. One intention, three passes.
-    const recent = state({ lastRunMs: NOW - (CATCH_UP_MIN_INTERVAL_MS - 1) });
-    expect(planCatchUp(recent)).toEqual({ import: false, sync: false });
+    expect(mayCatchUp(state({ lastRunMs: NOW - (CATCH_UP_MIN_INTERVAL_MS - 1) }))).toBe(false);
   });
 
   it("runs again once the interval has passed", () => {
-    const due = state({ lastRunMs: NOW - CATCH_UP_MIN_INTERVAL_MS });
-    expect(planCatchUp(due)).toMatchObject({ import: true, sync: true });
-  });
-});
-
-describe("the import half", () => {
-  it("is declined when the permission is not already granted", () => {
-    // Never requested from an automatic pass: a system dialog on app launch
-    // asks for something before saying what for.
-    const plan = planCatchUp(state({ mediaPermissionGranted: false }));
-    expect(plan.import).toBe(false);
-    expect(plan.sync).toBe(true);
-  });
-});
-
-describe("the sync half", () => {
-  it("is declined on a metered connection", () => {
-    // `sync()` moves rows and blobs together, so an automatic pass on cellular
-    // uploads originals — the one thing on this device that costs money.
-    const plan = planCatchUp(state({ device: { ...WIFI, isUnmetered: false } }));
-    expect(plan.sync).toBe(false);
-    expect(plan.import).toBe(true);
-  });
-
-  it("is declined with no network", () => {
-    const plan = planCatchUp(
-      state({ device: { ...WIFI, hasNetwork: false, isUnmetered: false } }),
-    );
-    expect(plan.sync).toBe(false);
-  });
-
-  it("is declined when the device could not be read", () => {
-    const plan = planCatchUp(state({ device: null }));
-    expect(plan.sync).toBe(false);
-  });
-
-  it("is silently absent on a node with no cloud", () => {
-    // Not a decline. The Sync section states plainly that nothing leaves this
-    // device, and a second sentence would read as a second problem.
-    const plan = planCatchUp(state({ hasCloud: false }));
-    expect(plan.sync).toBe(false);
-    expect(plan.import).toBe(true);
-  });
-
-  it("declines both halves when the permission is missing on a metered connection", () => {
-    // Each half reads its own condition, so one decline neither causes nor
-    // hides the other.
-    const plan = planCatchUp(
-      state({ mediaPermissionGranted: false, device: { ...WIFI, isUnmetered: false } }),
-    );
-    expect(plan).toMatchObject({ import: false, sync: false });
+    expect(mayCatchUp(state({ lastRunMs: NOW - CATCH_UP_MIN_INTERVAL_MS }))).toBe(true);
   });
 });

@@ -21,16 +21,15 @@ jest.mock("../src/platform", () => ({
     onChange: jest.fn(() => ({ remove: jest.fn() })),
   },
   mediaLocationGranted: jest.fn(() => true),
+  onNetworkChange: () => ({ remove: () => undefined }),
 }));
 
 jest.mock("../src/work/background-task", () => ({
   registerBackgroundWork: jest.fn(async () => undefined),
-  readRealDeviceState: jest.fn(async () => ({
-    hasNetwork: true,
-    isUnmetered: true,
-    isCharging: false,
-    isStorageLow: false,
-  })),
+  readRealConditions: async () => ({
+    device: { hasNetwork: true, isUnmetered: true, isCharging: false, isStorageLow: false },
+    networkKey: "WIFI",
+  }),
 }));
 
 const GRANTED: MediaPermission = { granted: true, canAskAgain: true };
@@ -92,6 +91,7 @@ function renderWork(node: NodeState, library = libraryStub()) {
 
 beforeEach(() => {
   jest.clearAllMocks();
+  Object.defineProperty(AppState, "currentState", { value: "active", configurable: true });
 });
 
 describe("the media-location permission", () => {
@@ -246,8 +246,10 @@ describe("a signed-in fresh library", () => {
         uploads: null,
         importGate: () => gate,
         importWithoutPull: () => undefined,
+        onChannelEnd: () => () => undefined,
+        owesChange: () => false,
         syncPhotos: jest.fn(async () => null),
-        sync: jest.fn(
+        syncDrive: jest.fn(
           (options: { onRound?: (round: { hasMore: boolean }, rounds: number) => void }) => {
             gate = "open";
             options.onRound?.({ hasMore: false }, 1);

@@ -22,6 +22,7 @@ import { open as openOpSqlite } from "@op-engineering/op-sqlite";
 import { Directory, File, Paths, UploadType } from "expo-file-system";
 import { getFreeDiskStorageAsync } from "expo-file-system/legacy";
 import * as MediaLibrary from "expo-media-library";
+import * as Network from "expo-network";
 // The app's only image decoder, and the one that already paints every tile. See
 // `thumbHashFor` below for why the ThumbHash is taken from it rather than
 // computed in JavaScript.
@@ -112,6 +113,7 @@ import {
   type VideoPosterDeps,
 } from "./photos/video-posters";
 import { MEDIA_QUERY_TIMEOUT_MS } from "./work/tick";
+import type { NetworkSnapshot } from "./work/device-state";
 import type { DeviceMediaModule, MediaQuery } from "./media/device-library";
 import {
   ExpoObjectStorageAdapter,
@@ -356,6 +358,11 @@ export const deviceMedia: DeviceMediaModule = {
   uriFor: (id: string) => new MediaLibrary.Asset(id).getUri(),
   onChange: (listener) => MediaLibrary.addListener(() => listener()),
 };
+
+/** Hear of every network state that Android reports, whether or not the network changed. */
+export function onNetworkChange(listener: (event: NetworkSnapshot) => void): { remove(): void } {
+  return Network.addNetworkStateListener(listener);
+}
 
 /**
  * The SHA-256 the import loop hashes originals with — the platform's, not JS's.

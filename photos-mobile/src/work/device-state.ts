@@ -34,6 +34,8 @@ export interface NetworkSnapshot {
 
 export interface NetworkDeps {
   getNetworkState(): Promise<NetworkSnapshot>;
+  /** The phone's address on its Wi-Fi network. */
+  getIpAddress?(): Promise<string>;
 }
 
 /** Free and total bytes on the volume the node's data lives on. */
@@ -92,6 +94,40 @@ export async function readDeviceState(deps: DeviceStateDeps): Promise<DeviceStat
     isStorageLow: readStorageLow(deps.disk),
   };
   return deps.power ? readPowerState(base, deps.power) : readPowerState(base);
+}
+
+/** What an open app reads of the phone, beyond the job graph's conditions. */
+export interface PhoneConditions {
+  readonly device: DeviceState;
+  /**
+   * The network the phone is on, or null for none that reaches the internet:
+   * its type and, on Wi-Fi, the phone's address, because a move between two
+   * Wi-Fi networks keeps the type. Two readings of one network are equal,
+   * while Android's events repeat for every change of the signal.
+   */
+  readonly networkKey: string | null;
+}
+
+/**
+ * {@link readDeviceState} with the network's key, for an open app. With an
+ * `event`, the network is the one the event describes and not a fresh reading,
+ * because Android still answers the lost network right after a loss. Never
+ * throws, as {@link readDeviceState}.
+ */
+export async function readPhoneConditions(
+  deps: DeviceStateDeps,
+  event?: NetworkSnapshot,
+): Promise<PhoneConditions> {
+  let network: NetworkSnapshot = event ?? {};
+  const device = await readDeviceState({
+    ...deps,
+    network: { getNetworkState: async () => (network = event ?? (await deps.network.getNetworkState())) },
+  });
+  if (!device.hasNetwork) return { device, networkKey: null };
+  const type = network.type ?? "UNKNOWN";
+  if (type !== "WIFI" || !deps.network.getIpAddress) return { device, networkKey: type };
+  const address = await deps.network.getIpAddress().catch(() => "unknown");
+  return { device, networkKey: `${type} ${address}` };
 }
 
 async function readNetwork(

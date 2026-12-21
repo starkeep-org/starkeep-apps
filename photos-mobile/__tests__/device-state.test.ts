@@ -7,7 +7,7 @@
  * so the failure directions are asserted rather than left to inspection.
  */
 import { describe, it, expect } from "vitest";
-import { readDeviceState, STORAGE_LOW_FRACTION } from "../src/work/device-state";
+import { readDeviceState, readPhoneConditions, STORAGE_LOW_FRACTION } from "../src/work/device-state";
 import { canRun, jobSpec } from "../src/work/job-graph";
 
 const power = { getPowerState: async () => ({ batteryLevel: 0.8, batteryState: 1, lowPowerMode: false }) };
@@ -111,5 +111,56 @@ describe("power", () => {
     const state = await read("WIFI");
     expect(state.batteryLevel).toBe(0.8);
     expect(state.isLowPowerMode).toBe(false);
+  });
+});
+
+describe("the network's key, for an open app", () => {
+  const phone = (network: Parameters<typeof readPhoneConditions>[0]["network"]) => ({
+    network,
+    disk: fullDisk,
+    power,
+  });
+  const on = (type: string, address = "10.0.0.7") =>
+    phone({
+      getNetworkState: async () => ({ type, isConnected: true, isInternetReachable: true }),
+      getIpAddress: async () => address,
+    });
+  const key = async (...args: Parameters<typeof readPhoneConditions>) =>
+    (await readPhoneConditions(...args)).networkKey;
+
+  it("tells two Wi-Fi networks and mobile data apart, and two readings of one network not", async () => {
+    expect(await key(on("WIFI"))).toBe(await key(on("WIFI")));
+    expect(await key(on("WIFI"))).not.toBe(await key(on("WIFI", "192.168.1.20")));
+    expect(await key(on("WIFI"))).not.toBe(await key(on("CELLULAR")));
+    // A phone's address on mobile data can change while the network stays.
+    expect(await key(on("CELLULAR"))).toBe(await key(on("CELLULAR", "10.0.0.8")));
+  });
+
+  it("is null with no network that reaches the internet", async () => {
+    const portal = { type: "WIFI", isConnected: true, isInternetReachable: false };
+    expect(await key(phone({ getNetworkState: async () => portal }))).toBeNull();
+    const unreadable = phone({
+      getNetworkState: () => {
+        throw new Error("no such service");
+      },
+    });
+    expect(await key(unreadable)).toBeNull();
+  });
+
+  it("stays known when the phone's address cannot be read", async () => {
+    const network = {
+      getNetworkState: async () => ({ type: "WIFI", isInternetReachable: true }),
+      getIpAddress: async () => {
+        throw new Error("no address");
+      },
+    };
+    expect(await key(phone(network))).not.toBeNull();
+  });
+
+  it("comes from the event's own values, like the conditions, because a reading may still name the lost network", async () => {
+    const lost = { type: "NONE", isConnected: false, isInternetReachable: false };
+    const { device, networkKey } = await readPhoneConditions(on("WIFI"), lost);
+    expect(networkKey).toBeNull();
+    expect(device).toMatchObject({ hasNetwork: false, isUnmetered: false, batteryLevel: 0.8 });
   });
 });

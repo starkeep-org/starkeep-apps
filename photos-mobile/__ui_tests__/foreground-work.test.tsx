@@ -555,6 +555,25 @@ describe("a pull down", () => {
   });
 });
 
+describe("the message of a sync that the member interrupted", () => {
+  it("goes away once a sync on mobile data brought the changes", async () => {
+    let downloaded!: () => void;
+    download = new Promise((resolve) => (downloaded = resolve));
+    const { result } = renderHook(() => useForegroundWork(onlyNode, quietLibrary, storage));
+    await advance(2_000);
+    switchApp("background");
+    download = null;
+    await act(async () => downloaded());
+    expect(result.current.syncError).toMatch(/^Sync paused/);
+
+    mockConditions.network = "CELLULAR";
+    switchApp("active");
+    await advance(2_000);
+    expect(syncs.at(-1)).toMatchObject({ trigger: "open", downloadFiles: false });
+    expect(result.current.syncError).toBeNull();
+  });
+});
+
 describe("a phone that leaves Wi-Fi while files download", () => {
   it("reads no message about a paused sync, and gets the files after its return to Wi-Fi", async () => {
     const network = (type: "WIFI" | "CELLULAR") => {

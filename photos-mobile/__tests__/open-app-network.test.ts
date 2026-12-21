@@ -66,6 +66,7 @@ function keepOpen(on: NetworkSnapshot): void {
         },
         event,
       ),
+    retryMissingFiles: () => undefined,
   });
   photos.enter();
 }

@@ -29,6 +29,8 @@ let owed: Set<SyncChannel>;
 let listeners: Set<ChannelEndListener>;
 let uploads: { state: "stopped" | "running"; starts: number };
 let connection: string[];
+/** The exchanges recorded before each retry of the grid's missing previews. */
+let retriesAfter: number[];
 /** Each reading of the network waits for this. */
 let readingDelay: Promise<void> | null;
 
@@ -56,6 +58,7 @@ beforeEach(() => {
   listeners = new Set();
   uploads = { state: "stopped", starts: 0 };
   connection = [];
+  retriesAfter = [];
   readingDelay = null;
   owner = createOpenAppSync({
     node: {
@@ -96,6 +99,7 @@ beforeEach(() => {
         },
         event,
       ),
+    retryMissingFiles: () => retriesAfter.push(exchanges.length),
     notices: { start: () => connection.push("start"), stop: () => connection.push("stop") },
   });
 });
@@ -118,6 +122,8 @@ describe("opening Photos", () => {
     held[DRIVE] = [];
     owner.enter();
     await settle();
+    // The grid tries its missing previews again once the first exchange ends.
+    expect(retriesAfter).toEqual([0]);
     expect(since()).toEqual([`${DRIVE} open`]);
     await finish(DRIVE);
     expect(since()).toEqual([`${PHOTOS} open`]);

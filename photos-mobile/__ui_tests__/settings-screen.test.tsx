@@ -81,6 +81,7 @@ const library = {
   backfillPosters: async () => true,
   backfillThumbHashes: async () => true,
   deriveRenditions: async () => true,
+  retryMissingFiles: () => undefined,
   sweepNullModified: async () => undefined,
 } as unknown as LibraryState;
 

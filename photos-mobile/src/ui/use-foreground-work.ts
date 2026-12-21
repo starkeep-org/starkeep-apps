@@ -145,7 +145,7 @@ export function useForegroundWork(
    * so one tap per round would make a first upload of a real library hundreds
    * of taps.
    */
-  const syncDrive = useCallback(async ({ trigger, signal }: ExchangeRequest): Promise<void> => {
+  const syncDrive = useCallback(async ({ trigger, signal, movedOffWifi }: ExchangeRequest): Promise<void> => {
     if (node.status !== "ready") return;
     setSyncing(true);
     await node.node
@@ -198,24 +198,30 @@ export function useForegroundWork(
         // Ordered most specific first, so a diagnosis always beats
         // the generic "did not finish". An abort leads because it
         // is the only outcome the user caused and the only one
-        // whose remedy is simply tapping again.
+        // whose remedy is simply tapping again. Files that wait
+        // for Wi-Fi are no failure, so they get no message.
         setSyncError(
-          signal.aborted
-            ? "Sync paused while the app was in the background. It carries on from where it stopped when you come back."
-            : result?.stalled
-              ? "Sync stopped making progress — something could not transfer. It will retry."
-              : result?.refusedAuthors?.length
-                ? "Some of this device's records are not reaching the cloud. Sync again to retry."
-                : result?.peerCoverageDegraded
-                  ? `The cloud could not report what it holds (${result.peerCoverageDegraded}), so this sync was conservative.`
-                  : result && !result.complete
-                    ? "Sync stopped before it finished. Tap Sync now to carry on."
-                    : null,
+          movedOffWifi()
+            ? null
+            : signal.aborted
+              ? "Sync paused while the app was in the background. It carries on from where it stopped when you come back."
+              : result?.stalled
+                ? "Sync stopped making progress — something could not transfer. It will retry."
+                : result?.refusedAuthors?.length
+                  ? "Some of this device's records are not reaching the cloud. Sync again to retry."
+                  : result?.peerCoverageDegraded
+                    ? `The cloud could not report what it holds (${result.peerCoverageDegraded}), so this sync was conservative.`
+                    : result && !result.complete
+                      ? "Sync stopped before it finished. Tap Sync now to carry on."
+                      : null,
         );
         await library.reload();
         storage.refresh();
       })
-      .catch((err: unknown) => setSyncError(err instanceof CloudUnansweredError ? err.message : String(err)))
+      .catch((err: unknown) => {
+        if (movedOffWifi()) setSyncError(null);
+        else setSyncError(err instanceof CloudUnansweredError ? err.message : String(err));
+      })
       .finally(() => {
         setSyncing(false);
         // A completed first pull opens a fresh library's import.

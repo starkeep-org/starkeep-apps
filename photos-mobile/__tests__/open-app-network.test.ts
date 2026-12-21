@@ -5,12 +5,12 @@
  * scripted. `open-app-sync.test.ts` covers the schedule's own rules.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { createDataRecord, createHLCClock } from "@starkeep/protocol-primitives";
+import { createDataRecord, createHLCClock, type DataRecord } from "@starkeep/protocol-primitives";
 import type { MobileNode } from "../src/node";
 import { describeUploads } from "../src/ui/upload-text";
 import type { NetworkSnapshot } from "../src/work/device-state";
 import type { OpenAppSync } from "../src/work/open-app-sync";
-import { MOBILE_DATA, openPhotos, pass, photosInGrid, WIFI } from "./helpers/open-photos";
+import { MOBILE_DATA, NO_NETWORK, openPhotos, pass, photosInGrid, WIFI } from "./helpers/open-photos";
 import {
   cameraRoll,
   fakeCloud,
@@ -29,6 +29,7 @@ let cloud: FakeCloud;
 let phone: MobileNode;
 let photos: OpenAppSync | null = null;
 let network: NetworkSnapshot;
+let computerClock: ReturnType<typeof createHLCClock>;
 
 beforeEach(async () => {
   vi.spyOn(console, "log").mockImplementation(() => undefined);
@@ -36,6 +37,7 @@ beforeEach(async () => {
   folder = phoneFolder();
   roll = cameraRoll([]);
   cloud = fakeCloud();
+  computerClock = createHLCClock({ nodeId: "computer" });
   phone = await openPhone({ databasePath: folder.uri, roll, cloud: cloud.connect() });
   vi.useFakeTimers();
 });
@@ -81,6 +83,40 @@ function slowUploads(): { lost: boolean } {
   return connection;
 }
 
+/** Photo `n` from the computer, `longEdge` pixels long, in the cloud with its original and no preview. */
+async function addFromComputer(n: number, longEdge = 1_000): Promise<DataRecord> {
+  const original = createDataRecord(
+    {
+      type: "image/jpeg",
+      originAppId: "photos",
+      contentHash: photoHash(n),
+      objectStorageKey: `common-data/image/from-the-computer-${n}`,
+      mimeType: "image/jpeg",
+      sizeBytes: photoBytes(n).length,
+      originalFilename: `IMG_${n}.jpg`,
+      fidelity: longEdge,
+    },
+    computerClock,
+  );
+  await cloud.database.put(original);
+  await cloud.storage.put(original.objectStorageKey!, photoBytes(n));
+  return original;
+}
+
+/** Each download takes ten seconds. Returns the keys of the files that the phone asked for. */
+function slowDownloads(): string[] {
+  const asked: string[] = [];
+  const getStream = cloud.storage.getStream.bind(cloud.storage);
+  cloud.storage.getStream = async (...args) => {
+    asked.push(args[0]);
+    await new Promise((resolve) => setTimeout(resolve, 10_000));
+    return getStream(...args);
+  };
+  return asked;
+}
+
+const FROM_COMPUTER = Array.from({ length: 24 }, (_, i) => i + 100);
+
 describe("a phone that leaves Wi-Fi with Photos open", () => {
   async function leavesWifi(android: "reports it" | "stays silent"): Promise<void> {
     slowUploads();
@@ -100,6 +136,65 @@ describe("a phone that leaves Wi-Fi with Photos open", () => {
 
   it("sends no more waiting files over mobile data (PHOTOS-MOB-430)", () => leavesWifi("reports it"));
   it("sends none either when Android reports no network change", () => leavesWifi("stays silent"));
+
+  async function leavesWifiDuringDownloads(android: "reports it" | "stays silent"): Promise<void> {
+    const originals: DataRecord[] = [];
+    for (const n of FROM_COMPUTER) originals.push(await addFromComputer(n));
+    const asked = slowDownloads();
+    keepOpen(WIFI);
+    await pass(15);
+    expect(asked.length).toBeGreaterThan(0);
+
+    const late = await addFromComputer(1);
+    move(MOBILE_DATA, android);
+    // Without a report, the next look at the network finds the change.
+    if (android === "stays silent") await pass(20);
+    const askedOnWifi = [...asked];
+    expect(askedOnWifi.length).toBeLessThan(FROM_COMPUTER.length);
+    // The files on their way finish, and what the cloud holds besides files arrives.
+    await pass(12);
+    expect(await phone.databaseAdapter.get(late.id)).not.toBeNull();
+    await pass(5 * 60);
+    expect(asked).toEqual(askedOnWifi);
+
+    move(WIFI, android);
+    await pass(2 * 60 + 30);
+    expect(new Set(await photosInGrid(phone))).toEqual(new Set([...originals, late].map(({ id }) => id)));
+    expect(asked).toHaveLength(FROM_COMPUTER.length + 1);
+  }
+
+  it("downloads no more files over mobile data, and the rest on Wi-Fi (PHOTOS-MOBSYNC-450)", () =>
+    leavesWifiDuringDownloads("reports it"));
+  it("downloads none either when Android reports no network change", () => leavesWifiDuringDownloads("stays silent"));
+
+  it("still loads the photo that the member looks at while the last files finish", async () => {
+    for (const n of FROM_COMPUTER) await addFromComputer(n);
+    const asked = slowDownloads();
+    keepOpen(WIFI);
+    await pass(15);
+    move(MOBILE_DATA, "reports it");
+    await pass(1);
+    const { records } = await phone.databaseAdapter.query({ limit: 100 });
+    const waiting = records.find((record) => !asked.includes(record.objectStorageKey!))!;
+    const loaded = phone.fetchBlob(waiting);
+    await pass(12);
+    expect(await loaded).toBe(true);
+  });
+
+  it("goes on with the files of a sync that the member tapped for", async () => {
+    for (const n of FROM_COMPUTER) await addFromComputer(n);
+    const asked = slowDownloads();
+    keepOpen(MOBILE_DATA);
+    await pass(2);
+    expect(asked).toEqual([]);
+    void photos!.request("button");
+    await pass(45);
+    // Mobile data that comes and goes is no reason to stop what the member asked for.
+    move(NO_NETWORK, "reports it");
+    move(MOBILE_DATA, "reports it");
+    await pass(60);
+    expect(asked).toHaveLength(FROM_COMPUTER.length);
+  });
 });
 
 describe("a phone that joins Wi-Fi with Photos open", () => {
@@ -131,21 +226,7 @@ describe("a phone that joins Wi-Fi with Photos open", () => {
 
   /** A photo from the computer whose previews never reached the cloud, `longEdge` pixels long. */
   async function showsThePhoto(android: "reports it" | "stays silent", longEdge = 1_000): Promise<void> {
-    const original = createDataRecord(
-      {
-        type: "image/jpeg",
-        originAppId: "photos",
-        contentHash: photoHash(1),
-        objectStorageKey: "common-data/image/from-the-computer",
-        mimeType: "image/jpeg",
-        sizeBytes: photoBytes(1).length,
-        originalFilename: "IMG_0001.jpg",
-        fidelity: longEdge,
-      },
-      createHLCClock({ nodeId: "computer" }),
-    );
-    await cloud.database.put(original);
-    await cloud.storage.put(original.objectStorageKey!, photoBytes(1));
+    const original = await addFromComputer(1, longEdge);
     keepOpen(MOBILE_DATA);
     for (let minute = 0; minute < 5; minute += 1) {
       await pass(60);

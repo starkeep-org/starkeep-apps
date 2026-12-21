@@ -95,6 +95,7 @@ import {
 import { createChannelSyncStateStore } from "./work/channel-sync-state";
 import { createChangeSender } from "./work/send-changes";
 import { limitAnswers } from "./answer-limit";
+import { createDownloadStop } from "./download-stop";
 import { REAL_TIMERS, type Timers } from "./deadline";
 import type { NoticeCloud } from "./work/notices";
 import { createVersionGate, type VersionGate, type VersionGateOptions } from "./work/version-gate";
@@ -787,6 +788,7 @@ async function assembleNode(
     ...(options.hashFileParts ? { hashFileParts: options.hashFileParts } : {}),
   });
 
+  const downloads = createDownloadStop();
   // No cloud, no engine. Not a stub or an offline transport that queues: there
   // is genuinely nobody to exchange with, and an engine that pretends otherwise
   // would advance watermarks against a peer that does not exist.
@@ -794,7 +796,7 @@ async function assembleNode(
     ? createSyncEngine({
         localDatabaseAdapter: databaseAdapter,
         localObjectStorage,
-        remoteObjectStorage: cloud.remoteObjectStorage,
+        remoteObjectStorage: downloads.guard(cloud.remoteObjectStorage),
         transport: cloud.transport,
         clock,
         syncState,
@@ -1024,25 +1026,27 @@ async function assembleNode(
       try {
         await ensureBound();
         const made = standInsMade;
-        const result = await engine!.sync({
-          ...engineOptions,
-          onRound: (round, rounds) => {
-            // The rows a fresh library's import waits for have all arrived
-            // once the cloud has no more to send. Files keep downloading
-            // after this, against their own watermark, and the import does
-            // not need them. See `media/import-gate.ts`.
-            if (!round.hasMore) importGateStore.markDrivePulled();
-            // The trace must never cost a sync its round: a write that fails
-            // is a lost line of diagnostics, not a failed upload.
-            try {
-              syncTrace.recordRound(syncId, trigger, rounds, roundStartedAt, round);
-            } catch (err) {
-              console.warn(`[sync] could not record a round in the trace: ${String(err)}`);
-            }
-            roundStartedAt = Date.now();
-            engineOptions.onRound?.(round, rounds);
-          },
-        });
+        const exchange = () =>
+          engine!.sync({
+            ...engineOptions,
+            onRound: (round, rounds) => {
+              // The rows a fresh library's import waits for have all arrived
+              // once the cloud has no more to send. Files keep downloading
+              // after this, against their own watermark, and the import does
+              // not need them. See `media/import-gate.ts`.
+              if (!round.hasMore) importGateStore.markDrivePulled();
+              // The trace must never cost a sync its round: a write that fails
+              // is a lost line of diagnostics, not a failed upload.
+              try {
+                syncTrace.recordRound(syncId, trigger, rounds, roundStartedAt, round);
+              } catch (err) {
+                console.warn(`[sync] could not record a round in the trace: ${String(err)}`);
+              }
+              roundStartedAt = Date.now();
+              engineOptions.onRound?.(round, rounds);
+            },
+          });
+        const result = await downloads.during(engineOptions.signal, exchange);
         const aborted = engineOptions.signal?.aborted ?? false;
         if (!aborted && !result.stalled) standInsCarried = made;
         finishTrace(syncId, trigger, startedAt, stopReasonOf(result, aborted));
@@ -1346,17 +1350,15 @@ async function assembleNode(
       // another sync version refuses the file, or holds it under another key.
       if (!versionGate!.state().open) return false;
       await ensureBound();
-      return engine.fetchBlob(
-        {
-          fileHash: record.contentHash || record.objectStorageKey,
-          objectStorageKey: record.objectStorageKey,
-          sizeBytes: record.sizeBytes,
-          ...(record.mimeType ? { mimeType: record.mimeType } : {}),
-        },
-        // The real candidate rather than one derived from the manifest, so the
-        // index records the file under the group it actually belongs to.
-        candidateOf(record),
-      );
+      const manifest = {
+        fileHash: record.contentHash || record.objectStorageKey,
+        objectStorageKey: record.objectStorageKey,
+        sizeBytes: record.sizeBytes,
+        ...(record.mimeType ? { mimeType: record.mimeType } : {}),
+      };
+      // The real candidate rather than one derived from the manifest, so the
+      // index records the file under the group it actually belongs to.
+      return downloads.wanted(manifest.objectStorageKey, () => engine.fetchBlob(manifest, candidateOf(record)));
     },
 
     async noteDerived(record) {

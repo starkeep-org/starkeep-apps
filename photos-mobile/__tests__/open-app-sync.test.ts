@@ -501,3 +501,47 @@ describe("a sign-out", () => {
     expect(since()).toEqual([`${DRIVE} open`, `${PHOTOS} open`]);
   });
 });
+
+describe("an exchange that brings files when the phone leaves Wi-Fi", () => {
+  it("stops, and one for rows alone follows", async () => {
+    held[DRIVE] = [];
+    owner.enter();
+    await settle();
+    network = mobileData;
+    await owner.onNetwork(mobileData);
+    expect([requests[0]!.signal.aborted, requests[0]!.movedOffWifi()]).toEqual([true, true]);
+    await finish(DRIVE);
+    await finish(DRIVE);
+    expect(since()).toEqual([`${DRIVE} open`, `${DRIVE} network rows`, `${PHOTOS} network rows`]);
+  });
+
+  it("stops too when the phone leaves before the open app has looked at its network", async () => {
+    owner.enter();
+    void owner.onNetwork(mobileData);
+    network = mobileData;
+    await settle();
+    expect(since().slice(-2)).toEqual([`${DRIVE} network rows`, `${PHOTOS} network rows`]);
+  });
+
+  it("goes on when a tap asked for it, and when it brings rows alone", async () => {
+    held[DRIVE] = [];
+    network = mobileData;
+    owner.enter();
+    await settle();
+    await owner.onNetwork({ ...mobileData, type: "UNKNOWN" });
+    expect(requests[0]!.signal.aborted).toBe(false);
+    void owner.request("button");
+    await finish(DRIVE);
+    await owner.onNetwork(mobileData);
+    const tapped = requests.find((r) => r.trigger === "button")!;
+    expect([tapped.downloadFiles, tapped.signal.aborted]).toEqual([true, false]);
+  });
+
+  it("reads as left, not as moved, when the member leaves Photos", async () => {
+    held[DRIVE] = [];
+    owner.enter();
+    await settle();
+    owner.leave();
+    expect([requests[0]!.signal.aborted, requests[0]!.movedOffWifi()]).toEqual([true, false]);
+  });
+});

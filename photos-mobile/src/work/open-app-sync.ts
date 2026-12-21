@@ -30,8 +30,13 @@ export const SYNC_CHANNELS: readonly SyncChannel[] = ["starkeep-drive", "photos"
 /** One exchange, as the owner asks for it. */
 export interface ExchangeRequest {
   readonly trigger: SyncTrigger;
-  /** Aborts when the app leaves the foreground. */
+  /** Aborts when the app leaves the foreground, or as {@link movedOffWifi} says. */
   readonly signal: AbortSignal;
+  /**
+   * Whether the exchange was stopped because its files must wait for Wi-Fi
+   * again. An exchange for rows alone follows it.
+   */
+  readonly movedOffWifi: () => boolean;
   /** False on a metered connection: rows and labels move, and files wait. */
   readonly downloadFiles: boolean;
   /**
@@ -94,30 +99,41 @@ export interface OpenAppSync {
 interface Runner {
   /** Resolves with the trigger the exchange ran under, or null when it was stopped or dropped. */
   request(trigger: SyncTrigger): Promise<SyncTrigger | null>;
+  /** Stop the running exchange if it may download files that no tap asked for. Answers whether it did. */
+  stopFiles(): boolean;
   stop(): void;
 }
 
-function createRunner(run: (trigger: SyncTrigger, signal: AbortSignal) => Promise<void>): Runner {
+/** One run of an exchange, as the runner and the exchange share it. */
+interface Run {
+  readonly trigger: SyncTrigger;
+  readonly abort: AbortController;
+  /** True until the phone's conditions rule the files out. */
+  downloadsFiles: boolean;
+  movedOffWifi: boolean;
+}
+
+function createRunner(run: (current: Run) => Promise<void>): Runner {
   interface Waiting {
     trigger: SyncTrigger;
     readonly ended: Promise<SyncTrigger | null>;
     readonly end: (ran: SyncTrigger | null) => void;
   }
-  let running: AbortController | null = null;
+  let running: Run | null = null;
   let waiting: Waiting | null = null;
 
   async function start(trigger: SyncTrigger): Promise<SyncTrigger | null> {
-    const abort = new AbortController();
-    running = abort;
+    const current: Run = { trigger, abort: new AbortController(), downloadsFiles: true, movedOffWifi: false };
+    running = current;
     try {
-      await run(trigger, abort.signal);
+      await run(current);
     } finally {
       running = null;
       const next = waiting;
       waiting = null;
       if (next) void start(next.trigger).then(next.end);
     }
-    return abort.signal.aborted ? null : trigger;
+    return current.abort.signal.aborted ? null : trigger;
   }
 
   return {
@@ -133,8 +149,14 @@ function createRunner(run: (trigger: SyncTrigger, signal: AbortSignal) => Promis
       waiting = { trigger, ended, end };
       return ended;
     },
+    stopFiles() {
+      if (!running?.downloadsFiles || running.trigger === "button" || running.abort.signal.aborted) return false;
+      running.movedOffWifi = true;
+      running.abort.abort();
+      return true;
+    },
     stop() {
-      running?.abort();
+      running?.abort.abort();
       waiting?.end(null);
       waiting = null;
     },
@@ -160,21 +182,30 @@ export function createOpenAppSync(options: OpenAppSyncOptions): OpenAppSync {
     else unsettled.add(channel);
   });
 
-  async function run(channel: SyncChannel, trigger: SyncTrigger, signal: AbortSignal): Promise<void> {
+  async function run(channel: SyncChannel, current: Run): Promise<void> {
+    const { trigger } = current;
+    const { signal } = current.abort;
     const { device } = await options.readConditions();
     if (signal.aborted) return;
     // A tap is a person deciding to spend their own data, so no condition limits it.
     const tapped = trigger === "button";
     const unmetered = mayAutoSync({ nodeReady: true, hasCloud: true, device });
-    const request = { trigger, signal, downloadFiles: tapped || unmetered, sendFiles: tapped && !unmetered };
+    current.downloadsFiles = tapped || unmetered;
+    const request: ExchangeRequest = {
+      trigger,
+      signal,
+      movedOffWifi: () => current.movedOffWifi,
+      downloadFiles: current.downloadsFiles,
+      sendFiles: tapped && !unmetered,
+    };
     await options.exchange(channel, request).catch((err: unknown) => {
       console.warn(`[sync] the exchange on ${channel} failed: ${String(err)}`);
     });
   }
 
   const runners: Record<SyncChannel, Runner> = {
-    "starkeep-drive": createRunner((trigger, signal) => run("starkeep-drive", trigger, signal)),
-    photos: createRunner((trigger, signal) => run("photos", trigger, signal)),
+    "starkeep-drive": createRunner((current) => run("starkeep-drive", current)),
+    photos: createRunner((current) => run("photos", current)),
   };
 
   /**
@@ -230,12 +261,19 @@ export function createOpenAppSync(options: OpenAppSyncOptions): OpenAppSync {
     applyUploads(conditions);
     if (network === null) {
       notices?.stop();
-    } else if (changed) {
+      return changed;
+    }
+    if (changed) {
       // The old network's connection may take minutes to notice that it is dead.
       notices?.stop();
       notices?.start();
-      void request("network");
     }
+    let stopped = false;
+    if (!conditions.device.isUnmetered) {
+      for (const channel of SYNC_CHANNELS) stopped = runners[channel].stopFiles() || stopped;
+    }
+    // Behind a stopped exchange, this one brings the rows that it left.
+    if (changed || stopped) void request("network");
     return changed;
   }
 

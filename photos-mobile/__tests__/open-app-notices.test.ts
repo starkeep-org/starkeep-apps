@@ -552,6 +552,33 @@ async function signIn(onRejected: () => void) {
   return { pool, noticeCloud };
 }
 
+describe("a sign-in after a sign-out", () => {
+  it("brings photos at once, although an exchange of the old sign-in still waits for its answer", async () => {
+    keepOpen();
+    await pass(65);
+    phoneUnanswered = 1;
+    notices.publish(DRIVE, "rows");
+    await pass(5);
+    expect(phoneUnanswered).toBe(0);
+    await photos.signOut(async () => pass(1));
+    await reopenSignedOut();
+    await pass(1);
+    await phone.close();
+    phone = await openSignedIn(notices.cloud);
+    keepOpen();
+    await pass(20);
+    await addOnComputer(1);
+    await pass(10);
+    expect(await gridShows(1)).toBe(true);
+
+    // The limit on the old answer passes, and the new sign-in stays settled.
+    exchanges = [];
+    await pass(6 * 60);
+    expect(triggers()).not.toContain("timer");
+    expect(notices.open()).toBe(1);
+  });
+});
+
 describe("a member whom a cloud operator signed out of all devices", () => {
   it("sees no later caption on a phone left open, which asks for nothing more (PHOTOS-MOBSYNC-438)", async () => {
     let reopened: Promise<void> | null = null;

@@ -6,11 +6,11 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createDataRecord, createHLCClock } from "@starkeep/protocol-primitives";
-import { readPages } from "../src/library-pages";
 import type { MobileNode } from "../src/node";
 import { describeUploads } from "../src/ui/upload-text";
-import { readPhoneConditions, type NetworkSnapshot } from "../src/work/device-state";
-import { createOpenAppSync, type OpenAppSync } from "../src/work/open-app-sync";
+import type { NetworkSnapshot } from "../src/work/device-state";
+import type { OpenAppSync } from "../src/work/open-app-sync";
+import { MOBILE_DATA, openPhotos, pass, photosInGrid, WIFI } from "./helpers/open-photos";
 import {
   cameraRoll,
   fakeCloud,
@@ -22,9 +22,6 @@ import {
   type CameraRoll,
   type FakeCloud,
 } from "./helpers/phone";
-
-const WIFI: NetworkSnapshot = { type: "WIFI", isConnected: true, isInternetReachable: true };
-const MOBILE_DATA: NetworkSnapshot = { type: "CELLULAR", isConnected: true, isInternetReachable: true };
 
 let folder: ReturnType<typeof phoneFolder>;
 let roll: CameraRoll;
@@ -54,20 +51,7 @@ afterEach(async () => {
 /** The member opens Photos and keeps it open on this network. */
 function keepOpen(on: NetworkSnapshot): void {
   network = on;
-  photos = createOpenAppSync({
-    node: phone,
-    exchange: (channel, request) => (channel === "photos" ? phone.syncPhotos(request) : phone.syncDrive(request)),
-    readConditions: (event) =>
-      readPhoneConditions(
-        {
-          network: { getNetworkState: async () => network, getIpAddress: async () => "10.0.0.7" },
-          disk: { readDisk: () => ({ availableBytes: 50, totalBytes: 100 }) },
-          power: { getPowerState: async () => ({ batteryLevel: 0.8, batteryState: 1, lowPowerMode: false }) },
-        },
-        event,
-      ),
-    retryMissingFiles: () => undefined,
-  });
+  photos = openPhotos(phone, { network: () => network });
   photos.enter();
 }
 
@@ -75,11 +59,6 @@ function keepOpen(on: NetworkSnapshot): void {
 function move(to: NetworkSnapshot, android: "reports it" | "stays silent"): void {
   network = to;
   if (android === "reports it") void photos!.onNetwork(to);
-}
-
-/** Time passes with Photos open, a second at a time. */
-async function pass(seconds: number): Promise<void> {
-  for (let i = 0; i < seconds; i += 1) await vi.advanceTimersByTimeAsync(1_000);
 }
 
 async function takePhotos(numbers: readonly number[]): Promise<void> {
@@ -167,26 +146,17 @@ describe("a phone that joins Wi-Fi with Photos open", () => {
     );
     await cloud.database.put(original);
     await cloud.storage.put(original.objectStorageKey!, photoBytes(1));
-    /** The photos in the grid. A blurred preview counts. */
-    const grid = async () => {
-      const { items } = await readPages(
-        { database: phone.databaseAdapter, objectStorage: phone.objectStorage, aliases: phone.mediaAliases },
-        { limit: 50, grid: { tileSize: 120, devicePixelRatio: 3 }, cursor: null, wanted: 50, maxPages: 5 },
-      );
-      return items.map((item) => item.record.id);
-    };
-
     keepOpen(MOBILE_DATA);
     for (let minute = 0; minute < 5; minute += 1) {
       await pass(60);
-      expect(await grid()).toEqual([]);
+      expect(await photosInGrid(phone)).toEqual([]);
     }
     // The phone knows of the photo and waits for its file.
     expect(await phone.databaseAdapter.get(original.id)).not.toBeNull();
 
     move(WIFI, android);
     await pass(32);
-    expect(await grid()).toEqual([original.id]);
+    expect(await photosInGrid(phone)).toEqual([original.id]);
   }
 
   it("shows a photo that has no preview in the cloud, and not before (PHOTOS-MOBSYNC-041)", () =>

@@ -22,6 +22,7 @@ import { describeAccess, nextAccessStep, type MediaAccess } from "../media/devic
 import { mayCatchUp } from "../work/foreground-catchup";
 import type { ImportGate } from "../media/import-gate";
 import { createDebouncer } from "../work/foreground-sync";
+import { createNotices } from "../work/notices";
 import { createOpenAppSync, type ExchangeRequest, type OpenAppSync } from "../work/open-app-sync";
 import { CloudUnansweredError } from "../work/version-gate";
 import type { UpdateNeeded } from "./UpdateBanner";
@@ -280,11 +281,14 @@ export function useForegroundWork(
 
   useEffect(() => {
     if (node.status !== "ready" || node.node.engine === null) return;
+    const { notices: cloud } = node.node;
+    const { nodeId } = node.identity;
     const sync = createOpenAppSync({
       node: node.node,
       exchange: (channel, request) => exchangeRef.current(channel, request),
       readConditions: readRealConditions,
       retryMissingFiles,
+      ...(cloud ? { notices: (schedule) => createNotices({ cloud, nodeId, sync: schedule, retryMissingFiles }) } : {}),
     });
     openAppSync.current = sync;
     let network: { remove(): void } | null = null;

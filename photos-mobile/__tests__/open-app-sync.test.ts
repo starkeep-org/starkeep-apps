@@ -100,7 +100,7 @@ beforeEach(() => {
         event,
       ),
     retryMissingFiles: () => retriesAfter.push(exchanges.length),
-    notices: { start: () => connection.push("start"), stop: () => connection.push("stop") },
+    notices: () => ({ start: () => connection.push("start"), stop: () => connection.push("stop") }),
   });
 });
 afterEach(() => {

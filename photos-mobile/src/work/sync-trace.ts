@@ -45,6 +45,10 @@ export type SyncTrigger =
   | "button"
   // The phone came online or moved to another network.
   | "network"
+  // The cloud said that the channel changed.
+  | "notice"
+  // The connection that carries change notices opened or was renewed.
+  | "catch-up"
   | "background"
   // A caption just saved, shipped on Photos' own channel.
   | "caption"

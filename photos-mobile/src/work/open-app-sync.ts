@@ -25,7 +25,7 @@ import { createForegroundSyncLoop, mayAutoSync, uploadsMayRun } from "./foregrou
 import type { SyncTrigger } from "./sync-trace";
 
 /** Drive's channel first, because photos matter more than captions. */
-const CHANNELS: readonly SyncChannel[] = ["starkeep-drive", "photos"];
+export const SYNC_CHANNELS: readonly SyncChannel[] = ["starkeep-drive", "photos"];
 
 /** One exchange, as the owner asks for it. */
 export interface ExchangeRequest {
@@ -49,8 +49,15 @@ export interface OpenAppSyncOptions {
   readConditions(event?: NetworkSnapshot): Promise<PhoneConditions>;
   /** Let the grid fetch again the previews it could not fetch, once the next exchange ends. */
   retryMissingFiles(): void;
-  /** The connection that carries change notices, on a node that has one. */
-  readonly notices?: { start(): void; stop(): void };
+  /** Builds the connection that carries change notices, on a node whose cloud may offer them. */
+  readonly notices?: (sync: OpenAppSync) => NoticeSwitch;
+}
+
+/** The connection that carries change notices, open or closed. See `notices.ts`. */
+export interface NoticeSwitch {
+  start(): void;
+  /** Closes the connection at once, one that is still opening included. */
+  stop(): void;
 }
 
 export interface OpenAppSync {
@@ -125,7 +132,7 @@ function createRunner(run: (trigger: SyncTrigger, signal: AbortSignal) => Promis
 }
 
 export function createOpenAppSync(options: OpenAppSyncOptions): OpenAppSync {
-  const { node, notices } = options;
+  const { node } = options;
   let open = false;
   let covered: readonly SyncChannel[] = [];
   /** The channels whose last exchange did not settle. */
@@ -173,9 +180,9 @@ export function createOpenAppSync(options: OpenAppSyncOptions): OpenAppSync {
     return both;
   }
 
-  async function request(trigger: SyncTrigger, channels: readonly SyncChannel[] = CHANNELS): Promise<void> {
+  async function request(trigger: SyncTrigger, channels: readonly SyncChannel[] = SYNC_CHANNELS): Promise<void> {
     if (!open) return;
-    if (CHANNELS.every((channel) => channels.includes(channel))) await requestBoth(trigger);
+    if (SYNC_CHANNELS.every((channel) => channels.includes(channel))) await requestBoth(trigger);
     else await Promise.all(channels.map((channel) => runners[channel].request(trigger)));
   }
 
@@ -222,7 +229,7 @@ export function createOpenAppSync(options: OpenAppSyncOptions): OpenAppSync {
       const changed = await readPhone();
       // A changed network has asked for every channel already.
       if (changed && network !== null) return;
-      const due = CHANNELS.filter(
+      const due = SYNC_CHANNELS.filter(
         (channel) => !covered.includes(channel) || unsettled.has(channel) || node.owesChange(channel),
       );
       // Not awaited: a long download must not hold back the next look at the network.
@@ -242,7 +249,7 @@ export function createOpenAppSync(options: OpenAppSyncOptions): OpenAppSync {
     node.uploads?.stop();
   }
 
-  return {
+  const sync: OpenAppSync = {
     enter() {
       if (open) return;
       open = true;
@@ -266,4 +273,6 @@ export function createOpenAppSync(options: OpenAppSyncOptions): OpenAppSync {
       unsubscribe();
     },
   };
+  const notices = options.notices?.(sync);
+  return sync;
 }

@@ -10,11 +10,13 @@ import { cognitoFor, createSessionStore } from "../src/auth/session";
 import { REAL_TIMERS } from "../src/deadline";
 import type { MobileNode, SyncChannel } from "../src/node";
 import type { NetworkSnapshot } from "../src/work/device-state";
+import { runWorkTick } from "../src/work/tick";
 import { createNoticeCloud, type NoticeCloud } from "../src/work/notices";
 import type { ExchangeRequest, OpenAppSync } from "../src/work/open-app-sync";
 import { fakeNoticeCloud, type FakeNoticeCloud } from "./helpers/fake-notice-cloud";
+import type { cloudHealth } from "./helpers/cloud-health";
 import { fakeSecureStore } from "./helpers/fake-secure-store";
-import { openPhotos, pass, photosInGrid, WIFI } from "./helpers/open-photos";
+import { MOBILE_DATA, NO_NETWORK, openPhotos, pass, photosInGrid, WIFI } from "./helpers/open-photos";
 import {
   cameraRoll,
   fakeCloud,
@@ -23,6 +25,8 @@ import {
   openPhone,
   phoneFolder,
   photoHash,
+  photoHashes,
+  photosOnComputer,
   type CameraRoll,
   type FakeCloud,
 } from "./helpers/phone";
@@ -34,6 +38,7 @@ let folders: ReturnType<typeof phoneFolder>[];
 let cloud: FakeCloud;
 let notices: FakeNoticeCloud;
 let phone: MobileNode;
+let phoneRoll: CameraRoll;
 let computer: MobileNode;
 let computerRoll: CameraRoll;
 let photos: OpenAppSync;
@@ -41,6 +46,12 @@ let network: NetworkSnapshot;
 /** The exchanges of the open Photos, with the second each started in. */
 let exchanges: { channel: SyncChannel; trigger: ExchangeRequest["trigger"]; at: number }[];
 let start: number;
+/** Why the phone's requests fail now, or null. The computer's go through. */
+let phoneTrouble: string | null;
+/** How long each request of the phone takes. */
+let phoneRequestMs: number;
+/** How often the phone asked for the cloud's sync version. */
+let versionsAsked: () => number;
 
 const second = () => Math.round((Date.now() - start) / 1_000);
 
@@ -50,6 +61,9 @@ beforeEach(async () => {
   folders = [phoneFolder(), phoneFolder()];
   cloud = fakeCloud();
   notices = fakeNoticeCloud();
+  phoneTrouble = null;
+  phoneRequestMs = 0;
+  phoneRoll = cameraRoll([]);
   computerRoll = cameraRoll([]);
   computer = await openPhone({
     databasePath: folders[1]!.uri,
@@ -72,12 +86,39 @@ afterEach(async () => {
   vi.restoreAllMocks();
 });
 
-const openSignedIn = (noticeCloud: NoticeCloud) =>
-  openPhone({
-    databasePath: folders[0]!.uri,
-    roll: cameraRoll([]),
-    cloud: { ...cloud.connect(), notices: noticeCloud },
+/** `target`, reached over the phone's network and refused as {@link phoneTrouble} says. */
+const overPhoneNetwork = <T extends object>(target: T): T =>
+  new Proxy(target, {
+    get(object, key) {
+      const value: unknown = Reflect.get(object, key, object);
+      if (typeof value !== "function") return value;
+      return async (...args: unknown[]) => {
+        if (phoneRequestMs > 0) await new Promise((resolve) => setTimeout(resolve, phoneRequestMs));
+        if (phoneTrouble !== null) throw new Error(phoneTrouble);
+        return (value as (...a: unknown[]) => unknown).apply(object, args);
+      };
+    },
   });
+
+function openSignedIn(noticeCloud: NoticeCloud): Promise<MobileNode> {
+  const { transport, remoteObjectStorage, photos: own, health, ...rest } = cloud.connect();
+  versionsAsked = (health as ReturnType<typeof cloudHealth>).asked;
+  return openPhone({
+    databasePath: folders[0]!.uri,
+    roll: phoneRoll,
+    cloud: {
+      ...rest,
+      health,
+      transport: overPhoneNetwork(transport),
+      remoteObjectStorage: overPhoneNetwork(remoteObjectStorage),
+      photos: {
+        transport: overPhoneNetwork(own!.transport),
+        remoteObjectStorage: overPhoneNetwork(own!.remoteObjectStorage),
+      },
+      notices: noticeCloud,
+    },
+  });
+}
 
 /** The member opens Photos and keeps it open. */
 function keepOpen(): void {
@@ -93,7 +134,7 @@ function keepOpen(): void {
 async function reopenSignedOut(): Promise<void> {
   photos.close();
   await phone.close();
-  phone = await openPhone({ databasePath: folders[0]!.uri, roll: cameraRoll([]) });
+  phone = await openPhone({ databasePath: folders[0]!.uri, roll: phoneRoll });
 }
 
 /** The member adds photo `n` on the computer: its rows reach the cloud first, and its files a moment later. */
@@ -114,6 +155,290 @@ async function gridShows(n: number): Promise<boolean> {
   const record = records.find((r) => r.contentHash === photoHash(n));
   return record !== undefined && (await photosInGrid(phone)).includes(record.id);
 }
+
+/** The phone's network, and what it reaches there. Android reports the change or stays silent. */
+function move(to: NetworkSnapshot, android: "reports it" | "stays silent" = "reports it"): void {
+  network = to;
+  const online = to !== NO_NETWORK;
+  // A connection belongs to the network it opened on.
+  notices.cut();
+  notices.state.endpoint = online ? "open" : "blocked";
+  notices.state.busy = !online;
+  phoneTrouble = online ? null : "Network request failed";
+  if (android === "reports it") void photos.onNetwork(to);
+}
+
+/** The member takes photo `n` with the phone, and Photos takes it in. */
+async function takeWithPhone(n: number): Promise<void> {
+  phoneRoll.take(n);
+  await importRoll(phone, phoneRoll);
+  void photos.request("media-change");
+}
+
+const triggers = () => new Set(exchanges.map(({ trigger }) => trigger));
+
+describe("a photo from the computer, with Photos open and listening", () => {
+  // The registration for phones alone differs only in the cloud, whose own
+  // suite issues the ticket without cloud Photos (ACCESS-412 in starkeep-core).
+  async function showsWithinTenSeconds(on: NetworkSnapshot): Promise<void> {
+    network = on;
+    keepOpen();
+    // Between two ticks of the timer, which would otherwise bring the photo.
+    await pass(65);
+    exchanges = [];
+    await addOnComputer(1);
+    await pass(10);
+    expect(await gridShows(1)).toBe(true);
+    expect(triggers()).toEqual(new Set(["notice"]));
+  }
+
+  it("shows within ten seconds on Wi-Fi (PHOTOS-MOBSYNC-433)", () => showsWithinTenSeconds(WIFI));
+  it("shows within ten seconds on mobile data (PHOTOS-MOBSYNC-433)", () => showsWithinTenSeconds(MOBILE_DATA));
+});
+
+describe("an idle Photos that listens", () => {
+  it("asks only at each renewal of its connection, once per channel, for an hour (PHOTOS-MOBSYNC-434)", async () => {
+    keepOpen();
+    await pass(20);
+    await addOnComputer(1);
+    await pass(3 * 60);
+    expect(phone.uploads!.stats().state).toBe("running");
+
+    exchanges = [];
+    const requests = () => cloud.state.requests + versionsAsked();
+    const renewals = notices.asked.tickets.length;
+    const askedAt: number[] = [];
+    for (let s = 0; s < 60 * 60; s += 1) {
+      const before = requests();
+      await pass(1);
+      if (requests() > before) askedAt.push(Date.now());
+    }
+    const tickets = notices.asked.tickets.slice(renewals);
+    // A quarter of an hour, less the one to three minutes a renewal leads by.
+    expect(tickets.length).toBeGreaterThanOrEqual(4);
+    expect(tickets.length).toBeLessThanOrEqual(5);
+    for (const channel of [DRIVE, PHOTOS]) {
+      expect(exchanges.filter((e) => e.channel === channel).map((e) => e.trigger)).toEqual(
+        tickets.map(() => "catch-up"),
+      );
+    }
+    // No other request either: the version route and the files included.
+    for (const at of askedAt) expect(tickets.some((t) => at >= t && at - t <= 10_000)).toBe(true);
+  });
+});
+
+describe("an open Photos that lost its connection", () => {
+  /** Whether Android reports a change of the network, or only a look at the network finds it. */
+  type Android = "reports it" | "stays silent";
+
+  async function comesBackOnline(android: Android): Promise<void> {
+    keepOpen();
+    await pass(20);
+    move(NO_NETWORK, android);
+    await pass(60);
+    await addOnComputer(1);
+    await pass(4 * 60);
+    expect(await gridShows(1)).toBe(false);
+
+    move(WIFI, android);
+    await pass(60);
+    expect(await gridShows(1)).toBe(true);
+    // And it listens again.
+    exchanges = [];
+    await addOnComputer(2);
+    await pass(10);
+    expect(await gridShows(2)).toBe(true);
+    expect(triggers()).toEqual(new Set(["notice"]));
+  }
+
+  async function movesToMobileData(android: Android): Promise<void> {
+    keepOpen();
+    await pass(20);
+    move(MOBILE_DATA, android);
+    await addOnComputer(1);
+    await pass(60);
+    expect(await gridShows(1)).toBe(true);
+    expect(notices.open()).toBe(1);
+  }
+
+  it("shows a photo from meanwhile within a minute after five minutes offline (PHOTOS-MOBSYNC-436)", () =>
+    comesBackOnline("reports it"));
+  it("does so too when Android reports neither the loss nor the return", () => comesBackOnline("stays silent"));
+  it("shows a photo from meanwhile within a minute after a move to mobile data (PHOTOS-MOBSYNC-436)", () =>
+    movesToMobileData("reports it"));
+  it("does so too when Android does not report the move", () => movesToMobileData("stays silent"));
+});
+
+describe("a deployment that turns the phone away for a minute", () => {
+  it("still brings the photo of that minute, within a minute of answering again (PHOTOS-MOBSYNC-437)", async () => {
+    keepOpen();
+    await pass(65);
+    phoneTrouble = "failed: 503 Service Unavailable";
+    await addOnComputer(1);
+    await pass(60);
+    expect(await gridShows(1)).toBe(false);
+    // The connection held all along.
+    expect([notices.open(), notices.accepted()]).toEqual([1, 1]);
+
+    phoneTrouble = null;
+    await pass(60);
+    expect(await gridShows(1)).toBe(true);
+    // The timer goes again once each channel has succeeded.
+    exchanges = [];
+    await pass(5 * 60);
+    expect(exchanges).toEqual([]);
+  });
+
+  it("brings a photo whose notice came while an exchange was failing", async () => {
+    keepOpen();
+    await pass(65);
+    exchanges = [];
+    phoneRequestMs = 5_000;
+    phoneTrouble = "failed: 503 Service Unavailable";
+    notices.publish(DRIVE, "rows");
+    await pass(2);
+    await addOnComputer(1);
+    phoneRequestMs = 0;
+    phoneTrouble = null;
+    await pass(10);
+    expect(await gridShows(1)).toBe(true);
+    expect(triggers()).toEqual(new Set(["notice"]));
+  });
+});
+
+describe("a network change during an exchange", () => {
+  it("leads to an exchange on the new network once the old one ends", async () => {
+    keepOpen();
+    await pass(65);
+    phoneRequestMs = 5_000;
+    notices.publish(DRIVE, "rows");
+    await pass(2);
+    exchanges = [];
+    move(MOBILE_DATA);
+    // The request under way dies with its network.
+    phoneTrouble = "Software caused connection abort";
+    await pass(4);
+    phoneTrouble = null;
+    phoneRequestMs = 0;
+    await addOnComputer(1);
+    await pass(20);
+    expect(exchanges[0]).toMatchObject({ channel: DRIVE, trigger: "network" });
+    expect(await gridShows(1)).toBe(true);
+    expect(notices.open()).toBe(1);
+  });
+});
+
+describe("a cloud from before change notices", () => {
+  beforeEach(() => {
+    notices.state.offers = false;
+  });
+
+  async function showsWithinAMinute(on: NetworkSnapshot): Promise<void> {
+    network = on;
+    keepOpen();
+    await pass(65);
+    await addOnComputer(1);
+    await pass(60);
+    expect(await gridShows(1)).toBe(true);
+    expect(notices.asked.tickets).toEqual([]);
+  }
+
+  it("shows a photo from the computer within a minute on mobile data (PHOTOS-MOBSYNC-028)", () =>
+    showsWithinAMinute(MOBILE_DATA));
+  it("shows a photo from the computer within a minute on Wi-Fi (PHOTOS-MOBSYNC-034)", () => showsWithinAMinute(WIFI));
+
+  it("gives an open Photos notices within fifteen minutes of its update (PHOTOS-MOBSYNC-439)", async () => {
+    keepOpen();
+    await pass(65);
+    notices.state.offers = true;
+    await pass(15 * 60);
+    exchanges = [];
+    await addOnComputer(1);
+    await pass(10);
+    expect(await gridShows(1)).toBe(true);
+    expect(triggers()).toEqual(new Set(["notice"]));
+  });
+});
+
+describe("a phone that gets no notices any more", () => {
+  it("shows a photo within a minute on a Wi-Fi that blocks the notice address (PHOTOS-MOBSYNC-034)", async () => {
+    notices.state.endpoint = "blocked";
+    keepOpen();
+    await pass(65);
+    await addOnComputer(1);
+    await pass(60);
+    expect(await gridShows(1)).toBe(true);
+    expect(notices.accepted()).toBe(0);
+  });
+
+  it("shows a photo within a minute once the cloud no longer offers them", async () => {
+    keepOpen();
+    await pass(65);
+    notices.state.offers = false;
+    // The next renewal finds no offer, and the connection ends.
+    await pass(15 * 60);
+    expect(notices.open()).toBe(0);
+    await addOnComputer(1);
+    await pass(60);
+    expect(await gridShows(1)).toBe(true);
+  });
+});
+
+describe("a listening phone whose own photo has to wait", () => {
+  it("sends it once the cloud runs the phone's sync version (PHOTOS-MOBSYNC-055)", async () => {
+    const { version } = cloud.state.health;
+    cloud.state.health.version = version - 1;
+    keepOpen();
+    await pass(65);
+    expect(notices.open()).toBe(1);
+    await takeWithPhone(1);
+    await pass(5 * 60);
+    expect(await cloud.holds(1)).toBe(false);
+
+    cloud.state.health.version = version;
+    // The banner goes within two minutes, and the photo leaves with it.
+    await pass(2 * 60 + 30);
+    expect(await photosOnComputer(cloud)).toEqual(photoHashes([1]));
+  });
+
+  it("sends it once the cloud's upgrade ends (PHOTOS-MOBSYNC-056)", async () => {
+    keepOpen();
+    await pass(65);
+    cloud.state.upgrading = true;
+    await takeWithPhone(1);
+    await pass(5 * 60);
+    expect(await cloud.holds(1)).toBe(false);
+
+    cloud.state.upgrading = false;
+    // The upload that failed for five minutes goes again within ten.
+    await pass(10 * 60);
+    expect(await photosOnComputer(cloud)).toEqual(photoHashes([1]));
+  });
+});
+
+describe("a phone whose Photos was closed overnight", () => {
+  it("shows the computer's photo the next morning with no network (PHOTOS-MOBSYNC-432)", async () => {
+    keepOpen();
+    await pass(20);
+    photos.leave();
+    await addOnComputer(1);
+    const window = runWorkTick(
+      {
+        node: phone,
+        device: { hasNetwork: true, isUnmetered: true, isCharging: true, isStorageLow: false, batteryLevel: 1 },
+        importRecent: async () => ({ imported: 0, skipped: 0, failed: 0 }),
+      },
+      { deadlineMs: Date.now() + 90_000 },
+    );
+    await pass(90);
+    await window;
+
+    move(NO_NETWORK);
+    photos.enter();
+    await pass(1);
+    expect(await gridShows(1)).toBe(true);
+  });
+});
 
 describe("a sign-out", () => {
   it("leaves the phone's photos, and no later photo from the computer arrives (PHOTOS-MOB-089)", async () => {

@@ -282,6 +282,9 @@ Scenario: [PHOTOS-MOBSYNC-021] A member whose Wi-Fi stopped answering during a b
 @mobile @cloud
 Scenario: [PHOTOS-MOBSYNC-432] A member who left Photos closed overnight finds a photo added on the computer on the phone with no network
   # Intent: confirmed
+  # Test: photos-mobile/__tests__/open-app-notices.test.ts › "a phone whose Photos was closed overnight > shows the computer's photo the next morning with no network (PHOTOS-MOBSYNC-432)"
+  # Test: photos-mobile/__ui_tests__/foreground-work.test.tsx › "an open Photos on a cloud that offers change notices › holds no connection in the background, and one again after a return (PHOTOS-MOBSYNC-432)"
+  # Coverage: partial. The test runs the background work itself, and no test waits for Android to start it.
   # Note: Photos' background work asks the cloud for changes at most every 15 minutes, and Android decides when the work runs. On mobile data the photo's files wait for Wi-Fi.
   Given the member's phone is signed in and on Wi-Fi, with Battery Saver off
   And the member used Photos on the phone earlier today, and Photos is closed now
@@ -369,6 +372,8 @@ Scenario: [PHOTOS-MOBSYNC-027] A member whose phone uses another phone's hotspot
 @mobile @cloud
 Scenario: [PHOTOS-MOBSYNC-028] A member with Photos open on mobile data sees a photo added on the computer within a minute when the phone gets no change notices
   # Intent: confirmed
+  # Test: photos-mobile/__tests__/open-app-notices.test.ts › "a cloud from before change notices > shows a photo from the computer within a minute on mobile data (PHOTOS-MOBSYNC-028)"
+  # Coverage: partial. The test runs over a fake cloud and a scripted network, and checks the photos that the grid lists, not the tiles.
   # Note: PHOTOS-MOBSYNC-433 states how soon the photo arrives with change notices. The phone downloads the grid's small previews over any network. The full-size photo waits for Wi-Fi. A photo with no preview in the cloud stays off the grid (PHOTOS-MOBSYNC-041). Implementation gap: when the photo's preview record reaches the phone before the preview's file reaches the cloud, the tile's one download fails, and the grid shows the photo's blurred preview until the member leaves Photos and comes back.
   Given the member's phone is signed in and on mobile data
   And the cloud runs a version from before change notices
@@ -484,6 +489,9 @@ Scenario: [PHOTOS-MOBSYNC-033] A member who returns to Photos within a minute se
 @mobile @cloud
 Scenario Outline: [PHOTOS-MOBSYNC-034] A member with Photos open on Wi-Fi sees a photo added on the computer within a minute when the phone gets no change notices
   # Intent: confirmed
+  # Test: photos-mobile/__tests__/open-app-notices.test.ts › "a cloud from before change notices > shows a photo from the computer within a minute on Wi-Fi (PHOTOS-MOBSYNC-034)"
+  # Test: photos-mobile/__tests__/open-app-notices.test.ts › "a phone that gets no notices any more > shows a photo within a minute on a Wi-Fi that blocks the notice address (PHOTOS-MOBSYNC-034)"
+  # Coverage: partial. The tests run over a fake cloud and a scripted network, and check the photos that the grid lists, not the tiles.
   # Note: Without change notices, an open Photos asks the cloud for changes every 30 seconds. PHOTOS-MOBSYNC-433 states how soon the photo arrives with change notices. On mobile data the photo arrives the same way (PHOTOS-MOBSYNC-028), unless the cloud holds none of its previews (PHOTOS-MOBSYNC-041).
   Given the member's phone is signed in and on Wi-Fi, with Photos open
   And <situation>
@@ -515,6 +523,9 @@ A change notice is the cloud's message to a device that something changed, so th
 @mobile @cloud
 Scenario Outline: [PHOTOS-MOBSYNC-433] A member with Photos open sees a photo added on the computer within about ten seconds with change notices
   # Intent: confirmed
+  # Test: photos-mobile/__tests__/open-app-notices.test.ts › "a photo from the computer, with Photos open and listening > shows within ten seconds on Wi-Fi (PHOTOS-MOBSYNC-433)"
+  # Test: photos-mobile/__tests__/open-app-notices.test.ts › "a photo from the computer, with Photos open and listening > shows within ten seconds on mobile data (PHOTOS-MOBSYNC-433)"
+  # Coverage: partial. A fake cloud sends the notices over a scripted network, and the tests check the photos that the grid lists, not the tiles. No test covers a registration for phones only.
   # Note: The photo's thumbnail reaches the cloud a moment after the photo itself, and the grid shows the photo once the thumbnail can load (PHOTOS-MOBSYNC-041). During a large import the photos arrive in batches, at most 30 seconds apart. SYNC-402 in starkeep-core's sync.md states the same for two computers.
   Given the member's phone is signed in and on <network>, with Photos open
   And the cloud offers change notices, and <registration>
@@ -532,6 +543,8 @@ Scenario Outline: [PHOTOS-MOBSYNC-433] A member with Photos open sees a photo ad
 @mobile @cloud
 Scenario: [PHOTOS-MOBSYNC-434] A cloud operator finds an idle open Photos with change notices asking the cloud for changes only once per channel every fifteen minutes
   # Intent: confirmed
+  # Test: photos-mobile/__tests__/open-app-notices.test.ts › "an idle Photos that listens > asks only at each renewal of its connection, once per channel, for an hour (PHOTOS-MOBSYNC-434)"
+  # Coverage: partial. The test counts the phone's requests at a fake cloud, not in the cloud data server's logs.
   # Note: Photos on the phone has two channels, Drive's and its own. The one exchange per channel is the catch-up at each renewal of the phone's notice connection. SYNC-401 in starkeep-core's sync.md states the same for a computer.
   Given a member's phone is signed in and online, with Photos open on the screen
   And the cloud offers change notices
@@ -564,6 +577,9 @@ Scenario Outline: [PHOTOS-MOBSYNC-435] A member who returns to Photos sees the c
 @mobile @cloud
 Scenario Outline: [PHOTOS-MOBSYNC-436] A member whose open Photos lost its connection sees the changes made meanwhile within a minute of being online again
   # Intent: confirmed
+  # Test: photos-mobile/__tests__/open-app-notices.test.ts › "an open Photos that lost its connection > shows a photo from meanwhile within a minute after five minutes offline (PHOTOS-MOBSYNC-436)"
+  # Test: photos-mobile/__tests__/open-app-notices.test.ts › "an open Photos that lost its connection > shows a photo from meanwhile within a minute after a move to mobile data (PHOTOS-MOBSYNC-436)"
+  # Coverage: partial. A fake cloud sends the notices over a scripted network, and the tests check the photos that the grid lists, not the tiles.
   # Note: Until the phone listens for change notices again, Photos asks for changes every 30 seconds, as without change notices (PHOTOS-MOBSYNC-034).
   Given the member's phone is signed in, with Photos open, and the cloud offers change notices
   And <interruption>
@@ -581,6 +597,8 @@ Scenario Outline: [PHOTOS-MOBSYNC-436] A member whose open Photos lost its conne
 @mobile @cloud
 Scenario: [PHOTOS-MOBSYNC-437] A member whose deployment was busy when a photo arrived still sees the photo within a minute of the deployment answering again
   # Intent: confirmed
+  # Test: photos-mobile/__tests__/open-app-notices.test.ts › "a deployment that turns the phone away for a minute > still brings the photo of that minute, within a minute of answering again (PHOTOS-MOBSYNC-437)"
+  # Coverage: partial. A fake cloud turns the phone away, and the test checks the photos that the grid lists, not the tiles.
   # Note: PHOTOS-MOBSYNC-056 states that a photo taken on the phone while the cloud upgrades reaches the member's other devices afterwards.
   Given the member's phone is signed in and on Wi-Fi, with Photos open, and the cloud offers change notices
   And the member's deployment is busy and turns away the phone's requests for a minute
@@ -593,6 +611,8 @@ Scenario: [PHOTOS-MOBSYNC-437] A member whose deployment was busy when a photo a
 @mobile @cloud
 Scenario: [PHOTOS-MOBSYNC-438] A member whom a cloud operator signed out of all devices sees no later change on a phone left open with Photos
   # Intent: confirmed
+  # Test: photos-mobile/__tests__/open-app-notices.test.ts › "a member whom a cloud operator signed out of all devices > sees no later caption on a phone left open, which asks for nothing more (PHOTOS-MOBSYNC-438)"
+  # Coverage: partial. A scripted sign-in service refuses the phone, and the test reads the caption from the phone's library, not from the screen.
   # Note: Settings then says that the sign-in ended (PHOTOS-MOB-067 in photos-mobile.md). ACCESS-419 in starkeep-core's users-and-access.md (https://github.com/starkeep-org/starkeep-core/blob/main/scenarios/users-and-access.md) states when the cloud stops sending change notices to the phone and refuses to renew them.
   Given the member's phone is signed in and on Wi-Fi, with Photos open, and the cloud offers change notices
   And a cloud operator chose "Sign out all devices" for the member fifteen minutes ago
@@ -605,6 +625,8 @@ Scenario: [PHOTOS-MOBSYNC-438] A member whom a cloud operator signed out of all 
 @mobile @cloud
 Scenario: [PHOTOS-MOBSYNC-439] A member with Photos open gets change notices after a cloud operator updates the cloud, without a restart or a new sign-in
   # Intent: confirmed
+  # Test: photos-mobile/__tests__/open-app-notices.test.ts › "a cloud from before change notices > gives an open Photos notices within fifteen minutes of its update (PHOTOS-MOBSYNC-439)"
+  # Coverage: partial. A fake cloud starts to offer notices, and no test updates a real cloud.
   # Note: SYNC-407 in starkeep-core's sync.md states the same for a computer.
   Given the member's phone runs a version of Photos that listens for change notices, and syncs with a cloud from before change notices
   And the member has Photos open on the phone
@@ -912,6 +934,7 @@ Scenario: [PHOTOS-MOBSYNC-055] A member's photos taken while the phone waited fo
   # Test: photos-mobile/__tests__/sync-version.test.ts › "sync versions that differ > send the photos taken meanwhile once Photos updates (PHOTOS-MOBSYNC-055)"
   # Test: photos-mobile/__tests__/library-upgrade.test.ts › "a library of release 1 > waits for the cloud's update, takes in photos meanwhile, and sends everything afterwards (PHOTOS-MOBSYNC-055)"
   # Test: photos-mobile/__ui_tests__/update-banner.test.tsx › "a phone and a cloud on different sync versions › show nothing once the cloud updates, within two minutes and with Photos left open (PHOTOS-MOBSYNC-055)"
+  # Test: photos-mobile/__tests__/open-app-notices.test.ts › "a listening phone whose own photo has to wait > sends it once the cloud runs the phone's sync version (PHOTOS-MOBSYNC-055)"
   # Coverage: partial. A fake cloud names its sync version, and no test updates a real cloud or a real phone.
   # Note: When the cloud was the side to update, the banner leaves an open Photos within two minutes, without a restart.
   Given Photos on the member's phone shows "Update required"
@@ -927,6 +950,7 @@ Scenario: [PHOTOS-MOBSYNC-056] A member's phone keeps working while the cloud up
   # Intent: confirmed
   # Test: photos-mobile/__tests__/sync-version.test.ts › "a cloud that is upgrading > shows no version difference, and gets the photo afterwards with Photos left open (PHOTOS-MOBSYNC-056)"
   # Test: photos-mobile/__ui_tests__/update-banner.test.tsx › "no banner › shows while the cloud upgrades (PHOTOS-MOBSYNC-056)"
+  # Test: photos-mobile/__tests__/open-app-notices.test.ts › "a listening phone whose own photo has to wait > sends it once the cloud's upgrade ends (PHOTOS-MOBSYNC-056)"
   # Note: SYNC-086 in starkeep-core's sync.md (https://github.com/starkeep-org/starkeep-core/blob/main/scenarios/sync.md) states the same for the member's computer.
   Given the cloud operator's update set the cloud to upgrading for an upgrade that keeps the sync version
   And the member has Photos open on the phone

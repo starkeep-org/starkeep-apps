@@ -122,6 +122,8 @@ let upload: Promise<void> | null;
 let uploadSignal: AbortSignal | undefined;
 /** How many rows each exchange brings. */
 let applied: number;
+/** What Drive's exchanges report besides, such as a stall. */
+let driveOutcome: { complete?: boolean; stalled?: boolean };
 
 /** A ready node: signed in to a cloud, which may offer change notices, or importing without signing in. */
 function readyNode(options: { signedIn: boolean; notices?: FakeNoticeCloud }): NodeState {
@@ -144,7 +146,8 @@ function readyNode(options: { signedIn: boolean; notices?: FakeNoticeCloud }): N
     async (opts: { trigger?: string; downloadFiles?: boolean } = {}) => {
       syncs.push({ channel, trigger: opts.trigger, downloadFiles: opts.downloadFiles !== false });
       if (channel === "drive") await download;
-      return { rounds: 1, applied, shipped: 0, elided: 0, complete: true, stalled: false };
+      const outcome = channel === "drive" ? driveOutcome : {};
+      return { rounds: 1, applied, shipped: 0, elided: 0, complete: true, stalled: false, ...outcome };
     };
   const node = {
     engine: options.signedIn ? {} : null,
@@ -205,6 +208,7 @@ beforeEach(() => {
   upload = null;
   uploadSignal = undefined;
   applied = 0;
+  driveOutcome = {};
   mockNetworkListeners = new Set();
   appState = "active";
   appStateListeners = [];
@@ -571,6 +575,21 @@ describe("the message of a sync that the member interrupted", () => {
     await advance(2_000);
     expect(syncs.at(-1)).toMatchObject({ trigger: "open", downloadFiles: false });
     expect(result.current.syncError).toBeNull();
+  });
+
+  it("stays after a sync on mobile data when the files could not transfer on Wi-Fi (PHOTOS-MOB-454)", async () => {
+    driveOutcome = { complete: false, stalled: true };
+    const { result } = renderHook(() => useForegroundWork(onlyNode, quietLibrary, storage));
+    await advance(2_000);
+    expect(result.current.syncError).toMatch(/^Sync stopped making progress/);
+
+    driveOutcome = {};
+    switchApp("background");
+    mockConditions.network = "CELLULAR";
+    switchApp("active");
+    await advance(2_000);
+    expect(syncs.at(-1)).toMatchObject({ trigger: "open", downloadFiles: false });
+    expect(result.current.syncError).toMatch(/^Sync stopped making progress/);
   });
 });
 

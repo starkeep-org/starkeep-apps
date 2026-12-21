@@ -192,9 +192,9 @@ describe("a phone that joins Wi-Fi with Photos open", () => {
   it("shows a photo that has no preview in the cloud, and not before (PHOTOS-MOBSYNC-041)", () =>
     showsThePhoto("reports it"));
   it("shows it when Android reports no network change", () => showsThePhoto("stays silent"));
-  // The phone never downloads the original of a photo larger than the previews
-  // it keeps, even while the cloud holds no preview of it, so a camera's photo
-  // stays off the grid on Wi-Fi too.
+  // STA-439: the phone never downloads the original of a photo larger than the
+  // previews it keeps, even while the cloud holds no preview of it, so a
+  // camera's photo stays off the grid on Wi-Fi too.
   it.fails("shows a photo of a camera's size that has no preview in the cloud (PHOTOS-MOBSYNC-041)", () =>
     showsThePhoto("reports it", 4_032));
 });

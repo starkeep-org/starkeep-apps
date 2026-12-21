@@ -50,6 +50,8 @@ let start: number;
 let phoneTrouble: string | null;
 /** How long each request of the phone takes. */
 let phoneRequestMs: number;
+/** How many of the phone's next requests get no answer at all. */
+let phoneUnanswered: number;
 /** How often the phone asked for the cloud's sync version. */
 let versionsAsked: () => number;
 
@@ -63,6 +65,7 @@ beforeEach(async () => {
   notices = fakeNoticeCloud();
   phoneTrouble = null;
   phoneRequestMs = 0;
+  phoneUnanswered = 0;
   phoneRoll = cameraRoll([]);
   computerRoll = cameraRoll([]);
   computer = await openPhone({
@@ -93,6 +96,10 @@ const overPhoneNetwork = <T extends object>(target: T): T =>
       const value: unknown = Reflect.get(object, key, object);
       if (typeof value !== "function") return value;
       return async (...args: unknown[]) => {
+        if (phoneUnanswered > 0) {
+          phoneUnanswered -= 1;
+          await new Promise(() => undefined);
+        }
         if (phoneRequestMs > 0) await new Promise((resolve) => setTimeout(resolve, phoneRequestMs));
         if (phoneTrouble !== null) throw new Error(phoneTrouble);
         return (value as (...a: unknown[]) => unknown).apply(object, args);
@@ -303,6 +310,39 @@ describe("a deployment that turns the phone away for a minute", () => {
     await pass(10);
     expect(await gridShows(1)).toBe(true);
     expect(triggers()).toEqual(new Set(["notice"]));
+  });
+});
+
+describe("an exchange whose answer never arrives", () => {
+  /** One exchange on Drive's channel waits for an answer that got lost. */
+  async function losesAnAnswer(): Promise<void> {
+    keepOpen();
+    await pass(65);
+    phoneUnanswered = 1;
+    notices.publish(DRIVE, "rows");
+    await pass(5);
+    expect(phoneUnanswered).toBe(0);
+    await addOnComputer(1);
+    await pass(10);
+  }
+
+  it("holds the photos after it back for a few minutes, and not until a restart", async () => {
+    await losesAnAnswer();
+    await pass(6 * 60);
+    expect(await gridShows(1)).toBe(true);
+    // The timer goes again once the channel has succeeded.
+    exchanges = [];
+    await pass(5 * 60);
+    expect(exchanges).toEqual([]);
+  });
+
+  it("holds nothing back once the member has been away for an hour", async () => {
+    await losesAnAnswer();
+    photos.leave();
+    await pass(60 * 60);
+    photos.enter();
+    await pass(10);
+    expect(await gridShows(1)).toBe(true);
   });
 });
 

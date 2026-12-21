@@ -94,6 +94,7 @@ import {
 } from "./work/sync-trace";
 import { createChannelSyncStateStore } from "./work/channel-sync-state";
 import { createChangeSender } from "./work/send-changes";
+import { limitAnswers } from "./answer-limit";
 import { REAL_TIMERS, type Timers } from "./deadline";
 import type { NoticeCloud } from "./work/notices";
 import { createVersionGate, type VersionGate, type VersionGateOptions } from "./work/version-gate";
@@ -230,7 +231,8 @@ export interface MobileNodeOptions {
   readonly ceilings?: SyncDownCeilings;
   readonly wallClock?: () => number;
   /**
-   * What the retries of {@link MobileNode.sendChanges} wait on. The app passes
+   * What the limit on the cloud's answers, the version gate and the retries of
+   * {@link MobileNode.sendChanges} wait on. The app passes
    * timers that also fire in the background. See `work/native-timers.ts`.
    */
   readonly timers?: Timers;
@@ -757,7 +759,7 @@ async function assembleNode(
   // database, so a phone that starts offline still knows the value it last
   // read. A phone with no cloud is the whole library, so the defaults are its
   // value.
-  const cloud = options.cloud;
+  const cloud = options.cloud && limitAnswers(options.cloud, options.timers ?? REAL_TIMERS);
   const librarySettings = createLibrarySettings({
     read: cloud ? () => cloud.readDeploymentSettings() : async () => null,
     cloudConfigured: () => Boolean(cloud),
@@ -788,12 +790,12 @@ async function assembleNode(
   // No cloud, no engine. Not a stub or an offline transport that queues: there
   // is genuinely nobody to exchange with, and an engine that pretends otherwise
   // would advance watermarks against a peer that does not exist.
-  const engine = options.cloud
+  const engine = cloud
     ? createSyncEngine({
         localDatabaseAdapter: databaseAdapter,
         localObjectStorage,
-        remoteObjectStorage: options.cloud.remoteObjectStorage,
-        transport: options.cloud.transport,
+        remoteObjectStorage: cloud.remoteObjectStorage,
+        transport: cloud.transport,
         clock,
         syncState,
         maxBytes: MOBILE_MAX_BYTES,
@@ -824,7 +826,7 @@ async function assembleNode(
     PHOTOS_APP_ID,
   );
   const importGateStore = createImportGateStore(databaseAdapter.getRawDatabase());
-  const photosChannel = options.cloud?.photos;
+  const photosChannel = cloud?.photos;
   const photosEngine = photosChannel
     ? createSyncEngine({
         localDatabaseAdapter: databaseAdapter,

@@ -25,6 +25,7 @@ IDs carry three digits, such as `PHOTOS-LIB-014`.
 |---|---|
 | member, visitor | What appears on screen, in a browser, on a phone, or later in their files |
 | local operator | Admin-web's local sections, command output, and the computer's files |
+| cloud operator | The cloud data server's logs and the running deployment |
 | app developer | What another app receives from Photos or from the platform |
 
 The roles match starkeep-core's `scenarios/README.md`, section "Actors", and follow its rules for Starkeep's actors.
@@ -32,6 +33,7 @@ The roles match starkeep-core's `scenarios/README.md`, section "Actors", and fol
 - **member:** a person who uses Photos on a computer, on a phone, or in the cloud. A member needs an account only for cloud Photos and sync.
 - **visitor:** a person outside the deployment, such as someone who opens a member's public link to an album.
 - **local operator:** a person with access to a computer's Starkeep install, who installs Photos and runs its scripts there.
+- **cloud operator:** a person who manages the deployment, its costs and its logs.
 - **app developer:** a person who builds another app that reads what Photos shares, such as the names of people.
 
 ## Tags

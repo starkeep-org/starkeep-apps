@@ -1,6 +1,6 @@
 # Photos on the phone: imports, background backup, and the phone's own previews
 
-This file specifies what Photos on an Android phone brings in from the phone's camera roll, how the phone backs photos up while Photos is closed and while it is open, which network, battery, and storage conditions hold that work back, the previews the phone makes and keeps for its own photos, and what an update of Photos or of the cloud does to the phone's library and its syncs. Every scenario has the member as its actor. Photos on the phone needs no sign-in for the photos the phone holds, and signing in buys sync with the member's deployment.
+This file specifies what Photos on an Android phone brings in from the phone's camera roll, how the phone backs photos up while Photos is closed and while it is open, how soon an open Photos shows a change from another device, which network, battery, and storage conditions hold that work back, the previews the phone makes and keeps for its own photos, and what an update of Photos or of the cloud does to the phone's library and its syncs. Every scenario has the member as its actor, except where a title names the cloud operator. Photos on the phone needs no sign-in for the photos the phone holds, and signing in buys sync with the member's deployment.
 
 The scenario conventions live in [README.md](README.md).
 
@@ -367,10 +367,11 @@ Scenario: [PHOTOS-MOBSYNC-027] A member whose phone uses another phone's hotspot
 
 ```gherkin
 @mobile @cloud
-Scenario: [PHOTOS-MOBSYNC-028] A member with Photos open on mobile data sees a photo added on the computer within a minute
+Scenario: [PHOTOS-MOBSYNC-028] A member with Photos open on mobile data sees a photo added on the computer within a minute when the phone gets no change notices
   # Intent: confirmed
-  # Note: The phone downloads the grid's small previews over any network. The full-size photo waits for Wi-Fi. A photo with no preview in the cloud stays off the grid (PHOTOS-MOBSYNC-041). Implementation gap: when the photo's preview record reaches the phone before the preview's file reaches the cloud, the tile's one download fails, and the grid shows the photo's blurred preview until the app restarts.
+  # Note: PHOTOS-MOBSYNC-433 states how soon the photo arrives with change notices. The phone downloads the grid's small previews over any network. The full-size photo waits for Wi-Fi. A photo with no preview in the cloud stays off the grid (PHOTOS-MOBSYNC-041). Implementation gap: when the photo's preview record reaches the phone before the preview's file reaches the cloud, the tile's one download fails, and the grid shows the photo's blurred preview until the app restarts.
   Given the member's phone is signed in and on mobile data
+  And the cloud runs a version from before change notices
   And a photo the member added on the computer shows in cloud Photos with its thumbnail
   When the member keeps Photos open on the phone without tapping "Sync now"
   Then the phone's grid shows the photo's thumbnail within a minute
@@ -478,13 +479,19 @@ Scenario: [PHOTOS-MOBSYNC-033] A member who returns to Photos within a minute se
 
 ```gherkin
 @mobile @cloud
-Scenario: [PHOTOS-MOBSYNC-034] A member with Photos open on Wi-Fi sees a photo added on the computer within a minute
+Scenario Outline: [PHOTOS-MOBSYNC-034] A member with Photos open on Wi-Fi sees a photo added on the computer within a minute when the phone gets no change notices
   # Intent: confirmed
-  # Note: An open Photos syncs every 30 seconds. On mobile data the photo arrives the same way (PHOTOS-MOBSYNC-028), unless the cloud holds none of its previews (PHOTOS-MOBSYNC-041).
+  # Note: Without change notices, an open Photos asks the cloud for changes every 30 seconds. PHOTOS-MOBSYNC-433 states how soon the photo arrives with change notices. On mobile data the photo arrives the same way (PHOTOS-MOBSYNC-028), unless the cloud holds none of its previews (PHOTOS-MOBSYNC-041).
   Given the member's phone is signed in and on Wi-Fi, with Photos open
+  And <situation>
   And a photo the member added on the computer has just appeared in cloud Photos
   When the member keeps Photos open on the phone without touching it
   Then the phone's grid shows the photo within a minute
+
+  Examples:
+    | situation                                                                |
+    | the cloud runs a version from before change notices                      |
+    | the phone's Wi-Fi blocks the address of the cloud's change notices       |
 ```
 
 ```gherkin
@@ -495,6 +502,110 @@ Scenario: [PHOTOS-MOBSYNC-035] A member with Photos open sees a photo that anoth
   And the member's messaging app saves the photos the member receives to the phone
   When the member keeps Photos open while a photo from a friend arrives in the messaging app
   Then the grid shows the friend's photo within ten seconds
+```
+
+### Change notices
+
+A change notice is the cloud's message to a device that something changed, so the device asks for the change at once. An open Photos listens for change notices while the phone is signed in and the cloud offers them. The platform's side of change notices is in starkeep-core's [sync.md](https://github.com/starkeep-org/starkeep-core/blob/main/scenarios/sync.md).
+
+```gherkin
+@mobile @cloud
+Scenario Outline: [PHOTOS-MOBSYNC-433] A member with Photos open sees a photo added on the computer within about ten seconds with change notices
+  # Intent: confirmed
+  # Note: The photo's thumbnail reaches the cloud a moment after the photo itself, and the grid shows the photo once the thumbnail can load (PHOTOS-MOBSYNC-041). During a large import the photos arrive in batches, at most 30 seconds apart. SYNC-402 in starkeep-core's sync.md states the same for two computers.
+  Given the member's phone is signed in and on <network>, with Photos open
+  And the cloud offers change notices, and <registration>
+  When the member adds a photo on the computer, without touching the phone
+  Then the phone's grid shows the photo within about ten seconds after the photo's thumbnail reached the cloud
+
+  Examples:
+    | network     | registration                                                       |
+    | Wi-Fi       | runs cloud Photos                                                  |
+    | mobile data | runs cloud Photos                                                  |
+    | Wi-Fi       | has Photos registered for phones only, with no cloud Photos        |
+```
+
+```gherkin
+@mobile @cloud
+Scenario: [PHOTOS-MOBSYNC-434] A cloud operator finds an idle open Photos with change notices asking the cloud for changes only once per channel every fifteen minutes
+  # Intent: confirmed
+  # Note: Photos on the phone has two channels, Drive's and its own. The one exchange per channel is the catch-up at each renewal of the phone's notice connection. SYNC-401 in starkeep-core's sync.md states the same for a computer.
+  Given a member's phone is signed in and online, with Photos open on the screen
+  And the cloud offers change notices
+  And nobody changes anything in the member's library, and no file waits to upload
+  When the cloud operator reads the cloud data server's logs for an hour
+  Then the logs hold one exchange from the phone on each of its channels about every fifteen minutes
+  And the logs hold no other exchange from the phone
+```
+
+```gherkin
+@mobile @cloud
+Scenario Outline: [PHOTOS-MOBSYNC-435] A member who returns to Photos sees the changes made meanwhile within about ten seconds
+  # Intent: confirmed
+  # Note: Photos listens for change notices only while it is open, so it asks for every change it missed on each return.
+  Given the member's phone is signed in and on Wi-Fi, and the cloud offers change notices
+  And the member switched from Photos to another app <time> ago
+  And a photo the member added on the computer meanwhile shows in cloud Photos with its thumbnail
+  When the member returns to Photos
+  Then the phone's grid shows the photo within about ten seconds, without a pull down
+
+  Examples:
+    | time       |
+    | 30 seconds |
+    | an hour    |
+```
+
+```gherkin
+@mobile @cloud
+Scenario Outline: [PHOTOS-MOBSYNC-436] A member whose open Photos lost its connection sees the changes made meanwhile within a minute of being online again
+  # Intent: confirmed
+  # Note: Until the phone listens for change notices again, Photos asks for changes every 30 seconds, as without change notices (PHOTOS-MOBSYNC-034).
+  Given the member's phone is signed in, with Photos open, and the cloud offers change notices
+  And <interruption>
+  And a photo the member added on the computer meanwhile shows in cloud Photos with its thumbnail
+  When the phone is online again and the member keeps Photos open without touching it
+  Then the phone's grid shows the photo within a minute
+
+  Examples:
+    | interruption                                                           |
+    | the phone had no network connection for five minutes                   |
+    | the phone left Wi-Fi and moved to mobile data                          |
+```
+
+```gherkin
+@mobile @cloud
+Scenario: [PHOTOS-MOBSYNC-437] A member whose deployment was busy when a photo arrived still sees the photo within a minute of the deployment answering again
+  # Intent: confirmed
+  # Note: PHOTOS-MOBSYNC-056 states that a photo taken on the phone while the cloud upgrades reaches the member's other devices afterwards.
+  Given the member's phone is signed in and on Wi-Fi, with Photos open, and the cloud offers change notices
+  And the member's deployment is busy and turns away the phone's requests for a minute
+  And a photo the member added on the computer reached the cloud with its thumbnail during that minute
+  When the deployment answers again and the member keeps Photos open without touching it
+  Then the phone's grid shows the photo within a minute
+```
+
+```gherkin
+@mobile @cloud
+Scenario: [PHOTOS-MOBSYNC-438] A member whom a cloud operator signed out of all devices sees no later change on a phone left open with Photos
+  # Intent: confirmed
+  # Note: Settings then says that the sign-in ended (PHOTOS-MOB-067 in photos-mobile.md). ACCESS-419 in starkeep-core's users-and-access.md (https://github.com/starkeep-org/starkeep-core/blob/main/scenarios/users-and-access.md) states when the cloud stops sending change notices to the phone and refuses to renew them.
+  Given the member's phone is signed in and on Wi-Fi, with Photos open, and the cloud offers change notices
+  And a cloud operator chose "Sign out all devices" for the member fifteen minutes ago
+  And the member has signed in to cloud Photos again, but not on the phone
+  When the member changes a photo's caption in cloud Photos
+  Then the phone still shows the photo's old caption an hour later, with Photos left open
+```
+
+```gherkin
+@mobile @cloud
+Scenario: [PHOTOS-MOBSYNC-439] A member with Photos open gets change notices after a cloud operator updates the cloud, without a restart or a new sign-in
+  # Intent: confirmed
+  # Note: SYNC-407 in starkeep-core's sync.md states the same for a computer.
+  Given the member's phone runs a version of Photos that listens for change notices, and syncs with a cloud from before change notices
+  And the member has Photos open on the phone
+  When the cloud operator updates the cloud to a version that offers change notices
+  Then within fifteen minutes a photo the member adds on the computer shows on the phone within about ten seconds after its thumbnail reached the cloud
+  And the member neither restarted Photos nor signed in again
 ```
 
 ## The phone's own previews and storage

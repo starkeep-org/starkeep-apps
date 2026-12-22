@@ -112,7 +112,8 @@ function settlesWithin(ms: number, work: Promise<unknown> = Promise.resolve()): 
   });
 }
 
-export function useAlbums(onMembership: (ids: readonly string[], albumId: string, member: boolean) => void, onForget: (albumId: string) => void): AlbumsState {
+/** `refused` says that the cloud refuses this account. The albums load again once it no longer does. */
+export function useAlbums(onMembership: (ids: readonly string[], albumId: string, member: boolean) => void, onForget: (albumId: string) => void, refused = false): AlbumsState {
   const [albums, setAlbums] = useState<readonly Album[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -160,7 +161,10 @@ export function useAlbums(onMembership: (ids: readonly string[], albumId: string
   }, [readLinks]);
 
   useEffect(() => {
+    if (refused) return;
     let cancelled = false;
+    setLoading(true);
+    setError(null);
     listAlbums()
       .then((list) => {
         if (!cancelled) setAlbums(changes.current.reduce<readonly Album[]>((albums, change) => change(albums), list.albums));
@@ -178,7 +182,7 @@ export function useAlbums(onMembership: (ids: readonly string[], albumId: string
       // The next load begins after these changes, so its list holds them.
       changes.current = [];
     };
-  }, [loadLinks]);
+  }, [loadLinks, refused]);
 
   const shownLink = useCallback(
     (source: LinkSource) => (links?.available ? longestLasting(linksTo(links.links, source)) : null),

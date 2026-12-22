@@ -28,6 +28,7 @@ import {
   createUrlBatchLoader,
   type UrlBatchLoader,
 } from "./src/lib/url-batch-loader";
+import { AppNotAllowedError } from "./src/lib/app-refusal";
 import { FORCE_REMOTE } from "./src/lib/data-source-context";
 import { AuthGate } from "./src/lib/AuthGate";
 import { CoverImageBanner, CoverImageProvider } from "./src/lib/CoverImage";
@@ -109,6 +110,8 @@ export function PhotosAppInner() {
   const [adding, setAdding] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  /** The cloud's sentence while it refuses this account, in place of every photo and album. */
+  const [refusal, setRefusal] = useState<string | null>(null);
   // Mounted unconditionally: both panels return null when the vision routes
   // answer 501, so the local/remote decision stays server-side rather than
   // being re-derived from the build flag here.
@@ -167,6 +170,7 @@ export function PhotosAppInner() {
     (ids, albumId, member) =>
       dispatch({ type: "SET_ALBUM_MEMBERSHIP", ids, albumId, member }),
     (albumId) => dispatch({ type: "FORGET_ALBUM", albumId }),
+    refusal !== null,
   );
   const [linkDialogFor, setLinkDialogFor] = useState<LinkSubject | null>(null);
   const albumDeletion = useDeleteAlbum(albums.remove);
@@ -247,6 +251,7 @@ export function PhotosAppInner() {
     onRemove: (ids) => dispatch({ type: "REMOVE_IMAGES", ids }),
     onLoadingChange: (loading) => dispatch({ type: "SET_LOADING", loading }),
     onError: setError,
+    onRefusal: setRefusal,
     onPolicies: (policies) => dispatch({ type: "SET_POLICIES", policies }),
     refreshActiveResolutions: () => resolutionCache.refreshPending(),
   });
@@ -300,7 +305,8 @@ export function PhotosAppInner() {
       freshness.kick();
     } catch (err) {
       console.error("[photos] Upload failed:", err);
-      setError(err instanceof Error ? err.message : "Failed to add photo");
+      if (err instanceof AppNotAllowedError) setRefusal(err.message);
+      else setError(err instanceof Error ? err.message : "Failed to add photo");
     } finally {
       setAdding(false);
     }
@@ -393,22 +399,24 @@ export function PhotosAppInner() {
               a desktop header that only just fits is one addition from not
               fitting either. */}
           <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-            <button
-              onClick={handleAddClick}
-              disabled={adding}
-              style={{
-                ...toolbarButtonStyle,
-                background: "rgba(255,255,255,0.15)",
-              }}
-            >
-              {adding
-                ? FORCE_REMOTE
-                  ? "Uploading…"
-                  : "Adding…"
-                : FORCE_REMOTE
-                  ? "Upload Photo"
-                  : "Add Photo"}
-            </button>
+            {refusal === null ? (
+              <button
+                onClick={handleAddClick}
+                disabled={adding}
+                style={{
+                  ...toolbarButtonStyle,
+                  background: "rgba(255,255,255,0.15)",
+                }}
+              >
+                {adding
+                  ? FORCE_REMOTE
+                    ? "Uploading…"
+                    : "Adding…"
+                  : FORCE_REMOTE
+                    ? "Upload Photo"
+                    : "Add Photo"}
+              </button>
+            ) : null}
 
             <SettingsMenu
               layout={layout}
@@ -471,9 +479,18 @@ export function PhotosAppInner() {
           </div>
         )}
 
-        {view.kind === "library" ? <CoverImageBanner /> : null}
+        {view.kind === "library" && refusal === null ? (
+          <CoverImageBanner />
+        ) : null}
 
-        {view.kind === "albums" ? (
+        {refusal !== null ? (
+          <p
+            role="alert"
+            style={{ padding: "24px 16px", color: "#888", margin: 0 }}
+          >
+            {refusal}
+          </p>
+        ) : view.kind === "albums" ? (
           <AlbumsView
             albums={albums.albums}
             membersOf={membersOf}
@@ -550,7 +567,7 @@ export function PhotosAppInner() {
           </SelectionProvider>
         )}
 
-        {linkDialogFor ? (
+        {linkDialogFor && refusal === null ? (
           <PublicLinkDialog
             key={linkDialogKey(linkDialogFor)}
             subject={linkDialogFor}
@@ -573,9 +590,9 @@ export function PhotosAppInner() {
             onClose={() => setLinkDialogFor(null)}
           />
         ) : null}
-        {albumDeletion.dialog}
+        {refusal === null ? albumDeletion.dialog : null}
 
-        {selectedImage && (
+        {selectedImage && refusal === null && (
           <PhotoViewer
             image={selectedImage}
             onClose={close}

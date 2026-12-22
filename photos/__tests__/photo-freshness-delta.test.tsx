@@ -32,6 +32,7 @@ vi.mock("../src/lib/data-server-client", () => ({
 // here — every case drives the delta through the returned `kick`.
 vi.mock("../src/lib/runtime-config", () => ({ fetchRuntimeConfig: async () => null }));
 
+import { AppNotAllowedError } from "../src/lib/app-refusal";
 import { usePhotoFreshness } from "../src/lib/usePhotoFreshness";
 
 /** One record as the route renders it: an id and the HLC wall clock in ISO. */
@@ -257,5 +258,53 @@ describe("the deletion feed", () => {
     await settle();
 
     expect(listDeletedPhotosSince).not.toHaveBeenCalled();
+  });
+});
+
+describe("a cloud that refuses the account", () => {
+  const SENTENCE = "This account cannot use Photos on this cloud.";
+
+  function mountListening() {
+    const heard = { refusals: [] as Array<string | null>, errors: [] as string[] };
+    const hook = renderHook(() =>
+      usePhotoFreshness({
+        onInitialLoad: () => {},
+        onMerge: () => {},
+        onLoadingChange: () => {},
+        onError: (message) => heard.errors.push(message),
+        onRefusal: (sentence) => heard.refusals.push(sentence),
+      }),
+    );
+    return { hook, heard };
+  }
+
+  it("reports the refusal apart from errors, and its end once a list arrives", async () => {
+    listPhotos.mockRejectedValueOnce(new AppNotAllowedError(SENTENCE));
+    const { hook, heard } = mountListening();
+    await waitFor(() => expect(heard.refusals).toEqual([SENTENCE]));
+
+    await hook.result.current.kick();
+    await waitFor(() => expect(heard.refusals).toEqual([SENTENCE, null]));
+
+    listPhotosSince.mockRejectedValueOnce(new AppNotAllowedError(SENTENCE));
+    await hook.result.current.kick();
+    await waitFor(() => expect(heard.refusals).toEqual([SENTENCE, null, SENTENCE]));
+
+    listPhotosSince.mockResolvedValue(page([], false));
+    await hook.result.current.kick();
+    await waitFor(() => expect(heard.refusals).toEqual([SENTENCE, null, SENTENCE, null]));
+    expect(heard.errors).toEqual([]);
+  });
+
+  it("reports an outage as an error, and leaves a refusal standing through it", async () => {
+    listPhotos
+      .mockRejectedValueOnce(new AppNotAllowedError(SENTENCE))
+      .mockRejectedValueOnce(new TypeError("Failed to fetch"));
+    const { hook, heard } = mountListening();
+    await waitFor(() => expect(heard.refusals).toEqual([SENTENCE]));
+
+    await hook.result.current.kick();
+    await waitFor(() => expect(heard.errors).toEqual(["Failed to fetch"]));
+    expect(heard.refusals).toEqual([SENTENCE]);
   });
 });

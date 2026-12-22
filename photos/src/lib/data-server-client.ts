@@ -1,3 +1,4 @@
+import { AppNotAllowedError, refusalSentence } from "./app-refusal";
 import { fetchWithSession, resolveDataSource } from "./data-client";
 import { withBasePath } from "./base-path";
 import { starkeepTypeFromFilename } from "./file-extension";
@@ -191,6 +192,8 @@ async function request<T>(
       const parsed = JSON.parse(rawBody) as { error?: string };
       if (parsed.error) message = parsed.error;
     } catch {}
+    const refusal = refusalSentence(res.status, rawBody);
+    if (refusal !== null) throw new AppNotAllowedError(refusal);
     console.error(`[data-server-client] ${method} ${url} → ${res.status}:`, message, rawBody ? `(body: ${rawBody.slice(0, 500)})` : "");
     throw new Error(`Data server ${method} ${path} → ${res.status}: ${message}`);
   }
@@ -422,7 +425,10 @@ export async function listDeletedPhotosSince(
 export async function requestOwnApi<T>(path: string, init?: RequestInit): Promise<T> {
   const res = await fetchWithSession(withBasePath(path), init);
   if (!res.ok) {
-    throw new Error(`${path} failed: ${res.status} ${await res.text().catch(() => "")}`);
+    const body = await res.text().catch(() => "");
+    const refusal = refusalSentence(res.status, body);
+    if (refusal !== null) throw new AppNotAllowedError(refusal);
+    throw new Error(`${path} failed: ${res.status} ${body}`);
   }
   return (await res.json()) as T;
 }

@@ -1,4 +1,5 @@
 import { fetchRuntimeConfig } from "./runtime-config";
+import { refusalSentence } from "./app-refusal";
 import { withBasePath } from "./base-path";
 
 /**
@@ -160,11 +161,15 @@ const SESSION_REFUSALS = new Set([401, 403]);
  * a page that says what happened and a page that prints a status code. A
  * refresh that merely failed to complete navigates nowhere: an unreachable
  * network is not evidence that a session ended.
+ *
+ * A 403 that refuses the account itself (`app-refusal.ts`) comes back at once.
+ * The session is fine, and a fresh one belongs to the same account.
  */
 export async function fetchWithSession(input: string, init?: RequestInit): Promise<Response> {
   const withCreds: RequestInit = { credentials: "same-origin", ...init };
   const first = await fetch(input, withCreds);
   if (!SESSION_REFUSALS.has(first.status)) return first;
+  if (refusalSentence(first.status, await first.clone().text().catch(() => "")) !== null) return first;
 
   const refreshed = await fetch(withBasePath("/api/session/refresh"), {
     method: "POST",

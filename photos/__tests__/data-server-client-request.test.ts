@@ -7,6 +7,7 @@
  * fetch is stubbed; timers are faked so backoff sleeps resolve instantly.
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import { AppNotAllowedError } from "../src/lib/app-refusal";
 import { resolveDataSource } from "../src/lib/data-client";
 import {
   getPhotoFileUrl,
@@ -121,6 +122,33 @@ describe("request() retry on throttle statuses", () => {
     const result = await promise;
     expect(result).toBe("https://signed/u5");
     expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe("a cloud that refuses the account", () => {
+  const SENTENCE = "This account cannot use Photos on this cloud.";
+
+  it("throws the cloud's sentence alone, from the data plane and from Photos' own routes", async () => {
+    const fetchMock = vi
+      .fn()
+      .mockImplementation(async () => response(403, { error: SENTENCE, code: "APP_NOT_ALLOWED" }));
+    vi.stubGlobal("fetch", fetchMock);
+    for (const ask of [() => getPhotoFileUrl("r1"), () => listPhotos()]) {
+      const err = await settle<unknown>(ask()).catch((e: unknown) => e);
+      expect(err).toBeInstanceOf(AppNotAllowedError);
+      expect((err as Error).message).toBe(SENTENCE);
+    }
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it("throws an ordinary 403 as before, with its request and status", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockImplementation(async () => response(403, { error: "Type not granted" })));
+    await expect(settle(getPhotoFileUrl("r1"))).rejects.toThrow(
+      "Data server GET /data/records/r1/file-url → 403: Type not granted",
+    );
+    await expect(settle(listPhotos())).rejects.toThrow(
+      '/api/photos/library failed: 403 {"error":"Type not granted"}',
+    );
   });
 });
 

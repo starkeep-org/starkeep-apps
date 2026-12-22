@@ -246,6 +246,37 @@ describe("fetchWithSession — one refresh-and-retry when the gateway refuses", 
     expect(replaced).toEqual(["/sign-in"]);
   });
 
+  it("returns a refusal of the account at once, with its body unread and no refresh", async () => {
+    // A fresh session is the same account, so a refresh cannot help.
+    const refusal = {
+      error: "This account cannot use Photos on this cloud.",
+      code: "APP_NOT_ALLOWED",
+    };
+    const { fetchWithSession, calls } = await withResponses([Response.json(refusal, { status: 403 })]);
+    const res = await fetchWithSession("/api/local-data/x");
+    expect(res.status).toBe(403);
+    expect(await res.json()).toEqual(refusal);
+    expect(calls).toEqual(["/api/local-data/x"]);
+  });
+
+  it("refreshes and retries on every other 403, whatever its body says", async () => {
+    // The gateway's own denial, a 403 with another code, and one that is not JSON.
+    const bodies = [
+      JSON.stringify({ message: "Forbidden" }),
+      JSON.stringify({ error: "Type not granted", code: "TYPE_NOT_GRANTED" }),
+      "<html>Forbidden</html>",
+    ];
+    for (const body of bodies) {
+      const { fetchWithSession, calls } = await withResponses([
+        new Response(body, { status: 403 }),
+        new Response(null, { status: 200 }),
+        new Response("ok", { status: 200 }),
+      ]);
+      expect((await fetchWithSession("/api/local-data/x")).status, body).toBe(200);
+      expect(calls, body).toEqual(["/api/local-data/x", "/api/session/refresh", "/api/local-data/x"]);
+    }
+  });
+
   it("navigates nowhere when the refresh could not complete", async () => {
     // An unreachable network is not evidence that a session ended.
     const replaced = captureNavigation();

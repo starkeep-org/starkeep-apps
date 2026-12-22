@@ -146,6 +146,8 @@ describe("the emulator the suite picks", () => {
 });
 
 describe("Chrome's settings on the emulator", () => {
+  afterEach(() => vi.restoreAllMocks());
+
   /** An emulator's shell that keeps Chrome's flags file and the debug app. */
   function shell(start: { flags: string | null; debugApp: string | null }) {
     const state = { ...start };
@@ -175,6 +177,22 @@ describe("Chrome's settings on the emulator", () => {
       }),
     ).rejects.toThrow("the flow failed");
     expect(state).toEqual(before);
+  });
+
+  it("go back as far as they can when the emulator refuses a command, and keep the flow's error", async () => {
+    vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    const { state, adb } = shell({ flags: null, debugApp: null });
+    const refusing = async (shellWord: string, command = "") => {
+      if (command.startsWith("rm -f")) throw new Error("adb refused");
+      return adb(shellWord, command);
+    };
+    await expect(
+      withoutChromeFirstRun(refusing, async () => {
+        throw new Error("the flow failed");
+      }),
+    ).rejects.toThrow("the flow failed");
+    expect(state.debugApp).toBe(null);
+    expect(console.warn).toHaveBeenCalledWith(expect.stringContaining("adb refused"));
   });
 
   it("leave nothing behind when an earlier run crashed with them set", async () => {

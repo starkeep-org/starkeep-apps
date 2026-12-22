@@ -70,11 +70,14 @@ export async function withoutChromeFirstRun<T>(adb: Adb, work: () => Promise<T>)
     await adb("shell", `am force-stop ${CHROME}`);
     return await work();
   } finally {
-    await adb(
-      "shell",
+    const undo = [
       flagsBefore ? `echo ${quoted(flagsBefore)} > ${CHROME_FLAGS_FILE}` : `rm -f ${CHROME_FLAGS_FILE}`,
-    );
-    await adb("shell", debugAppBefore ? `am set-debug-app --persistent ${debugAppBefore}` : "am clear-debug-app");
-    await adb("shell", `am force-stop ${CHROME}`);
+      debugAppBefore ? `am set-debug-app --persistent ${debugAppBefore}` : "am clear-debug-app",
+      `am force-stop ${CHROME}`,
+    ];
+    // Only a warning, because an emulator that went away would otherwise hide the flow's own error.
+    for (const command of undo) {
+      await adb("shell", command).catch((err: unknown) => console.warn(`Could not undo a Chrome setting: ${String(err)}`));
+    }
   }
 }

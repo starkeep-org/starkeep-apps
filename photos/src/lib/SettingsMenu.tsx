@@ -22,6 +22,8 @@ interface SettingsMenuProps {
   onLayoutChange: (patch: Partial<ListLayoutPreferences>) => void;
   /** Cloud target only: ends the browser's session. */
   onSignOut: (() => void) | null;
+  /** False while the cloud refuses the account, which can then set no cover image. */
+  offerCoverImage?: boolean;
   /** Local target only: opens on-device face recognition. */
   onOpenFaces: (() => void) | null;
   /**
@@ -41,6 +43,7 @@ export function SettingsMenu({
   layout,
   onLayoutChange,
   onSignOut,
+  offerCoverImage = true,
   onOpenFaces,
   adminStorageUrl,
 }: SettingsMenuProps) {
@@ -154,9 +157,11 @@ export function SettingsMenu({
             </label>
           </Section>
 
-          <Section title="Cover image">
-            <CoverImageControls />
-          </Section>
+          {offerCoverImage && (
+            <Section title="Cover image">
+              <CoverImageControls />
+            </Section>
+          )}
 
           {onOpenFaces && (
             <Section title="Library">

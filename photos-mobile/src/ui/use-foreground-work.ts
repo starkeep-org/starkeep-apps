@@ -515,10 +515,10 @@ export function useForegroundWork(
   /**
    * The first pass, run when the node opens rather than when the screen mounts.
    *
-   * Mounting is too early: the node takes seconds to open — 2.8 s on a Pixel 5
-   * — and a pass that finds `nodeReady` false plans nothing and records
-   * nothing. Keyed on readiness, the first pass happens on the launch that
-   * needs it most, which is the one where nobody backgrounds the app at all.
+   * Mounting is too early: the node takes seconds to open, and a pass that
+   * finds `nodeReady` false plans nothing and records nothing. Keyed on
+   * readiness, the first pass happens on the launch that needs it most, which is
+   * the one where nobody backgrounds the app at all.
    */
   const nodeReady = node.status === "ready";
   const readImportGate = useCallback(() => {

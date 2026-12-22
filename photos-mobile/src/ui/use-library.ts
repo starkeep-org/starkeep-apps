@@ -896,17 +896,12 @@ export function useLibrary(node: NodeState): LibraryState {
    * that a half-repaired library is ordered worse than an unrepaired one.** The
    * grid sorts by capture time with the unknowns bucketed at the end, so while
    * the repair is partial the records that happen to have a capture time float
-   * above every record that does not — and on this app's own handset those were
-   * fourteen videos and seven old photographs, which took the first twenty-one
-   * slots of the grid and pushed a whole week of recent pictures below them.
-   * Sequencing the ordering ahead of the repair is what produced that; making
-   * the repair finish in one open is what stops the intermediate state from
-   * being something anybody looks at.
+   * above every record that does not, and a few old photographs can push recent
+   * pictures off the first screen. Finishing the repair in one open is what
+   * stops the intermediate state from being something anybody looks at.
    *
-   * Affordable because a photograph is about a megabyte here, not the five the
-   * batch size was first sized against: ninety of them is a second and a half of
-   * transfer in total, spread across batches with a yield between each so the
-   * screen keeps drawing.
+   * Affordable because the work is spread across batches with a yield between
+   * each, so the screen keeps drawing.
    *
    * Bounded anyway. A camera roll is not bounded, and a loop that runs until a
    * media store says it is done is a loop that can run for a very long time on a
@@ -1210,11 +1205,10 @@ export function useLibrary(node: NodeState): LibraryState {
           // key, same content hash, same size. No new transport and no new API.
           const ok = await node.fetchBlob(rendition);
           if (ok) {
-            // The one record, re-derived by the same code a page is built from
-            // — which is the whole of what `fetchBlob`'s reload was after. A
-            // reload here re-derived the entire loaded library to change one
-            // tile, cost 5.8 s of held JavaScript thread on a Pixel 5, and
-            // restarted the prefetch loop that had asked for these very bytes.
+            // The one record, re-derived by the same code a page is built from.
+            // A reload here would re-derive the entire loaded library to change
+            // one tile, hold the JavaScript thread for seconds, and restart the
+            // prefetch loop that asked for these very bytes.
             await refreshItem(item.record.id);
           }
           return ok;
@@ -1254,9 +1248,9 @@ export function useLibrary(node: NodeState): LibraryState {
       // the ideal is not worth the most expensive call in the app during a
       // scroll. The viewer asks anyway: there is one of it, somebody opened it
       // deliberately, and the rung it wants is usually one the sweep's ceiling
-      // forbids — so refusing here is what used to leave a full screen painting
-      // a 640 px tile rung with a 12-megapixel original sitting in the camera
-      // roll, waiting on a network round trip for pixels already on the device.
+      // forbids — so refusing here would leave a full screen painting a 640 px
+      // tile rung with a 12-megapixel original sitting in the camera roll,
+      // waiting on a network round trip for pixels already on the device.
       if (surface === "tile" && item.paintedRendition !== null) return false;
       // A rung exists somewhere and its bytes do not. That is a fetch, and
       // deriving here would mint a second record for the same rung — see
@@ -1277,8 +1271,8 @@ export function useLibrary(node: NodeState): LibraryState {
           if (written === null || written === 0) return false;
           // The one record, through the same code a page is built from. A
           // reload here would re-resolve every loaded tile to change this one,
-          // which on a Pixel 5 is 5.8 s of held JavaScript thread — and this
-          // pass fires once per undived record in a cold library.
+          // which holds the JavaScript thread for seconds — and this pass fires
+          // once per underived record in a cold library.
           await refreshItem(item.record.id);
           return true;
         });
@@ -1308,10 +1302,8 @@ export function useLibrary(node: NodeState): LibraryState {
       try {
         return await resolveForViewer(depsFor(ready), item, {
           // The viewer's own box, handed in by the surface that lays it out.
-          // Read from `Dimensions.get("window")` here until the stage became a
-          // stated number, which meant this asked about a screen while the
-          // style sheet laid out a stage and the two disagreed by the height of
-          // the footer.
+          // `Dimensions.get("window")` would answer the screen, which in portrait
+          // is larger than the stage.
           stage,
           devicePixelRatio: PixelRatio.get(),
         });
@@ -1368,13 +1360,11 @@ export function useLibrary(node: NodeState): LibraryState {
    * {@link fetchRendition} is what does it.
    *
    * Null with nothing painted is the opposite state: no rung exists anywhere, so
-   * there is nothing to fetch and the answer is to make one. On a phone showing
-   * its own camera roll that is nearly every record, and until {@link deriveNow}
-   * this branch did not exist — the loop skipped those records entirely and the
-   * only thing that would ever derive them was a cursor sweep in content-hash
-   * order, twelve records to an app open. That is what made the grid decode
-   * originals: not the paint rule, but that nothing ever asked for the rungs the
-   * paint rule wanted.
+   * there is nothing to fetch and the answer is to make one with
+   * {@link deriveNow}. On a phone showing its own camera roll that is nearly
+   * every record. The sweep of {@link deriveRenditions} alone would reach them in
+   * content-hash order, a few records to an app open, and the grid would decode
+   * originals until then.
    *
    * The two are mutually exclusive by construction, so this is a branch and not
    * a fallthrough — and getting it wrong in the other direction is the expensive

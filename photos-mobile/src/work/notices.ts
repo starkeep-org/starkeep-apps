@@ -23,7 +23,10 @@ import { SYNC_CHANNELS, type NoticeSwitch, type OpenAppSync } from "./open-app-s
 /** What the notice connection asks of the cloud. */
 export type NoticeCloud = Required<Pick<NoticeConnectionOptions, "readPushSettings" | "requestTicket">>;
 
-/** How long each question to the cloud may take. React Native's `fetch` has no limit of its own. */
+/**
+ * How long each question to the cloud may take. React Native's `fetch` has no
+ * limit of its own (`createClientBuilder` in `OkHttpClientProvider.kt`).
+ */
 export const NOTICE_REQUEST_TIMEOUT_MS = 10_000;
 
 /**

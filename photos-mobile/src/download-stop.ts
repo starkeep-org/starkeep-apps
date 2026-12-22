@@ -1,10 +1,11 @@
 /**
  * Keeps an exchange that was stopped from downloading further files.
  *
- * The sync engine looks at its signal between rounds, and one round downloads
- * many previews. On a phone that has just left Wi-Fi, the rest of the round
- * would cost its member mobile data. A file refused here stays owed, as after
- * any failed download, and comes with the next exchange that brings files.
+ * The sync engine looks at its signal between rounds (`sync` in
+ * `@starkeep/sync-engine`), and one round downloads many previews. On a phone
+ * that has just left Wi-Fi, the rest of the round would cost its member mobile
+ * data. A file refused here stays owed, as after any failed download, and comes
+ * with the next exchange that brings files.
  */
 
 import type { ObjectStorageAdapter } from "@starkeep/storage-adapter";

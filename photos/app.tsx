@@ -422,6 +422,7 @@ export function PhotosAppInner() {
               layout={layout}
               onLayoutChange={setLayout}
               onSignOut={FORCE_REMOTE ? () => void signOut() : null}
+              offerCoverImage={refusal === null}
               onOpenFaces={FORCE_REMOTE ? null : () => setShowVision(true)}
               adminStorageUrl={FORCE_REMOTE ? null : LOCAL_ADMIN_STORAGE_URL}
             />

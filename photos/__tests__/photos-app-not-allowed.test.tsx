@@ -11,7 +11,7 @@
  */
 import React from "react";
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { render, screen, act, cleanup, fireEvent } from "@testing-library/react";
+import { render, screen, act, cleanup, fireEvent, waitFor } from "@testing-library/react";
 import { currentRenditionPolicies } from "../src/photos-lib/rendition-policy";
 
 const SENTENCE = "This account cannot use Photos on this cloud.";
@@ -46,7 +46,10 @@ function answer(url: string): Response {
   if (url.startsWith("/api/photos/library")) {
     return refused
       ? Response.json({ error: SENTENCE, code: "APP_NOT_ALLOWED" }, { status: 403 })
-      : Response.json({ records: [PHOTO], policies: POLICIES, hasMore: false });
+      : Response.json({ records: url.includes("deleted=only") ? [] : [PHOTO], policies: POLICIES, hasMore: false });
+  }
+  if (refused && url.endsWith("/files/presign")) {
+    return Response.json({ error: SENTENCE, code: "APP_NOT_ALLOWED" }, { status: 403 });
   }
   if (url === "/api/albums") {
     return refused
@@ -154,6 +157,8 @@ describe("an account that may not use Photos", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Settings" }));
     expect(screen.getByRole("button", { name: "Sign out" })).toBeTruthy();
+    // A cover image is an upload too.
+    expect(screen.queryByRole("button", { name: /cover/i })).toBeNull();
   });
 
   it("replaces the photos on an open page without a reload (PHOTOS-SHARE-100)", async () => {
@@ -164,6 +169,34 @@ describe("an account that may not use Photos", () => {
     await pass(ONE_POLL_MS);
     expect(screen.getAllByRole("alert").map((el) => el.textContent)).toEqual([SENTENCE]);
     expect(tiles()).toBe(0);
+  });
+
+  it("closes an open photo with the library, and opens it again once the account may use Photos", async () => {
+    window.history.replaceState(null, "", "/photo/beach");
+    await openCloudPhotos();
+    const viewerOpen = () => screen.queryByRole("button", { name: "Close" }) !== null;
+    expect(viewerOpen()).toBe(true);
+
+    refused = true;
+    await pass(ONE_POLL_MS);
+    expect(viewerOpen()).toBe(false);
+
+    refused = false;
+    await pass(ONE_POLL_MS);
+    expect(viewerOpen()).toBe(true);
+  });
+
+  it("reads the sentence at once when an upload is the first request that the cloud refuses", async () => {
+    await openCloudPhotos();
+    refused = true;
+    // Real time: the page reads and hashes the file outside the faked clock.
+    vi.useRealTimers();
+    const input = document.querySelector('input[type="file"]') as HTMLInputElement;
+    const file = new File([new Uint8Array([1, 2, 3])], "new.jpg", { type: "image/jpeg" });
+    fireEvent.change(input, { target: { files: [file] } });
+    await waitFor(() => expect(screen.getAllByRole("alert").map((el) => el.textContent)).toEqual([SENTENCE]));
+    expect(calls.some((url) => url.endsWith("/files/presign"))).toBe(true);
+    expect(calls).not.toContain("/api/session/refresh");
   });
 
   it("shows the library and the albums again without a reload (PHOTOS-SHARE-101)", async () => {

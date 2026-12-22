@@ -442,8 +442,11 @@ describe("an open Photos on a cloud that offers change notices", () => {
   afterEach(() => {
     globalThis.WebSocket = originalWebSocket;
   });
-  /** Long enough for the connection's random start and its first catch-up. */
-  const CONNECTED_MS = 15_000;
+  /**
+   * Long enough for the connection's random start, up to ten seconds, and its
+   * first catch-up. Each answer on the way costs up to a second of `advance`.
+   */
+  const CONNECTED_MS = 25_000;
 
   it("asks as soon as a notice arrives, and on no timer", async () => {
     const node = readyNode({ signedIn: true, notices: cloud });

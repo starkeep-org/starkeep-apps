@@ -9,6 +9,8 @@
     "test:ui": "jest",
     "test:android": "cd android && ./gradlew :starkeep-media-trigger:testDebugUnitTest :starkeep-media-hash:testDebugUnitTest :starkeep-share:testDebugUnitTest",
     "test:device": "maestro test maestro",
+    "test:device:cloud": "node ../scripts/link-core-harness.mjs && vitest run -c e2e-aws/vitest.config.ts",
+    "typecheck:e2e": "node ../scripts/link-core-harness.mjs && pnpm --dir ../photos exec tsc --noEmit -p ../photos-mobile/e2e-aws",
     "start": "expo start",
     "android": "expo run:android",
     "prebuild": "expo prebuild --platform android"

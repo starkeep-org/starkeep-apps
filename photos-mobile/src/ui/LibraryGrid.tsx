@@ -187,6 +187,8 @@ export const LibraryRow = memo(function LibraryRow({
       {row.items.map((item) => (
         <Pressable
           key={item.record.id}
+          // For the device flows. A tile shows a picture and no text.
+          testID="library-tile"
           onPress={() => onOpen(item)}
           // The same square `gridTileTarget` measured the rendition request
           // from, so the layout and the request agree about the box.

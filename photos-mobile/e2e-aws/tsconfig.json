@@ -1,0 +1,22 @@
+{
+  // The suite imports the @starkeep/e2e and @starkeep/e2e-aws harnesses, which
+  // `scripts/link-core-harness.mjs` links from a starkeep-core checkout. The
+  // app's own typecheck needs no core checkout, so `typecheck:e2e` checks this
+  // folder apart from it. The script runs Photos web's compiler, because core's
+  // sources compile under TypeScript 5 and this app uses TypeScript 6.
+  "compilerOptions": {
+    "target": "ES2022",
+    "lib": ["dom", "dom.iterable", "esnext"],
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "allowJs": true,
+    "strict": true,
+    "noEmit": true,
+    "skipLibCheck": true,
+    "esModuleInterop": true,
+    "resolveJsonModule": true,
+    "isolatedModules": true,
+    "types": ["node"]
+  },
+  "include": ["*.ts"]
+}

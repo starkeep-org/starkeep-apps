@@ -664,6 +664,7 @@ Scenario: [PHOTOS-MOB-051] A member who deletes on the phone is told of a restor
 @mobile @cloud
 Scenario: [PHOTOS-MOB-052] A member signs the phone in from Settings and reads the cloud and the account there
   # Intent: confirmed
+  # Test: photos-mobile/e2e-aws/signed-in.test.ts › "Photos on an emulator, signed in to a test cloud > signs in from Settings, and shows a photo that only the cloud held (PHOTOS-MOB-052)"
   # Note: The sign-in screen reads "Sync this phone with your cloud" and "Enter the cloud's address your admin sent. You sign in on your cloud's own page, in the browser." Photos never sees the password. The platform side of the sign-in is ACCESS-084 and ACCESS-087 in starkeep-core's users-and-access.md (https://github.com/starkeep-org/starkeep-core/blob/main/scenarios/users-and-access.md).
   Given a cloud operator registered Photos for phones on the member's deployment
   And the member's cloud operator sent the address "https://d111111abcdef8.cloudfront.net"

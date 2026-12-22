@@ -53,6 +53,7 @@ The roles match starkeep-core's `scenarios/README.md`, section "Actors", and fol
 | `e2e` | `pnpm --dir photos test:e2e`, Photos' end-to-end suite against a local data server |
 | `aws` | `pnpm --dir photos test:aws`, Photos against a real AWS deployment |
 | `android` | `pnpm --dir photos-mobile test:android`, the Android modules' unit tests |
+| `device-cloud` | `pnpm --dir photos-mobile test:device:cloud`, Photos on an Android emulator against a test cloud prepared for emulators |
 
 ## Project lines
 

@@ -66,6 +66,8 @@ interface FakeCloudOptions {
   groups?: string[];
   /** The cloud refuses the attestation with this reason. */
   refuseKey?: string;
+  /** The cloud refuses the account with this sentence, because it may not use Photos. */
+  refuseAccount?: string;
   /** What the sign-in page does: answer for the attempt, cancel, or answer for another attempt. */
   page?: "sign-in" | "cancel" | "wrong-state" | "error";
   /**
@@ -181,6 +183,9 @@ function fakeCloud(options: FakeCloudOptions = {}) {
       const headers = new Headers(init?.headers);
       const body = JSON.parse(String(init?.body)) as { chain: string[] };
       keyRegistrations.push({ token: headers.get("X-Starkeep-User-Token")!, chain: body.chain });
+      if (options.refuseAccount) {
+        return new Response(JSON.stringify({ error: options.refuseAccount, code: "APP_NOT_ALLOWED" }), { status: 403 });
+      }
       if (options.refuseKey) return new Response(JSON.stringify({ error: options.refuseKey }), { status: 403 });
       return new Response(JSON.stringify({ keyId: "k".repeat(64), appId: "photos" }));
     }
@@ -306,6 +311,20 @@ describe("signing in", () => {
     await expect(signInPhone(store, { baseUrl: CLOUD }, cloud.deps)).rejects.toThrow(AttestationRefusedError);
     await expect(signInPhone(store, { baseUrl: CLOUD }, cloud.deps)).rejects.toThrow(/bootloader is unlocked/);
     expect(cloud.revoked).toEqual(["refresh-1", "refresh-2"]);
+    expect(cloud.keystore.removed).toContain(ATTESTED_KEY_ALIAS);
+    expect(items.size).toBe(0);
+  });
+
+  it("says in the cloud's own sentence that the account cannot use Photos, and keeps nothing (PHOTOS-MOB-455)", async () => {
+    const { store, items } = fakeSecureStore();
+    const sentence = "This account cannot use Photos on this cloud.";
+    const cloud = fakeCloud({ refuseAccount: sentence });
+    const message = await signInPhone(store, { baseUrl: CLOUD }, cloud.deps).then(
+      () => "signed in",
+      (err: Error) => err.message,
+    );
+    expect(message).toBe(sentence);
+    expect(cloud.revoked).toEqual(["refresh-1"]);
     expect(cloud.keystore.removed).toContain(ATTESTED_KEY_ALIAS);
     expect(items.size).toBe(0);
   });

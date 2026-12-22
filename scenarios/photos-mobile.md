@@ -828,6 +828,18 @@ Scenario: [PHOTOS-MOB-062] A member whose phone cannot prove it runs the genuine
 
 ```gherkin
 @mobile @cloud
+Scenario: [PHOTOS-MOB-455] A member whose account may not use Photos on the cloud reads so at sign-in, and stays signed out
+  # Intent: confirmed
+  # Test: photos-mobile/__tests__/session.test.ts › "signing in > says in the cloud's own sentence that the account cannot use Photos, and keeps nothing (PHOTOS-MOB-455)"
+  # Coverage: partial. The test checks the refusal the sign-in returns, whose message the sign-in screen shows as it is, and does not render the screen.
+  Given the cloud operator limited the member's account to other apps
+  When the member signs in on the phone with that account
+  Then the sign-in screen reads "This account cannot use Photos on this cloud."
+  And Settings still offers "Sign in"
+```
+
+```gherkin
+@mobile @cloud
 Scenario: [PHOTOS-MOB-063] A member's first sign-in brings the photos the phone imported earlier into the member's cloud library
   # Intent: confirmed
   # Note: From then on the phone's library belongs to that member, and a sign-in with another account is PHOTOS-MOB-064. The computer does the same at its first sign-in (ACCESS-077 in starkeep-core's users-and-access.md (https://github.com/starkeep-org/starkeep-core/blob/main/scenarios/users-and-access.md)).
@@ -1074,6 +1086,20 @@ Scenario: [PHOTOS-MOB-077] A member who taps "Sync now" while the deployment is 
   When the member taps "Sync now" in Settings
   Then the button reads "Syncing…" while the phone tries again quietly
   And the sync finishes with no error once the deployment answers
+```
+
+```gherkin
+@mobile @cloud
+Scenario: [PHOTOS-MOB-456] A member whose account lost Photos on the cloud reads so in Settings, and keeps the phone's own photos
+  # Intent: confirmed
+  # Test: photos-mobile/__tests__/app-refusal.test.ts › "a sync that the cloud refuses for the account > ends with the cloud's own sentence and leaves the phone's photos in the library (PHOTOS-MOB-456)"
+  # Test: photos-mobile/__ui_tests__/settings-screen.test.tsx › "an account that may not use Photos on the cloud › reads the cloud's sentence alone in the Sync section (PHOTOS-MOB-456)"
+  # Coverage: partial. The first test reads the phone's library from its database rather than from the grid, and a stubbed answer stands in for the cloud's refusal.
+  Given the member's phone is signed in and on Wi-Fi, and its grid shows the phone's photos
+  And the cloud operator took Photos away from the member's account
+  When the member taps "Sync now" in Settings
+  Then the Sync section reads "This account cannot use Photos on this cloud."
+  And the grid still shows the phone's photos
 ```
 
 ### Storage

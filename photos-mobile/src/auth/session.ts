@@ -259,10 +259,11 @@ export interface PhoneSignInDeps extends Omit<BrowserSignInDeps, "fetch"> {
  * own reason when it refuses, the cloud's for an address that is not a
  * Starkeep cloud, {@link NoDataLibraryError} for an account that can never
  * sync, {@link LibraryBelongsElsewhereError} for an account other than the
- * library's, and `AttestationRefusedError` when the cloud cannot confirm the
- * app. Nothing is kept on any refusal, and a session the page granted is
- * ended at the pool. A cloud too busy to answer is asked again, up to three
- * times, and then the sign-in ends with `CloudBusyError`.
+ * library's, `AppNotAllowedError` for an account that may not use Photos, and
+ * `AttestationRefusedError` when the cloud cannot confirm the app. Nothing is
+ * kept on any refusal, and a session the page granted is ended at the pool. A
+ * cloud too busy to answer is asked again, up to three times, and then the
+ * sign-in ends with `CloudBusyError`.
  */
 export async function signInPhone(
   store: SecureStore,

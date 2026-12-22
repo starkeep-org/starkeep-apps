@@ -677,6 +677,30 @@ Scenario: [PHOTOS-MOBSYNC-439] A member with Photos open gets change notices aft
   And the member neither restarted Photos nor signed in again
 ```
 
+### A connection that goes silent
+
+```gherkin
+@mobile @cloud
+Scenario: [PHOTOS-MOBSYNC-477] A member on a slow connection plays a video whose download takes twenty minutes
+  # Intent: confirmed
+  # Note: The length of a download has no limit while bytes keep arriving. What the play button reads meanwhile is PHOTOS-MOB-033 in photos-mobile.md.
+  Given the member's library holds a video from the member's computer whose copies are not on the phone
+  And the phone's connection is so slow that the video needs twenty minutes to arrive
+  When the member opens the video, taps the play button and keeps Photos open
+  Then the video plays once it has arrived
+```
+
+```gherkin
+@mobile @cloud
+Scenario: [PHOTOS-MOBSYNC-478] A member on a slow connection finds a video from the phone on the computer after an upload of an hour
+  # Intent: confirmed
+  # Note: The length of an upload has no limit while bytes keep leaving the phone.
+  Given the member recorded a 400 MB video with the phone's camera app
+  And the phone is signed in and on Wi-Fi, on a connection so slow that the video needs an hour to upload
+  When the member keeps Photos open until Settings shows no more files to upload
+  Then the video plays on the member's computer after the computer syncs
+```
+
 ## The phone's own previews and storage
 
 ```gherkin

@@ -1,0 +1,77 @@
+# PHOTOS-MOB-052: a member signs the phone in from Settings and reads the cloud
+# and the account there. A photo that only the cloud held then arrives in the
+# grid. `pnpm test:device:cloud` runs this flow and sets its MAESTRO_ variables.
+appId: app.starkeep.photos
+---
+# Chrome can still hold the login session of an earlier run's member, and the
+# login page would then sign that member in without asking. The cloud's sign-out
+# address ends the session and returns to cloud Photos' own sign-in page.
+- openLink:
+    link: ${MAESTRO_CLOUD + '/auth/sign-out?app=photos'}
+    browser: true
+- extendedWaitUntil:
+    visible: "Sign in to Photos"
+    timeout: 60000
+
+# A fresh install without photo access: the grid holds nothing of the
+# emulator's own, and Photos uploads nothing.
+- launchApp:
+    clearState: true
+    permissions:
+      all: deny
+- extendedWaitUntil:
+    visible: "Sign in to Starkeep Cloud"
+    timeout: 60000
+
+- tapOn: "Menu"
+- tapOn: "Settings"
+- tapOn: "Sign in"
+- extendedWaitUntil:
+    visible: "Sync this phone with your cloud"
+    timeout: 10000
+- tapOn: "https://…"
+- inputText: ${MAESTRO_CLOUD}
+- hideKeyboard
+# The screen's title also reads "Sign in", and sits above the button.
+- tapOn:
+    text: "Sign in"
+    index: 1
+- runFlow: subflows/login-page.yaml
+
+# Back on the grid. Once the library's rows arrived, Photos asks for the
+# camera roll.
+- extendedWaitUntil:
+    visible: "Don.t allow"
+    timeout: 120000
+    optional: true
+- tapOn:
+    text: "Don.t allow"
+    optional: true
+
+- tapOn: "Menu"
+- tapOn: "Settings"
+- extendedWaitUntil:
+    visible: ${'Signed in to ' + MAESTRO_CLOUD_HOST + ' as ' + MAESTRO_EMAIL + '.'}
+    timeout: 10000
+- tapOn: "Back"
+
+- extendedWaitUntil:
+    visible:
+      id: "library-tile"
+    timeout: 180000
+- tapOn:
+    id: "library-tile"
+- waitForAnimationToEnd:
+    timeout: 3000
+# React Native's development banner covers the viewer's footer in debug builds.
+- runFlow:
+    when:
+      visible: "Open debugger to view warnings."
+    commands:
+      - tapOn:
+          point: "92%,92%"
+- tapOn: "Photo info"
+- scrollUntilVisible:
+    element: ${MAESTRO_PHOTO_HASH}
+    direction: DOWN
+    timeout: 20000

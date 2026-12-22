@@ -1,0 +1,26 @@
+# Signs the run's member in on the cloud's login page, in Chrome's tab. The
+# page is Amazon Cognito's, so its labels are not Photos' own. Every selector
+# for the page sits in this file.
+#
+# The password step carries a label, because Maestro prints the text it types.
+appId: app.starkeep.photos
+---
+- extendedWaitUntil:
+    visible: "Email address|Email|Username"
+    timeout: 60000
+- tapOn: "Email address|Email|Username"
+- inputText: ${MAESTRO_EMAIL}
+# The page asks for both on one screen, or for the password on a second one.
+- runFlow:
+    when:
+      notVisible: "Password"
+    commands:
+      - pressKey: Enter
+- extendedWaitUntil:
+    visible: "Password"
+    timeout: 30000
+- tapOn: "Password"
+- inputText:
+    text: ${MAESTRO_PASSWORD}
+    label: "Type the member's password"
+- pressKey: Enter

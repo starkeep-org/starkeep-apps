@@ -195,6 +195,8 @@ describe("an account that may not use Photos", () => {
     const file = new File([new Uint8Array([1, 2, 3])], "new.jpg", { type: "image/jpeg" });
     fireEvent.change(input, { target: { files: [file] } });
     await waitFor(() => expect(screen.getAllByRole("alert").map((el) => el.textContent)).toEqual([SENTENCE]));
+    // In place of the photos, not in a banner above them.
+    expect(tiles()).toBe(0);
     expect(calls.some((url) => url.endsWith("/files/presign"))).toBe(true);
     expect(calls).not.toContain("/api/session/refresh");
   });

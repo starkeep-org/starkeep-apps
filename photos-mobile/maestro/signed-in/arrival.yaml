@@ -9,6 +9,15 @@ appId: app.starkeep.photos
 - openLink:
     link: ${MAESTRO_CLOUD + '/auth/sign-out?app=photos'}
     browser: true
+# Chrome can cover that page with its own question about notifications.
+- extendedWaitUntil:
+    visible: "Sign in to Photos|No thanks"
+    timeout: 60000
+- runFlow:
+    when:
+      visible: "No thanks"
+    commands:
+      - tapOn: "No thanks"
 - extendedWaitUntil:
     visible: "Sign in to Photos"
     timeout: 60000

@@ -1,8 +1,9 @@
 /**
  * A limit on how long the phone waits for the cloud's answer to a sync.
  *
- * React Native's `fetch` has no limit of its own, and an answer can get lost
- * while the phone's network holds, such as when a router forgets a connection.
+ * React Native's `fetch` has no limit of its own (`createClientBuilder` in
+ * `OkHttpClientProvider.kt`), and an answer can get lost while the phone's
+ * network holds, such as when a router forgets a connection.
  * One operation at a time runs on a channel, so a request that waited for such
  * an answer without end would hold back every later sync until Photos restarts.
  */

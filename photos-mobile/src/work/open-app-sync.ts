@@ -282,7 +282,7 @@ export function createOpenAppSync(options: OpenAppSyncOptions): OpenAppSync {
     const before = network;
     network = conditions.networkKey;
     const changed = before !== undefined && before !== network;
-    // Android repeats an event for every change of the signal.
+    // An event can repeat the network. See `PhoneConditions.networkKey`.
     if (event && !changed && before !== undefined) return false;
     applyUploads(conditions);
     if (network === null) {

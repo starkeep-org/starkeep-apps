@@ -103,7 +103,8 @@ export interface PhoneConditions {
    * The network the phone is on, or null for none that reaches the internet:
    * its type and, on Wi-Fi, the phone's address, because a move between two
    * Wi-Fi networks keeps the type. Two readings of one network are equal,
-   * while Android's events repeat for every change of the signal.
+   * while `expo-network` sends an event for every change of the network's
+   * capabilities (`onCapabilitiesChanged` in its `NetworkModule.kt`).
    */
   readonly networkKey: string | null;
 }
@@ -111,8 +112,9 @@ export interface PhoneConditions {
 /**
  * {@link readDeviceState} with the network's key, for an open app. With an
  * `event`, the network is the one the event describes and not a fresh reading,
- * because Android still answers the lost network right after a loss. Never
- * throws, as {@link readDeviceState}.
+ * because Android still answers the lost network right after a loss (`onLost`
+ * in `NetworkModule.kt` of `expo-network`). Never throws, as
+ * {@link readDeviceState}.
  */
 export async function readPhoneConditions(
   deps: DeviceStateDeps,

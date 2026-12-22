@@ -5,7 +5,7 @@
  * the protocol for Photos' own rules, through core's packet functions.
  *
  * The socket behaves as React Native's does: closing it before it opened does
- * nothing, and it then opens anyway.
+ * nothing, and it then opens anyway (`close` in `WebSocketModule.kt`).
  */
 import {
   encodeChangeNotice,

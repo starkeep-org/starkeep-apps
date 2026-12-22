@@ -843,7 +843,7 @@ async function assembleNode(
         transferConcurrency: MOBILE_TRANSFER_CONCURRENCY,
         // Rows only. Photos declares private files, but nothing on the phone
         // reads one, and declining every file is what lets this channel run
-        // over cellular (decision 6). A declined file still applies its row.
+        // over cellular. A declined file still applies its row.
         residency: { decide: () => ({ decision: "elide", reason: "above-ceiling" }) },
         uploadQueue: createSqliteUploadQueueStore({
           db: databaseAdapter.getRawDatabase(),
@@ -868,8 +868,8 @@ async function assembleNode(
   }
 
   /**
-   * One engine, one operation at a time — the phone's copy of the rule the
-   * local-data-server learned the hard way (`engine-runner.ts`).
+   * One engine, one operation at a time, as in the local-data-server's
+   * `engine-runner.ts`.
    *
    * `syncState` is read-modify-write throughout and has no compare-and-set: a
    * round loads the watermarks, the repair floors and the inbound floors, works
@@ -879,11 +879,9 @@ async function assembleNode(
    * dropped (not survivable, it is the only record that a hole still needs
    * filling).
    *
-   * Today the phone is single-flight only because `HomeScreen` disables the
-   * buttons while one is running, which is a lock made of UI state and stops
-   * being one the moment sync is scheduled as background work — which is
-   * exactly what item 14's work graph is for. Serializing here rather than there
-   * means the guarantee does not depend on which caller happens to be next.
+   * The open app's schedule, a background window and a button can each start an
+   * operation. Serializing here rather than in the callers means the guarantee
+   * does not depend on which caller happens to be next.
    *
    * A queue rather than the LDS's coalescing drain: the callers here are a
    * person pressing a button, and someone who presses "Check backup" during a

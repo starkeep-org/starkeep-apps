@@ -745,6 +745,19 @@ Scenario: [PHOTOS-MOB-058] A member who tries to sign in with no network connect
 
 ```gherkin
 @mobile @cloud
+Scenario: [PHOTOS-MOB-460] A member who signs in while the deployment is busy for a moment is signed in with no error
+  # Intent: confirmed
+  # Test: photos-mobile/__tests__/session.test.ts › "signing in while the cloud is busy > signs in once the cloud answers, after three requests it turned away (PHOTOS-MOB-460)"
+  # Coverage: partial. The test checks the sign-in against a fake cloud, and does not render the screen.
+  Given the member's phone is not signed in
+  And the member's deployment is busy and turns away requests for a few seconds
+  When the member signs the phone in from Settings
+  Then Photos opens on the grid again with no error
+  And Settings reads that the phone is signed in, with the member's email address
+```
+
+```gherkin
+@mobile @cloud
 Scenario: [PHOTOS-MOB-059] A member on a deployment where Photos is not set up for phones learns whom to ask
   # Intent: unclear
   # Test: photos-mobile/__tests__/session.test.ts › "signing in > says that Photos is not set up for phones on a deployment where no operator registered it, and that the operator can set it up (PHOTOS-MOB-059)"

@@ -25,6 +25,7 @@ import {
 } from "../src/auth/session";
 import { AttestationRefusedError, ATTESTED_KEY_ALIAS, type AttestedKeyNative } from "../src/auth/attested-key";
 import { CALLBACK_URL, SignInCancelledError, type AuthSessionResult } from "../src/auth/browser-sign-in";
+import type { Timers } from "../src/deadline";
 import { fakeSecureStore } from "./helpers/fake-secure-store";
 
 const CLOUD = "https://d1.cloudfront.net";
@@ -72,6 +73,38 @@ interface FakeCloudOptions {
    * browser to its error page, and the member can only close it.
    */
   photosForPhones?: boolean;
+}
+
+/** Timers that fire at once and keep every pause asked of them. */
+function recordingTimers() {
+  const pauses: number[] = [];
+  const timers: Timers = {
+    setTimeout(handler, ms) {
+      pauses.push(ms);
+      queueMicrotask(handler);
+      return null;
+    },
+    clearTimeout: () => undefined,
+  };
+  return { timers, pauses };
+}
+
+/**
+ * `cloud`, which turns away the first `times` requests to `path` with `status`,
+ * as API Gateway does while the deployment's Lambda functions are all busy.
+ */
+function busyAt(cloud: typeof fetch, path: string, times: number, status: number, headers?: Record<string, string>) {
+  const state = { requests: 0 };
+  const impl = (async (input: Parameters<typeof fetch>[0], init?: RequestInit) => {
+    if (String(input) === `${CLOUD}${path}`) {
+      state.requests += 1;
+      if (state.requests <= times) {
+        return new Response(JSON.stringify({ message: "Service Unavailable" }), { status, headers });
+      }
+    }
+    return cloud(input, init);
+  }) as typeof fetch;
+  return { impl, state };
 }
 
 /**
@@ -370,6 +403,70 @@ describe("signing in", () => {
       );
     },
   );
+});
+
+describe("signing in while the cloud is busy", () => {
+  const SETTINGS = "/auth/config";
+  const KEYS = "/apps/starkeep-drive/mobile/keys";
+
+  it("signs in once the cloud answers, after three requests it turned away (PHOTOS-MOB-460)", async () => {
+    for (const route of [SETTINGS, KEYS]) {
+      for (const status of [429, 503]) {
+        const { store } = fakeSecureStore();
+        const cloud = fakeCloud();
+        const busy = busyAt(cloud.impl, route, 3, status);
+        const { timers, pauses } = recordingTimers();
+
+        const outcome = await signInPhone(store, { baseUrl: CLOUD }, { ...cloud.deps, fetch: busy.impl, timers });
+
+        expect(outcome.email).toBe("sam@example.com");
+        expect((await loadSignedIn(store))?.email).toBe("sam@example.com");
+        expect(busy.state.requests).toBe(4);
+        expect(pauses).toEqual([1_000, 3_000, 6_000]);
+        // One sign-in page, one key and one session, however often the cloud was asked.
+        expect(cloud.authorizeRequests).toHaveLength(1);
+        expect(cloud.keystore.generated).toHaveLength(1);
+        expect(cloud.keystore.removed).toEqual([]);
+        expect(cloud.revoked).toEqual([]);
+      }
+    }
+  });
+
+  it("waits as long as the cloud asks, up to ten seconds", async () => {
+    for (const [header, pause] of [["2", 2_000], ["0", 0], ["3600", 10_000], ["soon", 1_000]] as const) {
+      const cloud = fakeCloud();
+      const busy = busyAt(cloud.impl, KEYS, 1, 503, { "Retry-After": header });
+      const { timers, pauses } = recordingTimers();
+      await signInPhone(fakeSecureStore().store, { baseUrl: CLOUD }, { ...cloud.deps, fetch: busy.impl, timers });
+      expect(pauses).toEqual([pause]);
+    }
+  });
+
+  it("gives up after three repeats, ends the sign-in, and keeps nothing", async () => {
+    const { store, items } = fakeSecureStore();
+    const cloud = fakeCloud();
+    const busy = busyAt(cloud.impl, KEYS, Infinity, 503);
+    const { timers } = recordingTimers();
+
+    await expect(
+      signInPhone(store, { baseUrl: CLOUD }, { ...cloud.deps, fetch: busy.impl, timers }),
+    ).rejects.toThrow(/503/);
+
+    expect(busy.state.requests).toBe(4);
+    expect(cloud.revoked).toEqual(["refresh-1"]);
+    expect(cloud.keystore.removed).toEqual([ATTESTED_KEY_ALIAS]);
+    expect(items.size).toBe(0);
+  });
+
+  it("never repeats a registration the cloud refused", async () => {
+    const cloud = fakeCloud({ refuseKey: "The device's bootloader is unlocked" });
+    const { timers, pauses } = recordingTimers();
+    await expect(
+      signInPhone(fakeSecureStore().store, { baseUrl: CLOUD }, { ...cloud.deps, timers }),
+    ).rejects.toThrow(AttestationRefusedError);
+    expect(cloud.keyRegistrations).toHaveLength(1);
+    expect(pauses).toEqual([]);
+  });
 });
 
 describe("signing out", () => {

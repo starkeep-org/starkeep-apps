@@ -207,10 +207,8 @@ test("re-uploading the same photo dedups at the platform layer", async ({
   expect(await page.getByAltText("sunset.png").count()).toBe(countBefore);
 });
 
-test("uninstall: app data is gone, common records survive in Drive", async ({
-  page,
-}) => {
-  // Stop, then uninstall through the UI (native confirm dialog).
+/** Stop Photos, and uninstall it through its card and Admin's own dialog. */
+async function uninstallPhotos(page: Page): Promise<Locator> {
   await page.goto(adminUrl());
   const card = photosCard(page);
   await cardMenuAction(page, card, "Stop");
@@ -218,13 +216,37 @@ test("uninstall: app data is gone, common records survive in Drive", async ({
     timeout: 60_000,
   });
 
-  page.on("dialog", (dialog) => void dialog.accept());
   await cardMenuAction(page, card, "Uninstall");
-  await expect(
-    card.getByRole("button", { name: /^Install / }),
-  ).toBeVisible({
+  const dialog = page.getByRole("dialog");
+  await expect(dialog).toContainText("Uninstall Photos?");
+  await dialog.getByRole("button", { name: "Uninstall", exact: true }).click();
+  await expect(card.getByRole("button", { name: /^Install / })).toBeVisible({
     timeout: 60_000,
   });
+  return card;
+}
+
+/** Approve the open install dialog, start Photos, and open its page with the shared photo. */
+async function approveAndOpenPhotos(page: Page, card: Locator): Promise<void> {
+  await page.getByRole("button", { name: "Approve & Install" }).click();
+  await expect(card.getByText("Installed", { exact: true })).toBeVisible({ timeout: 60_000 });
+
+  const { url } = await startAppDaemonViaAdmin(adminUrl(), "photos");
+  photosUrl = url;
+
+  await page.goto(photosUrl);
+  await expect(page.getByAltText("sunset.png").first()).toBeVisible({
+    timeout: 120_000,
+  });
+}
+
+// The next three tests follow APP-LIFE-139, 141, 142 and 151 in starkeep-core's
+// scenarios/app-lifecycle.md.
+test("uninstall keeps the app's data, and common records survive in Drive", async ({
+  page,
+}) => {
+  const card = await uninstallPhotos(page);
+  await expect(card.getByText("Data kept", { exact: true })).toBeVisible();
 
   // The shared photo record survives the uninstall.
   await page.goto(driveUrl());
@@ -233,26 +255,31 @@ test("uninstall: app data is gone, common records survive in Drive", async ({
   ).toBeVisible();
 });
 
-test("reinstall re-exposes the shared photos; captions are gone", async ({
+test("reinstall re-exposes the shared photos and brings the caption back", async ({
   page,
 }) => {
   await page.goto(adminUrl());
   const card = photosCard(page);
   await card.getByRole("button", { name: /^Install / }).click();
-  await page.getByRole("button", { name: "Approve & Install" }).click();
-  await expect(card.getByText("Installed", { exact: true })).toBeVisible({ timeout: 60_000 });
+  await expect(page.getByText("This install brings back Photos’s kept data")).toBeVisible();
+  await approveAndOpenPhotos(page, card);
+  await expect(await openPhotosViewerCaption(page)).toHaveValue(CAPTION);
+});
 
-  const { url } = await startAppDaemonViaAdmin(adminUrl(), "photos");
-  photosUrl = url;
+test("Delete data removes the caption, and a reinstall shows the shared photos without it", async ({
+  page,
+}) => {
+  const card = await uninstallPhotos(page);
+  await cardMenuAction(page, card, "Delete data…");
+  const dialog = page.getByRole("dialog");
+  await dialog.getByRole("textbox").fill("photos");
+  await dialog.getByRole("button", { name: "Delete data", exact: true }).click();
+  await expect(card.getByText("Data kept", { exact: true })).toBeHidden({ timeout: 60_000 });
 
-  await page.goto(photosUrl);
-  // Shared data (the photo) is visible again through the fresh grant…
-  await expect(page.getByAltText("sunset.png").first()).toBeVisible({
-    timeout: 120_000,
-  });
-  // …but the caption lived in the app's own (dropped) table.
-  const caption = await openPhotosViewerCaption(page);
-  await expect(caption).toHaveValue("");
+  await card.getByRole("button", { name: /^Install / }).click();
+  await approveAndOpenPhotos(page, card);
+  // The caption box appears once the photo's details have loaded.
+  await expect(await openPhotosViewerCaption(page)).toHaveValue("");
 });
 
 test("a corrupted HMAC secret turns into 401s and a visible error state", async ({
@@ -280,20 +307,9 @@ test("a corrupted HMAC secret turns into 401s and a visible error state", async 
   // And the UI surfaces it rather than rendering an empty-but-healthy grid,
   // which is the failure this test exists to catch.
   //
-  // Scoped to the app's own error banner rather than to text anywhere on the
-  // page, and filtered on the status code. Both narrowings were added against
-  // the previous framework's development artifacts — an error overlay carrying
-  // the same thrown string, and a route announcer that matched a bare
-  // role=alert — and neither exists now that the local surface serves a build.
-  // They are kept because the assertion they leave is the sharper one: it says
-  // the app's own banner reported the status, not that the text appears
-  // somewhere on the page.
-  //
-  // Asserted on the status rather than the wording, which is what went stale
-  // here: this looked for "Data server GET … → 401" until the library moved
-  // behind Photos' own route and the client started reporting the route it
-  // actually called.
+  // Asserted on what the message is about, not on its words or a status code:
+  // the page should name neither the request nor the code (PHOTOS-LIB-019).
   await page.goto(photosUrl);
-  const banner = page.getByRole("alert").filter({ hasText: "401" });
+  const banner = page.getByRole("alert").filter({ hasText: /library/i });
   await expect(banner).toBeVisible({ timeout: 60_000 });
 });

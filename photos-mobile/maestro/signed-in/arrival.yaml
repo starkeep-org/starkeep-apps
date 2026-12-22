@@ -5,13 +5,15 @@ appId: app.starkeep.photos
 ---
 # Chrome can still hold the login session of an earlier run's member, and the
 # login page would then sign that member in without asking. The cloud's sign-out
-# address ends the session and returns to cloud Photos' own sign-in page.
+# address ends the session and goes on to cloud Photos' own sign-in page. Maestro
+# sees no text of a page in an ordinary Chrome tab, so the flow reads the address
+# bar. A page in a custom tab, such as the login page, has its text.
 - openLink:
     link: ${MAESTRO_CLOUD + '/auth/sign-out?app=photos'}
     browser: true
-# Chrome can cover that page with its own question about notifications.
+# Chrome can cover the tab with its own question about notifications.
 - extendedWaitUntil:
-    visible: "Sign in to Photos|No thanks"
+    visible: ".*/apps/photos/sign-in|No thanks"
     timeout: 60000
 - runFlow:
     when:
@@ -19,7 +21,7 @@ appId: app.starkeep.photos
     commands:
       - tapOn: "No thanks"
 - extendedWaitUntil:
-    visible: "Sign in to Photos"
+    visible: ".*/apps/photos/sign-in"
     timeout: 60000
 
 # A fresh install without photo access: the grid holds nothing of the

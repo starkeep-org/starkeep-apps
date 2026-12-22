@@ -31,7 +31,7 @@ import {
   STACK_PREFIX,
   type TestStackConfig,
 } from "@starkeep/e2e-aws";
-import { createRecordWithBytes, solidPng, type LdsApp } from "@starkeep/e2e";
+import { solidPng } from "@starkeep/e2e";
 import { askAgainWhileBusy } from "../src/auth/busy-cloud";
 import { REAL_TIMERS } from "../src/deadline";
 import { findEmulator, withoutChromeFirstRun, type Adb } from "./emulator";
@@ -43,16 +43,32 @@ const FLOW = join(HERE, "../maestro/signed-in/arrival.yaml");
 const PHOTOS = "app.starkeep.photos";
 const FLOW_LIMIT_MS = 12 * 60_000;
 
-/** Cloud Photos' data route, called as the member's signed-in page calls it. */
-function cloudPhotos(baseUrl: string, cookie: string): LdsApp {
+/**
+ * Upload a square PNG to cloud Photos with the member's browser session. The
+ * record names the photo's long edge as its fidelity, as web Photos reports it:
+ * a phone downloads no file by itself whose fidelity nobody reported.
+ */
+async function uploadPhoto(baseUrl: string, cookie: string, bytes: Buffer, longEdge: number): Promise<void> {
   const ask = askAgainWhileBusy(fetch, REAL_TIMERS);
-  const call = (path: string, init?: RequestInit) =>
-    ask(`${baseUrl}/apps/photos/api/local-data${path}`, {
-      ...init,
-      headers: { ...(init?.headers as Record<string, string> | undefined), cookie },
+  const post = async (path: string, contentType: string, body: BodyInit) => {
+    const res = await ask(`${baseUrl}/apps/photos/api/local-data${path}`, {
+      method: "POST",
+      headers: { cookie, "Content-Type": contentType },
+      body,
     });
-  // Only the upload helper takes this, and it uses nothing but `fetch`.
-  return { fetch: call } as unknown as LdsApp;
+    if (!res.ok) throw new Error(`Cloud Photos answered ${path} with ${res.status}: ${await res.text()}`);
+    return res.json() as Promise<unknown>;
+  };
+  const type = "image/png";
+  const file = (await post(`/data/files?type=${type}`, type, new Uint8Array(bytes))) as {
+    contentHash: string;
+    sizeBytes: number;
+  };
+  await post(
+    "/data/records",
+    "application/json",
+    JSON.stringify({ type, contentType: type, fileName: "from-the-cloud.png", fidelity: longEdge, ...file }),
+  );
 }
 
 describe.skipIf(!AWS_TESTS_ENABLED)("Photos on an emulator, signed in to a test cloud", () => {
@@ -90,9 +106,10 @@ describe.skipIf(!AWS_TESTS_ENABLED)("Photos on an emulator, signed in to a test 
 
   it("signs in from Settings, and shows a photo that only the cloud held (PHOTOS-MOB-052)", async () => {
     const { email, password } = member!;
-    const bytes = solidPng([...randomBytes(3)] as [number, number, number], 64);
+    const longEdge = 64;
+    const bytes = solidPng([...randomBytes(3)] as [number, number, number], longEdge);
     const cookie = sessionCookieHeader(await cloudAppTokens(config, email, password));
-    await createRecordWithBytes(cloudPhotos(cloud, cookie), { bytes, fileName: "from-the-cloud.png" });
+    await uploadPhoto(cloud, cookie, bytes, longEdge);
 
     const outputDir = join(paths.dataDir, "device-flows", new Date().toISOString().replace(/[:.]/g, "-"));
     await withoutChromeFirstRun(adb, () =>

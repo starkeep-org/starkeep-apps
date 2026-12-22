@@ -1,5 +1,6 @@
 import { useEffect, useRef, useCallback } from "react";
 import type { AppImage } from "@/photos-lib/client";
+import { AppNotAllowedError } from "./app-refusal";
 import { fetchRuntimeConfig } from "./runtime-config";
 import { withBasePath } from "./base-path";
 import { listDeletedPhotosSince, listPhotos, listPhotosSince } from "./data-server-client";
@@ -27,6 +28,12 @@ interface UsePhotoFreshnessOptions {
   onRemove?: (ids: string[]) => void;
   onLoadingChange: (loading: boolean) => void;
   onError: (message: string) => void;
+  /**
+   * Receives the cloud's sentence when it refuses the account, in place of
+   * {@link onError}, and null each time a list arrives. The polls go on, so a
+   * refusal that ends is heard within one of them.
+   */
+  onRefusal?: (sentence: string | null) => void;
   /** Receives the server-owned policies included with each list response. */
   onPolicies?: (policies: RenditionPolicies) => void;
   /** Refreshes active pending or expiring measured decisions. */
@@ -75,6 +82,7 @@ export function usePhotoFreshness({
   onRemove,
   onLoadingChange,
   onError,
+  onRefusal,
   onPolicies,
   refreshActiveResolutions,
 }: UsePhotoFreshnessOptions): PhotoFreshnessControls {
@@ -95,6 +103,11 @@ export function usePhotoFreshness({
   const refreshRef = useRef<() => Promise<void>>(async () => {});
   const coalescedRefreshRef = useRef<(() => Promise<void>) | null>(null);
 
+  const reportFailure = (err: unknown, fallback: string) => {
+    if (err instanceof AppNotAllowedError && onRefusal) onRefusal(err.message);
+    else onError(err instanceof Error ? err.message : fallback);
+  };
+
   const computeCursor = (images: AppImage[]): string | null => {
     if (images.length === 0) return null;
     return images.reduce((max, img) => (img.updatedAt > max.updatedAt ? img : max)).updatedAt;
@@ -107,6 +120,7 @@ export function usePhotoFreshness({
     if (showSpinner) onLoadingChange(true);
     try {
       const records = await listPhotos();
+      onRefusal?.(null);
       const policies = getLatestLibraryPolicies();
       if (policies) onPolicies?.(policies);
       const images = records.map((r) => photoRecordToAppImage(r, r.metadata ?? null));
@@ -117,7 +131,7 @@ export function usePhotoFreshness({
       }
       onInitialLoad(images);
     } catch (err) {
-      onError(err instanceof Error ? err.message : "Failed to load photos");
+      reportFailure(err, "Failed to load photos");
     } finally {
       if (showSpinner) onLoadingChange(false);
     }
@@ -170,6 +184,7 @@ export function usePhotoFreshness({
         const cursor = cursorRef.current;
         if (!cursor) break;
         const { records, hasMore } = await listPhotosSince(cursor);
+        onRefusal?.(null);
         const policies = getLatestLibraryPolicies();
         if (policies) onPolicies?.(policies);
         if (records.length === 0) break;
@@ -184,7 +199,7 @@ export function usePhotoFreshness({
       }
       await drainDeletions();
     } catch (err) {
-      onError(err instanceof Error ? err.message : "Failed to poll for updates");
+      reportFailure(err, "Failed to poll for updates");
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);

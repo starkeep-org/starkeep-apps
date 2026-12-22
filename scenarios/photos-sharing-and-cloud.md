@@ -1094,6 +1094,51 @@ Scenario Outline: [PHOTOS-SHARE-063] A member finds a change made in cloud Photo
     | renames the album "Beach" to "Beach 2026"              | the album "Beach 2026"                   |
 ```
 
+### An account that may not use Photos
+
+A cloud operator can limit an account to chosen apps. The cloud then refuses the account's requests for the data of every other app.
+
+```gherkin
+@cloud
+Scenario: [PHOTOS-SHARE-099] A member whose account may not use Photos reads so in place of the library and the albums
+  # Intent: confirmed
+  # Test: photos/__tests__/photos-app-not-allowed.test.tsx › "an account that may not use Photos > reads the sentence in place of the library and the albums, and can still sign out (PHOTOS-SHARE-099)"
+  # Coverage: partial. A stubbed answer stands in for the cloud's refusal.
+  # Note: The sentence comes from the cloud's refusal. A new sign-in to Photos ends on the platform's page with the same sentence.
+  Given the member is signed in to cloud Photos
+  And the cloud operator limited the member's account to other apps
+  When the member opens cloud Photos
+  Then the page reads "This account cannot use Photos on this cloud." in place of the library
+  And the Albums tab reads the same sentence
+  And the page offers no upload
+  And Settings still offers "Sign out"
+```
+
+```gherkin
+@cloud
+Scenario: [PHOTOS-SHARE-100] A member who has Photos open when the cloud starts to refuse the account reads so without a reload
+  # Intent: confirmed
+  # Test: photos/__tests__/photos-app-not-allowed.test.tsx › "an account that may not use Photos > replaces the photos on an open page without a reload (PHOTOS-SHARE-100)"
+  # Coverage: partial. The test moves the clock by one poll interval, and a stubbed answer stands in for the cloud's refusal.
+  Given the member has cloud Photos open on the library
+  And the cloud operator takes Photos away from the member's account
+  When the cloud starts to refuse the account
+  Then within a minute the page reads "This account cannot use Photos on this cloud." in place of the photos
+```
+
+```gherkin
+@cloud
+Scenario: [PHOTOS-SHARE-101] A member whose account may use Photos again sees the library and the albums return without a reload
+  # Intent: confirmed
+  # Test: photos/__tests__/photos-app-not-allowed.test.tsx › "an account that may not use Photos > shows the library and the albums again without a reload (PHOTOS-SHARE-101)"
+  # Coverage: partial. The test moves the clock by one poll interval, and a stubbed answer stands in for the cloud's refusal.
+  Given cloud Photos reads "This account cannot use Photos on this cloud." on the member's screen
+  And the cloud operator gives Photos back to the member's account
+  When the cloud starts to answer the account again
+  Then within a minute the page shows the member's library
+  And the Albums tab shows the member's albums
+```
+
 ### Photos still uploading from another device
 
 A phone sends a photo's record to the cloud before the photo's files, and uploads the files afterward, the smallest first ([uploads-and-file-bytes.md](https://github.com/starkeep-org/starkeep-core/blob/main/scenarios/uploads-and-file-bytes.md)). Cloud Photos leaves such a photo out of its grid until the first file it can show arrives, and then shows the photo without a reload. Cloud Photos waits for those files instead of trying to make them itself. The general tile states are PHOTOS-IMPORT-025 to PHOTOS-IMPORT-032 in [photos-import-and-processing.md](photos-import-and-processing.md).

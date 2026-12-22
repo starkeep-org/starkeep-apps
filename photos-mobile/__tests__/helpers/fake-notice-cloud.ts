@@ -28,12 +28,16 @@ import type { NoticeCloud } from "../../src/work/notices";
 const PREFIX = "sktest";
 const LIBRARY = "8f1c2d3e-0000-4000-8000-0000000000aa";
 
-/** One client's bytes in, the broker's bytes out. */
+/**
+ * One client's bytes in, the broker's bytes out. An answer comes in a later
+ * task, as it does from a network, and never inside the client's `send`.
+ */
 export function brokerSession(send: (bytes: Uint8Array) => void, close: () => void) {
   const reader = new MqttPacketReader();
   const topics = new Set<string>();
-  const reply = (first: number, body: readonly number[]) =>
+  const packet = (first: number, body: readonly number[]) =>
     send(Uint8Array.from([first, ...encodeRemainingLength(body.length), ...body]));
+  const reply = (first: number, body: readonly number[]) => void setTimeout(() => packet(first, body), 0);
   let connected = false;
   let endsAt = 0;
   const field = (body: Uint8Array, at: number) => {
@@ -76,7 +80,7 @@ export function brokerSession(send: (bytes: Uint8Array) => void, close: () => vo
       if (!topics.has(topic)) return;
       const name = utf8Encode(topic);
       const notice = encodeChangeNotice({ v: 1, kind, hlc: null, origin });
-      reply(0x32, [name.length >> 8, name.length & 0xff, ...name, 0, 1, ...notice]);
+      packet(0x32, [name.length >> 8, name.length & 0xff, ...name, 0, 1, ...notice]);
     },
   };
 }

@@ -49,7 +49,7 @@ import {
   type SessionStore,
 } from "@starkeep/protocol-primitives";
 import { withinAnswerLimit } from "../answer-limit";
-import type { Timers } from "../deadline";
+import { REAL_TIMERS, type Timers } from "../deadline";
 import {
   forgetAttestedKey,
   registerAttestedKey,
@@ -58,6 +58,7 @@ import {
   type Sha256,
 } from "./attested-key";
 import { signInWithBrowser, type BrowserSignInDeps } from "./browser-sign-in";
+import { askAgainWhileBusy } from "./busy-cloud";
 
 /** Where secrets live. Supplied at the edge; see `platform.ts`. */
 export interface SecureStore {
@@ -246,6 +247,8 @@ export interface PhoneSignInDeps extends Omit<BrowserSignInDeps, "fetch"> {
   readonly attestedKey: AttestedKeyNative | null;
   readonly sha256: Sha256;
   readonly fetch?: typeof fetch;
+  /** For the pauses while the cloud is busy. The platform's by default, because a sign-in runs in the foreground. */
+  readonly timers?: Timers;
 }
 
 /**
@@ -258,7 +261,8 @@ export interface PhoneSignInDeps extends Omit<BrowserSignInDeps, "fetch"> {
  * sync, {@link LibraryBelongsElsewhereError} for an account other than the
  * library's, and `AttestationRefusedError` when the cloud cannot confirm the
  * app. Nothing is kept on any refusal, and a session the page granted is
- * ended at the pool.
+ * ended at the pool. A cloud too busy to answer is asked again, up to three
+ * times, before its answer counts as a refusal.
  */
 export async function signInPhone(
   store: SecureStore,
@@ -270,7 +274,8 @@ export async function signInPhone(
   deps: PhoneSignInDeps,
 ): Promise<SignInOutcome> {
   const fetchImpl = deps.fetch ?? globalThis.fetch;
-  const auth = await fetchMobileAuthConfig(args.baseUrl, fetchImpl);
+  const cloudFetch = askAgainWhileBusy(fetchImpl, deps.timers ?? REAL_TIMERS);
+  const auth = await fetchMobileAuthConfig(args.baseUrl, cloudFetch);
   const cloud: SessionCloud = { baseUrl: args.baseUrl, auth };
   const client = cognitoFor(cloud, fetchImpl);
   const tokens = await signInWithBrowser(auth, { ...deps, fetch: fetchImpl });
@@ -299,7 +304,7 @@ export async function signInPhone(
       idToken: tokens.idToken,
       native: deps.attestedKey,
       sha256: deps.sha256,
-      fetch: fetchImpl,
+      fetch: cloudFetch,
     }));
   } catch (err) {
     await client.revoke(tokens.refreshToken).catch(() => undefined);

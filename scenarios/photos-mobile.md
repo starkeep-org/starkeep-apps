@@ -1094,6 +1094,7 @@ Scenario: [PHOTOS-MOB-456] A member whose account lost Photos on the cloud reads
   # Intent: confirmed
   # Test: photos-mobile/__tests__/app-refusal.test.ts › "a sync that the cloud refuses for the account > ends with the cloud's own sentence and leaves the phone's photos in the library (PHOTOS-MOB-456)"
   # Test: photos-mobile/__ui_tests__/settings-screen.test.tsx › "an account that may not use Photos on the cloud › reads the cloud's sentence alone in the Sync section (PHOTOS-MOB-456)"
+  # Test: photos-mobile/__ui_tests__/refused-account-channels.test.tsx › "throws the sentence from both sync channels, and hands the links and the notices the plain 403 (PHOTOS-MOB-456)"
   # Coverage: partial. The first test reads the phone's library from its database rather than from the grid, and a stubbed answer stands in for the cloud's refusal.
   Given the member's phone is signed in and on Wi-Fi, and its grid shows the phone's photos
   And the cloud operator took Photos away from the member's account

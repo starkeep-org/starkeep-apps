@@ -79,6 +79,8 @@ export async function runFlow(run: FlowRun): Promise<void> {
             env: { ...process.env, ...run.variables, MAESTRO_CLI_NO_ANALYTICS: "1" },
             stdio: ["ignore", "pipe", "pipe"],
             timeout: run.timeoutMs,
+            // A hung Maestro can ignore a request to end, and would keep the password with it.
+            killSignal: "SIGKILL",
           },
         );
         // By lines, because a chunk can end in the middle of a secret.

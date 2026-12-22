@@ -87,6 +87,41 @@ setTimeout(() => {
     expect(existsSync(readFileSync(join(dir, "raw"), "utf8"))).toBe(false);
   });
 
+  it("hold no password after a flow that hangs past its limit and ignores a request to end", async () => {
+    const program = join(dir, "hanging.mjs");
+    writeFileSync(
+      program,
+      `#!${process.execPath}
+import { writeFileSync } from "node:fs";
+import { join } from "node:path";
+process.on("SIGTERM", () => undefined);
+const raw = process.argv.find((arg) => arg.startsWith("--debug-output=")).slice("--debug-output=".length);
+writeFileSync(${JSON.stringify(join(dir, "raw"))}, raw);
+writeFileSync(join(raw, "maestro.log"), "Inputting text: " + process.env.MAESTRO_PASSWORD + "\\n");
+// Ends by itself in the end, so a failing run of this test leaves no process.
+setTimeout(() => undefined, 8_000);
+`,
+    );
+    chmodSync(program, 0o700);
+    const startedAt = Date.now();
+
+    await expect(
+      runFlow({
+        flow: "arrival.yaml",
+        serial: "emulator-5554",
+        variables: { MAESTRO_PASSWORD: PASSWORD },
+        secrets: [PASSWORD],
+        outputDir: join(dir, "logs"),
+        timeoutMs: 1_500,
+        program,
+      }),
+    ).rejects.toThrow(/ran past its/);
+
+    expect(Date.now() - startedAt).toBeLessThan(6_000);
+    expect(readFileSync(join(dir, "logs", "maestro.log"), "utf8")).toBe("Inputting text: [password]\n");
+    expect(existsSync(readFileSync(join(dir, "raw"), "utf8"))).toBe(false);
+  }, 15_000);
+
   it("hide a password that a URL escapes", () => {
     expect(withoutSecrets(`p=${encodeURIComponent(PASSWORD)}`, [PASSWORD])).toBe("p=[password]");
     expect(withoutSecrets("p=Tier3-ab_%22C-123%21a1", [PASSWORD])).toBe("p=[password]");

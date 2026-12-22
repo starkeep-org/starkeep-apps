@@ -18,6 +18,7 @@ import {
   type StandInCategory,
   type SyncDownCeilings,
 } from "@starkeep/protocol-primitives";
+import { AppNotAllowedError } from "../src/auth/app-refusal";
 import type { MobileNode } from "../src/node";
 import { fakeNoticeCloud } from "../__tests__/helpers/fake-notice-cloud";
 import { signOutThisPhone } from "../src/platform";
@@ -299,6 +300,21 @@ describe("a signed-in phone whose sync is running", () => {
       );
     },
   );
+});
+
+describe("an account that may not use Photos on the cloud", () => {
+  it("reads the cloud's sentence alone in the Sync section (PHOTOS-MOB-456)", async () => {
+    const sentence = "This account cannot use Photos on this cloud.";
+    render(
+      <WorkingSettings
+        initial={signedInNode(async () => {
+          throw new AppNotAllowedError(sentence);
+        })}
+      />,
+    );
+    fireEvent.press(await screen.findByText("Sync now"));
+    await waitFor(() => expect(screen.getByText(sentence)).toBeTruthy());
+  });
 });
 
 describe("a member who taps Sign out twice", () => {

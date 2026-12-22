@@ -16,6 +16,7 @@
  */
 
 import { MOBILE_KEYS_ROUTE, USER_TOKEN_HEADER, type MobileRequestSigner } from "@starkeep/protocol-primitives";
+import { appRefusal } from "./app-refusal";
 import type { SecureStore } from "./session";
 
 /** The Keystore alias. One key per install; each sign-in replaces it. */
@@ -92,6 +93,9 @@ export async function registerAttestedKey(args: {
   const body = (await res.json().catch(() => ({}))) as { keyId?: unknown; appId?: unknown; error?: unknown };
   if (!res.ok || typeof body.keyId !== "string" || typeof body.appId !== "string") {
     await args.native.remove(ATTESTED_KEY_ALIAS).catch(() => undefined);
+    // The cloud knows the phone, and refuses the account.
+    const refusal = appRefusal(res.status, body);
+    if (refusal) throw refusal;
     throw new AttestationRefusedError(typeof body.error === "string" ? body.error : `the cloud answered ${res.status}`);
   }
   return { keyId: body.keyId, appId: body.appId };

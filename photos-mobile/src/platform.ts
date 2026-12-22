@@ -61,6 +61,7 @@ import {
 } from "./auth/session";
 import { PHOTOS_APP_ID } from "@starkeep/photos-info";
 import type { CloudConnection } from "./auth/connection";
+import { throwingAppRefusal } from "./auth/app-refusal";
 import { createRequestSigner } from "./auth/attested-key";
 import StarkeepAttestedKey from "../modules/starkeep-attested-key";
 import {
@@ -632,7 +633,7 @@ function photosChannel(channelUrl: string, channelFetch: (url: string) => typeof
   const fetchImpl = channelFetch(channelUrl);
   const signRequest = () => ({});
   return {
-    transport: createHttpSyncTransport({ baseUrl: channelUrl, signRequest, fetch: fetchImpl }),
+    transport: createHttpSyncTransport({ baseUrl: channelUrl, signRequest, fetch: throwingAppRefusal(fetchImpl) }),
     remoteObjectStorage: new HttpObjectStorageAdapter({
       baseUrl: `${channelUrl}/files`,
       signRequest,
@@ -672,7 +673,7 @@ function driveChannel(
       return body.settings ?? null;
     },
     readSyncUser,
-    transport: createHttpSyncTransport({ baseUrl: channelUrl, signRequest, fetch: fetchImpl }),
+    transport: createHttpSyncTransport({ baseUrl: channelUrl, signRequest, fetch: throwingAppRefusal(fetchImpl) }),
     remoteObjectStorage: new HttpObjectStorageAdapter({
       baseUrl: `${channelUrl}/files`,
       signRequest,

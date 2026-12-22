@@ -24,6 +24,7 @@ import type { ImportGate } from "../media/import-gate";
 import { createDebouncer } from "../work/foreground-sync";
 import { createNotices } from "../work/notices";
 import { createOpenAppSync, type ExchangeRequest, type OpenAppSync } from "../work/open-app-sync";
+import { AppNotAllowedError } from "../auth/app-refusal";
 import { CloudUnansweredError } from "../work/version-gate";
 import type { UpdateNeeded } from "./UpdateBanner";
 import type { UploaderStats } from "@starkeep/sync-engine";
@@ -224,7 +225,10 @@ export function useForegroundWork(
       })
       .catch((err: unknown) => {
         if (movedOffWifi()) setSyncError(null);
-        else setSyncError(err instanceof CloudUnansweredError ? err.message : String(err));
+        else {
+          const plain = err instanceof CloudUnansweredError || err instanceof AppNotAllowedError;
+          setSyncError(plain ? err.message : String(err));
+        }
       })
       .finally(() => {
         setSyncing(false);

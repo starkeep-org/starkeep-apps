@@ -264,6 +264,10 @@ test("reinstall re-exposes the shared photos and brings the caption back", async
   await expect(page.getByText("This install brings back Photos’s kept data")).toBeVisible();
   await approveAndOpenPhotos(page, card);
   await expect(await openPhotosViewerCaption(page)).toHaveValue(CAPTION);
+
+  await page.goto(adminUrl());
+  await expect(card.getByText("Installed", { exact: true })).toBeVisible();
+  await expect(card.getByText("Data kept", { exact: true })).toBeHidden();
 });
 
 test("Delete data removes the caption, and a reinstall shows the shared photos without it", async ({
@@ -277,6 +281,8 @@ test("Delete data removes the caption, and a reinstall shows the shared photos w
   await expect(card.getByText("Data kept", { exact: true })).toBeHidden({ timeout: 60_000 });
 
   await card.getByRole("button", { name: /^Install / }).click();
+  await expect(page.getByRole("button", { name: "Approve & Install" })).toBeVisible();
+  await expect(page.getByText(/brings back .* kept data/)).toHaveCount(0);
   await approveAndOpenPhotos(page, card);
   // The caption box appears once the photo's details have loaded.
   await expect(await openPhotosViewerCaption(page)).toHaveValue("");
@@ -309,7 +315,9 @@ test("a corrupted HMAC secret turns into 401s and a visible error state", async 
   //
   // Asserted on what the message is about, not on its words or a status code:
   // the page should name neither the request nor the code (PHOTOS-LIB-019).
+  const list = page.waitForResponse((r) => r.url().includes("/api/photos/library"));
   await page.goto(photosUrl);
+  expect((await list).status()).toBe(401);
   const banner = page.getByRole("alert").filter({ hasText: /library/i });
   await expect(banner).toBeVisible({ timeout: 60_000 });
 });

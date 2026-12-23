@@ -3,9 +3,11 @@
  *
  * A deployment runs few Lambda functions at once. While all of them work, API
  * Gateway turns a request away with 429 or 503 before any code of the cloud
- * runs. The sync goes round again after such an answer. A sign-in happens
- * once, with the member waiting, so its own requests repeat here instead of
- * ending the sign-in.
+ * runs. The cloud also answers 503 itself while it cannot check which apps the
+ * account may use. The sync goes round again after such an answer. A sign-in
+ * happens once, with the member waiting, so its own requests repeat here
+ * instead of ending the sign-in. A refusal of the account is a 403, and never
+ * repeats.
  *
  * Only for a request that is safe to repeat. The sign-in settings are a read,
  * and the cloud answers a second registration of the same key with success.

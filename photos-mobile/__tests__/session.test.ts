@@ -23,6 +23,7 @@ import {
   signOutPhone,
   type PhoneSignInDeps,
 } from "../src/auth/session";
+import { AppNotAllowedError } from "../src/auth/app-refusal";
 import { AttestationRefusedError, ATTESTED_KEY_ALIAS, type AttestedKeyNative } from "../src/auth/attested-key";
 import { CALLBACK_URL, SignInCancelledError, type AuthSessionResult } from "../src/auth/browser-sign-in";
 import { CloudBusyError } from "../src/auth/busy-cloud";
@@ -553,6 +554,29 @@ describe("signing in while the cloud is busy", () => {
     ).rejects.toThrow(AttestationRefusedError);
     expect(cloud.keyRegistrations).toHaveLength(1);
     expect(pauses).toEqual([]);
+  });
+
+  it("asks again while the cloud cannot check the account's apps, and never once it refuses the account", async () => {
+    const sentence = "This account cannot use Photos on this cloud.";
+    const unchecked = {
+      error: "The cloud could not check this account's apps. Try again.",
+      code: "ACCOUNT_APPS_UNAVAILABLE",
+    };
+    for (const [failedChecks, expectedPauses] of [[0, []], [1, [1_000]]] as const) {
+      const { store, items } = fakeSecureStore();
+      const cloud = fakeCloud({ refuseAccount: sentence });
+      const busy = busyAt(cloud.impl, KEYS, failedChecks, 503, undefined, unchecked);
+      const { timers, pauses } = recordingTimers();
+
+      await expect(
+        signInPhone(store, { baseUrl: CLOUD }, { ...cloud.deps, fetch: busy.impl, timers }),
+      ).rejects.toThrow(new AppNotAllowedError(sentence));
+
+      expect(busy.state.requests).toBe(failedChecks + 1);
+      expect(pauses).toEqual(expectedPauses);
+      expect(cloud.revoked).toEqual(["refresh-1"]);
+      expect(items.size).toBe(0);
+    }
   });
 });
 

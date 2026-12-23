@@ -125,6 +125,12 @@ export function usePhotoFreshness({
       const policies = getLatestLibraryPolicies();
       if (policies) onPolicies?.(policies);
       const images = records.map((r) => photoRecordToAppImage(r, r.metadata ?? null));
+      // An upload during the first load asks for this page a second time. The
+      // member can have scrolled on since the first answer.
+      if (cursorRef.current !== null) {
+        onMerge(images);
+        return;
+      }
       // The newest change of the whole library, not of this page: in a camera
       // roll that arrived newest photo first, the photos of later pages changed
       // last, and a lower start would bring them all as changes.

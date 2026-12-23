@@ -63,11 +63,11 @@ async function settle(): Promise<void> {
 
 let merged: string[][];
 
-function mount() {
+function mount(onInitialLoad: Parameters<typeof usePhotoFreshness>[0]["onInitialLoad"] = () => {}) {
   merged = [];
   return renderHook(() =>
     usePhotoFreshness({
-      onInitialLoad: () => {},
+      onInitialLoad,
       onMerge: (images) => merged.push(images.map((i) => i.id)),
       onLoadingChange: () => {},
       onError: () => {},
@@ -122,6 +122,25 @@ describe("the delta watermark", () => {
     await result.current.kick();
     await settle();
     expect(listPhotosSince.mock.calls[0]![0]).toBe("2026-09-05T00:00:00.000Z");
+  });
+
+  // An upload during the first load asks for the first page again. By the time
+  // that answer comes, the member can have scrolled on, and a second start would
+  // send the grid back to a page it already has.
+  it("takes a second first page as changes and not as a new start", async () => {
+    const answers: Array<(page: unknown) => void> = [];
+    listPhotos.mockImplementation(() => new Promise((resolve) => answers.push(resolve)));
+    const starts: string[][] = [];
+    const { result } = mount((images) => starts.push(images.map((i) => i.id)));
+    await waitFor(() => expect(answers).toHaveLength(1));
+    result.current.kick();
+    await waitFor(() => expect(answers).toHaveLength(2));
+    answers[0]!(firstPage([record("seed", "2026-09-01T00:00:00.000Z")]));
+    await settle();
+    answers[1]!(firstPage([record("added", "2026-09-02T00:00:00.000Z")]));
+    await settle();
+    expect(starts).toEqual([["seed"]]);
+    expect(merged).toEqual([["added"]]);
   });
 
   it("stops after one page when the server says there is no more", async () => {

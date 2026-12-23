@@ -285,9 +285,20 @@ export function PhotosAppInner() {
     if (nearLoadedEnd) loadMore();
   }, [nearLoadedEnd, loadMore, state.nextCursor]);
 
+  // A member can ask for the next photo before its page is here. The viewer
+  // then moves on once the page arrives, unless the member left that photo.
+  const nextOnItsWay =
+    stepList === libraryImages && stepIndex >= 0 && !nextImage && hasMore;
+  const [movingOnFrom, setMovingOnFrom] = useState<string | null>(null);
+  useEffect(() => {
+    if (movingOnFrom === null || (movingOnFrom === photoId && nextOnItsWay)) return;
+    setMovingOnFrom(null);
+    if (movingOnFrom === photoId && nextImage) step(nextImage.id);
+  }, [movingOnFrom, photoId, nextOnItsWay, nextImage, step]);
+
   const freshness = usePhotoFreshness({
     onInitialLoad: (images, nextCursor) =>
-      dispatch({ type: "ADD_PAGE", images, nextCursor: nextCursor ?? null }),
+      dispatch({ type: "ADD_PAGE", images, nextCursor }),
     onMerge: (images) => pages.change({ type: "UPSERT_IMAGES", images }),
     onRemove: (ids) => pages.change({ type: "REMOVE_IMAGES", ids }),
     onLoadingChange: (loading) => dispatch({ type: "SET_LOADING", loading }),
@@ -638,7 +649,16 @@ export function PhotosAppInner() {
             onPrevious={
               previousImage ? () => step(previousImage.id) : undefined
             }
-            onNext={nextImage ? () => step(nextImage.id) : undefined}
+            onNext={
+              nextImage
+                ? () => step(nextImage.id)
+                : nextOnItsWay
+                  ? () => {
+                      setMovingOnFrom(photoId);
+                      loadMore();
+                    }
+                  : undefined
+            }
             // The viewer owns the confirmation and the refusal message; the library
             // state is this component's, like every other dispatch here. The grid
             // drops the row without refetching, which is what `OPTIMISTIC_DELETE`

@@ -579,6 +579,17 @@ Scenario: [PHOTOS-LIB-091] A member who steps past the loaded photos goes on to 
 
 ```gherkin
 @local @cloud
+Scenario: [PHOTOS-LIB-094] A member who asks for the next photo before it has loaded sees it once it arrives
+  # Intent: confirmed
+  # Test: photos/__tests__/library-pages.test.tsx › "the viewer in a long library > moves on once the next photos arrive, when the member asked before (PHOTOS-LIB-094)"
+  Given the member's library holds 1,200 photos
+  And the member opened the last photo that the grid has loaded, and the next photos are still loading
+  When the member presses the right arrow key once and waits
+  Then the viewer moves on to the next older photo by itself
+```
+
+```gherkin
+@local @cloud
 Scenario: [PHOTOS-LIB-042] A member who opened a photo in an album steps through only that album's photos
   # Intent: confirmed
   # Note: A photo outside the open album, such as one reopened with the browser's Forward button, steps through the whole library.

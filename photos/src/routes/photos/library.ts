@@ -158,15 +158,17 @@ export async function GET(req: Request): Promise<Response> {
 
 /**
  * Where the page's checks for changes start: the data server's own value, or
- * the time of the newest change on a server too old to hand one out. Empty when
- * the server did not answer, and the page then reads its list again.
+ * the time of the newest change when the server will never hand one out. A 404
+ * comes from a server too old for the question, and a 400 from one that refuses
+ * this form of it. Empty after any other failure, and the page then reads its
+ * list again.
  */
 async function readStart(
   call: AuthorizedPhotosFetch["fetch"],
 ): Promise<{ since?: string; newestChange?: string | null }> {
   const res = await askForChanges(call, null).catch(() => null);
   if (res?.ok) return { since: ((await res.json()) as { next: string }).next };
-  return res?.status === 404 ? { newestChange: await readNewestChange(call) } : {};
+  return res?.status === 404 || res?.status === 400 ? { newestChange: await readNewestChange(call) } : {};
 }
 
 /**

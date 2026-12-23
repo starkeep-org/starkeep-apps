@@ -126,9 +126,10 @@ export function usePhotoFreshness({
       if (policies) onPolicies?.(policies);
       const images = records.map((r) => photoRecordToAppImage(r, r.metadata ?? null));
       // An upload during the first load asks for this page a second time. The
-      // member can have scrolled on since the first answer.
+      // answer that comes last can be the older one, and can hold a photo that
+      // is deleted by now, so the check for changes takes its place.
       if (cursorRef.current !== null) {
-        onMerge(images);
+        await refreshRef.current();
         return;
       }
       // The newest change of the whole library, not of this page: in a camera

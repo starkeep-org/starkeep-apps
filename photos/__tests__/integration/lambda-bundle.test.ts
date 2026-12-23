@@ -9,9 +9,7 @@
  * all, whether the mount prefix is stripped before the Hono app routes, and
  * whether the bundle stayed small enough to deploy.
  *
- * That last one is new with the migration and is the reason this test matters
- * more for Photos than it did for Memo. OpenNext traced an import graph and
- * copied what it found; esbuild inlines eagerly, so a single import of the
+ * That last one matters because esbuild inlines eagerly: a single import of the
  * vision engine from a route would pull `onnxruntime-node` — 270 MB unpacked,
  * against Lambda's 250 MB ceiling — into a Lambda that serves HTML.
  * `worker-bundle-isolation.test.ts` is the static guard; this is the one that

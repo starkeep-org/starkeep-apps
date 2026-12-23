@@ -94,7 +94,7 @@ export async function GET(req: Request): Promise<Response> {
     // With `updated_at.asc` the maximum of a page is a correct watermark: every
     // record not returned sorts above it, and the next tick asks for it. The
     // client drains `hasMore` rather than waiting a tick per page — see
-    // `fetchSince` in `src/lib/usePhotoFreshness.ts`.
+    // `checkByTimes` in `src/lib/usePhotoFreshness.ts`.
     params.push(`updated_after=${encodeURIComponent(updatedAfter)}`);
     params.push("order=updated_at.asc");
   } else if (albumsOnly) {

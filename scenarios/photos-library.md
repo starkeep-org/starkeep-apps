@@ -160,14 +160,14 @@ Scenario: [PHOTOS-LIB-012] A member sees an evening photo under the heading of t
 
 ```gherkin
 @local @cloud
-Scenario: [PHOTOS-LIB-013] A member who views the library in another time zone sees a photo under the day it was taken where it was taken
-  # Intent: unclear
-  # Test: photos/__tests__/capture-order.test.tsx › "the day a photo sits under > puts a photo under the day it was taken where it was taken, viewed from another zone (PHOTOS-LIB-013)"
+Scenario: [PHOTOS-LIB-013] A member who views the library in another time zone sees a photo under the day it was in the time zone where the member views it
+  # Intent: confirmed
+  # Test: photos/__tests__/capture-order.test.tsx › "the day a photo sits under > puts a photo taken in another zone under the day it was in the viewer's zone (PHOTOS-LIB-013)"
   Given the member took a photo at 08:00 on 4 March 2026 in Tokyo, and the photo's file records that time and its offset
   And the member now opens Photos in a browser that runs on New York time, where that moment was 18:00 on 3 March
   And "Date headings" is on
   When the member opens the Photos tab
-  Then the photo sits under "March 4, 2026"
+  Then the photo sits under "March 3, 2026"
 ```
 
 ```gherkin

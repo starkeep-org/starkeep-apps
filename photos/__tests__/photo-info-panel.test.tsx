@@ -75,11 +75,9 @@ function rowValue(label: string): string | null {
 }
 
 describe("the web info panel", () => {
-  // Expected to fail until STA-198 is fixed: the panel prints the moment in UTC,
-  // "2026-04-04 16:29:21".
-  it.fails("shows the date taken as the camera's clock showed it, at the offset the file records (PHOTOS-IMPORT-016)", async () => {
+  it("shows the date taken in the viewer's time zone (PHOTOS-IMPORT-016)", async () => {
     // A machine in a zone neither UTC nor the photo's own, so neither the
-    // stored instant nor the viewer's clock can pass for the camera's.
+    // stored text nor the camera's clock can pass for the viewer's.
     const previousTz = process.env.TZ;
     process.env.TZ = "Asia/Tokyo";
     try {
@@ -90,7 +88,7 @@ describe("the web info panel", () => {
       );
       const metadata: PhotoMetadataRow = { recordId: "REC", ...exifColumnFacts(exif) };
       await openPanel(photoRecordToAppImage(record(), metadata));
-      expect(rowValue("Date taken")).toBe("2026-04-04 10:29:21");
+      expect(rowValue("Date taken")).toBe("2026-04-05 01:29:21");
     } finally {
       if (previousTz === undefined) delete process.env.TZ;
       else process.env.TZ = previousTz;

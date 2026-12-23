@@ -15,7 +15,7 @@ export interface PhotoInfoFields {
   readonly height: number | null;
   readonly mimeType: string | null;
   readonly sizeBytes: number | null;
-  /** An ISO 8601 timestamp. */
+  /** An ISO 8601 timestamp, in UTC as Starkeep stores it. */
   readonly dateTaken: string | null;
   readonly cameraMake?: string | null;
   readonly cameraModel?: string | null;
@@ -87,9 +87,32 @@ export function photoInfoRows(
   return rows;
 }
 
-/** An ISO timestamp as the panel prints it: date and time, to the second. */
-export function formatDateTaken(iso: string): string {
-  return iso.replace("T", " ").slice(0, 19);
+/** A stored date and time, its separator, and the zone when the text names one. */
+const STORED_MOMENT = /^(\d{4}-\d{2}-\d{2})[T ](\d{2}:\d{2}:\d{2}(?:\.\d+)?)(Z|[+-]\d{2}:\d{2})?$/;
+
+/**
+ * A stored moment as the panel prints it: `YYYY-MM-DD HH:MM:SS` in the time zone
+ * of the browser or phone that shows it.
+ *
+ * Starkeep stores every timestamp in UTC, and only the display applies a zone.
+ * `Date` reads a text without a zone as local time, so such a text gets the `Z`
+ * it left out. A text that names no moment, such as a date alone, prints as is.
+ */
+export function formatDateTaken(stored: string): string {
+  const parts = STORED_MOMENT.exec(stored);
+  if (!parts) return stored;
+  const [, date, time, zone = "Z"] = parts;
+  const moment = new Date(`${date}T${time}${zone}`);
+  if (Number.isNaN(moment.getTime())) return stored;
+  const pad = (n: number, width = 2): string => String(n).padStart(width, "0");
+  const day = [pad(moment.getFullYear(), 4), pad(moment.getMonth() + 1), pad(moment.getDate())];
+  const clock = [pad(moment.getHours()), pad(moment.getMinutes()), pad(moment.getSeconds())];
+  return `${day.join("-")} ${clock.join(":")}`;
+}
+
+/** The viewer's calendar day of a stored moment, `YYYY-MM-DD`: the day {@link formatDateTaken} prints. */
+export function dayTaken(stored: string): string {
+  return formatDateTaken(stored).slice(0, 10);
 }
 
 export function formatBytes(bytes: number): string {

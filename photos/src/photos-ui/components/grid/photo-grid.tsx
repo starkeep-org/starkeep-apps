@@ -1,4 +1,5 @@
 import React, { useEffect, useRef } from "react";
+import { dayTaken } from "@starkeep/photos-info";
 import type { AppImage } from "@/photos-lib/client";
 import { DESKTOP_DEFAULT_ROW_HEIGHT } from "@/lib/list-layout-preferences";
 import { useElementWidth } from "../../hooks/use-element-size";
@@ -82,7 +83,7 @@ export function PhotoGrid({
   // two distinct sections.
   const sections: { day: string; images: AppImage[] }[] = [];
   for (const img of images) {
-    const day = img.effectiveDateTaken.slice(0, 10);
+    const day = dayTaken(img.effectiveDateTaken);
     const open = sections[sections.length - 1];
     if (open && open.day === day) open.images.push(img);
     else sections.push({ day, images: [img] });

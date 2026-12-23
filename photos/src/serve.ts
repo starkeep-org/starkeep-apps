@@ -40,9 +40,9 @@ const PKG_DIR = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 /**
  * What the client build reads, as paths under the package.
  *
- * Memo's list plus two. `app.tsx` sits at the package root, outside `src/`,
- * and `src/main.tsx` imports it, so leaving it off would let an edit to the
- * app shell alone go unbuilt. `package.json` stands in for the dependencies:
+ * `app.tsx` sits at the package root, outside `src/`, and `src/main.tsx`
+ * imports it, so leaving it off would let an edit to the app shell alone go
+ * unbuilt. `package.json` stands in for the dependencies:
  * pnpm links packages with the store's original mtimes, so an upgrade never
  * looks newer than the build, but the version range it changed does.
  */
@@ -63,9 +63,7 @@ function newestMtime(path: string): number {
  *
  * A missing build is loud and already handled below. A *stale* one is silent
  * and worse: the server starts, every page renders, and the code running is
- * whatever was last built. A `dist/` from 2026-09-13 hid a month of client
- * changes this way before anyone noticed. Memo hit the same fault first and
- * carries the same check.
+ * whatever was last built.
  *
  * Checked rather than rebuilt unconditionally: `vite build` empties `dist/`,
  * and a second start against a running instance would delete that instance's

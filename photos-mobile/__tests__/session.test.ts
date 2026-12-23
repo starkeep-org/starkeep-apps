@@ -562,7 +562,7 @@ describe("signing in while the cloud is busy", () => {
     code: "ACCOUNT_APPS_UNAVAILABLE",
   };
 
-  it("gives the cloud's sentence, and no refusal, when the cloud never manages to check the account's apps", async () => {
+  it("gives the cloud's sentence, and no refusal, when the cloud never manages to check the account's apps (PHOTOS-MOB-457)", async () => {
     const { store, items } = fakeSecureStore();
     const cloud = fakeCloud();
     const busy = busyAt(cloud.impl, KEYS, Infinity, 503, undefined, unchecked);

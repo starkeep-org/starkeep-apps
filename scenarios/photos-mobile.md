@@ -840,6 +840,19 @@ Scenario: [PHOTOS-MOB-455] A member whose account may not use Photos on the clou
 
 ```gherkin
 @mobile @cloud
+Scenario: [PHOTOS-MOB-457] A member who signs in while the cloud cannot check the account's apps reads to try again, and stays signed out
+  # Intent: confirmed
+  # Test: photos-mobile/__tests__/session.test.ts › "signing in while the cloud is busy > gives the cloud's sentence, and no refusal, when the cloud never manages to check the account's apps (PHOTOS-MOB-457)"
+  # Coverage: partial. The test checks the error the sign-in returns, whose message the sign-in screen shows as it is, and does not render the screen.
+  Given the member's phone is not signed in
+  And for a minute the cloud cannot check which apps the member's account may use
+  When the member signs the phone in from Settings
+  Then the sign-in screen reads "The cloud could not check this account's apps. Try again."
+  And Settings still offers "Sign in"
+```
+
+```gherkin
+@mobile @cloud
 Scenario: [PHOTOS-MOB-063] A member's first sign-in brings the photos the phone imported earlier into the member's cloud library
   # Intent: confirmed
   # Note: From then on the phone's library belongs to that member, and a sign-in with another account is PHOTOS-MOB-064. The computer does the same at its first sign-in (ACCESS-077 in starkeep-core's users-and-access.md (https://github.com/starkeep-org/starkeep-core/blob/main/scenarios/users-and-access.md)).

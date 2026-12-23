@@ -58,7 +58,7 @@ function opSqliteOver(db: DatabaseSync) {
 
 /**
  * A peer holding Photos' tables, as a desktop or the cloud does: the node's
- * other half of the Photos channel. Shared records never travel here.
+ * other half of the Photos channel. Common records never travel here.
  */
 function photosPeer() {
   const db = new DatabaseSync(":memory:");

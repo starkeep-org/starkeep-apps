@@ -25,6 +25,7 @@ import {
 } from "../src/auth/session";
 import { AttestationRefusedError, ATTESTED_KEY_ALIAS, type AttestedKeyNative } from "../src/auth/attested-key";
 import { CALLBACK_URL, SignInCancelledError, type AuthSessionResult } from "../src/auth/browser-sign-in";
+import { CloudBusyError } from "../src/auth/busy-cloud";
 import type { Timers } from "../src/deadline";
 import { fakeSecureStore } from "./helpers/fake-secure-store";
 
@@ -93,13 +94,20 @@ function recordingTimers() {
  * `cloud`, which turns away the first `times` requests to `path` with `status`,
  * as API Gateway does while the deployment's Lambda functions are all busy.
  */
-function busyAt(cloud: typeof fetch, path: string, times: number, status: number, headers?: Record<string, string>) {
+function busyAt(
+  cloud: typeof fetch,
+  path: string,
+  times: number,
+  status: number,
+  headers?: Record<string, string>,
+  body: unknown = { message: "Service Unavailable" },
+) {
   const state = { requests: 0 };
   const impl = (async (input: Parameters<typeof fetch>[0], init?: RequestInit) => {
     if (String(input) === `${CLOUD}${path}`) {
       state.requests += 1;
       if (state.requests <= times) {
-        return new Response(JSON.stringify({ message: "Service Unavailable" }), { status, headers });
+        return new Response(JSON.stringify(body), { status, headers });
       }
     }
     return cloud(input, init);
@@ -442,6 +450,40 @@ describe("signing in while the cloud is busy", () => {
     }
   });
 
+  it("says that the cloud isn't answering once every repeat was turned away (PHOTOS-MOB-484)", async () => {
+    for (const route of [SETTINGS, KEYS]) {
+      for (const status of [429, 503]) {
+        const cloud = fakeCloud();
+        const busy = busyAt(cloud.impl, route, Infinity, status);
+        const { timers } = recordingTimers();
+
+        const message = await signInPhone(
+          fakeSecureStore().store,
+          { baseUrl: CLOUD },
+          { ...cloud.deps, fetch: busy.impl, timers },
+        ).then(
+          () => "signed in",
+          (err: Error) => err.message,
+        );
+
+        expect(message).toBe("The cloud isn't answering.");
+        expect(busy.state.requests).toBe(4);
+      }
+    }
+  });
+
+  it("gives the cloud's own reason for a 503 alone, without calling it a refusal of the app", async () => {
+    const waiting = "The cloud is waiting for its operator's update.";
+    for (const [error, shown] of [[waiting, waiting], ["upgrading", "The cloud isn't answering."]] as const) {
+      const cloud = fakeCloud();
+      const busy = busyAt(cloud.impl, KEYS, Infinity, 503, {}, { error });
+      const { timers } = recordingTimers();
+      await expect(
+        signInPhone(fakeSecureStore().store, { baseUrl: CLOUD }, { ...cloud.deps, fetch: busy.impl, timers }),
+      ).rejects.toThrow(new CloudBusyError(shown));
+    }
+  });
+
   it("gives up after three repeats, ends the sign-in, and keeps nothing", async () => {
     const { store, items } = fakeSecureStore();
     const cloud = fakeCloud();
@@ -450,7 +492,7 @@ describe("signing in while the cloud is busy", () => {
 
     await expect(
       signInPhone(store, { baseUrl: CLOUD }, { ...cloud.deps, fetch: busy.impl, timers }),
-    ).rejects.toThrow(/503/);
+    ).rejects.toThrow(CloudBusyError);
 
     expect(busy.state.requests).toBe(4);
     expect(cloud.revoked).toEqual(["refresh-1"]);

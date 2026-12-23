@@ -759,6 +759,18 @@ Scenario: [PHOTOS-MOB-460] A member who signs in while the deployment is busy fo
 
 ```gherkin
 @mobile @cloud
+Scenario: [PHOTOS-MOB-484] A member who signs in while the deployment stays busy reads that the cloud is not answering
+  # Intent: confirmed
+  # Test: photos-mobile/__tests__/session.test.ts › "signing in while the cloud is busy > says that the cloud isn't answering once every repeat was turned away (PHOTOS-MOB-484)"
+  # Coverage: partial. The test checks the refusal the sign-in returns, whose message the sign-in screen shows as it is, and does not render the screen.
+  Given the member's phone is not signed in
+  And the member's deployment is busy and turns away requests for a minute
+  When the member signs the phone in from Settings
+  Then the sign-in screen says "The cloud isn't answering." and offers "Sign in" again
+```
+
+```gherkin
+@mobile @cloud
 Scenario: [PHOTOS-MOB-059] A member on a deployment where Photos is not set up for phones learns whom to ask
   # Intent: unclear
   # Test: photos-mobile/__tests__/session.test.ts › "signing in > says that Photos is not set up for phones on a deployment where no operator registered it, and that the operator can set it up (PHOTOS-MOB-059)"

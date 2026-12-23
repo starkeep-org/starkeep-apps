@@ -180,6 +180,25 @@ describe("scrolling through a library longer than one page", () => {
     expect(tileIds()).toEqual(["p1", "p2", "undated4", "undated3", "undated2", "undated1"]);
   });
 
+  it("shows photos taken at the same moment once each, across page borders", async () => {
+    for (const id of ["a", "b", "c", "d", "e", "f", "g"]) plane.addPhoto(id, "2026-11-20T12:00:00.000Z");
+    await openPhotos();
+    await scrollToEnd();
+    await scrollToEnd();
+    expect(tileIds()).toEqual(["a", "b", "c", "d", "e", "f", "g"]);
+  });
+
+  it("asks for a page once when the member reaches the end again before it arrives", async () => {
+    addDays(8);
+    await openPhotos();
+    const deliver = holdBack((q) => q.has("cursor"));
+    await scrollToEnd();
+    await scrollToEnd();
+    await deliver();
+    expect(tileIds()).toEqual(["p1", "p2", "p3", "p4", "p5", "p6"]);
+    expect(pagesAsked()).toBe(2);
+  });
+
   it("goes on by itself when a busy cloud turns a page away, with no message at first", async () => {
     addDays(5);
     await openPhotos();
@@ -456,6 +475,30 @@ describe("the viewer in a long library", () => {
       await press("ArrowRight");
       expect(openPhoto()).toBe(next);
     }
+  });
+
+  it("moves on once the next photos arrive, when the member asked before (PHOTOS-LIB-094)", async () => {
+    addDays(8);
+    await openPhotos();
+    const deliver = holdBack((q) => q.has("cursor"));
+    await click(screen.getAllByTestId("photo-tile")[2]!);
+    await press("ArrowRight");
+    expect(openPhoto()).toBe("p3");
+    await deliver();
+    expect(openPhoto()).toBe("p4");
+  });
+
+  it("stays on the photo that the member turned to while the next photos load", async () => {
+    addDays(8);
+    await openPhotos();
+    const deliver = holdBack((q) => q.has("cursor"));
+    await click(screen.getAllByTestId("photo-tile")[2]!);
+    await press("ArrowRight");
+    await press("ArrowLeft");
+    await press("ArrowRight");
+    expect(openPhoto()).toBe("p3");
+    await deliver();
+    expect(openPhoto()).toBe("p3");
   });
 
   it("opens a link to a photo that has not loaded, and keeps the grid without it (PHOTOS-LIB-092)", async () => {

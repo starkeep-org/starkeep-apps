@@ -84,6 +84,10 @@ export async function registerAttestedKey(args: {
     method: "POST",
     headers: { "Content-Type": "application/json", [USER_TOKEN_HEADER]: args.idToken },
     body: JSON.stringify({ chain }),
+  }).catch(async (err: unknown) => {
+    // The sign-in ends here, so nothing will use the key.
+    await args.native?.remove(ATTESTED_KEY_ALIAS).catch(() => undefined);
+    throw err;
   });
   const body = (await res.json().catch(() => ({}))) as { keyId?: unknown; appId?: unknown; error?: unknown };
   if (!res.ok || typeof body.keyId !== "string" || typeof body.appId !== "string") {

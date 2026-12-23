@@ -455,10 +455,10 @@ describe("a value that the data server cannot continue from", () => {
     expect(listsRead()).toBe(before);
   });
 
-  it("reads the list again when a busy cloud gave the first page no value", async () => {
+  it.each([1, 2])("reads the list again when a busy cloud gave no value %i time(s)", async (times) => {
     addDays(3);
     const list = plane.signed.bind(plane);
-    let busy = 1;
+    let busy = times;
     signedFetch.mockImplementation(async (_creds: unknown, path: string, init?: RequestInit) =>
       path === "/data/records/changes" && busy-- > 0
         ? Response.json({ message: "Service Unavailable" }, { status: 503 })
@@ -466,6 +466,7 @@ describe("a value that the data server cannot continue from", () => {
     );
     await openPhotos();
     expect(tileIds()).toEqual(["p1", "p2", "p3"]);
+    for (let i = 1; i < times; i++) await hearChange();
     plane.addPhoto("late", "2026-11-29T18:00:00.000Z", { updatedAt: "2026-11-01T10:00:00.000Z", writer: PHONE });
     await hearChange();
     expect(tileIds()).toEqual(["p1", "late", "p2", "p3"]);

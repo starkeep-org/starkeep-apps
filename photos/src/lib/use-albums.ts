@@ -87,6 +87,9 @@ async function listLinks(signal: AbortSignal): Promise<PublicLinksState> {
   }
 }
 
+/** One change that this page made to the albums. Applying it twice changes nothing more. */
+type AlbumsChange = (list: readonly Album[]) => readonly Album[];
+
 type LinkSource = Pick<PublicLink, "albumId" | "photoId">;
 
 function linksTo(links: readonly PublicLink[], source: LinkSource): PublicLink[] {
@@ -114,6 +117,13 @@ export function useAlbums(onMembership: (ids: readonly string[], albumId: string
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [links, setLinks] = useState<PublicLinksState | null>(null);
+
+  /** This page's changes, which apply again to a list that arrives later: it can predate them. */
+  const changes = useRef<AlbumsChange[]>([]);
+  function changeAlbums(change: AlbumsChange): void {
+    changes.current.push(change);
+    setAlbums(change);
+  }
 
   const reads = useRef(0);
   /** The newest read that the page answers by. */
@@ -153,7 +163,7 @@ export function useAlbums(onMembership: (ids: readonly string[], albumId: string
     let cancelled = false;
     listAlbums()
       .then((list) => {
-        if (!cancelled) setAlbums(list.albums);
+        if (!cancelled) setAlbums(changes.current.reduce<readonly Album[]>((albums, change) => change(albums), list.albums));
       })
       .catch((err: unknown) => {
         if (!cancelled) setError(err instanceof Error ? err.message : String(err));
@@ -165,6 +175,8 @@ export function useAlbums(onMembership: (ids: readonly string[], albumId: string
     void loadLinks();
     return () => {
       cancelled = true;
+      // The next load begins after these changes, so its list holds them.
+      changes.current = [];
     };
   }, [loadLinks]);
 
@@ -301,16 +313,16 @@ export function useAlbums(onMembership: (ids: readonly string[], albumId: string
     linkedAlbumIds,
     async create(title) {
       const album = await createAlbum(title);
-      setAlbums((list) => [album, ...list]);
+      changeAlbums((list) => (list.some((a) => a.id === album.id) ? list : [album, ...list]));
       return album;
     },
     async rename(album, title) {
       await updateAlbum(album.id, { title });
-      setAlbums((list) => list.map((a) => (a.id === album.id ? { ...a, title } : a)));
+      changeAlbums((list) => list.map((a) => (a.id === album.id ? { ...a, title } : a)));
     },
     async setCover(album, recordId) {
       await updateAlbum(album.id, { coverRecordId: recordId });
-      setAlbums((list) => list.map((a) => (a.id === album.id ? { ...a, coverRecordId: recordId } : a)));
+      changeAlbums((list) => list.map((a) => (a.id === album.id ? { ...a, coverRecordId: recordId } : a)));
     },
     async remove(album, { anyway } = { anyway: false }) {
       const source = { albumId: album.id, photoId: null };
@@ -323,7 +335,7 @@ export function useAlbums(onMembership: (ids: readonly string[], albumId: string
           if (!deleted) throw err;
         }
         gone.current.add(album.id);
-        setAlbums((list) => list.filter((a) => a.id !== album.id));
+        changeAlbums((list) => list.filter((a) => a.id !== album.id));
         onForget(album.id);
         return "deleted" as const;
       };

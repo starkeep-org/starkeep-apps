@@ -821,6 +821,17 @@ Scenario: [PHOTOS-LIB-072] A member sets a cover image in Settings and sees it a
 
 ```gherkin
 @local @cloud
+Scenario: [PHOTOS-LIB-086] A member who sets a cover while Photos still loads keeps seeing the new cover
+  # Intent: confirmed
+  # Test: photos/__tests__/late-reads.test.tsx › "the first load of a page answers late > keeps a cover image that the member set meanwhile (PHOTOS-LIB-086)"
+  # Coverage: partial. The test checks the picture that the page holds, and does not render the banner.
+  Given the member just opened Photos over a slow connection, and the cover image has not loaded yet
+  When the member chooses "Set cover" under "Cover image" in Settings, and picks a picture
+  Then the picture shows as the banner above the library, and stays there without a reload
+```
+
+```gherkin
+@local @cloud
 Scenario: [PHOTOS-LIB-073] A member removes the cover and sees the library with no banner
   # Intent: confirmed
   # Test: photos/__tests__/cover-image-removal.test.tsx › "removing the cover image > takes the banner away and offers to set a cover again (PHOTOS-LIB-073)"

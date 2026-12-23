@@ -99,6 +99,19 @@ Scenario: [PHOTOS-SHARE-006] A member renames an album and sees the new name in 
 ```
 
 ```gherkin
+@local @cloud
+Scenario: [PHOTOS-SHARE-102] A member who makes an album while Photos still loads sees it once among the others
+  # Intent: confirmed
+  # Test: photos/__tests__/late-reads.test.tsx › "the first load of a page answers late > keeps an album that the member made meanwhile (PHOTOS-SHARE-102)"
+  # Test: photos/__tests__/late-reads.test.tsx › "the first load of a page answers late > shows a new album once when the list holds it before its creation answers (PHOTOS-SHARE-102)"
+  # Coverage: partial. The tests check the albums that the page holds, and do not render the Albums tab.
+  Given the member has the album "Trip"
+  And the member just opened Photos over a slow connection, and the albums have not loaded yet
+  When the member makes the album "Beach" on the Albums tab
+  Then the Albums tab shows "Beach" and "Trip" once each when the albums have loaded, without a reload
+```
+
+```gherkin
 @cloud
 Scenario: [PHOTOS-SHARE-007] A member whose new album cannot be saved reads why, and keeps the typed name
   # Intent: unclear

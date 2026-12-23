@@ -36,12 +36,16 @@ export function CoverImageProvider({ children }: { children: React.ReactNode }):
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  /** How often the member changed the cover here. A read that began before the last change can predate it, and does not count. */
+  const changes = useRef(0);
+
   const refresh = useCallback(async () => {
+    const before = changes.current;
     try {
       const res = await fetchWithSession(withBasePath("/api/photos/cover"));
       if (!res.ok) return;
       const { url: next } = (await res.json()) as { url: string | null };
-      setUrl(next);
+      if (changes.current === before) setUrl(next);
     } catch {
       // Best-effort: a missing cover is not an error worth surfacing.
     }
@@ -65,6 +69,7 @@ export function CoverImageProvider({ children }: { children: React.ReactNode }):
           const body = (await res.json().catch(() => null)) as { error?: string } | null;
           throw new Error(body?.error ?? `Upload failed (${res.status})`);
         }
+        changes.current += 1;
         await refresh();
       } catch (err) {
         setError(err instanceof Error ? err.message : String(err));
@@ -79,8 +84,12 @@ export function CoverImageProvider({ children }: { children: React.ReactNode }):
     setBusy(true);
     setError(null);
     const res = await fetchWithSession(withBasePath("/api/photos/cover"), { method: "DELETE" }).catch(() => null);
-    if (res?.ok) setUrl(null);
-    else setError("The cover image couldn't be removed.");
+    if (res?.ok) {
+      changes.current += 1;
+      setUrl(null);
+    } else {
+      setError("The cover image couldn't be removed.");
+    }
     setBusy(false);
   }, []);
 

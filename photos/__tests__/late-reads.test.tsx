@@ -112,3 +112,28 @@ describe("the first load of a page answers late", () => {
     expect(result.current.url).toBeNull();
   });
 });
+
+describe("the albums load again after the cloud refused the account", () => {
+  const openAlbums = (refused: boolean) =>
+    renderHook((props) => useAlbums(() => {}, () => {}, props.refused), { initialProps: { refused } });
+
+  it("keeps an album that the member made meanwhile", async () => {
+    const { result, rerender } = openAlbums(true);
+    rerender({ refused: false });
+    act(() => void result.current.create("Beach"));
+    await answer("POST", "/api/albums", { album: BEACH });
+    await answer("GET", "/api/albums", { albums: [TRIP], deletedIds: [] });
+    expect(result.current.albums.map((a) => a.title)).toEqual(["Beach", "Trip"]);
+  });
+
+  it("shows the name another device gave an album since, not this page's older one", async () => {
+    const { result, rerender } = openAlbums(false);
+    await answer("GET", "/api/albums", { albums: [BEACH], deletedIds: [] });
+    act(() => void result.current.rename(BEACH, "Shore"));
+    await answer("PATCH", `/api/albums/${BEACH.id}`, { ok: true });
+    rerender({ refused: true });
+    rerender({ refused: false });
+    await answer("GET", "/api/albums", { albums: [{ ...BEACH, title: "Harbour" }], deletedIds: [] });
+    expect(result.current.albums.map((a) => a.title)).toEqual(["Harbour"]);
+  });
+});

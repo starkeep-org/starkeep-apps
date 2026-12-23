@@ -12,6 +12,7 @@ import { act, cleanup, fireEvent, screen, within } from "@testing-library/react"
 import { photoPath } from "../src/lib/photo-route";
 import {
   announceChange,
+  collectUnhandledRejections,
   FakeEventSource,
   FakePlane,
   MEASURED,
@@ -208,6 +209,18 @@ describe("scrolling through a library longer than one page", () => {
     expect(screen.queryByRole("alert")).toBeNull();
     await pass(600);
     expect(tileIds()).toEqual(["p1", "p2", "p3", "p4", "p5"]);
+  });
+
+  it("lets go of a page that it waits to ask for again when Photos closes", async () => {
+    addDays(8);
+    await openPhotos();
+    turnedAway = [BUSY];
+    await scrollToEnd();
+    cleanup();
+    // As after a test file ends: an update of the closed page would throw.
+    vi.stubGlobal("window", undefined);
+    const wait = () => new Promise<void>((resolve) => setTimeout(resolve, 600));
+    expect(await collectUnhandledRejections(wait)).toEqual([]);
   });
 
   it("says so while a page keeps failing, and drops the message once it arrives (PHOTOS-LIB-093)", async () => {

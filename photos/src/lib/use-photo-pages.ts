@@ -148,6 +148,7 @@ export function usePhotoPages({
       () => listPhotos(cursor),
       (page) => ({ type: "ADD_PAGE", images: page.records.map(toImage), nextCursor: page.nextCursor }),
     ).then((page) => {
+      if (unmounted.current) return;
       if (page === null) asked.current = null;
       setLoadingMore(false);
     });

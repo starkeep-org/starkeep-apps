@@ -324,6 +324,45 @@ describe("a value that the data server cannot continue from", () => {
     expect(tileIds()).toEqual(["p1", "p2", "p3", "p4", "p5", "p6", "p7", "p8", "p9"]);
   });
 
+  it("drops a photo that went, although its page loads while the albums' photos are read again", async () => {
+    addDays(9);
+    plane.pageSize = 3;
+    plane.addAlbum(BEACH, "Beach");
+    for (const id of ["p5", "p8"]) plane.records.get(id)!.albums.add(BEACH);
+    await openPhotos();
+    // The page knows p5 from its album, before the page of p5 loads.
+    await click(screen.getByRole("button", { name: "Albums" }));
+    await click(screen.getByRole("button", { name: "Photos" }));
+    plane.access += 1;
+    plane.removeRecord("p5", ON_THE_PHONE, PHONE);
+    const answer = holdBack((path) => path.startsWith("/data/records?") && path.includes("&label="));
+    await hearChange();
+    await scrollToEnd();
+    answer();
+    await settle(2);
+    expect(tileIds()).toEqual(["p1", "p2", "p3", "p4", "p6", "p7"]);
+  });
+
+  it("drops a photo that went, although its page was asked for before the fresh reading", async () => {
+    addDays(9);
+    plane.pageSize = 3;
+    await openPhotos();
+    const list = plane.signed.bind(plane);
+    let answer!: () => void;
+    const held = new Promise<void>((resolve) => (answer = resolve));
+    signedFetch.mockImplementation(async (_creds: unknown, path: string, init?: RequestInit) => {
+      const page = await list(path, init);
+      if (path.includes("page_token")) await held;
+      return page;
+    });
+    await scrollToEnd();
+    plane.access += 1;
+    plane.removeRecord("p5", ON_THE_PHONE, PHONE);
+    await hearChange();
+    answer();
+    await waitFor(() => expect(tileIds()).toEqual(["p1", "p2", "p3", "p4", "p6", "p7"]), { timeout: 5_000 });
+  });
+
   it("starts over at the next check when a later page of the fresh reading fails, and misses no change", async () => {
     addDays(9);
     plane.pageSize = 3;

@@ -453,7 +453,7 @@ export async function listChanges(since: string): Promise<PhotoChanges> {
  * the maximum `updated_at` of what it received. The route cuts this page in
  * `updated_at` order so that maximum is a correct watermark, and the remainder
  * sorts above it — but only a caller that keeps asking collects the remainder
- * inside one tick instead of one page per poll interval. See `fetchSince` in
+ * inside one tick instead of one page per poll interval. See `checkByTimes` in
  * `usePhotoFreshness.ts`.
  */
 export async function listPhotosSince(

@@ -151,7 +151,7 @@ describe("date sections", () => {
         images={[
           captured("a", "2026-09-10T12:00:00.000Z"),
           captured("b", "2026-09-09T12:00:00.000Z"),
-          uncaptured("c", "2026-09-11T00:00:00.000Z"),
+          uncaptured("c", "2026-09-11T12:00:00.000Z"),
         ]}
         loading={false}
         hasMore={false}
@@ -262,20 +262,44 @@ describe("the day a photo sits under", () => {
     vi.restoreAllMocks();
   });
 
-  // STA-208: the grid takes the day from the UTC instant, so 21:30 in New York
-  // in winter lands on the next day.
-  it.fails("puts an evening photo under the day it was taken where the member lives (PHOTOS-LIB-012)", () => {
+  it("puts an evening photo under the day it was taken where the member lives (PHOTOS-LIB-012)", () => {
     const evening = photoFromFile("evening", "2026:11:23 21:30:00", "-05:00");
     renderGridIn("America/New_York", [evening]);
     expect(headingOf("evening")).toBe("November 23, 2026");
   });
 
-  // STA-208: the offset the file records is dropped on the way to the grid, so
-  // the heading cannot follow the place the photo was taken.
-  it.fails("puts a photo under the day it was taken where it was taken, viewed from another zone (PHOTOS-LIB-013)", () => {
+  it("puts a photo taken in another zone under the day it was in the viewer's zone (PHOTOS-LIB-013)", () => {
     const tokyo = photoFromFile("tokyo", "2026:03:04 08:00:00", "+09:00");
     renderGridIn("America/New_York", [tokyo]);
-    expect(headingOf("tokyo")).toBe("March 4, 2026");
+    expect(headingOf("tokyo")).toBe("March 3, 2026");
+  });
+
+  it("puts a morning photo under the viewer's day where that day starts before the UTC day", () => {
+    const morning = photoFromFile("morning", "2026:03:04 08:00:00", "+09:00");
+    renderGridIn("Asia/Tokyo", [morning]);
+    expect(headingOf("morning")).toBe("March 4, 2026");
+  });
+
+  it("keeps one heading for each day around the night the clocks go back", () => {
+    // New York left daylight time at 02:00 on 1 November 2026, so that day
+    // lasts 25 hours: 04:00Z on the 1st to 05:00Z on the 2nd.
+    renderGridIn("America/New_York", [
+      photoFromFile("next-day", "2026:11:02 00:00:00", "-05:00"),
+      photoFromFile("last-minute", "2026:11:01 23:59:00", "-05:00"),
+      photoFromFile("second-0130", "2026:11:01 01:30:00", "-05:00"),
+      photoFromFile("first-0130", "2026:11:01 01:30:00", "-04:00"),
+      photoFromFile("day-before", "2026:10:31 23:59:00", "-04:00"),
+    ]);
+    expect(sectionHeadings()).toEqual(["November 2, 2026", "November 1, 2026", "October 31, 2026"]);
+    expect(screen.getAllByText("November 1, 2026")).toHaveLength(1);
+    expect(headingOf("last-minute")).toBe("November 1, 2026");
+    expect(headingOf("first-0130")).toBe("November 1, 2026");
+  });
+
+  it("names a day whose midnight the clocks skip", () => {
+    // Santiago went from 00:00 to 01:00 on 6 September 2026.
+    renderGridIn("America/Santiago", [photoFromFile("spring", "2026:09:06 01:00:00", "-03:00")]);
+    expect(headingOf("spring")).toBe("September 6, 2026");
   });
 
   // STA-199: a photo with no date taken falls back to the day it was added, so

@@ -18,5 +18,8 @@ Only the rows are shared. Each surface draws them with its own components.
   omits every row whose value is missing, unless `keepCoreRows` asks it to keep
   filename, dimensions, MIME type, file size and date taken with a blank value.
   The web app's panel passes `keepCoreRows`.
+- `formatDateTaken` prints a stored UTC moment in the viewer's time zone, and
+  `dayTaken` gives the calendar day of that moment, which the web library's date
+  headings use.
 - `formatBytes`, `formatMegapixels` and `formatOrientation` format single
   values.

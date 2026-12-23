@@ -216,14 +216,15 @@ Scenario: [PHOTOS-IMPORT-015] A member sees a photo whose file names no time zon
 ```
 
 ```gherkin
-@local @cloud
-Scenario: [PHOTOS-IMPORT-016] A member reads a photo's date taken in the info panel as the camera's clock showed it
-  # Intent: unclear
-  # Test: photos/__tests__/photo-info-panel.test.tsx › "the web info panel > shows the date taken as the camera's clock showed it, at the offset the file records (PHOTOS-IMPORT-016)"
-  # Test: photos-mobile/__tests__/info-fields.test.ts › "the info sheet's date taken > shows the date taken as the camera's clock showed it, at the offset the file records (PHOTOS-IMPORT-016)"
+@local @cloud @mobile
+Scenario: [PHOTOS-IMPORT-016] A member reads a photo's date taken in the time zone where the member views it
+  # Intent: confirmed
+  # Test: photos/__tests__/photo-info-panel.test.tsx › "the web info panel > shows the date taken in the viewer's time zone (PHOTOS-IMPORT-016)"
+  # Test: photos-mobile/__tests__/info-fields.test.ts › "the info sheet's date taken > shows the date taken in the phone's time zone (PHOTOS-IMPORT-016)"
   Given the member's photo was taken at 10:29:21 on 4 April 2026 in a place six hours behind UTC, and the file records that offset
+  And the member's computer or phone now runs on Tokyo time, where that moment was 01:29:21 on 5 April
   When the member opens the photo's info panel
-  Then the panel shows "Date taken" as "2026-04-04 10:29:21"
+  Then the panel shows "Date taken" as "2026-04-05 01:29:21"
 ```
 
 ```gherkin

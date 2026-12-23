@@ -1,8 +1,13 @@
-import { describe, expect, it } from "vitest";
-import { photoInfoRows } from "../src/index";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { dayTaken, formatDateTaken, photoInfoRows } from "../src/index";
+
+afterEach(() => {
+  vi.unstubAllEnvs();
+});
 
 describe("photoInfoRows", () => {
   it("lists every known fact in the panel's order", () => {
+    vi.stubEnv("TZ", "UTC");
     const rows = photoInfoRows({
       originalFilename: "PXL_1.jpg",
       title: "Beach",
@@ -100,5 +105,34 @@ describe("photoInfoRows with keepCoreRows", () => {
       "File size",
       "Date taken",
     ]);
+  });
+});
+
+describe("formatDateTaken and dayTaken", () => {
+  it.each([
+    ["the day before in UTC", "Asia/Tokyo", "2026-03-03T23:00:00.000Z", "2026-03-04 08:00:00"],
+    ["the day after in UTC", "America/New_York", "2026-11-24T02:30:00.000Z", "2026-11-23 21:30:00"],
+    ["the same day in UTC", "UTC", "2026-10-19T12:34:56.000Z", "2026-10-19 12:34:56"],
+    ["the last second before the clocks go forward", "America/New_York", "2026-03-08T06:59:59.000Z", "2026-03-08 01:59:59"],
+    ["the first second after the clocks go forward", "America/New_York", "2026-03-08T07:00:00.000Z", "2026-03-08 03:00:00"],
+    ["01:30 before the clocks go back", "America/New_York", "2026-11-01T05:30:00.000Z", "2026-11-01 01:30:00"],
+    ["01:30 after the clocks go back", "America/New_York", "2026-11-01T06:30:00.000Z", "2026-11-01 01:30:00"],
+  ])("prints a moment on the viewer's clock: %s", (_case, zone, stored, shown) => {
+    vi.stubEnv("TZ", zone);
+    expect(formatDateTaken(stored)).toBe(shown);
+    expect(dayTaken(stored)).toBe(shown.slice(0, 10));
+  });
+
+  it("reads a stored text that names no zone as UTC, not as the viewer's time", () => {
+    vi.stubEnv("TZ", "America/New_York");
+    expect(formatDateTaken("2026-09-07 00:16:28")).toBe("2026-09-06 20:16:28");
+    expect(formatDateTaken("2026-09-07T00:16:28.123")).toBe("2026-09-06 20:16:28");
+  });
+
+  it("leaves a date without a time, and a text it cannot read, as they are", () => {
+    vi.stubEnv("TZ", "America/New_York");
+    expect(formatDateTaken("2026-01-02")).toBe("2026-01-02");
+    expect(dayTaken("2026-01-02")).toBe("2026-01-02");
+    expect(formatDateTaken("not a date")).toBe("not a date");
   });
 });

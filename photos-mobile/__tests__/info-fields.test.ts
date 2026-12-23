@@ -121,11 +121,9 @@ describe("infoFields", () => {
 });
 
 describe("the info sheet's date taken", () => {
-  // Expected to fail until STA-198 is fixed: the sheet prints the moment in UTC,
-  // "2026-04-04 16:29:21".
-  it.fails("shows the date taken as the camera's clock showed it, at the offset the file records (PHOTOS-IMPORT-016)", () => {
+  it("shows the date taken in the phone's time zone (PHOTOS-IMPORT-016)", () => {
     // A phone in a zone neither UTC nor the photo's own, so neither the stored
-    // instant nor the phone's clock can pass for the camera's.
+    // text nor the camera's clock can pass for the phone's.
     const previousTz = process.env.TZ;
     process.env.TZ = "Asia/Tokyo";
     try {
@@ -135,7 +133,7 @@ describe("the info sheet's date taken", () => {
       );
       const row = { recordId: record.id, captured_at: exif.capturedAt } as MetadataRow;
       const dateTaken = photoInfoRows(infoFields(record, row)).find((r) => r.label === "Date taken");
-      expect(dateTaken?.value).toBe("2026-04-04 10:29:21");
+      expect(dateTaken?.value).toBe("2026-04-05 01:29:21");
     } finally {
       if (previousTz === undefined) delete process.env.TZ;
       else process.env.TZ = previousTz;

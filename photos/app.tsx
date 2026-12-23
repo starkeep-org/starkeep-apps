@@ -137,10 +137,8 @@ export function PhotosAppInner() {
   // `variants`. An original with no variants has nothing derived yet and is
   // shown as a placeholder box.
   //
-  // The `parentId` split this used to do could not work for exactly that
-  // reason — the set of records with a parent is always empty here, so every
-  // original counted as an orphan and every page load re-derived the whole
-  // library.
+  // For the same reason, the set of records with a parent is always empty here,
+  // so an original without one says nothing about its renditions.
   const originals = state.images.filter((img) => img.parentId === null);
 
   // Sorted client-side by the key the *server* cut the page on, rather than by
@@ -490,8 +488,8 @@ export function PhotosAppInner() {
         {(error ?? pages.error) && (
           <div
             // An error is the more urgent of the two banners, and the notice
-            // beside it already announces itself. Without a role this one was
-            // silent to a screen reader.
+            // beside it already announces itself. Without a role this one would
+            // be silent to a screen reader.
             role="alert"
             style={{
               padding: "8px 20px",

@@ -8,13 +8,12 @@
  * moves that watermark to the maximum `updated_at` of what came back. That is
  * only safe when the page is a *prefix* of the changed set, which is why the
  * route cuts the delta in `updated_at` order — see the `updated_after` branch
- * of `app/api/photos/library/route.ts`, pinned by
+ * of `src/routes/photos/library.ts`, pinned by
  * `cloud-data-path.integration.test.ts`.
  *
  * What this file covers is the other half. A page that reports `hasMore` and is
- * not followed leaves the remainder to arrive one page per poll interval, and
- * until the ordering fix it was never offered again at all: the watermark had
- * already moved past it. These cases assert the hook drains instead.
+ * not followed leaves the remainder to arrive one page per poll interval. These
+ * cases assert the hook drains instead.
  */
 import { describe, it, expect, vi, afterEach, beforeEach } from "vitest";
 import { renderHook, waitFor, cleanup } from "@testing-library/react";

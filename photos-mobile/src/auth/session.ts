@@ -262,7 +262,7 @@ export interface PhoneSignInDeps extends Omit<BrowserSignInDeps, "fetch"> {
  * library's, and `AttestationRefusedError` when the cloud cannot confirm the
  * app. Nothing is kept on any refusal, and a session the page granted is
  * ended at the pool. A cloud too busy to answer is asked again, up to three
- * times, before its answer counts as a refusal.
+ * times, and then the sign-in ends with `CloudBusyError`.
  */
 export async function signInPhone(
   store: SecureStore,

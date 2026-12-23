@@ -11,8 +11,8 @@ import { act, cleanup, renderHook } from "@testing-library/react";
 import { CoverImageProvider, useCoverImage } from "../src/lib/CoverImage";
 import { useAlbums } from "../src/lib/use-albums";
 
-const BEACH = { id: "b".repeat(32), title: "Beach", coverRecordId: null };
-const TRIP = { id: "c".repeat(32), title: "Trip", coverRecordId: null };
+const BEACH = { id: "b".repeat(32), title: "Beach", coverRecordId: null, createdAtMs: 1 };
+const TRIP = { id: "c".repeat(32), title: "Trip", coverRecordId: null, createdAtMs: 1 };
 const COVER = "/api/photos/cover";
 
 interface Waiting {
@@ -50,19 +50,29 @@ afterEach(() => {
 });
 
 describe("the first load of a page answers late", () => {
-  // Expected to fail until STA-476 is fixed: the older list replaces the
-  // page's albums, and the new one is missing until a reload.
-  it.fails("keeps an album that the member made meanwhile", async () => {
+  it("keeps an album that the member made meanwhile (PHOTOS-SHARE-102)", async () => {
     const { result } = renderHook(() => useAlbums(() => {}, () => {}));
     act(() => void result.current.create("Beach"));
     await answer("POST", "/api/albums", { album: BEACH });
     await answer("GET", "/api/albums", { albums: [TRIP], deletedIds: [] });
-    expect(result.current.albums.map((a) => a.title)).toContain("Beach");
+    expect(result.current.albums.map((a) => a.title)).toEqual(["Beach", "Trip"]);
   });
 
-  // Expected to fail until STA-476 is fixed: the page adds the new album to a
-  // list that already holds it.
-  it.fails("shows a new album once when the list holds it before its creation answers", async () => {
+  it("keeps the new name of an album, and leaves a deleted one out", async () => {
+    const { result } = renderHook(() => useAlbums(() => {}, () => {}));
+    act(() => void result.current.create("Beach"));
+    await answer("POST", "/api/albums", { album: BEACH });
+    act(() => void result.current.rename(BEACH, "Shore"));
+    await answer("PATCH", `/api/albums/${BEACH.id}`, { ok: true });
+    act(() => void result.current.create("Trip"));
+    await answer("POST", "/api/albums", { album: TRIP });
+    act(() => void result.current.remove(TRIP, { anyway: true }));
+    await answer("DELETE", `/api/albums/${TRIP.id}`, { ok: true });
+    await answer("GET", "/api/albums", { albums: [TRIP, BEACH], deletedIds: [] });
+    expect(result.current.albums.map((a) => a.title)).toEqual(["Shore"]);
+  });
+
+  it("shows a new album once when the list holds it before its creation answers (PHOTOS-SHARE-102)", async () => {
     const { result } = renderHook(() => useAlbums(() => {}, () => {}));
     act(() => void result.current.create("Beach"));
     await answer("GET", "/api/albums", { albums: [BEACH, TRIP], deletedIds: [] });
@@ -70,9 +80,7 @@ describe("the first load of a page answers late", () => {
     expect(result.current.albums.map((a) => a.title)).toEqual(["Beach", "Trip"]);
   });
 
-  // Expected to fail until STA-476 is fixed: the older answer replaces the new
-  // image, which is missing until a reload.
-  it.fails("keeps a cover image that the member set meanwhile", async () => {
+  it("keeps a cover image that the member set meanwhile (PHOTOS-LIB-086)", async () => {
     const { result } = renderHook(() => useCoverImage(), { wrapper: CoverImageProvider });
     const older = waiting.shift()!;
     act(() => void result.current.pick(new File(["x"], "new.jpg", { type: "image/jpeg" })));
@@ -81,5 +89,13 @@ describe("the first load of a page answers late", () => {
     waiting.push(older);
     await answer("GET", COVER, { url: null });
     expect(result.current.url).toBe("https://files.test/new");
+  });
+
+  it("keeps the page without a cover image that the member removed meanwhile", async () => {
+    const { result } = renderHook(() => useCoverImage(), { wrapper: CoverImageProvider });
+    act(() => void result.current.remove());
+    await answer("DELETE", COVER, { ok: true });
+    await answer("GET", COVER, { url: "https://files.test/old" });
+    expect(result.current.url).toBeNull();
   });
 });

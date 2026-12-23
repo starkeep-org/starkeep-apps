@@ -556,12 +556,31 @@ describe("signing in while the cloud is busy", () => {
     expect(pauses).toEqual([]);
   });
 
+  /** The cloud's 503 while it cannot read which apps the account may use. */
+  const unchecked = {
+    error: "The cloud could not check this account's apps. Try again.",
+    code: "ACCOUNT_APPS_UNAVAILABLE",
+  };
+
+  it("gives the cloud's sentence, and no refusal, when the cloud never manages to check the account's apps", async () => {
+    const { store, items } = fakeSecureStore();
+    const cloud = fakeCloud();
+    const busy = busyAt(cloud.impl, KEYS, Infinity, 503, undefined, unchecked);
+    const { timers } = recordingTimers();
+
+    const failure = await signInPhone(store, { baseUrl: CLOUD }, { ...cloud.deps, fetch: busy.impl, timers }).then(
+      () => null,
+      (err: unknown) => err,
+    );
+
+    expect(failure).toBeInstanceOf(CloudBusyError);
+    expect((failure as Error).message).toBe(unchecked.error);
+    expect(busy.state.requests).toBe(4);
+    expect(items.size).toBe(0);
+  });
+
   it("asks again while the cloud cannot check the account's apps, and never once it refuses the account", async () => {
     const sentence = "This account cannot use Photos on this cloud.";
-    const unchecked = {
-      error: "The cloud could not check this account's apps. Try again.",
-      code: "ACCOUNT_APPS_UNAVAILABLE",
-    };
     for (const [failedChecks, expectedPauses] of [[0, []], [1, [1_000]]] as const) {
       const { store, items } = fakeSecureStore();
       const cloud = fakeCloud({ refuseAccount: sentence });

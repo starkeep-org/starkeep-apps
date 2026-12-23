@@ -78,14 +78,10 @@ export function CoverImageProvider({ children }: { children: React.ReactNode }):
   const onRemove = useCallback(async () => {
     setBusy(true);
     setError(null);
-    try {
-      await fetchWithSession(withBasePath("/api/photos/cover"), { method: "DELETE" });
-      setUrl(null);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : String(err));
-    } finally {
-      setBusy(false);
-    }
+    const res = await fetchWithSession(withBasePath("/api/photos/cover"), { method: "DELETE" }).catch(() => null);
+    if (res?.ok) setUrl(null);
+    else setError("The cover image couldn't be removed.");
+    setBusy(false);
   }, []);
 
   const value = useMemo<CoverImageState>(

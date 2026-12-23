@@ -823,10 +823,25 @@ Scenario: [PHOTOS-LIB-072] A member sets a cover image in Settings and sees it a
 @local @cloud
 Scenario: [PHOTOS-LIB-073] A member removes the cover and sees the library with no banner
   # Intent: confirmed
+  # Test: photos/__tests__/cover-image-removal.test.tsx › "removing the cover image > takes the banner away and offers to set a cover again (PHOTOS-LIB-073)"
+  # Coverage: partial. The test renders the banner and the controls over a fake data plane, without the rest of the page.
   Given the member's Photos shows a cover image
   When the member chooses "Remove" under "Cover image" in Settings
   Then the banner leaves the top of the library
   And the button reads "Set cover" again
+```
+
+```gherkin
+@cloud
+Scenario: [PHOTOS-LIB-085] A member whose cover cannot be removed reads so in one sentence, and still sees the cover
+  # Intent: confirmed
+  # Test: photos/__tests__/cover-image-removal.test.tsx › "removing the cover image > keeps the banner and says so when the cover could not be removed (PHOTOS-LIB-085)"
+  # Coverage: partial. The test renders the banner and the controls over a fake data plane, without the rest of the page.
+  Given the member has cloud Photos open with a cover image
+  And the cloud is too busy to save a change
+  When the member chooses "Remove" under "Cover image" in Settings
+  Then the "Cover image" section says "The cover image couldn't be removed."
+  And the banner stays above the library
 ```
 
 ```gherkin

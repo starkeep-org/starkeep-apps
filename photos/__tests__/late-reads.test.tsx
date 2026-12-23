@@ -47,6 +47,7 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
+  vi.restoreAllMocks();
 });
 
 describe("the first load of a page answers late", () => {
@@ -89,6 +90,18 @@ describe("the first load of a page answers late", () => {
     waiting.push(older);
     await answer("GET", COVER, { url: null });
     expect(result.current.url).toBe("https://files.test/new");
+  });
+
+  it("shows the picture that the member picked when the new cover cannot be read back (PHOTOS-LIB-086)", async () => {
+    vi.spyOn(URL, "createObjectURL").mockReturnValue("blob:picked");
+    const { result } = renderHook(() => useCoverImage(), { wrapper: CoverImageProvider });
+    const older = waiting.shift()!;
+    act(() => void result.current.pick(new File(["x"], "new.jpg", { type: "image/jpeg" })));
+    await answer("PUT", COVER, { ok: true });
+    await answer("GET", COVER, { message: "Service Unavailable" }, 503);
+    waiting.push(older);
+    await answer("GET", COVER, { url: "https://files.test/old" });
+    expect(result.current.url).toBe("blob:picked");
   });
 
   it("keeps the page without a cover image that the member removed meanwhile", async () => {

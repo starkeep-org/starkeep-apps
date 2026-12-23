@@ -28,7 +28,11 @@ export async function GET(req: Request): Promise<Response> {
     return withRefreshedSession(Response.json({ url: null }), authorized.refreshedCookie);
   }
   if (!upstream.ok) {
-    return Response.json({ url: null }, { status: upstream.status });
+    // Unchanged, so the page can tell a refused account from an expired session.
+    return new Response(await upstream.text(), {
+      status: upstream.status,
+      headers: { "Content-Type": "application/json" },
+    });
   }
   const { url } = (await upstream.json()) as { url: string };
   return withRefreshedSession(Response.json({ url }), authorized.refreshedCookie);

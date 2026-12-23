@@ -14,6 +14,7 @@ import { standInTargetOf, VIDEO_LADDER } from "@/photos-lib/ladder";
 import { currentRenditionPolicies } from "@/photos-lib/rendition-policy";
 import { LIBRARY_ORDER } from "@/photos-lib/capture-order";
 import { PHOTOS_LABEL_KEYS } from "@/photos-lib/labels";
+import { askForChanges } from "./changes";
 
 /**
  * GET /api/photos/library — the record list, with renditions resolved against
@@ -125,10 +126,9 @@ export async function GET(req: Request): Promise<Response> {
   if (cursor) params.push(`page_token=${encodeURIComponent(cursor)}`);
 
   const upstreamStartedAt = Date.now();
-  // Before the page and not beside it: a change that lands between the two then
-  // sorts above the watermark, and the first delta brings it.
-  const newestChange =
-    url.searchParams.get("newest_change") === "1" ? await readNewestChange(authorized.fetch) : undefined;
+  // Before the page and not beside it: the first check for changes then brings
+  // a change that lands between the two.
+  const start = url.searchParams.get("newest_change") === "1" ? await readStart(authorized.fetch) : {};
   const upstream = await authorized.fetch(`/data/records?${params.join("&")}`);
   if (!upstream.ok) {
     return new Response(await upstream.text(), {
@@ -151,9 +151,22 @@ export async function GET(req: Request): Promise<Response> {
     records: body.records,
     hasMore: body.hasMore ?? false,
     nextCursor: body.nextCursor ?? null,
-    ...(newestChange === undefined ? {} : { newestChange }),
+    ...start,
     policies: currentRenditionPolicies(),
   }), authorized.refreshedCookie);
+}
+
+/**
+ * Where the page's checks for changes start: the data server's own value, or
+ * the time of the newest change on a server too old to hand one out. Empty when
+ * the server did not answer, and the page then reads its list again.
+ */
+async function readStart(
+  call: AuthorizedPhotosFetch["fetch"],
+): Promise<{ since?: string; newestChange?: string | null }> {
+  const res = await askForChanges(call, null).catch(() => null);
+  if (res?.ok) return { since: ((await res.json()) as { next: string }).next };
+  return res?.status === 404 ? { newestChange: await readNewestChange(call) } : {};
 }
 
 /**

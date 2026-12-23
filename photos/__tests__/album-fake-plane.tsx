@@ -28,6 +28,10 @@
  * - A page token continues after the last record of a page, by that record's
  *   place in the order and not by a count. With `label`, the order is the
  *   label's value and then the id, so a photo in two albums comes twice.
+ * - Each change carries the time of the device that made it, its writer. A slow
+ *   device's changes can therefore reach the plane below the newest change.
+ *   `updated_after` skips them. `POST /data/records/changes` answers by writer
+ *   and brings them. An older data server knows only the first question.
  */
 import { createHash } from "node:crypto";
 import React from "react";
@@ -37,6 +41,7 @@ import { PhotoProvider, RenditionResolutionProvider, usePhotoContext } from "../
 import { CoverImageProvider } from "../src/lib/CoverImage";
 import * as albumRoutes from "../src/routes/albums";
 import * as publicLinkRoutes from "../src/routes/public-links";
+import * as changesRoute from "../src/routes/photos/changes";
 import * as libraryRoute from "../src/routes/photos/library";
 import { PhotosTables } from "./photos-tables";
 import { canonicalTarget, currentRenditionPolicies } from "../src/photos-lib/rendition-policy";
@@ -51,6 +56,8 @@ export interface FakeRecord {
   fileName: string;
   bytes: Uint8Array<ArrayBuffer>;
   updatedAt: string;
+  /** The device that made the last change. */
+  writer: string;
   /** Both follow `updatedAt` unless a test names them. A null capture time is unknown. */
   capturedAt?: string | null;
   createdAt?: string;
@@ -99,6 +106,9 @@ function compareKeys(a: readonly string[], b: readonly string[]): number {
   return 0;
 }
 
+/** The device that makes a change when a test names none. */
+const COMPUTER = "computer";
+
 let shareSeq = 0;
 
 export class FakePlane {
@@ -109,10 +119,16 @@ export class FakePlane {
   readonly stopped: string[] = [];
   /** Records whose bytes "Add Photo" registered again, by id. */
   readonly repeatedAdds: string[] = [];
-  /** The deletion time of each deleted record, by id. */
-  readonly tombstones = new Map<string, string>();
+  /** When and on which device each deleted record went, by id. */
+  readonly tombstones = new Map<string, { at: string; writer: string }>();
   /** The queries of `GET /data/records`, in order. */
   readonly listed: URLSearchParams[] = [];
+  /** The bodies of `POST /data/records/changes`, in order. */
+  readonly changesAsked: Array<{ since: string | null; limit: number; include: string[]; notLabel: string }> = [];
+  /** Whether the data server knows `POST /data/records/changes`. An older one does not. */
+  answersChanges = true;
+  /** Raised when the app's access changes: the values handed out before are refused. */
+  access = 1;
   /** The most records one page holds, below the 500 that Photos asks for. */
   pageSize = 500;
   cloud: CloudState = "online";
@@ -124,6 +140,7 @@ export class FakePlane {
       fileName,
       bytes: new TextEncoder().encode(`bytes of ${id}`),
       updatedAt: `2026-12-0${(this.records.size % 9) + 1}T10:00:00.000Z`,
+      writer: COMPUTER,
       albums: new Set(albums),
     };
     this.records.set(id, record);
@@ -131,18 +148,23 @@ export class FakePlane {
   }
 
   /** A photo with its own capture time. It counts as added and changed at `updatedAt`. */
-  addPhoto(id: string, capturedAt: string | null, options: { updatedAt?: string; albums?: readonly string[] } = {}): FakeRecord {
+  addPhoto(
+    id: string,
+    capturedAt: string | null,
+    options: { updatedAt?: string; albums?: readonly string[]; writer?: string } = {},
+  ): FakeRecord {
     const record = this.addRecord(id, options.albums ?? []);
     record.capturedAt = capturedAt;
     record.updatedAt = options.updatedAt ?? "2026-12-01T10:00:00.000Z";
     record.createdAt = record.updatedAt;
+    record.writer = options.writer ?? COMPUTER;
     return record;
   }
 
   /** Delete a record on another device. */
-  removeRecord(id: string, deletedAt: string): void {
+  removeRecord(id: string, deletedAt: string, writer = COMPUTER): void {
     this.records.delete(id);
-    this.tombstones.set(id, deletedAt);
+    this.tombstones.set(id, { at: deletedAt, writer });
   }
 
   addAlbum(id: string, title: string, createdAtMs = 1): void {
@@ -212,8 +234,8 @@ export class FakePlane {
       };
     };
     if (q.get("deleted") === "only") {
-      const gone = [...this.tombstones].filter(([, at]) => after === null || at > after);
-      return cut(gone.map(([id, at]) => ({ key: [at, id], row: { id, updated_at: at } })));
+      const gone = [...this.tombstones].filter(([, { at }]) => after === null || at > after);
+      return cut(gone.map(([id, { at }]) => ({ key: [at, id], row: { id, updated_at: at } })));
     }
     const { id } = JSON.parse(q.get("where") ?? "{}") as { id?: string };
     const labels = q.get("include")?.split(",").includes("labels") ?? false;
@@ -244,6 +266,40 @@ export class FakePlane {
     return cut(live.map((r) => ({ key: keyOf(r), row: this.render(r, labels) })));
   }
 
+  /** One answer of `POST /data/records/changes`. The value holds the newest change of each writer. */
+  private changes({ since, limit, include }: { since: string | null; limit: number; include: string[] }): Response {
+    const rows = [
+      ...[...this.records.values()].map((r) => ({ id: r.id, at: r.updatedAt, writer: r.writer })),
+      ...[...this.tombstones].map(([id, { at, writer }]) => ({ id, at, writer })),
+    ].sort((a, b) => compareKeys([a.writer, a.at, a.id], [b.writer, b.at, b.id]));
+    // In ascending order, so the last row of each writer holds its newest change.
+    const newest = Object.fromEntries(rows.map((r) => [r.writer, r.at]));
+    const value = (marks: Record<string, string>) => JSON.stringify([this.access, marks]);
+    if (since === null) return Response.json({ records: [], deleted: [], hasMore: false, next: value(newest) });
+    const [access, marks] = JSON.parse(since) as [number, Record<string, string>];
+    if (access !== this.access) {
+      return Response.json({ error: "since is not a value this server can continue from" }, { status: 400 });
+    }
+    const changed = rows.filter((r) => r.at > (marks[r.writer] ?? ""));
+    let size = Math.min(limit, this.pageSize);
+    // A mark names a whole moment, so an answer never ends inside one.
+    const splits = (at: number) =>
+      at < changed.length && changed[at]!.writer === changed[at - 1]!.writer && changed[at]!.at === changed[at - 1]!.at;
+    while (splits(size)) size += 1;
+    const page = changed.slice(0, size);
+    const hasMore = changed.length > size;
+    const reached = hasMore ? { ...marks, ...Object.fromEntries(page.map((r) => [r.writer, r.at])) } : newest;
+    return Response.json({
+      records: page.flatMap(({ id }) => {
+        const record = this.records.get(id);
+        return record ? [this.render(record, include.includes("labels"))] : [];
+      }),
+      deleted: page.filter(({ id }) => !this.records.has(id)).map(({ id }) => id),
+      hasMore,
+      next: value(reached),
+    });
+  }
+
   /** The data server, as Photos' routes reach it through `signedFetch`. */
   async signed(path: string, init?: RequestInit): Promise<Response> {
     const method = init?.method ?? "GET";
@@ -254,6 +310,12 @@ export class FakePlane {
       const q = url.searchParams;
       this.listed.push(q);
       return Response.json(this.list(q));
+    }
+
+    if (url.pathname === "/data/records/changes" && method === "POST" && this.answersChanges) {
+      const asked = body as unknown as (typeof this.changesAsked)[number];
+      this.changesAsked.push(asked);
+      return this.changes(asked);
     }
 
     if ((url.pathname === "/data/labels" || url.pathname === "/data/labels/retract") && method === "POST") {
@@ -391,6 +453,7 @@ type Handler = (req: Request, id: string) => Promise<Response>;
 
 const ROUTES: Array<[string, RegExp, Handler]> = [
   ["GET", /^\/api\/photos\/library$/, (req) => libraryRoute.GET(req)],
+  ["POST", /^\/api\/photos\/library\/changes$/, (req) => changesRoute.POST(req)],
   ["GET", /^\/api\/albums$/, (req) => albumRoutes.GET(req)],
   ["POST", /^\/api\/albums$/, (req) => albumRoutes.POST(req)],
   ["POST", /^\/api\/albums\/([^/]+)\/members$/, (req, id) => albumRoutes.POST_MEMBERS(req, id)],
@@ -534,6 +597,15 @@ function Shell() {
   );
 }
 
+/** The whole page, as `App` nests it behind the sign-in. */
+export function PhotosPage() {
+  return (
+    <PhotoProvider>
+      <Shell />
+    </PhotoProvider>
+  );
+}
+
 export async function settle(rounds = 6): Promise<void> {
   for (let i = 0; i < rounds; i++) {
     await act(async () => {
@@ -544,11 +616,7 @@ export async function settle(rounds = 6): Promise<void> {
 
 /** Open Photos in a browser tab. */
 export async function openPhotos() {
-  const view = render(
-    <PhotoProvider>
-      <Shell />
-    </PhotoProvider>,
-  );
+  const view = render(<PhotosPage />);
   await settle();
   return view;
 }

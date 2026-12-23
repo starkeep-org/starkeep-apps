@@ -3,8 +3,17 @@ import type { AppImage } from "@/photos-lib/client";
 import { AppNotAllowedError } from "./app-refusal";
 import { fetchRuntimeConfig } from "./runtime-config";
 import { withBasePath } from "./base-path";
-import { listDeletedPhotosSince, listPhotos, listPhotosSince } from "./data-server-client";
-import { getLatestLibraryPolicies } from "./data-server-client";
+import {
+  getLatestLibraryPolicies,
+  listChanges,
+  listDeletedPhotosSince,
+  listPhotos,
+  listPhotosSince,
+  RequestFailedError,
+  type PhotoChanges,
+  type PhotoPage,
+  type PhotoRecord,
+} from "./data-server-client";
 import type { RenditionPolicies } from "@/photos-lib/rendition-policy";
 import { photoRecordToAppImage } from "./photoRecordToAppImage";
 import { createRefreshCoalescer } from "./refresh-coalescer";
@@ -14,19 +23,48 @@ const RESUME_FETCH_THRESHOLD_MS = 30_000;
 /**
  * How many delta pages one tick will walk before giving up.
  *
- * The loop terminates on its own — each page's watermark is strictly above the
- * bound the request carried, so the set shrinks — but a server that reported
- * `hasMore` without advancing the watermark would spin. The cap turns that into
- * a bounded tick and one more page next time.
+ * The loop terminates on its own — each page starts after the last one, so the
+ * set shrinks — but a server that reported `hasMore` without moving on would
+ * spin. The cap turns that into a bounded tick and one more page next time.
  */
 const MAX_DELTA_PAGES = 20;
+
+/** Where the next check for changes starts. */
+type Place =
+  /** After everything that the data server's value covers. */
+  | { kind: "value"; since: string }
+  /** After the newest change and the newest deletion heard, on an older data server. */
+  | { kind: "times"; changed: string; deleted: string }
+  /** The list is here, and the data server did not say where its changes start. */
+  | { kind: "unknown" };
+
+/** The check by time from `newest`. Null when the library has no photo to start from. */
+const fromTime = (newest: string | null): Place | null =>
+  newest === null ? null : { kind: "times", changed: newest, deleted: newest };
+
+/** Where the checks start after a first page. `newest` is the newest change that the page knows of. */
+function startOf({ since, newestChange }: PhotoPage, newest: string | null): Place | null {
+  if (since !== undefined) return { kind: "value", since };
+  // The newest change of the whole library, not of this page: in a camera roll
+  // that arrived newest photo first, the photos of later pages changed last, and
+  // a lower start would bring them all as changes.
+  if (newestChange !== undefined) return fromTime(newestChange ?? newest);
+  return { kind: "unknown" };
+}
+
+const toImage = (record: PhotoRecord): AppImage => photoRecordToAppImage(record, record.metadata ?? null);
 
 interface UsePhotoFreshnessOptions {
   /** Receives the library's first page, and where the next one starts. */
   onInitialLoad: (images: AppImage[], nextCursor: string | null) => void;
   onMerge: (images: AppImage[]) => void;
   /** Receives the ids of records deleted since the page last looked. */
-  onRemove?: (ids: string[]) => void;
+  onRemove: (ids: string[]) => void;
+  /**
+   * Reads everything the page knows again, puts it into the page, and answers
+   * the library's first page. Null when nobody wants the answer any more.
+   */
+  onReadAgain: () => Promise<PhotoPage | null>;
   onLoadingChange: (loading: boolean) => void;
   onError: (message: string) => void;
   /**
@@ -43,10 +81,9 @@ interface UsePhotoFreshnessOptions {
 
 export interface PhotoFreshnessControls {
   /**
-   * Force an immediate listPhotosSince and merge. Equivalent to a synthetic
-   * SSE kick — call after any client-driven server mutation (uploads,
-   * thumbnail backfills) so the new record shows up without waiting for the
-   * next poll tick. Safe to call from cloud builds too: in the poll case
+   * Check for changes at once. Equivalent to a synthetic SSE kick — call after
+   * any client-driven server mutation (uploads, thumbnail backfills) so the new
+   * record shows up without waiting for the next poll tick. Safe to call from cloud builds too: in the poll case
    * it just runs one extra fetchSince now.
    */
   kick: () => void;
@@ -81,22 +118,19 @@ export function usePhotoFreshness({
   onInitialLoad,
   onMerge,
   onRemove,
+  onReadAgain,
   onLoadingChange,
   onError,
   onRefusal,
   onPolicies,
   refreshActiveResolutions,
 }: UsePhotoFreshnessOptions): PhotoFreshnessControls {
-  const cursorRef = useRef<string | null>(null);
-  /**
-   * Where the deletion feed was last read up to.
-   *
-   * Its own watermark rather than {@link cursorRef}, because the two feeds
-   * advance independently: a tick can bring live changes and no deletions, or
-   * the reverse. A full list starts both from the same point, since it already
-   * leaves out everything deleted before it.
-   */
-  const deletedCursorRef = useRef<string | null>(null);
+  /** Null until a first page has arrived. */
+  const placeRef = useRef<Place | null>(null);
+  /** The newest change among the photos heard of, for a check by time that starts later. */
+  const newestSeenRef = useRef<string | null>(null);
+  /** Whether the list was read again and no check has succeeded since. */
+  const readAgainRef = useRef(false);
   const hiddenAtRef = useRef<number | null>(null);
   const pollTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const esRef = useRef<EventSource | null>(null);
@@ -109,38 +143,38 @@ export function usePhotoFreshness({
     else onError(err instanceof Error ? err.message : fallback);
   };
 
-  const computeCursor = (images: AppImage[]): string | null => {
-    if (images.length === 0) return null;
-    return images.reduce((max, img) => (img.updatedAt > max.updatedAt ? img : max)).updatedAt;
+  /** Note the newest change among photos that arrived, and answer it. */
+  const noteNewest = (images: AppImage[]): string | null => {
+    for (const { updatedAt } of images) {
+      if (newestSeenRef.current === null || updatedAt > newestSeenRef.current) newestSeenRef.current = updatedAt;
+    }
+    return newestSeenRef.current;
+  };
+
+  const heardAnswer = () => {
+    onRefusal?.(null);
+    const policies = getLatestLibraryPolicies();
+    if (policies) onPolicies?.(policies);
   };
 
   const fetchAll = useCallback(async () => {
     // The spinner belongs to the first load. A background re-list to pick up a
     // rendition that just landed must not blank the grid the user is looking at.
-    const showSpinner = cursorRef.current === null;
+    const showSpinner = placeRef.current === null;
     if (showSpinner) onLoadingChange(true);
     try {
-      const { records, nextCursor, newestChange } = await listPhotos();
-      onRefusal?.(null);
-      const policies = getLatestLibraryPolicies();
-      if (policies) onPolicies?.(policies);
-      const images = records.map((r) => photoRecordToAppImage(r, r.metadata ?? null));
+      const page = await listPhotos();
+      heardAnswer();
+      const images = page.records.map(toImage);
       // An upload during the first load asks for this page a second time. The
       // answer that comes last can be the older one, and can hold a photo that
       // is deleted by now, so the check for changes takes its place.
-      if (cursorRef.current !== null) {
+      if (placeRef.current !== null) {
         await refreshRef.current();
         return;
       }
-      // The newest change of the whole library, not of this page: in a camera
-      // roll that arrived newest photo first, the photos of later pages changed
-      // last, and a lower start would bring them all as changes.
-      const cursor = newestChange ?? computeCursor(images);
-      if (cursor) {
-        cursorRef.current = cursor;
-        deletedCursorRef.current = cursor;
-      }
-      onInitialLoad(images, nextCursor);
+      placeRef.current = startOf(page, noteNewest(images));
+      onInitialLoad(images, page.nextCursor);
     } catch (err) {
       reportFailure(err, "Failed to load photos");
     } finally {
@@ -150,24 +184,73 @@ export function usePhotoFreshness({
   }, []);
 
   /**
-   * Drop what another node or tab deleted since the last tick.
-   *
-   * The live delta cannot carry this: the route asks for live records only, so
-   * a record tombstoned elsewhere simply stops appearing in it, and the page
-   * kept it until a full reload. Walked with the same watermark rule as the live
-   * delta, and bounded by the same page cap.
+   * Bring every change since the value, late ones included. Answers what stopped
+   * it for good: a data server too old for the question, or one that cannot
+   * continue from the value.
    */
-  const drainDeletions = async () => {
-    if (!onRemove) return;
+  const checkByValue = async (
+    place: Extract<Place, { kind: "value" }>,
+  ): Promise<"too old" | "unusable value" | null> => {
     for (let page = 0; page < MAX_DELTA_PAGES; page++) {
-      const cursor = deletedCursorRef.current;
-      if (!cursor) return;
-      const { records, hasMore } = await listDeletedPhotosSince(cursor);
+      let answer: PhotoChanges;
+      try {
+        answer = await listChanges(place.since);
+      } catch (err) {
+        const status = err instanceof RequestFailedError ? err.status : null;
+        if (status === 404) return "too old";
+        if (status === 400) return "unusable value";
+        throw err;
+      }
+      const { records, deleted, hasMore, next } = answer;
+      heardAnswer();
+      readAgainRef.current = false;
+      const images = records.map(toImage);
+      noteNewest(images);
+      if (images.length > 0) onMerge(images);
+      if (deleted.length > 0) onRemove(deleted);
+      place.since = next;
+      if (!hasMore) break;
+    }
+    return null;
+  };
+
+  /**
+   * The check against a data server too old for {@link checkByValue}: the live
+   * changes and the deletions, each from the newest one heard so far. It misses
+   * a change that arrives late.
+   */
+  const checkByTimes = async (place: Extract<Place, { kind: "times" }>) => {
+    // Drained rather than taken one page per tick.
+    //
+    // The route cuts the delta in `updated_at` order, so a page is a prefix
+    // of the changed set and the maximum `updated_at` in it is a correct
+    // watermark. What the ordering does not do on its own is deliver the
+    // remainder promptly: without this loop a backlog of more than one page
+    // arrives at one page per poll interval, thirty seconds apart. Each pass
+    // advances the cursor first, so the next request asks for what is left.
+    for (let page = 0; page < MAX_DELTA_PAGES; page++) {
+      const { records, hasMore } = await listPhotosSince(place.changed);
+      heardAnswer();
+      if (records.length === 0) break;
+      const images = records.map(toImage);
+      onMerge(images);
+      const newest = images.reduce((max, img) => (img.updatedAt > max ? img.updatedAt : max), place.changed);
+      // A page that does not move the watermark cannot be followed: the next
+      // request would carry the same bound and return the same rows.
+      if (newest <= place.changed) break;
+      place.changed = newest;
+      if (!hasMore) break;
+    }
+    // The route asks for live records only, so a deletion needs its own
+    // question. Its watermark is its own too, because a check can bring live
+    // changes and no deletions, or the reverse.
+    for (let page = 0; page < MAX_DELTA_PAGES; page++) {
+      const { records, hasMore } = await listDeletedPhotosSince(place.deleted);
       if (records.length === 0) return;
       onRemove(records.map((r) => r.id));
-      const newCursor = records.reduce((max, r) => (r.updated_at > max ? r.updated_at : max), cursor);
-      if (newCursor <= cursor) return;
-      deletedCursorRef.current = newCursor;
+      const newest = records.reduce((max, r) => (r.updated_at > max ? r.updated_at : max), place.deleted);
+      if (newest <= place.deleted) return;
+      place.deleted = newest;
       if (!hasMore) return;
     }
   };
@@ -178,37 +261,31 @@ export function usePhotoFreshness({
     // parent's `updated_at`. So while anything is waiting, refresh the whole
     // page — one request per tick, and it stops as soon as nothing is waiting.
     refreshActiveResolutions?.();
-    if (!cursorRef.current) {
+    const place = placeRef.current;
+    if (place === null) {
       await fetchAll();
       return;
     }
     try {
-      // Drained rather than taken one page per tick.
-      //
-      // The route cuts the delta in `updated_at` order, so a page is a prefix
-      // of the changed set and the maximum `updated_at` in it is a correct
-      // watermark. What the ordering does not do on its own is deliver the
-      // remainder promptly: without this loop a backlog of more than one page
-      // arrives at one page per poll interval, thirty seconds apart. Each pass
-      // advances the cursor first, so the next request asks for what is left.
-      for (let page = 0; page < MAX_DELTA_PAGES; page++) {
-        const cursor = cursorRef.current;
-        if (!cursor) break;
-        const { records, hasMore } = await listPhotosSince(cursor);
-        onRefusal?.(null);
-        const policies = getLatestLibraryPolicies();
-        if (policies) onPolicies?.(policies);
-        if (records.length === 0) break;
-        const images = records.map((r) => photoRecordToAppImage(r, r.metadata ?? null));
-        const newCursor = computeCursor(images);
-        onMerge(images);
-        // A page that does not move the watermark cannot be followed: the next
-        // request would carry the same bound and return the same rows.
-        if (!newCursor || newCursor <= cursor) break;
-        cursorRef.current = newCursor;
-        if (!hasMore) break;
+      if (place.kind === "times") {
+        await checkByTimes(place);
+        return;
       }
-      await drainDeletions();
+      const stopped = place.kind === "value" ? await checkByValue(place) : "unusable value";
+      if (stopped === null) return;
+      // Without a usable value, nothing says what the page has missed, and one
+      // fresh reading of the list does. A second in a row would not help, so the
+      // page then asks by time, as it does with an older data server.
+      if (stopped === "too old" || readAgainRef.current) {
+        placeRef.current = fromTime(newestSeenRef.current);
+        await refreshRef.current();
+        return;
+      }
+      const page = await onReadAgain();
+      if (page === null) return;
+      heardAnswer();
+      readAgainRef.current = true;
+      placeRef.current = startOf(page, noteNewest(page.records.map(toImage)));
     } catch (err) {
       reportFailure(err, "Failed to poll for updates");
     }
@@ -279,7 +356,7 @@ export function usePhotoFreshness({
   }, [stopPolling, disconnectSSE, scheduleNextPoll, connectSSE, requestRefresh]);
 
   useEffect(() => {
-    cursorRef.current = null;
+    placeRef.current = null;
     let cancelled = false;
 
     void (async () => {

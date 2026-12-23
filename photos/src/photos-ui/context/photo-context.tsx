@@ -1,23 +1,29 @@
 import React, { createContext, useContext, useReducer } from "react";
-import type { AppImage } from "@/photos-lib/client";
+import { compareCaptureOrder, type AppImage } from "@/photos-lib/client";
 import type { RenditionPolicies } from "@/photos-lib/rendition-policy";
 
-type PhotoAction =
-  | { type: "SET_IMAGES"; images: AppImage[] }
-  | { type: "APPEND_IMAGES"; images: AppImage[] }
+export type PhotoAction =
+  | { type: "ADD_PAGE"; images: AppImage[]; nextCursor: string | null }
   | { type: "UPSERT_IMAGES"; images: AppImage[] }
   | { type: "OPTIMISTIC_UPDATE"; image: AppImage }
   | { type: "OPTIMISTIC_DELETE"; id: string }
   | { type: "REMOVE_IMAGES"; ids: string[] }
-  | { type: "SET_NEXT_CURSOR"; cursor: string | null }
   | { type: "SET_LOADING"; loading: boolean }
   | { type: "SET_POLICIES"; policies: RenditionPolicies }
   | { type: "SET_ALBUM_MEMBERSHIP"; ids: readonly string[]; albumId: string; member: boolean }
   | { type: "FORGET_ALBUM"; albumId: string };
 
 interface PhotoState {
+  /**
+   * Every photo this page knows: the pages loaded so far, and photos that came
+   * another way, such as a change, an album's photo or a linked one. In no
+   * order. `withinPages` picks the ones the grid shows.
+   */
   images: AppImage[];
+  /** Where the next page starts. Null once the last page is here. */
   nextCursor: string | null;
+  /** The last photo of the last page, as it was when the page arrived. */
+  pageEnd: AppImage | null;
   loading: boolean;
   /**
    * Whether a load of the library has succeeded at least once. Apart from
@@ -28,19 +34,33 @@ interface PhotoState {
   policies: RenditionPolicies | null;
 }
 
+/** `images` with `incoming` put in, each photo once, and never an older state over a newer one. */
+function upsert(images: AppImage[], incoming: AppImage[]): AppImage[] {
+  const byId = new Map(images.map((img) => [img.id, img]));
+  for (const img of incoming) {
+    const known = byId.get(img.id);
+    if (!known || !(img.updatedAt < known.updatedAt)) byId.set(img.id, img);
+  }
+  return [...byId.values()];
+}
+
 export function photoReducer(state: PhotoState, action: PhotoAction): PhotoState {
   switch (action.type) {
-    case "SET_IMAGES":
-      return { ...state, images: action.images, loaded: true };
-    case "APPEND_IMAGES":
-      return { ...state, images: [...state.images, ...action.images] };
-    case "UPSERT_IMAGES": {
-      const incoming = new Map(action.images.map(img => [img.id, img]));
-      const merged = state.images.map(img => incoming.get(img.id) ?? img);
-      const existingIds = new Set(state.images.map(img => img.id));
-      const added = action.images.filter(img => !existingIds.has(img.id));
-      return { ...state, images: [...merged, ...added] };
-    }
+    case "ADD_PAGE":
+      return {
+        ...state,
+        images: upsert(state.images, action.images),
+        nextCursor: action.nextCursor,
+        // By this page's own order rather than the last in the list: the server
+        // orders photos that arrived within one millisecond more finely.
+        pageEnd: action.images.reduce<AppImage | null>(
+          (end, img) => (end === null || compareCaptureOrder(img, end) > 0 ? img : end),
+          state.pageEnd,
+        ),
+        loaded: true,
+      };
+    case "UPSERT_IMAGES":
+      return { ...state, images: upsert(state.images, action.images) };
     case "OPTIMISTIC_UPDATE":
       return {
         ...state,
@@ -57,8 +77,6 @@ export function photoReducer(state: PhotoState, action: PhotoAction): PhotoState
       if (!state.images.some((img) => gone.has(img.id))) return state;
       return { ...state, images: state.images.filter((img) => !gone.has(img.id)) };
     }
-    case "SET_NEXT_CURSOR":
-      return { ...state, nextCursor: action.cursor };
     case "SET_LOADING":
       return { ...state, loading: action.loading };
     case "SET_POLICIES":
@@ -107,6 +125,7 @@ export function PhotoProvider({ children }: { children: React.ReactNode }) {
   const [state, dispatch] = useReducer(photoReducer, {
     images: [],
     nextCursor: null,
+    pageEnd: null,
     // An app that has not asked the server anything yet is loading, not empty.
     // Starting false meant the grid's `images.length === 0 && !loading` branch
     // was true from first paint until the first list call returned, so a cold

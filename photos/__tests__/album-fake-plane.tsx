@@ -25,6 +25,9 @@
  * - A metadata write moves the record's `updated_at`, so the page's next
  *   refresh returns the record again with its labels. "Add Photo" writes
  *   metadata after every registration, a repeated one included.
+ * - A page token continues after the last record of a page, by that record's
+ *   place in the order and not by a count. With `label`, the order is the
+ *   label's value and then the id, so a photo in two albums comes twice.
  */
 import { createHash } from "node:crypto";
 import React from "react";
@@ -48,6 +51,9 @@ export interface FakeRecord {
   fileName: string;
   bytes: Uint8Array<ArrayBuffer>;
   updatedAt: string;
+  /** Both follow `updatedAt` unless a test names them. A null capture time is unknown. */
+  capturedAt?: string | null;
+  createdAt?: string;
   albums: Set<string>;
 }
 
@@ -75,6 +81,24 @@ function albumRow(row: Record<string, unknown>): AlbumRow {
   return { title: row.title, coverRecordId: row.cover_record_id, deleted: row.deleted === 1 };
 }
 
+function capturedAtOf(record: FakeRecord): string | null {
+  return record.capturedAt === undefined ? record.updatedAt : record.capturedAt;
+}
+
+function createdAtOf(record: FakeRecord): string {
+  return record.createdAt ?? record.updatedAt;
+}
+
+/** `text` with each character turned round, so that ascending order reads newest first. */
+function descending(text: string): string {
+  return [...text].map((c) => String.fromCharCode(0xffff - c.charCodeAt(0))).join("");
+}
+
+function compareKeys(a: readonly string[], b: readonly string[]): number {
+  for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return a[i]! < b[i]! ? -1 : 1;
+  return 0;
+}
+
 let shareSeq = 0;
 
 export class FakePlane {
@@ -85,6 +109,12 @@ export class FakePlane {
   readonly stopped: string[] = [];
   /** Records whose bytes "Add Photo" registered again, by id. */
   readonly repeatedAdds: string[] = [];
+  /** The deletion time of each deleted record, by id. */
+  readonly tombstones = new Map<string, string>();
+  /** The queries of `GET /data/records`, in order. */
+  readonly listed: URLSearchParams[] = [];
+  /** The most records one page holds, below the 500 that Photos asks for. */
+  pageSize = 500;
   cloud: CloudState = "online";
   mayPublish = true;
 
@@ -98,6 +128,21 @@ export class FakePlane {
     };
     this.records.set(id, record);
     return record;
+  }
+
+  /** A photo with its own capture time. It counts as added and changed at `updatedAt`. */
+  addPhoto(id: string, capturedAt: string | null, options: { updatedAt?: string; albums?: readonly string[] } = {}): FakeRecord {
+    const record = this.addRecord(id, options.albums ?? []);
+    record.capturedAt = capturedAt;
+    record.updatedAt = options.updatedAt ?? "2026-12-01T10:00:00.000Z";
+    record.createdAt = record.updatedAt;
+    return record;
+  }
+
+  /** Delete a record on another device. */
+  removeRecord(id: string, deletedAt: string): void {
+    this.records.delete(id);
+    this.tombstones.set(id, deletedAt);
   }
 
   addAlbum(id: string, title: string, createdAtMs = 1): void {
@@ -135,18 +180,68 @@ export class FakePlane {
       type: "image",
       mime_type: "image/jpeg",
       size_bytes: record.bytes.byteLength,
-      created_at: record.updatedAt,
+      created_at: createdAtOf(record),
       updated_at: record.updatedAt,
       sync_status: "synced",
       content_hash: sha256(record.bytes),
       object_storage_key: `common-data/image/${record.id}`,
       original_filename: record.fileName,
       parent_id: null,
-      metadata: { recordId: record.id, width: 4000, height: 3000, captured_at: record.updatedAt },
+      metadata: { recordId: record.id, width: 4000, height: 3000, captured_at: capturedAtOf(record) },
       ...(withLabels
         ? { labels: [...record.albums].map((value) => ({ app_id: "photos", key: "album", value })) }
         : {}),
     };
+  }
+
+  /** One page of `GET /data/records`. */
+  private list(q: URLSearchParams) {
+    const limit = Math.min(Number(q.get("limit") ?? 100), this.pageSize);
+    const token = q.get("page_token");
+    const after = q.get("updated_after");
+    /** Each row beside its sort key. Keys compare text by text, ascending. */
+    const cut = <T,>(rows: Array<{ key: string[]; row: T }>) => {
+      rows.sort((a, b) => compareKeys(a.key, b.key));
+      const from = token === null ? rows : rows.filter((r) => compareKeys(r.key, JSON.parse(token) as string[]) > 0);
+      const page = from.slice(0, limit);
+      const hasMore = from.length > limit;
+      return {
+        records: page.map((r) => r.row),
+        hasMore,
+        nextCursor: hasMore ? JSON.stringify(page.at(-1)!.key) : null,
+      };
+    };
+    if (q.get("deleted") === "only") {
+      const gone = [...this.tombstones].filter(([, at]) => after === null || at > after);
+      return cut(gone.map(([id, at]) => ({ key: [at, id], row: { id, updated_at: at } })));
+    }
+    const { id } = JSON.parse(q.get("where") ?? "{}") as { id?: string };
+    const labels = q.get("include")?.split(",").includes("labels") ?? false;
+    const live = [...this.records.values()].filter(
+      (r) => (id === undefined || r.id === id) && (after === null || r.updatedAt > after),
+    );
+    if (q.get("label") === "photos/album") {
+      const value = q.get("labelValue");
+      return cut(
+        live.flatMap((r) =>
+          [...r.albums]
+            .filter((album) => value === null || album === value)
+            .map((album) => ({ key: [album, r.id], row: this.render(r, labels) })),
+        ),
+      );
+    }
+    const order = q.get("order") ?? "id.asc";
+    const keyOf = (r: FakeRecord): string[] => {
+      if (order === "captured_at.desc,created_at.desc") {
+        const captured = capturedAtOf(r);
+        return [captured === null ? "1" : "0", descending(captured ?? ""), descending(createdAtOf(r)), r.id];
+      }
+      if (order === "updated_at.asc") return [r.updatedAt, r.id];
+      if (order === '[{"col":"updated_at","dir":"desc"}]') return [descending(r.updatedAt), r.id];
+      if (order === "id.asc") return [r.id];
+      throw new Error(`the fake data plane has no order ${order}`);
+    };
+    return cut(live.map((r) => ({ key: keyOf(r), row: this.render(r, labels) })));
   }
 
   /** The data server, as Photos' routes reach it through `signedFetch`. */
@@ -157,17 +252,8 @@ export class FakePlane {
 
     if (url.pathname === "/data/records" && method === "GET") {
       const q = url.searchParams;
-      if (q.get("labelValue")) {
-        const ids = [...this.records.values()].filter((r) => r.albums.has(q.get("labelValue")!)).map((r) => ({ id: r.id }));
-        return Response.json({ records: ids, nextCursor: null });
-      }
-      if (q.get("deleted") === "only") return Response.json({ records: [], hasMore: false });
-      const after = q.get("updated_after");
-      const records = [...this.records.values()]
-        .filter((r) => after === null || r.updatedAt > after)
-        .sort((a, b) => (after === null ? b.updatedAt.localeCompare(a.updatedAt) : a.updatedAt.localeCompare(b.updatedAt)))
-        .map((r) => this.render(r, true));
-      return Response.json({ records, hasMore: false, nextCursor: null });
+      this.listed.push(q);
+      return Response.json(this.list(q));
     }
 
     if ((url.pathname === "/data/labels" || url.pathname === "/data/labels/retract") && method === "POST") {
@@ -270,6 +356,8 @@ export class FakePlane {
     /** Where the page is mounted: `/apps/photos` in the cloud. */
     basePath?: string;
     gateway?: (method: string, path: string) => Response | null;
+    /** Runs once a route has answered and before the page hears it, to hold an answer back. */
+    delivery?: (path: string, query: URLSearchParams) => Promise<void> | void;
   }) {
     return async (input: string | URL | Request, init?: RequestInit): Promise<Response> => {
       const raw = String(input instanceof Request ? input.url : input);
@@ -289,7 +377,10 @@ export class FakePlane {
       });
       for (const [m, pattern, handler] of ROUTES) {
         const match = method === m ? pattern.exec(path) : null;
-        if (match) return handler(req, match[1]!);
+        if (!match) continue;
+        const answer = await handler(req, match[1]!);
+        await options.delivery?.(path, url.searchParams);
+        return answer;
       }
       return Response.json({ error: `no route for ${method} ${path}` }, { status: 404 });
     };
@@ -358,6 +449,43 @@ export class OnScreenObserver {
   }
   disconnect(): void {}
   unobserve(): void {}
+}
+
+/** The grid's end in view: `scrollToEnd` brings it there once, and every tile always is. */
+const gridEnds = new Set<ScrollObserver>();
+
+export class ScrollObserver {
+  private readonly ends = new Set<Element>();
+  constructor(private readonly callback: IntersectionObserverCallback) {}
+  observe(target: Element): void {
+    if (target.getAttribute("data-testid") === "grid-end") {
+      this.ends.add(target);
+      gridEnds.add(this);
+      return;
+    }
+    queueMicrotask(() => this.see(target));
+  }
+  /** Tell the page that `target`, or the end of the grid, came into view. */
+  see(target?: Element): void {
+    for (const each of target ? [target] : this.ends) {
+      this.callback(
+        [{ target: each, isIntersecting: true } as unknown as IntersectionObserverEntry],
+        this as unknown as IntersectionObserver,
+      );
+    }
+  }
+  disconnect(): void {
+    gridEnds.delete(this);
+    this.ends.clear();
+  }
+  unobserve(): void {}
+}
+
+export async function scrollToEnd(): Promise<void> {
+  await act(async () => {
+    for (const observer of [...gridEnds]) observer.see();
+  });
+  await settle(2);
 }
 
 /** The live-update stream the local page listens on; a test sends its messages. */

@@ -22,6 +22,9 @@ const POLICIES = currentRenditionPolicies();
 
 /** The library the stubbed load hands the shell. */
 let library: AppImage[] = [];
+/** Where the page after it starts, and the photos that page holds. */
+let nextCursor: string | null = null;
+let nextPage: string[] = [];
 /** The albums the stubbed albums list holds. */
 let albumList: Album[] = [];
 /** Records whose renditions answer says no file can load yet. */
@@ -31,13 +34,13 @@ vi.mock("../src/lib/usePhotoFreshness", async () => {
   const { useEffect } = await import("react");
   return {
     usePhotoFreshness: (options: {
-      onInitialLoad: (images: AppImage[]) => void;
+      onInitialLoad: (images: AppImage[], nextCursor: string | null) => void;
       onPolicies?: (policies: typeof POLICIES) => void;
       onLoadingChange: (loading: boolean) => void;
     }) => {
       useEffect(() => {
         options.onPolicies?.(POLICIES);
-        options.onInitialLoad(library);
+        options.onInitialLoad(library, nextCursor);
         options.onLoadingChange(false);
         // eslint-disable-next-line react-hooks/exhaustive-deps
       }, []);
@@ -186,6 +189,7 @@ async function settle() {
 
 beforeEach(() => {
   library = [];
+  nextCursor = null;
   albumList = [];
   waitingIds = new Set();
   window.history.replaceState(null, "", "/");
@@ -209,6 +213,18 @@ beforeEach(() => {
       }
       if (String(url).includes("/api/photos/renditions")) {
         return new Response(JSON.stringify(renditionsAnswer(String(init?.body))));
+      }
+      if (String(url).includes("/api/photos/library?cursor=")) {
+        const records = nextPage.map((id) => ({
+          id,
+          type: "image",
+          mime_type: "image/jpeg",
+          created_at: "2026-11-01T10:00:00.000Z",
+          updated_at: "2026-11-01T10:00:00.000Z",
+          parent_id: null,
+          metadata: { width: 4000, height: 3000, captured_at: "2026-11-01T10:00:00.000Z" },
+        }));
+        return new Response(JSON.stringify({ policies: POLICIES, records, nextCursor: null }));
       }
       return new Response(JSON.stringify({}), { status: 404 });
     }),
@@ -270,6 +286,32 @@ describe("a library whose photos all wait for their files", () => {
     await renderShell();
     expect(screen.queryByText(/No photos yet/)).toBeNull();
     expect(screen.queryByText("Loading...")).toBeNull();
+  });
+});
+
+describe("a first page whose photos all wait for their files", () => {
+  it("goes on to the next page, whose photos the member can see", async () => {
+    // The tiles leave the grid before its end comes into view.
+    vi.stubGlobal(
+      "IntersectionObserver",
+      class extends OnScreenObserver {
+        private live = true;
+        override observe(target: Element): void {
+          if (target.getAttribute("data-testid") !== "grid-end") return super.observe(target);
+          setTimeout(() => this.live && super.observe(target), 80);
+        }
+        override disconnect(): void {
+          this.live = false;
+        }
+      },
+    );
+    library = [photo("wait-1", "2026-12-02"), photo("wait-2", "2026-12-01")];
+    waitingIds = new Set(["wait-1", "wait-2"]);
+    nextCursor = "next";
+    nextPage = ["older"];
+    await renderShell();
+    expect(tileIds()).toEqual(["older"]);
+    expect(screen.queryByText(/No photos yet/)).toBeNull();
   });
 });
 

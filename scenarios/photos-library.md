@@ -1,6 +1,6 @@
 # Photos: the library grid and the viewer
 
-This file specifies how a member browses photos in Photos on the web: opening Photos, the library grid and its order, layout, and date headings, keeping the grid current, selecting photos, the single-photo viewer and its controls, captions, deleting a photo, the Settings menu, and the cover image. The member uses Photos on a computer, where Photos runs beside the member's own data server, and cloud-served Photos in a browser. Every scenario has the member as its actor.
+This file specifies how a member browses photos in Photos on the web: opening Photos, the library grid and its order, layout, and date headings, loading more photos while scrolling, keeping the grid current, selecting photos, the single-photo viewer and its controls, captions, deleting a photo, the Settings menu, and the cover image. The member uses Photos on a computer, where Photos runs beside the member's own data server, and cloud-served Photos in a browser. Every scenario has the member as its actor.
 
 The scenario conventions live in [README.md](README.md).
 
@@ -243,6 +243,75 @@ Scenario: [PHOTOS-LIB-019] A member whose library cannot load reads what went wr
   And the page shows no request path or status code
 ```
 
+### Loading more photos while scrolling
+
+```gherkin
+@local @cloud
+Scenario: [PHOTOS-LIB-087] A member who scrolls to the end of the loaded photos sees more load, until the oldest photo
+  # Intent: confirmed
+  # Test: photos/__tests__/library-pages.test.tsx › "scrolling through a library longer than one page > brings the next photos at the end of the grid, until the last one (PHOTOS-LIB-087)"
+  # Coverage: partial. The tests run a page over a fake data server whose pages hold three photos.
+  # Note: Photos loads 500 photos at a time.
+  Given the member's library holds 1,200 photos
+  When the member keeps scrolling down the grid
+  Then the next photos appear below, in the grid's order, until the member reaches the library's oldest photo
+  And every photo of the library shows exactly once
+```
+
+```gherkin
+@local @cloud
+Scenario: [PHOTOS-LIB-088] A member sees one heading for a day whose photos load in two parts
+  # Intent: confirmed
+  # Test: photos/__tests__/library-pages.test.tsx › "scrolling through a library longer than one page > keeps one heading for a day that two pages share (PHOTOS-LIB-088)"
+  Given "Date headings" is on
+  And the photos that Photos loads first end in the middle of 24 November 2026
+  When the member scrolls on until more photos load
+  Then "November 24, 2026" appears once, above all the photos of that day
+```
+
+```gherkin
+@local @cloud
+Scenario: [PHOTOS-LIB-089] A member keeps the selection while more photos load
+  # Intent: confirmed
+  # Test: photos/__tests__/library-pages.test.tsx › "scrolling through a library longer than one page > keeps a selection while more photos load (PHOTOS-LIB-089)"
+  Given the member selected a photo in the grid
+  When the member scrolls down and more photos load
+  Then the selection bar still reads "1 selected" and the photo is still selected
+```
+
+```gherkin
+@local @cloud
+Scenario: [PHOTOS-LIB-090] A member who scrolls while the library changes misses no photo and sees none twice
+  # Intent: confirmed
+  # Test: photos/__tests__/library-pages.test.tsx › "a library that changes between two pages (PHOTOS-LIB-090) > loses and doubles nothing when the last loaded photo is deleted"
+  # Test: photos/__tests__/library-pages.test.tsx › "a library that changes between two pages (PHOTOS-LIB-090) > loses and doubles nothing when a photo ahead is deleted"
+  # Test: photos/__tests__/library-pages.test.tsx › "a library that changes between two pages (PHOTOS-LIB-090) > puts a newer photo in its place at once, and an older one when the member scrolls there"
+  # Test: photos/__tests__/library-pages.test.tsx › "a library that changes between two pages (PHOTOS-LIB-090) > shows a photo once when its date moves it from a later page to the top"
+  # Test: photos/__tests__/library-pages.test.tsx › "a library that changes between two pages (PHOTOS-LIB-090) > shows a photo once when its date moves it from the top to a later page"
+  # Test: photos/__tests__/library-pages.test.tsx › "a library that changes between two pages (PHOTOS-LIB-090) > keeps the newer state of a photo that changed while its page was on the way"
+  # Test: photos/__tests__/library-pages.test.tsx › "a library that changes between two pages (PHOTOS-LIB-090) > leaves out a photo that was deleted while its page was on the way"
+  # Test: photos/__tests__/library-pages.test.tsx › "a library that changes between two pages (PHOTOS-LIB-090) > keeps a photo that was deleted and restored while its page was on the way"
+  Given the member scrolled through part of a library of 1,200 photos
+  When photos reach the library, change their date, or leave the library on another device
+  And the member scrolls on to the oldest photo
+  Then a new photo that is newer than the last loaded photo appears in its place without a reload
+  And an older new photo appears in its place once the member scrolls there
+  And every photo still in the library shows exactly once, and no deleted photo shows
+```
+
+```gherkin
+@local @cloud
+Scenario: [PHOTOS-LIB-093] A member whose next photos cannot load reads so, and the photos load once Photos reaches the library again
+  # Intent: confirmed
+  # Test: photos/__tests__/library-pages.test.tsx › "scrolling through a library longer than one page > says so while a page keeps failing, and drops the message once it arrives (PHOTOS-LIB-093)"
+  # Note: A cloud deployment that turns one request away for a moment shows no message.
+  Given the member scrolled to the end of the loaded photos
+  And Photos cannot reach the member's library for several seconds
+  When the member waits
+  Then the page reads "Photos could not load more photos. Trying again…"
+  And once Photos reaches the library again, the next photos appear and the message goes away, without a reload
+```
+
 ### Keeping the grid current
 
 ```gherkin
@@ -432,8 +501,23 @@ Scenario: [PHOTOS-LIB-036] A member who opens a link to a photo sees it over the
 
 ```gherkin
 @local @cloud
+Scenario: [PHOTOS-LIB-092] A member who opens a link to an old photo that has not loaded sees the photo
+  # Intent: confirmed
+  # Test: photos/__tests__/library-pages.test.tsx › "the viewer in a long library > opens a link to a photo that has not loaded, and keeps the grid without it (PHOTOS-LIB-092)"
+  # Test: photos/__tests__/library-pages.test.tsx › "the viewer in a long library > keeps a link's address while the cloud is busy, and opens the photo afterwards"
+  # Note: The arrow keys start to work on such a photo once the grid has loaded as far as the photo.
+  Given the member's library holds 1,200 photos
+  And the member saved the address of the library's oldest photo
+  When the member opens the saved address in a new tab
+  Then the viewer shows the photo
+  And closing the viewer shows the grid from its newest photo, with the old photo only at its own place at the end
+```
+
+```gherkin
+@local @cloud
 Scenario: [PHOTOS-LIB-037] A member who opens a link to a photo the library does not hold sees the grid
   # Intent: unclear
+  # Test: photos/__tests__/library-pages.test.tsx › "the viewer in a long library > shows the grid for a link to a photo the library does not hold (PHOTOS-LIB-037)"
   Given the member saved the address of a photo and deleted the photo afterwards
   When the member opens the saved address
   Then Photos shows the library grid once the library loads, with no viewer open
@@ -443,6 +527,7 @@ Scenario: [PHOTOS-LIB-037] A member who opens a link to a photo the library does
 @local @cloud
 Scenario: [PHOTOS-LIB-038] A member whose open photo was deleted on another device sees the viewer close
   # Intent: confirmed
+  # Test: photos/__tests__/library-pages.test.tsx › "the viewer in a long library > closes when the open photo is deleted elsewhere (PHOTOS-LIB-038)"
   Given the member has a photo open in the viewer
   When the member deletes the same photo on the phone
   Then once the deletion syncs, the viewer closes and the grid shows without the photo
@@ -479,6 +564,17 @@ Scenario: [PHOTOS-LIB-041] A member at the last photo stays on it when pressing 
   Given the member opened the last photo in the grid
   When the member presses the right arrow key
   Then the viewer keeps showing the last photo
+```
+
+```gherkin
+@local @cloud
+Scenario: [PHOTOS-LIB-091] A member who steps past the loaded photos goes on to the oldest photo
+  # Intent: confirmed
+  # Test: photos/__tests__/library-pages.test.tsx › "the viewer in a long library > goes on past the loaded photos to the oldest one (PHOTOS-LIB-091)"
+  Given the member's library holds 1,200 photos
+  And the member opened the last photo that the grid has loaded
+  When the member keeps pressing the right arrow key
+  Then the viewer moves on to older photos that the grid had not loaded, until it shows the library's oldest photo
 ```
 
 ```gherkin

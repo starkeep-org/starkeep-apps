@@ -147,7 +147,7 @@ describe("a cloud that refuses the account", () => {
       "Data server GET /data/records/r1/file-url → 403: Type not granted",
     );
     await expect(settle(listPhotos())).rejects.toThrow(
-      '/api/photos/library failed: 403 {"error":"Type not granted"}',
+      '/api/photos/library?newest_change=1 failed: 403 {"error":"Type not granted"}',
     );
   });
 });
@@ -247,7 +247,7 @@ describe("the library list", () => {
     );
     vi.stubGlobal("fetch", fetchMock);
 
-    const records = await settle(listPhotos());
+    const { records } = await settle(listPhotos());
     const url = fetchMock.mock.calls[0]![0] as string;
     expect(url).toContain("/api/photos/library");
     expect(url).not.toContain("targets=");

@@ -8,7 +8,7 @@ import { photoReducer } from "../src/photos-ui/context/photo-context";
 import type { AppImage } from "../src/photos-lib/client";
 
 const image = (id: string, albumIds: string[] = []) => ({ id, albumIds }) as unknown as AppImage;
-const state = (images: AppImage[]) => ({ images, nextCursor: null, loading: false, loaded: true, policies: null });
+const state = (images: AppImage[]) => ({ images, nextCursor: null, pageEnd: null, loading: false, loaded: true, policies: null });
 
 describe("SET_ALBUM_MEMBERSHIP", () => {
   it("adds and removes the album on the named photos only", () => {

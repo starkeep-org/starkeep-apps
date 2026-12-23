@@ -22,7 +22,8 @@ const RESUME_FETCH_THRESHOLD_MS = 30_000;
 const MAX_DELTA_PAGES = 20;
 
 interface UsePhotoFreshnessOptions {
-  onInitialLoad: (images: AppImage[]) => void;
+  /** Receives the library's first page, and where the next one starts. */
+  onInitialLoad: (images: AppImage[], nextCursor: string | null) => void;
   onMerge: (images: AppImage[]) => void;
   /** Receives the ids of records deleted since the page last looked. */
   onRemove?: (ids: string[]) => void;
@@ -119,17 +120,20 @@ export function usePhotoFreshness({
     const showSpinner = cursorRef.current === null;
     if (showSpinner) onLoadingChange(true);
     try {
-      const records = await listPhotos();
+      const { records, nextCursor, newestChange } = await listPhotos();
       onRefusal?.(null);
       const policies = getLatestLibraryPolicies();
       if (policies) onPolicies?.(policies);
       const images = records.map((r) => photoRecordToAppImage(r, r.metadata ?? null));
-      const cursor = computeCursor(images);
+      // The newest change of the whole library, not of this page: in a camera
+      // roll that arrived newest photo first, the photos of later pages changed
+      // last, and a lower start would bring them all as changes.
+      const cursor = newestChange ?? computeCursor(images);
       if (cursor) {
         cursorRef.current = cursor;
         deletedCursorRef.current = cursor;
       }
-      onInitialLoad(images);
+      onInitialLoad(images, nextCursor);
     } catch (err) {
       reportFailure(err, "Failed to load photos");
     } finally {

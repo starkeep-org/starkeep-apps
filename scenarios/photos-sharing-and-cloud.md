@@ -100,6 +100,21 @@ Scenario: [PHOTOS-SHARE-006] A member renames an album and sees the new name in 
 
 ```gherkin
 @local @cloud
+Scenario: [PHOTOS-SHARE-103] A member sees an album's full count and all its photos before scrolling through the library
+  # Intent: confirmed
+  # Test: photos/__tests__/library-pages.test.tsx › "albums in a long library (PHOTOS-SHARE-103) > counts every photo of an album before the member scrolled through the library"
+  # Test: photos/__tests__/library-pages.test.tsx › "albums in a long library (PHOTOS-SHARE-103) > shows no count until it knows the album's photos"
+  # Test: photos/__tests__/library-pages.test.tsx › "albums in a long library (PHOTOS-SHARE-103) > shows the album's photos in the library's order, and leaves the library as far as it was"
+  # Test: photos/__tests__/library-pages.test.tsx › "albums in a long library (PHOTOS-SHARE-103) > steps through the album's photos in the viewer, past the end of the loaded library"
+  Given the member's library holds 1,200 photos
+  And the album "Beach" holds five of them, spread from the newest to the oldest
+  When the member opens Photos and opens the Albums tab without scrolling through the library
+  Then "Beach" reads "Loading…" and then "5 photos", and never a lower count
+  And opening "Beach" shows all five photos in the library's order
+```
+
+```gherkin
+@local @cloud
 Scenario: [PHOTOS-SHARE-102] A member who makes an album while Photos still loads sees it once among the others
   # Intent: confirmed
   # Test: photos/__tests__/late-reads.test.tsx › "the first load of a page answers late > keeps an album that the member made meanwhile (PHOTOS-SHARE-102)"

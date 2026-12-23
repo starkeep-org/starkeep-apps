@@ -11,13 +11,14 @@ const CARD_HEIGHT = 135;
  * Every album, with its cover, its title, how many photos it holds, and a
  * mark on the ones with a live public link.
  *
- * Members come from the library the page already holds: each photo carries
- * its albums from its `photos/album` labels, so this costs no request.
+ * Each photo carries its albums from its `photos/album` labels, and the caller
+ * loads the albums' photos.
  */
 export function AlbumsView({
   albums,
   membersOf,
   shownMembersOf = membersOf,
+  photosKnown = true,
   linkedAlbumIds,
   loading,
   error,
@@ -32,6 +33,8 @@ export function AlbumsView({
    * still on their way has nothing to show on a card. Every member by default.
    */
   shownMembersOf?: (albumId: string) => readonly AppImage[];
+  /** Whether the albums' photos have loaded. Until then a card shows neither count nor cover. */
+  photosKnown?: boolean;
   linkedAlbumIds: ReadonlySet<string>;
   loading: boolean;
   error: string | null;
@@ -109,7 +112,7 @@ export function AlbumsView({
             }}
           >
             {albums.map((album) => {
-              const cover = coverOf(album, shownMembersOf(album.id));
+              const cover = photosKnown ? coverOf(album, shownMembersOf(album.id)) : null;
               const count = membersOf(album.id).length;
               return (
                 <li key={album.id}>
@@ -150,7 +153,7 @@ export function AlbumsView({
                     </div>
                     <span style={{ color: "#eee", fontWeight: 600, fontSize: 14 }}>{album.title}</span>
                     <span style={{ color: "#888", fontSize: 12 }}>
-                      {count} {count === 1 ? "photo" : "photos"}
+                      {photosKnown ? `${count} ${count === 1 ? "photo" : "photos"}` : "Loading…"}
                     </span>
                   </button>
                 </li>

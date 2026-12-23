@@ -7,6 +7,7 @@ const image = (id: string) => ({ id }) as AppImage;
 const state = () => ({
   images: [image("a"), image("b"), image("c")],
   nextCursor: null,
+  pageEnd: null,
   loading: false,
   loaded: true,
   policies: null,

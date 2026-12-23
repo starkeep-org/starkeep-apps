@@ -57,7 +57,7 @@ export function PhotoGrid({
 
     const observer = new IntersectionObserver(
       (entries) => {
-        if (entries[0].isIntersecting && hasMore && !loading) {
+        if (entries.some((entry) => entry.isIntersecting) && hasMore && !loading) {
           onLoadMore();
         }
       },
@@ -89,7 +89,9 @@ export function PhotoGrid({
     else sections.push({ day, images: [img] });
   }
 
-  if (images.length === 0 && !loading) {
+  // With more to load, nothing to show yet does not mean an empty library, and
+  // the end below has to be there to ask for the next page.
+  if (images.length === 0 && !loading && !hasMore) {
     return (
       <div
         style={{
@@ -132,7 +134,7 @@ export function PhotoGrid({
           )}
         </div>
       </div>
-      <div ref={sentinelRef} style={{ height: 1 }} />
+      <div ref={sentinelRef} data-testid="grid-end" style={{ height: 1 }} />
       {loading && (
         <div style={{ textAlign: "center", color: "#666", padding: 16 }}>Loading...</div>
       )}

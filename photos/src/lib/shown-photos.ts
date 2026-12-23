@@ -8,6 +8,20 @@
  * as shown.
  */
 
+import { compareCaptureOrder, type AppImage } from "@/photos-lib/client";
+
+/**
+ * The part of the library that the loaded pages cover. `photos` holds every
+ * photo the page knows, in the library's order, and some came another way than
+ * by a page. One of them that sorts after the last page waits: the photos
+ * between it and that page have not loaded, and beside the wrong neighbours it
+ * would look like the end of the library.
+ */
+export function withinPages(photos: AppImage[], pageEnd: AppImage | null, hasMore: boolean): AppImage[] {
+  if (!hasMore) return photos;
+  return pageEnd === null ? [] : photos.filter((p) => compareCaptureOrder(p, pageEnd) <= 0);
+}
+
 /** `photos` without the ones in `hidden`, or `photos` itself when none is. */
 export function withoutRecords<T extends { readonly id: string }>(
   photos: T[],

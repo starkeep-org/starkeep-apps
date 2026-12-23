@@ -15,7 +15,8 @@ export function AlbumHeader({
   onPublicLink,
 }: {
   album: Album;
-  count: number;
+  /** How many photos the album holds, or null until the page knows. */
+  count: number | null;
   linked: boolean;
   onBack: () => void;
   onRename: (title: string) => Promise<void>;
@@ -87,7 +88,7 @@ export function AlbumHeader({
           <h1 style={{ margin: 0, fontSize: 20, color: "#fff", display: "flex", alignItems: "center", gap: 10 }}>
             {album.title}
             <span style={{ fontSize: 13, color: "#888", fontWeight: 400 }}>
-              {count} {count === 1 ? "photo" : "photos"}
+              {count === null ? null : `${count} ${count === 1 ? "photo" : "photos"}`}
             </span>
             {linked ? (
               <span style={{ position: "relative", display: "inline-block", width: 90, height: 20 }}>

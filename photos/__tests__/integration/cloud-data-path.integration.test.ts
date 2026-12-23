@@ -143,7 +143,7 @@ afterEach(() => {
 
 describe("cloud data path (client → proxy → data server)", () => {
   it("listPhotos reaches the data server with a valid HMAC signature and returns records", async () => {
-    const records = await listPhotos();
+    const { records } = await listPhotos();
 
     // The initial record is base/layout data only. Resolution is a separate
     // measured POST once a component is near-visible.
@@ -151,7 +151,8 @@ describe("cloud data path (client → proxy → data server)", () => {
     expect(records[0]?.renditions).toBeUndefined();
 
     // The data server saw exactly the request the user's session 401'd on...
-    const dataReq = received.find((r) => r.path.startsWith("/data/records"));
+    // The newest change comes first, on its own; the page follows it.
+    const dataReq = received.filter((r) => r.path.startsWith("/data/records"))[1];
     expect(dataReq, "no /data/records request reached the data server").toBeTruthy();
     // include=metadata rides along (and is HMAC-signed) through the proxy so
     // the list arrives enriched with per-record dimensions/EXIF.
@@ -222,10 +223,10 @@ describe("cloud data path (client → proxy → data server)", () => {
       ],
     });
 
-    const [record] = await listPhotos();
+    const { records: [record] } = await listPhotos();
 
     expect(record?.renditions).toBeUndefined();
-    const params = new URLSearchParams(received.find((r) => r.path.startsWith("/data/records"))!.path.split("?")[1]);
+    const params = new URLSearchParams(received.filter((r) => r.path.startsWith("/data/records")).at(-1)!.path.split("?")[1]);
     expect(params.get("variant")).toBeNull();
   });
 

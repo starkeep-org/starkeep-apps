@@ -37,7 +37,8 @@ import { signOut } from "./src/lib/sign-out";
 import { photoRecordToAppImage } from "./src/lib/photoRecordToAppImage";
 import { usePhotoFreshness } from "./src/lib/usePhotoFreshness";
 import { usePhotoRoute } from "./src/lib/photo-route";
-import { stepNeighbours, withoutRecords } from "./src/lib/shown-photos";
+import { usePhotoPages } from "./src/lib/use-photo-pages";
+import { stepNeighbours, withinPages, withoutRecords } from "./src/lib/shown-photos";
 import { useListLayoutPreferences } from "./src/lib/list-layout-preferences";
 import {
   useNarrowViewport,
@@ -104,6 +105,9 @@ const IMAGE_EXTENSIONS: Record<string, string> = {
   tiff: "image/tiff",
 };
 
+/** How close to the last loaded photo the viewer comes before the next page loads. */
+const VIEWER_LOADS_AHEAD = 10;
+
 export function PhotosAppInner() {
   const { state, dispatch } = usePhotoContext();
   const resolutionCache = useRenditionResolutionCache();
@@ -146,15 +150,24 @@ export function PhotosAppInner() {
   // ordered one way and continued another once the library outgrows one page.
   //
   // The sort still has to happen, for two reasons the server cannot cover:
-  // UPSERT_IMAGES appends merged records to the end of the list, and
-  // `dateTakenOverride` lives in Photos' own syncable table where the records
-  // query cannot reach it. See `photos-lib/capture-order.ts`.
-  const libraryImages = React.useMemo(
+  // `state.images` keeps no order, and `dateTakenOverride` lives in Photos' own
+  // syncable table where the records query cannot reach it. See
+  // `photos-lib/capture-order.ts`.
+  //
+  // `knownImages` holds photos from beyond the loaded pages too. An album, the
+  // viewer and the public-link dialog look a photo up there. The library grid
+  // shows `libraryImages`, which ends where the pages do.
+  const knownImages = React.useMemo(
     () =>
       state.images
         .filter((img) => img.parentId === null)
         .sort(compareCaptureOrder),
     [state.images],
+  );
+  const hasMore = state.nextCursor !== null;
+  const libraryImages = React.useMemo(
+    () => withinPages(knownImages, state.pageEnd, hasMore),
+    [knownImages, state.pageEnd, hasMore],
   );
 
   // A photo whose tile found no file to show stays out of the grid, the
@@ -164,12 +177,23 @@ export function PhotosAppInner() {
     () => withoutRecords(libraryImages, withoutFile),
     [libraryImages, withoutFile],
   );
+  const shownKnown = React.useMemo(
+    () => withoutRecords(knownImages, withoutFile),
+    [knownImages, withoutFile],
+  );
 
   const [view, setView] = useState<View>({ kind: "library" });
+  const pages = usePhotoPages({
+    albumsShown: view.kind !== "library",
+    openPhotoId: photoId,
+    refused: refusal !== null,
+    onRefusal: setRefusal,
+    onMissing: close,
+  });
   const albums = useAlbums(
     (ids, albumId, member) =>
-      dispatch({ type: "SET_ALBUM_MEMBERSHIP", ids, albumId, member }),
-    (albumId) => dispatch({ type: "FORGET_ALBUM", albumId }),
+      pages.change({ type: "SET_ALBUM_MEMBERSHIP", ids, albumId, member }),
+    (albumId) => pages.change({ type: "FORGET_ALBUM", albumId }),
     refusal !== null,
   );
   const [linkDialogFor, setLinkDialogFor] = useState<LinkSubject | null>(null);
@@ -179,10 +203,10 @@ export function PhotosAppInner() {
       kind: "photo",
       photoId,
       name:
-        libraryImages.find((img) => img.id === photoId)?.originalFilename ??
+        knownImages.find((img) => img.id === photoId)?.originalFilename ??
         "Photo",
     }),
-    [libraryImages],
+    [knownImages],
   );
   const openAlbum =
     view.kind === "album"
@@ -193,13 +217,13 @@ export function PhotosAppInner() {
   // neither empty nor short (PHOTOS-SHARE-069).
   const membersOf = useCallback(
     (albumId: string) =>
-      libraryImages.filter((img) => img.albumIds?.includes(albumId)),
-    [libraryImages],
+      knownImages.filter((img) => img.albumIds?.includes(albumId)),
+    [knownImages],
   );
   const shownMembersOf = useCallback(
     (albumId: string) =>
-      shownLibrary.filter((img) => img.albumIds?.includes(albumId)),
-    [shownLibrary],
+      shownKnown.filter((img) => img.albumIds?.includes(albumId)),
+    [shownKnown],
   );
 
   // The grid shows the library, or one album's members in the library's order.
@@ -236,7 +260,12 @@ export function PhotosAppInner() {
       : -1;
   const stepList = selectedIndex >= 0 ? allDisplayImages : libraryImages;
   const stepIndex = selectedIndex >= 0 ? selectedIndex : linkedIndex;
-  const selectedImage = stepIndex >= 0 ? stepList[stepIndex] : null;
+  // A photo from beyond the loaded pages opens too, and has no neighbours yet:
+  // the page does not know the photos beside it.
+  const selectedImage =
+    stepIndex >= 0
+      ? stepList[stepIndex]
+      : (knownImages.find((img) => img.id === photoId) ?? null);
   // The viewer steps through the same photos the grid shows, in the same
   // order, so the arrow keys land on the tile beside the one that was opened.
   const { previous: previousImage, next: nextImage } = stepNeighbours(
@@ -245,24 +274,28 @@ export function PhotosAppInner() {
     withoutFile,
   );
 
+  // The viewer goes on past the loaded photos. It asks for the next page a few
+  // photos early, so that the next photo is there when the member steps to it.
+  const { loadMore } = pages;
+  const nearLoadedEnd =
+    stepList === libraryImages &&
+    stepIndex >= 0 &&
+    (nextImage === null || stepIndex >= stepList.length - VIEWER_LOADS_AHEAD);
+  useEffect(() => {
+    if (nearLoadedEnd) loadMore();
+  }, [nearLoadedEnd, loadMore, state.nextCursor]);
+
   const freshness = usePhotoFreshness({
-    onInitialLoad: (images) => dispatch({ type: "SET_IMAGES", images }),
-    onMerge: (images) => dispatch({ type: "UPSERT_IMAGES", images }),
-    onRemove: (ids) => dispatch({ type: "REMOVE_IMAGES", ids }),
+    onInitialLoad: (images, nextCursor) =>
+      dispatch({ type: "ADD_PAGE", images, nextCursor: nextCursor ?? null }),
+    onMerge: (images) => pages.change({ type: "UPSERT_IMAGES", images }),
+    onRemove: (ids) => pages.change({ type: "REMOVE_IMAGES", ids }),
     onLoadingChange: (loading) => dispatch({ type: "SET_LOADING", loading }),
     onError: setError,
     onRefusal: setRefusal,
     onPolicies: (policies) => dispatch({ type: "SET_POLICIES", policies }),
     refreshActiveResolutions: () => resolutionCache.refreshPending(),
   });
-
-  // A photo the URL names and the library does not hold: a link to an unknown
-  // id, or a photo deleted on another device while it was open. The library
-  // loads in full, so once it has loaded, absent means gone. Before then a
-  // link waits for its photo to arrive.
-  useEffect(() => {
-    if (photoId !== null && state.loaded && stepIndex < 0) close();
-  }, [photoId, state.loaded, stepIndex, close]);
 
   useEffect(() => {
     resolutionCache.retainRecords(new Set(originals.map((image) => image.id)));
@@ -288,7 +321,7 @@ export function PhotosAppInner() {
       );
       // UPSERT (not APPEND) so a dedup hit — which returns the already-listed
       // record — doesn't add a duplicate row to the grid.
-      dispatch({
+      pages.change({
         type: "UPSERT_IMAGES",
         images: [photoRecordToAppImage(record, null)],
       });
@@ -429,7 +462,7 @@ export function PhotosAppInner() {
           </div>
         </div>
 
-        {error && (
+        {(error ?? pages.error) && (
           <div
             // An error is the more urgent of the two banners, and the notice
             // beside it already announces itself. Without a role this one was
@@ -443,7 +476,7 @@ export function PhotosAppInner() {
               borderBottom: "1px solid rgba(220,50,50,0.3)",
             }}
           >
-            {error}
+            {error ?? pages.error}
           </div>
         )}
 
@@ -497,6 +530,7 @@ export function PhotosAppInner() {
             membersOf={membersOf}
             shownMembersOf={shownMembersOf}
             linkedAlbumIds={albums.linkedAlbumIds}
+            photosKnown={pages.albumPhotosKnown}
             loading={albums.loading}
             error={albums.error}
             onOpen={(album) => setView({ kind: "album", id: album.id })}
@@ -511,7 +545,7 @@ export function PhotosAppInner() {
               <AlbumHeader
                 key={openAlbum.id}
                 album={openAlbum}
-                count={allDisplayImages.length}
+                count={pages.albumPhotosKnown ? allDisplayImages.length : null}
                 linked={albums.linkedAlbumIds.has(openAlbum.id)}
                 onBack={() => setView({ kind: "albums" })}
                 onRename={(title) => albums.rename(openAlbum, title)}
@@ -535,18 +569,21 @@ export function PhotosAppInner() {
                 }
               />
             ) : null}
-            {openAlbum && allDisplayImages.length === 0 && state.loaded ? (
+            {openAlbum && allDisplayImages.length === 0 && pages.albumPhotosKnown ? (
               <p style={{ padding: "24px 16px", color: "#888", margin: 0 }}>
                 This album is empty. Select photos in the library and choose
                 "Add to album…".
               </p>
-            ) : onlyWaiting ? null : (
+            ) : onlyWaiting && (openAlbum || !hasMore) ? null : (
               <PhotoGrid
                 images={displayImages}
-                loading={state.loading}
+                loading={
+                  state.loading ||
+                  (openAlbum ? !pages.albumPhotosKnown : pages.loadingMore)
+                }
                 loaded={state.loaded}
-                hasMore={false}
-                onLoadMore={() => {}}
+                hasMore={!openAlbum && hasMore}
+                onLoadMore={loadMore}
                 onSelect={open}
                 rowHeight={layout.rowHeight}
                 groupByDate={layout.groupByDate}
@@ -608,7 +645,7 @@ export function PhotosAppInner() {
             // means — the server has already agreed by the time this runs.
             onDelete={async () => {
               await deletePhoto(selectedImage.id);
-              dispatch({ type: "OPTIMISTIC_DELETE", id: selectedImage.id });
+              pages.change({ type: "OPTIMISTIC_DELETE", id: selectedImage.id });
               close();
             }}
           />

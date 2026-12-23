@@ -44,6 +44,11 @@ function page(records: unknown[], hasMore: boolean) {
   return { records, hasMore };
 }
 
+/** The library's first page, with the newest change the route read before it. */
+function firstPage(records: unknown[], newestChange: string | null = null) {
+  return { records, nextCursor: null, newestChange };
+}
+
 /**
  * Let every pending continuation run.
  *
@@ -73,7 +78,7 @@ function mount() {
 beforeEach(() => {
   vi.clearAllMocks();
   // The first load seeds the cursor; every case starts from one already set.
-  listPhotos.mockResolvedValue([record("seed", "2026-09-01T00:00:00.000Z")]);
+  listPhotos.mockResolvedValue(firstPage([record("seed", "2026-09-01T00:00:00.000Z")]));
   listDeletedPhotosSince.mockResolvedValue(page([], false));
   globalThis.EventSource = class {
     close() {}
@@ -103,6 +108,20 @@ describe("the delta watermark", () => {
       "2026-09-03T00:00:00.000Z",
     ]);
     expect(merged).toEqual([["a"], ["b"], ["c"]]);
+  });
+
+  // In a library longer than one page, a later page can hold the newest change.
+  it("starts at the library's newest change rather than at the first page's", async () => {
+    listPhotos.mockResolvedValue(
+      firstPage([record("seed", "2026-09-01T00:00:00.000Z")], "2026-09-05T00:00:00.000Z"),
+    );
+    listPhotosSince.mockResolvedValue(page([], false));
+
+    const { result } = mount();
+    await waitFor(() => expect(listPhotos).toHaveBeenCalled());
+    await result.current.kick();
+    await settle();
+    expect(listPhotosSince.mock.calls[0]![0]).toBe("2026-09-05T00:00:00.000Z");
   });
 
   it("stops after one page when the server says there is no more", async () => {

@@ -1,4 +1,4 @@
-import { authorizePhotosRoute, withRefreshedSession } from "@/lib/photos-route-server";
+import { type AuthorizedPhotosFetch, authorizePhotosRoute, withRefreshedSession } from "@/lib/photos-route-server";
 import { DERIVED_LABEL_REF } from "@/photos-lib/image-processing/publish-renditions";
 import { ORIGINAL_RUNG, type VariantCandidate, type WireStandInSummary } from "@/photos-lib/stand-in-candidates";
 import { cloudCanDecode } from "@/photos-lib/image-processing/derive-ladder";
@@ -13,6 +13,7 @@ import { MAX_VARIANT_TARGETS } from "@/photos-lib/rendition-targets";
 import { standInTargetOf, VIDEO_LADDER } from "@/photos-lib/ladder";
 import { currentRenditionPolicies } from "@/photos-lib/rendition-policy";
 import { LIBRARY_ORDER } from "@/photos-lib/capture-order";
+import { PHOTOS_LABEL_KEYS } from "@/photos-lib/labels";
 
 /**
  * GET /api/photos/library — the record list, with renditions resolved against
@@ -59,6 +60,10 @@ export async function GET(req: Request): Promise<Response> {
   // honored, so a misspelled value reads the live library rather than mixing
   // the two. A tombstone needs no metadata or labels, so none are hydrated.
   const deletedOnly = url.searchParams.get("deleted") === "only";
+  // Every photo in an album, whichever album that is, and one photo by its id:
+  // the two reads a page needs for photos it has not scrolled to.
+  const albumsOnly = url.searchParams.get("albums") === "only";
+  const id = url.searchParams.get("id");
   const params = [
     `limit=${clampLimit(url.searchParams.get("limit"))}`,
     ...(deletedOnly ? ["deleted=only"] : ["include=metadata,labels"]),
@@ -91,6 +96,13 @@ export async function GET(req: Request): Promise<Response> {
     // `fetchSince` in `src/lib/usePhotoFreshness.ts`.
     params.push(`updated_after=${encodeURIComponent(updatedAfter)}`);
     params.push("order=updated_at.asc");
+  } else if (albumsOnly) {
+    // The label's own index answers this, in its own order: by album, then by
+    // id. A photo in two albums comes twice, and the client sorts and drops the
+    // double.
+    params.push(`label=${encodeURIComponent(`photos/${PHOTOS_LABEL_KEYS.album}`)}`);
+  } else if (id) {
+    params.push(`where=${encodeURIComponent(JSON.stringify({ id }))}`);
   } else {
     // Capture order, which is what makes a page of this library a *slice* of it
     // rather than an arbitrary sample. Without it the route answered `id asc`,
@@ -113,6 +125,10 @@ export async function GET(req: Request): Promise<Response> {
   if (cursor) params.push(`page_token=${encodeURIComponent(cursor)}`);
 
   const upstreamStartedAt = Date.now();
+  // Before the page and not beside it: a change that lands between the two then
+  // sorts above the watermark, and the first delta brings it.
+  const newestChange =
+    url.searchParams.get("newest_change") === "1" ? await readNewestChange(authorized.fetch) : undefined;
   const upstream = await authorized.fetch(`/data/records?${params.join("&")}`);
   if (!upstream.ok) {
     return new Response(await upstream.text(), {
@@ -135,8 +151,24 @@ export async function GET(req: Request): Promise<Response> {
     records: body.records,
     hasMore: body.hasMore ?? false,
     nextCursor: body.nextCursor ?? null,
+    ...(newestChange === undefined ? {} : { newestChange }),
     policies: currentRenditionPolicies(),
   }), authorized.refreshedCookie);
+}
+
+/**
+ * When the library last changed, as the `updated_at` of the photo that changed
+ * last. Null when nothing answers: the client then starts from the newest change
+ * of its first page, which is never too late, only more to read.
+ */
+async function readNewestChange(call: AuthorizedPhotosFetch["fetch"]): Promise<string | null> {
+  const order = JSON.stringify([{ col: "updated_at", dir: "desc" }]);
+  const res = await call(
+    `/data/records?limit=1&notLabel=${encodeURIComponent(DERIVED_LABEL_REF)}&order=${encodeURIComponent(order)}`,
+  ).catch(() => null);
+  if (!res?.ok) return null;
+  const body = (await res.json()) as { records?: Array<{ updated_at?: string }> };
+  return body.records?.[0]?.updated_at ?? null;
 }
 
 export interface UpstreamRecord {

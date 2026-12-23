@@ -372,10 +372,46 @@ export function getLatestLibraryPolicies(): RenditionPolicies | null {
 // library that showed only half of it would not be a library." Photos handles
 // them throughout, from the video ladder to the viewer's `VideoPlayer`, and a
 // reader who believed this call returned only stills would not expect one.
-export async function listPhotos(): Promise<PhotoRecord[]> {
-  const result = await requestOwnApi<{ records: PhotoRecord[]; policies: RenditionPolicies }>(libraryQuery());
+//
+// One page, in the library's order. `cursor` continues after the last photo of
+// an earlier page, by that photo's place in the order and not by a count, so a
+// photo that arrives or goes in between shifts nothing.
+export async function listPhotos(cursor?: string): Promise<PhotoPage> {
+  // Only the first page needs to know where the check for changes starts.
+  return readPage(cursor === undefined ? "newest_change=1" : `cursor=${encodeURIComponent(cursor)}`);
+}
+
+export interface PhotoPage {
+  records: PhotoRecord[];
+  /** Where the next page starts, or null after the last one. */
+  nextCursor: string | null;
+  /** The library's newest change when a first page was read, if the server said. */
+  newestChange: string | null;
+}
+
+/** One page of the photos that are in any album. A photo comes once per album. */
+export async function listAlbumPhotos(cursor?: string): Promise<PhotoPage> {
+  return readPage(`albums=only${cursor === undefined ? "" : `&cursor=${encodeURIComponent(cursor)}`}`);
+}
+
+/** One photo with everything a page would say about it, or null when the library does not hold it. */
+export async function findPhoto(id: string): Promise<PhotoRecord | null> {
+  return (await readPage(`id=${encodeURIComponent(id)}`)).records[0] ?? null;
+}
+
+async function readPage(query: string): Promise<PhotoPage> {
+  const result = await requestOwnApi<{
+    records: PhotoRecord[];
+    nextCursor?: string | null;
+    newestChange?: string | null;
+    policies: RenditionPolicies;
+  }>(libraryQuery(query));
   latestLibraryPolicies = result.policies;
-  return result.records;
+  return {
+    records: result.records,
+    nextCursor: result.nextCursor ?? null,
+    newestChange: result.newestChange ?? null,
+  };
 }
 
 /**

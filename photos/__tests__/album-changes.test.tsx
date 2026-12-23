@@ -68,9 +68,20 @@ const card = (title: string) => screen.queryByRole("button", { name: `Open album
 const heading = () => screen.getByRole("heading", { level: 1 }).textContent;
 const members = () => [...plane.records.values()].filter((r) => r.albums.has(BEACH)).map((r) => r.id);
 
-/** What Photos says in its alerts, once it says something. */
+/**
+ * What Photos says in its alerts, once it says something.
+ *
+ * `settle` runs before each look, so React has run the effects of the render
+ * that shows the alert. One of them is the bar's listener for Escape.
+ */
 async function said(): Promise<string> {
-  await vi.waitFor(() => expect(screen.queryAllByRole("alert")).not.toEqual([]), { timeout: 8_000 });
+  await vi.waitFor(
+    async () => {
+      await settle(1);
+      expect(screen.queryAllByRole("alert")).not.toEqual([]);
+    },
+    { timeout: 8_000 },
+  );
   return screen.getAllByRole("alert").map((el) => el.textContent).join("\n");
 }
 

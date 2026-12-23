@@ -329,7 +329,25 @@ describe("a library that changes between two pages (PHOTOS-LIB-090)", () => {
 });
 
 describe("the check for changes in a long library", () => {
-  it("starts at the library's newest change, wherever that photo sorts", async () => {
+  it("brings nothing again when nothing changed, wherever the newest change sorts", async () => {
+    // A camera roll arrives newest photo first, so older photos change last.
+    for (let i = 1; i <= 9; i++) {
+      plane.addPhoto(`p${i}`, `2026-11-${30 - i}T12:00:00.000Z`, { updatedAt: `2026-12-01T10:00:0${i}.000Z` });
+    }
+    await openPhotos();
+    const list = plane.signed.bind(plane);
+    const answers: unknown[] = [];
+    signedFetch.mockImplementation(async (_creds: unknown, path: string, init?: RequestInit) => {
+      const answer = await list(path, init);
+      answers.push(await answer.clone().json());
+      return answer;
+    });
+    await hearChange();
+    expect(answers).toMatchObject([{ records: [], deleted: [], hasMore: false }]);
+  });
+
+  it("starts at the library's newest change on an older data server", async () => {
+    plane.answersChanges = false;
     // A camera roll arrives newest photo first, so older photos change last.
     for (let i = 1; i <= 9; i++) {
       plane.addPhoto(`p${i}`, `2026-11-${30 - i}T12:00:00.000Z`, { updatedAt: `2026-12-01T10:00:0${i}.000Z` });
@@ -346,9 +364,11 @@ describe("the check for changes in a long library", () => {
   it("hears a change made between the two first requests", async () => {
     addDays(4);
     const list = plane.signed.bind(plane);
+    let changed = false;
     signedFetch.mockImplementation(async (_creds: unknown, path: string, init?: RequestInit) => {
       const answer = await list(path, init);
-      if (decodeURIComponent(path).includes('"updated_at","dir":"desc"')) {
+      if (path === "/data/records/changes" && !changed) {
+        changed = true;
         plane.records.get("p4")!.capturedAt = "2026-12-01T12:00:00.000Z";
         plane.records.get("p4")!.updatedAt = LATER;
       }
@@ -357,9 +377,6 @@ describe("the check for changes in a long library", () => {
     await openPhotos();
     await hearChange();
     expect(tileIds()).toContain("p4");
-    expect(plane.listed.filter((q) => q.has("updated_after")).map((q) => q.get("updated_after"))[0]).toBe(
-      "2026-12-01T10:00:00.000Z",
-    );
   });
 });
 

@@ -385,8 +385,13 @@ export interface PhotoPage {
   records: PhotoRecord[];
   /** Where the next page starts, or null after the last one. */
   nextCursor: string | null;
-  /** The library's newest change when a first page was read, if the server said. */
-  newestChange: string | null;
+  /** With a first page: the value that the first check for changes asks with. */
+  since?: string;
+  /**
+   * With a first page from a data server too old for `since`: the time of the
+   * library's newest change, or null when the server did not say.
+   */
+  newestChange?: string | null;
 }
 
 /** One page of the photos that are in any album. A photo comes once per album. */
@@ -403,6 +408,7 @@ async function readPage(query: string): Promise<PhotoPage> {
   const result = await requestOwnApi<{
     records: PhotoRecord[];
     nextCursor?: string | null;
+    since?: string;
     newestChange?: string | null;
     policies: RenditionPolicies;
   }>(libraryQuery(query));
@@ -410,12 +416,38 @@ async function readPage(query: string): Promise<PhotoPage> {
   return {
     records: result.records,
     nextCursor: result.nextCursor ?? null,
-    newestChange: result.newestChange ?? null,
+    since: result.since,
+    newestChange: result.newestChange,
   };
 }
 
+/** Every change since a value that the data server handed out. */
+export interface PhotoChanges {
+  records: PhotoRecord[];
+  /** The ids of the deleted photos. */
+  deleted: string[];
+  hasMore: boolean;
+  /** The value to ask with next. */
+  next: string;
+}
+
 /**
- * One page of the delta, with the server's own "there is more" answer.
+ * One answer of the changes since `since`, late ones included. Fails with a
+ * {@link RequestFailedError} of status 404 on an older data server, and of
+ * status 400 for a value that the server cannot continue from.
+ */
+export async function listChanges(since: string): Promise<PhotoChanges> {
+  const { policies, ...changes } = await requestOwnApi<PhotoChanges & { policies: RenditionPolicies }>(
+    "/api/photos/library/changes",
+    { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ since }) },
+  );
+  latestLibraryPolicies = policies;
+  return changes;
+}
+
+/**
+ * One page of the delta, for a data server too old for {@link listChanges}, with
+ * the server's own "there is more" answer.
  *
  * `hasMore` is returned rather than dropped because the caller's watermark is
  * the maximum `updated_at` of what it received. The route cuts this page in
@@ -451,6 +483,16 @@ export async function listDeletedPhotosSince(
   return { records: result.records, hasMore: result.hasMore === true };
 }
 
+/** A route of Photos answered with a failure. */
+export class RequestFailedError extends Error {
+  constructor(
+    readonly status: number,
+    message: string,
+  ) {
+    super(message);
+  }
+}
+
 /**
  * Fetch one of Photos' own Next routes, same-origin.
  *
@@ -464,7 +506,7 @@ export async function requestOwnApi<T>(path: string, init?: RequestInit): Promis
     const body = await res.text().catch(() => "");
     const refusal = refusalSentence(res.status, body);
     if (refusal !== null) throw new AppNotAllowedError(refusal);
-    throw new Error(`${path} failed: ${res.status} ${body}`);
+    throw new RequestFailedError(res.status, `${path} failed: ${res.status} ${body}`);
   }
   return (await res.json()) as T;
 }

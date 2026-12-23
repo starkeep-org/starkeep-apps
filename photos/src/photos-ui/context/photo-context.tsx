@@ -4,6 +4,7 @@ import type { RenditionPolicies } from "@/photos-lib/rendition-policy";
 
 export type PhotoAction =
   | { type: "ADD_PAGE"; images: AppImage[]; nextCursor: string | null }
+  | { type: "REPLACE_IMAGES"; pages: AppImage[]; others: AppImage[]; nextCursor: string | null }
   | { type: "UPSERT_IMAGES"; images: AppImage[] }
   | { type: "OPTIMISTIC_UPDATE"; image: AppImage }
   | { type: "OPTIMISTIC_DELETE"; id: string }
@@ -44,6 +45,15 @@ function upsert(images: AppImage[], incoming: AppImage[]): AppImage[] {
   return [...byId.values()];
 }
 
+/**
+ * The last photo of `images`, or `end` when it lies further on. By the page's
+ * own order rather than the last in the list: the server orders photos that
+ * arrived within one millisecond more finely.
+ */
+function furthest(images: AppImage[], end: AppImage | null): AppImage | null {
+  return images.reduce((last, img) => (last === null || compareCaptureOrder(img, last) > 0 ? img : last), end);
+}
+
 export function photoReducer(state: PhotoState, action: PhotoAction): PhotoState {
   switch (action.type) {
     case "ADD_PAGE":
@@ -51,14 +61,24 @@ export function photoReducer(state: PhotoState, action: PhotoAction): PhotoState
         ...state,
         images: upsert(state.images, action.images),
         nextCursor: action.nextCursor,
-        // By this page's own order rather than the last in the list: the server
-        // orders photos that arrived within one millisecond more finely.
-        pageEnd: action.images.reduce<AppImage | null>(
-          (end, img) => (end === null || compareCaptureOrder(img, end) > 0 ? img : end),
-          state.pageEnd,
-        ),
+        pageEnd: furthest(action.images, state.pageEnd),
         loaded: true,
       };
+    case "REPLACE_IMAGES": {
+      // Everything the page knows, read again: the loaded pages, and the photos
+      // that it knows another way. A photo that is in neither has gone.
+      const read = [...action.pages, ...action.others];
+      const end = furthest(action.pages, null);
+      const { pageEnd } = state;
+      // A page that loaded meanwhile lies past the end of this reading.
+      if (action.nextCursor !== null && end && pageEnd && compareCaptureOrder(pageEnd, end) > 0) {
+        const loadedMeanwhile = state.images.filter(
+          (img) => compareCaptureOrder(img, end) > 0 && compareCaptureOrder(img, pageEnd) <= 0,
+        );
+        return { ...state, images: upsert(loadedMeanwhile, read) };
+      }
+      return { ...state, images: upsert([], read), nextCursor: action.nextCursor, pageEnd: end };
+    }
     case "UPSERT_IMAGES":
       return { ...state, images: upsert(state.images, action.images) };
     case "OPTIMISTIC_UPDATE":

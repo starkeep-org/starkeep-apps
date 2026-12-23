@@ -39,6 +39,7 @@ import * as photoById from "./routes/photos/by-id";
 import * as captions from "./routes/photos/captions";
 import * as cover from "./routes/photos/cover";
 import * as crop from "./routes/photos/crop";
+import * as changes from "./routes/photos/changes";
 import * as library from "./routes/photos/library";
 import * as renditions from "./routes/photos/renditions";
 import * as styleGraphic from "./routes/photos/style-graphic";
@@ -139,6 +140,7 @@ app.all("/api/local-data/*", (c) => {
 // and so take the request; the rest are thin mediations of one platform
 // endpoint each.
 app.get("/api/photos/library", (c) => library.GET(c.req.raw));
+app.post("/api/photos/library/changes", (c) => changes.POST(c.req.raw));
 app.post("/api/photos/renditions", (c) => renditions.POST(c.req.raw));
 app.post("/api/photos/crop", (c) => crop.POST(c.req.raw));
 

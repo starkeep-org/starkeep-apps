@@ -314,6 +314,7 @@ export function PhotosAppInner() {
       dispatch({ type: "ADD_PAGE", images, nextCursor }),
     onMerge: (images) => pages.change({ type: "UPSERT_IMAGES", images }),
     onRemove: (ids) => pages.change({ type: "REMOVE_IMAGES", ids }),
+    onReadAgain: pages.readAgain,
     onLoadingChange: (loading) => dispatch({ type: "SET_LOADING", loading }),
     onError: setError,
     onRefusal: setRefusal,

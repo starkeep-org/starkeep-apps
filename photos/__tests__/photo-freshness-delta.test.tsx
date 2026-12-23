@@ -1,6 +1,8 @@
 // @vitest-environment jsdom
 /**
- * The incremental delta's watermark, and the loop that keeps it honest.
+ * The incremental delta's watermark, and the loop that keeps it honest, on a
+ * data server too old for `POST /data/records/changes`. `late-changes.test.tsx`
+ * covers the current one.
  *
  * `listPhotosSince` asks for everything above a watermark and the hook then
  * moves that watermark to the maximum `updated_at` of what came back. That is
@@ -26,6 +28,7 @@ vi.mock("../src/lib/data-server-client", () => ({
   listPhotosSince: (...args: unknown[]) => listPhotosSince(...args),
   listDeletedPhotosSince: (...args: unknown[]) => listDeletedPhotosSince(...args),
   getLatestLibraryPolicies: () => null,
+  RequestFailedError: class extends Error {},
 }));
 
 // The hook picks SSE over polling from runtime config. Neither is under test
@@ -72,7 +75,8 @@ function mount(onInitialLoad: Parameters<typeof usePhotoFreshness>[0]["onInitial
         merged.push(images.map((i) => i.id));
         images.forEach((i) => shown?.add(i.id));
       },
-      ...(shown ? { onRemove: (ids: string[]) => ids.forEach((id) => shown.delete(id)) } : {}),
+      onRemove: (ids) => ids.forEach((id) => shown?.delete(id)),
+      onReadAgain: async () => null,
       onLoadingChange: () => {},
       onError: () => {},
     }),
@@ -252,6 +256,8 @@ describe("a kick that moves no parent", () => {
       usePhotoFreshness({
         onInitialLoad: () => {},
         onMerge: () => {},
+        onRemove: () => {},
+        onReadAgain: async () => null,
         onLoadingChange: () => {},
         onError: () => {},
         refreshActiveResolutions,
@@ -275,6 +281,7 @@ describe("the deletion feed", () => {
         onInitialLoad: () => {},
         onMerge: () => {},
         onRemove: (ids) => removed.push(ids),
+        onReadAgain: async () => null,
         onLoadingChange: () => {},
         onError: () => {},
       }),
@@ -320,17 +327,6 @@ describe("the deletion feed", () => {
     ]);
     expect(removed).toEqual([["old-1"], ["old-2"]]);
   });
-
-  it("is not read by a caller that cannot remove anything", async () => {
-    listPhotosSince.mockResolvedValue(page([], false));
-
-    const { result } = mount();
-    await waitFor(() => expect(listPhotos).toHaveBeenCalled());
-    await result.current.kick();
-    await settle();
-
-    expect(listDeletedPhotosSince).not.toHaveBeenCalled();
-  });
 });
 
 describe("a cloud that refuses the account", () => {
@@ -342,6 +338,8 @@ describe("a cloud that refuses the account", () => {
       usePhotoFreshness({
         onInitialLoad: () => {},
         onMerge: () => {},
+        onRemove: () => {},
+        onReadAgain: async () => null,
         onLoadingChange: () => {},
         onError: (message) => heard.errors.push(message),
         onRefusal: (sentence) => heard.refusals.push(sentence),

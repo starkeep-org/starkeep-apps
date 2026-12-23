@@ -7,9 +7,10 @@
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { compareCaptureOrder, type AppImage } from "@/photos-lib/client";
 import { usePhotoContext, type PhotoAction } from "@/photos-ui/context/photo-context";
 import { AppNotAllowedError } from "./app-refusal";
-import { findPhoto, listAlbumPhotos, listPhotos, type PhotoRecord } from "./data-server-client";
+import { findPhoto, listAlbumPhotos, listPhotos, type PhotoPage, type PhotoRecord } from "./data-server-client";
 import { photoRecordToAppImage } from "./photoRecordToAppImage";
 
 /** The pause before a read that failed runs again. It doubles up to the longest. */
@@ -20,6 +21,8 @@ const SAY_SO_AFTER = 3;
 const CANNOT_LOAD = "Photos could not load more photos. Trying again…";
 
 const toImage = (record: PhotoRecord) => photoRecordToAppImage(record, record.metadata ?? null);
+const isOriginal = (record: PhotoRecord | null): record is PhotoRecord =>
+  record !== null && record.parent_id === null;
 
 export interface PhotoPages {
   /**
@@ -31,6 +34,12 @@ export interface PhotoPages {
   /** Load the page after the last one. Does nothing while one loads, or after the last. */
   loadMore: () => void;
   loadingMore: boolean;
+  /**
+   * Read everything the page knows again, and swap it in at once, so that the
+   * grid stays where it is. Answers the first page, or null when the cloud
+   * refuses the account.
+   */
+  readAgain: () => Promise<PhotoPage | null>;
   /** Whether the page knows every photo that is in an album. */
   albumPhotosKnown: boolean;
   /** What to tell the member while a read keeps failing. */
@@ -55,7 +64,7 @@ export function usePhotoPages({
   onMissing: () => void;
 }): PhotoPages {
   const { state, dispatch } = usePhotoContext();
-  const { loaded, nextCursor, images } = state;
+  const { loaded, nextCursor, images, pageEnd } = state;
   const complete = loaded && nextCursor === null;
 
   const unmounted = useRef(false);
@@ -178,6 +187,39 @@ export function usePhotoPages({
     () => openPhotoId === null || images.some((img) => img.id === openPhotoId && img.parentId === null),
     [images, openPhotoId],
   );
+  const known = useRef({ pageEnd, openPhotoId, albumPhotosRead });
+  known.current = { pageEnd, openPhotoId, albumPhotosRead };
+  const readAgain = useCallback(async () => {
+    const result = await read(
+      async () => {
+        const { pageEnd: end, openPhotoId: open } = known.current;
+        const albums = known.current.albumPhotosRead || readingAlbums.current;
+        const first = await listPhotos();
+        const pages = first.records.map(toImage);
+        let nextCursor = first.nextCursor;
+        const short = () => end !== null && !pages.some((img) => compareCaptureOrder(img, end) >= 0);
+        while (nextCursor !== null && short()) {
+          const page = await listPhotos(nextCursor);
+          pages.push(...page.records.map(toImage));
+          nextCursor = page.nextCursor;
+        }
+        const others: AppImage[] = [];
+        for (let cursor: string | null | undefined = albums ? undefined : null; cursor !== null; ) {
+          const page = await listAlbumPhotos(cursor);
+          others.push(...page.records.map(toImage));
+          cursor = page.nextCursor;
+        }
+        if (open !== null && ![...pages, ...others].some((img) => img.id === open)) {
+          const record = await findPhoto(open);
+          if (isOriginal(record)) others.push(toImage(record));
+        }
+        return { first, pages, others, nextCursor };
+      },
+      ({ pages, others, nextCursor }) => ({ type: "REPLACE_IMAGES", pages, others, nextCursor }),
+    );
+    return result && result.answer.first;
+  }, [read]);
+
   const [found, setFound] = useState(0);
   useEffect(() => {
     if (openPhotoId === null || openPhotoKnown || !loaded || refused) return;
@@ -186,8 +228,6 @@ export function usePhotoPages({
       return;
     }
     let wanted = true;
-    const isOriginal = (record: PhotoRecord | null): record is PhotoRecord =>
-      record !== null && record.parent_id === null;
     void read(
       () => findPhoto(openPhotoId),
       (record) => (isOriginal(record) ? { type: "UPSERT_IMAGES", images: [toImage(record)] } : null),
@@ -203,5 +243,5 @@ export function usePhotoPages({
     };
   }, [openPhotoId, openPhotoKnown, loaded, complete, refused, found, read, onMissing]);
 
-  return { change, loadMore, loadingMore, albumPhotosKnown, error: failing > 0 ? CANNOT_LOAD : null };
+  return { change, loadMore, loadingMore, readAgain, albumPhotosKnown, error: failing > 0 ? CANNOT_LOAD : null };
 }

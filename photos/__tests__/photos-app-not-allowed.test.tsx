@@ -51,6 +51,9 @@ function answer(url: string): Response {
   if (refused && url.endsWith("/files/presign")) {
     return Response.json({ error: SENTENCE, code: "APP_NOT_ALLOWED" }, { status: 403 });
   }
+  if (refused && url === "/api/photos/cover") {
+    return Response.json({ error: SENTENCE, code: "APP_NOT_ALLOWED" }, { status: 403 });
+  }
   if (url === "/api/albums") {
     return refused
       ? Response.json({ error: "The albums couldn't be read." }, { status: 502 })

@@ -1130,6 +1130,7 @@ Scenario: [PHOTOS-SHARE-100] A member who has Photos open when the cloud starts 
 @cloud
 Scenario: [PHOTOS-SHARE-101] A member whose account may use Photos again sees the library and the albums return without a reload
   # Intent: confirmed
+  # Suboptimal: A page that was open or opened during the refusal can need a reload before its albums and its cover image show again.
   # Test: photos/__tests__/photos-app-not-allowed.test.tsx › "an account that may not use Photos > shows the library and the albums again without a reload (PHOTOS-SHARE-101)"
   # Coverage: partial. The test moves the clock by one poll interval, and a stubbed answer stands in for the cloud's refusal.
   Given cloud Photos reads "This account cannot use Photos on this cloud." on the member's screen

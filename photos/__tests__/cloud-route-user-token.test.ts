@@ -118,4 +118,12 @@ describe("cloud Photos routes send the user's token to the broker", () => {
     expect(loadAppCredentials).not.toHaveBeenCalled();
     expect(signedFetch).not.toHaveBeenCalled();
   });
+
+  it("GET cover passes on a refusal of the account, code and all", async () => {
+    const refusal = { error: "This account cannot use Photos on this cloud.", code: "APP_NOT_ALLOWED" };
+    signedFetch.mockResolvedValue(Response.json(refusal, { status: 403 }));
+    const res = await cover.GET(req("GET"));
+    expect(res.status).toBe(403);
+    expect(await res.json()).toEqual(refusal);
+  });
 });

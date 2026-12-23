@@ -107,6 +107,13 @@ export async function PUT(req: Request): Promise<Response> {
 export async function DELETE(req: Request): Promise<Response> {
   const authorized = await authorizePhotosRoute(req);
   if (authorized instanceof Response) return authorized;
-  await authorized.fetch(`/app-data/files/${COVER_SUBKEY}`, { method: "DELETE" });
+  const upstream = await authorized.fetch(`/app-data/files/${COVER_SUBKEY}`, { method: "DELETE" });
+  if (!upstream.ok) {
+    // Status and body unchanged, so the page can tell an expired session from other refusals.
+    return new Response(await upstream.text(), {
+      status: upstream.status,
+      headers: { "Content-Type": "application/json" },
+    });
+  }
   return withRefreshedSession(Response.json({ ok: true }), authorized.refreshedCookie);
 }

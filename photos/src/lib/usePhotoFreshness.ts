@@ -129,7 +129,7 @@ export function usePhotoFreshness({
   const placeRef = useRef<Place | null>(null);
   /** The newest change among the photos heard of, for a check by time that starts later. */
   const newestSeenRef = useRef<string | null>(null);
-  /** Whether the list was read again and no check has succeeded since. */
+  /** Whether the value came with a fresh reading of the list and no check has succeeded since. */
   const readAgainRef = useRef(false);
   const hiddenAtRef = useRef<number | null>(null);
   const pollTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -273,9 +273,10 @@ export function usePhotoFreshness({
       }
       const stopped = place.kind === "value" ? await checkByValue(place) : "unusable value";
       if (stopped === null) return;
-      // Without a usable value, nothing says what the page has missed, and one
-      // fresh reading of the list does. A second in a row would not help, so the
-      // page then asks by time, as it does with an older data server.
+      // Without a usable value, nothing says what the page has missed, and a
+      // fresh reading of the list does. When the server refuses the value of that
+      // reading too, another would not help, so the page then asks by time, as it
+      // does with an older data server.
       if (stopped === "too old" || readAgainRef.current) {
         placeRef.current = fromTime(newestSeenRef.current);
         await refreshRef.current();
@@ -284,7 +285,7 @@ export function usePhotoFreshness({
       const page = await onReadAgain();
       if (page === null) return;
       heardAnswer();
-      readAgainRef.current = true;
+      readAgainRef.current = page.since !== undefined;
       placeRef.current = startOf(page, noteNewest(page.records.map(toImage)));
     } catch (err) {
       reportFailure(err, "Failed to poll for updates");

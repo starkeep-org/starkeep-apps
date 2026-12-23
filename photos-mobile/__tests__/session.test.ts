@@ -500,6 +500,32 @@ describe("signing in while the cloud is busy", () => {
     expect(items.size).toBe(0);
   });
 
+  it("keeps nothing when the connection drops after the cloud stored the key, and signs in again with a fresh key", async () => {
+    const { store, items } = fakeSecureStore();
+    const cloud = fakeCloud();
+    const dropped = (async (input: Parameters<typeof fetch>[0], init?: RequestInit) => {
+      const answer = await cloud.impl(input, init);
+      if (String(input) === `${CLOUD}${KEYS}`) throw new TypeError("Network request failed");
+      return answer;
+    }) as typeof fetch;
+
+    await expect(signInPhone(store, { baseUrl: CLOUD }, { ...cloud.deps, fetch: dropped })).rejects.toThrow(
+      "Network request failed",
+    );
+    expect(cloud.keyRegistrations).toHaveLength(1);
+    expect(cloud.keystore.removed).toEqual([ATTESTED_KEY_ALIAS]);
+    expect(cloud.revoked).toEqual(["refresh-1"]);
+    expect(items.size).toBe(0);
+
+    await signInPhone(store, { baseUrl: CLOUD }, cloud.deps);
+    // The second key is attested to the second sign-in, so the cloud never meets the first one again.
+    const [first, second] = cloud.keystore.generated;
+    expect(second!.challenge).not.toBe(first!.challenge);
+    expect(cloud.keyRegistrations).toHaveLength(2);
+    expect(cloud.keystore.removed).toHaveLength(1);
+    expect((await loadSignedIn(store))?.email).toBe("sam@example.com");
+  });
+
   it("never repeats a registration the cloud refused", async () => {
     const cloud = fakeCloud({ refuseKey: "The device's bootloader is unlocked" });
     const { timers, pauses } = recordingTimers();

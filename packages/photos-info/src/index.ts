@@ -87,8 +87,8 @@ export function photoInfoRows(
   return rows;
 }
 
-/** A stored date and time, its separator, and the zone when the text names one. */
-const STORED_MOMENT = /^(\d{4}-\d{2}-\d{2})[T ](\d{2}:\d{2}:\d{2}(?:\.\d+)?)(Z|[+-]\d{2}:\d{2})?$/;
+/** A stored UTC date and time, with or without its `T` and `Z`. */
+const STORED_MOMENT = /^(\d{4}-\d{2}-\d{2})[T ](\d{2}:\d{2}:\d{2}(?:\.\d+)?)Z?$/;
 
 /**
  * A stored moment as the panel prints it: `YYYY-MM-DD HH:MM:SS` in the time zone
@@ -101,11 +101,11 @@ const STORED_MOMENT = /^(\d{4}-\d{2}-\d{2})[T ](\d{2}:\d{2}:\d{2}(?:\.\d+)?)(Z|[
 export function formatDateTaken(stored: string): string {
   const parts = STORED_MOMENT.exec(stored);
   if (!parts) return stored;
-  const [, date, time, zone = "Z"] = parts;
-  const moment = new Date(`${date}T${time}${zone}`);
+  const [, date, time] = parts;
+  const moment = new Date(`${date}T${time}Z`);
   if (Number.isNaN(moment.getTime())) return stored;
-  const pad = (n: number, width = 2): string => String(n).padStart(width, "0");
-  const day = [pad(moment.getFullYear(), 4), pad(moment.getMonth() + 1), pad(moment.getDate())];
+  const pad = (n: number): string => String(n).padStart(2, "0");
+  const day = [moment.getFullYear(), pad(moment.getMonth() + 1), pad(moment.getDate())];
   const clock = [pad(moment.getHours()), pad(moment.getMinutes()), pad(moment.getSeconds())];
   return `${day.join("-")} ${clock.join(":")}`;
 }

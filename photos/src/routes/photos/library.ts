@@ -24,11 +24,8 @@ import { askForChanges } from "./changes";
  *
  * Every data-plane call the browser makes already routes through Photos' own
  * same-origin proxy, which HMAC-signs server-side, in both local and cloud
- * mode. So the layer that should resolve the ladder was already sitting on
- * every request; what it lacked was a reason to look.
- *
- * That layer is `createDataProxyHandler`, and it is the platform's, shared by
- * every app. Teaching it what a size class is would put an app concept one
+ * mode. That proxy is `createDataProxyHandler`, and it is the platform's,
+ * shared by every app. Teaching it what a size class is would put an app concept one
  * level down for no gain. So the list path gets its own Photos-owned route and
  * everything else still falls through the generic proxy untouched.
  *
@@ -86,8 +83,8 @@ export async function GET(req: Request): Promise<Response> {
     // strict lower bound means no later round ever offers the remainder. The
     // records are silently lost from the grid until a full reload.
     //
-    // The route's old default, `id asc`, had exactly that shape. Capture order
-    // — what the full list below takes — would be worse again, cutting the page
+    // The data server's default order, `id asc`, has exactly that shape. Capture
+    // order — what the full list below takes — is worse again: it cuts the page
     // at the most recently *photographed* of the changes, which has nothing to
     // do with when a record changed.
     //
@@ -106,10 +103,9 @@ export async function GET(req: Request): Promise<Response> {
     params.push(`where=${encodeURIComponent(JSON.stringify({ id }))}`);
   } else {
     // Capture order, which is what makes a page of this library a *slice* of it
-    // rather than an arbitrary sample. Without it the route answered `id asc`,
-    // so a page carried scattered capture dates and the grid grouped whatever
-    // arrived; with a library past the page size, the records a viewer saw were
-    // whichever ones sorted first by content-addressed id.
+    // rather than an arbitrary sample. Without it the data server answers
+    // `id asc`, so in a library past the page size a page holds the records that
+    // sort first by content-addressed id, with scattered capture dates.
     //
     // `created_at` is the second key rather than a fallback folded into the
     // first: the platform refuses to coalesce the two because an ISO-8601

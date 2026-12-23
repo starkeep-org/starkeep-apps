@@ -62,9 +62,12 @@ describe("GET /api/photos/library", () => {
     expect(params.get("include")).toBe("metadata,labels");
   });
 
-  it("asks an older data server for the newest change before the first page", async () => {
+  it.each([
+    ["knows no question about changes", 404],
+    ["refuses the form of the question", 400],
+  ])("asks for the newest change before the first page when the data server %s", async (_name, status) => {
     upstreamFetch
-      .mockResolvedValueOnce(Response.json({ error: "Not found" }, { status: 404 }))
+      .mockResolvedValueOnce(Response.json({ error: "no" }, { status }))
       .mockResolvedValueOnce(Response.json({ records: [{ id: "x", updated_at: "2026-12-01T10:00:00.000Z" }] }))
       .mockResolvedValueOnce(Response.json({ records: [{ id: "a" }], nextCursor: "next" }));
     const res = await GET(new Request("http://localhost/api/photos/library?newest_change=1"));

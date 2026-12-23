@@ -159,6 +159,18 @@ describe("a check for changes", () => {
     expect(plane.changesAsked).toHaveLength(3);
   });
 
+  it("asks once when one answer holds more changes than a page, and no more follow", async () => {
+    plane.pageSize = 2;
+    await openPhotos();
+    for (const id of ["a", "b", "c"]) {
+      plane.addPhoto(id, "2026-12-02T10:00:00.000Z", { updatedAt: ON_THE_PHONE, writer: PHONE });
+    }
+    plane.changesAsked.length = 0;
+    await hearChange();
+    expect(tileIds()).toEqual(["a", "b", "c"]);
+    expect(plane.changesAsked).toHaveLength(1);
+  });
+
   it("stops after 20 answers, and goes on from there with the next check", async () => {
     plane.pageSize = 1;
     await openPhotos();
@@ -332,6 +344,24 @@ describe("a value that the data server cannot continue from", () => {
     for (let i = 0; i < 3; i++) await hearChange();
     expect(tileIds()).toEqual(["added", "p1", "p2", "p3"]);
     expect(listsRead() - before).toBe(1);
+  });
+
+  it("never asks for a value again after a refusal of that request itself", async () => {
+    addDays(3);
+    const list = plane.signed.bind(plane);
+    let asks = 0;
+    signedFetch.mockImplementation(async (_creds: unknown, path: string, init?: RequestInit) => {
+      if (path !== "/data/records/changes") return list(path, init);
+      asks += 1;
+      return Response.json({ error: "a field is wrong" }, { status: 400 });
+    });
+    await openPhotos();
+    const before = listsRead();
+    plane.addPhoto("added", "2026-12-03T09:00:00.000Z", { updatedAt: ON_THE_COMPUTER });
+    for (let i = 0; i < 3; i++) await hearChange();
+    expect(tileIds()).toEqual(["added", "p1", "p2", "p3"]);
+    expect(asks).toBe(1);
+    expect(listsRead()).toBe(before);
   });
 
   it("reads the list again when a busy cloud gave the first page no value", async () => {

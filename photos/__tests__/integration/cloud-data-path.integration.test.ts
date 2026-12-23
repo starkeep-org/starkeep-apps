@@ -26,10 +26,11 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { clearAppCredentialsCache, createDataProxyHandler } from "@starkeep/app-client";
+import { POST as changesRoute } from "../../src/routes/photos/changes";
 import { GET as libraryRoute } from "../../src/routes/photos/library";
 import { LIBRARY_ORDER } from "../../src/photos-lib/capture-order";
 import { POST as renditionsRoute } from "../../src/routes/photos/renditions";
-import { listPhotos, listPhotosSince, requestOwnApi } from "../../src/lib/data-server-client";
+import { listChanges, listPhotos, listPhotosSince, requestOwnApi } from "../../src/lib/data-server-client";
 import { canonicalTarget, currentRenditionPolicies } from "../../src/photos-lib/rendition-policy";
 
 const HMAC_SECRET = "integration-test-secret";
@@ -51,7 +52,7 @@ const proxyHandler = createDataProxyHandler({
 
 const defaultSeededRecord = { id: "rec-1", type: "image/png", original_filename: "a.png" };
 
-/** Minimal fake cloud-data-server: HMAC-gates, then serves GET /data/records. */
+/** Minimal fake cloud-data-server: HMAC-gates, then serves the list and its changes. */
 async function fakeDataServer(url: URL, init: RequestInit): Promise<Response> {
   const method = (init.method ?? "GET").toUpperCase();
   const headers = new Headers(init.headers as HeadersInit);
@@ -75,6 +76,10 @@ async function fakeDataServer(url: URL, init: RequestInit): Promise<Response> {
       headers: { "content-type": "application/json" },
     });
   }
+  if (method === "POST" && url.pathname === "/data/records/changes") {
+    const { since } = JSON.parse(String(init.body)) as { since: string | null };
+    return Response.json({ records: since === null ? [] : seededRecords, deleted: [], hasMore: false, next: "v2" });
+  }
   return new Response(JSON.stringify({ error: "not found" }), { status: 404 });
 }
 
@@ -93,6 +98,9 @@ async function dispatchFetch(input: RequestInfo | URL, init?: RequestInit): Prom
       url: `http://app.local${url.pathname}${url.search}`,
       headers: new Headers(init?.headers as HeadersInit),
     } as never);
+  }
+  if (url.pathname === "/api/photos/library/changes") {
+    return changesRoute(new Request(url, init));
   }
   if (url.pathname === "/api/photos/renditions") {
     return renditionsRoute({
@@ -151,7 +159,7 @@ describe("cloud data path (client → proxy → data server)", () => {
     expect(records[0]?.renditions).toBeUndefined();
 
     // The data server saw exactly the request the user's session 401'd on...
-    // The newest change comes first, on its own; the page follows it.
+    // The value for the first check comes first, on its own; the page follows it.
     const dataReq = received.filter((r) => r.path.startsWith("/data/records"))[1];
     expect(dataReq, "no /data/records request reached the data server").toBeTruthy();
     // include=metadata rides along (and is HMAC-signed) through the proxy so
@@ -174,6 +182,15 @@ describe("cloud data path (client → proxy → data server)", () => {
     expect(dataReq!.headers.appId).toBe("photos");
     expect(dataReq!.headers.sig).toBeTruthy();
     expect(Number.isFinite(Number(dataReq!.headers.ts))).toBe(true);
+  });
+
+  it("asks for the changes since a value with a valid HMAC signature", async () => {
+    const { records, next } = await listChanges("v1");
+    expect(records).toEqual(seededRecords);
+    expect(next).toBe("v2");
+    expect(received.map((r) => r.path)).toEqual(["/data/records/changes"]);
+    expect(received[0]!.headers.appId).toBe("photos");
+    expect(received[0]!.headers.sig).toBeTruthy();
   });
 
   // A delta is walked by sync time and the library by capture time, so the two

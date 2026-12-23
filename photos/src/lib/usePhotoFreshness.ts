@@ -62,7 +62,8 @@ interface UsePhotoFreshnessOptions {
   onRemove: (ids: string[]) => void;
   /**
    * Reads everything the page knows again, puts it into the page, and answers
-   * the library's first page. Null when nobody wants the answer any more.
+   * the library's first page. Null when nobody wants the answer any more. Fails
+   * when a request does, and the next check then reads again.
    */
   onReadAgain: () => Promise<PhotoPage | null>;
   onLoadingChange: (loading: boolean) => void;

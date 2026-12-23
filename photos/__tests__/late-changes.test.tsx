@@ -324,7 +324,7 @@ describe("a value that the data server cannot continue from", () => {
     expect(tileIds()).toEqual(["p1", "p2", "p3", "p4", "p5", "p6", "p7", "p8", "p9"]);
   });
 
-  it("starts over when a later page of the fresh reading fails, and misses no change", async () => {
+  it("starts over at the next check when a later page of the fresh reading fails, and misses no change", async () => {
     addDays(9);
     plane.pageSize = 3;
     await openPhotos();
@@ -341,7 +341,8 @@ describe("a value that the data server cannot continue from", () => {
     });
     await hearChange();
     expect(tileIds()).toEqual(["p1", "p2", "p3", "p4", "p5", "p6"]);
-    await waitFor(() => expect(tileIds()).toEqual(["late", "p2", "p3", "p4", "p5", "p6"]), { timeout: 5_000 });
+    await hearChange();
+    expect(tileIds()).toEqual(["late", "p2", "p3", "p4", "p5", "p6"]);
   });
 
   it("shows no loading, no message and no gap meanwhile", async () => {

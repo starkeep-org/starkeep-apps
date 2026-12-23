@@ -36,8 +36,9 @@ export interface PhotoPages {
   loadingMore: boolean;
   /**
    * Read everything the page knows again, and swap it in at once, so that the
-   * grid stays where it is. Answers the first page, or null when the cloud
-   * refuses the account.
+   * grid stays where it is. Answers the first page, or null when Photos has
+   * closed meanwhile. A failure ends the reading, so that a failing cloud hears
+   * no more than the checks for changes, which read again.
    */
   readAgain: () => Promise<PhotoPage | null>;
   /** Whether the page knows every photo that is in an album. */
@@ -89,9 +90,34 @@ export function usePhotoPages({
   /** How many reads have failed often enough to say so. */
   const [failing, setFailing] = useState(0);
 
+  /** Ask once, and put the answer into the photo list. Null when Photos has closed meanwhile. */
+  const readOnce = useCallback(
+    async <T,>(
+      ask: () => Promise<T>,
+      toAction: (answer: T) => PhotoAction | null,
+    ): Promise<{ answer: T } | null> => {
+      const from = changes.current.length;
+      reading.current += 1;
+      try {
+        const answer = await ask();
+        if (unmounted.current) return null;
+        const action = toAction(answer);
+        if (action) {
+          dispatch(action);
+          for (const since of changes.current.slice(from)) dispatch(since);
+        }
+        return { answer };
+      } finally {
+        reading.current -= 1;
+        if (reading.current === 0) changes.current = [];
+      }
+    },
+    [dispatch],
+  );
+
   /**
-   * Ask until the server answers, and put the answer into the photo list. Null
-   * when the cloud refuses the account or nobody wants the answer any more.
+   * {@link readOnce} until the server answers. Null also when the cloud refuses
+   * the account or nobody wants the answer any more.
    */
   const read = useCallback(
     async <T,>(
@@ -103,17 +129,8 @@ export function usePhotoPages({
       try {
         for (let pause = RETRY_FIRST_MS; ; pause = Math.min(pause * 2, RETRY_LONGEST_MS)) {
           if (unmounted.current || !wanted()) return null;
-          const from = changes.current.length;
-          reading.current += 1;
           try {
-            const answer = await ask();
-            if (unmounted.current) return null;
-            const action = toAction(answer);
-            if (action) {
-              dispatch(action);
-              for (const since of changes.current.slice(from)) dispatch(since);
-            }
-            return { answer };
+            return await readOnce(ask, toAction);
           } catch (err) {
             if (err instanceof AppNotAllowedError) {
               onRefusal(err.message);
@@ -121,9 +138,6 @@ export function usePhotoPages({
             }
             failures += 1;
             if (failures === SAY_SO_AFTER) setFailing((n) => n + 1);
-          } finally {
-            reading.current -= 1;
-            if (reading.current === 0) changes.current = [];
           }
           await new Promise((resolve) => setTimeout(resolve, pause));
         }
@@ -131,7 +145,7 @@ export function usePhotoPages({
         if (failures >= SAY_SO_AFTER) setFailing((n) => n - 1);
       }
     },
-    [dispatch, onRefusal],
+    [readOnce, onRefusal],
   );
 
   const next = useRef(nextCursor);
@@ -191,10 +205,14 @@ export function usePhotoPages({
   const known = useRef({ pageEnd, openPhotoId, albumPhotosRead });
   known.current = { pageEnd, openPhotoId, albumPhotosRead };
   const readAgain = useCallback(async () => {
-    const result = await read(
+    const result = await readOnce(
       async () => {
         const first = await listPhotos();
         const pages = first.records.map(toImage);
+        // Without a place to start from, the next check reads again. The rest waits for it.
+        if (first.since === undefined && first.newestChange === undefined) {
+          return { first, news: { type: "UPSERT_IMAGES", images: pages } as const };
+        }
         let nextCursor = first.nextCursor;
         // Up to the end of now, so that a page that loads meanwhile is read again too.
         const short = () => {
@@ -220,12 +238,12 @@ export function usePhotoPages({
           others.push(...page.records.map(toImage));
           cursor = page.nextCursor;
         }
-        return { first, pages, others, nextCursor };
+        return { first, news: { type: "REPLACE_IMAGES", pages, others, nextCursor } as const };
       },
-      ({ pages, others, nextCursor }) => ({ type: "REPLACE_IMAGES", pages, others, nextCursor }),
+      ({ news }) => news,
     );
     return result && result.answer.first;
-  }, [read]);
+  }, [readOnce]);
 
   const [found, setFound] = useState(0);
   useEffect(() => {

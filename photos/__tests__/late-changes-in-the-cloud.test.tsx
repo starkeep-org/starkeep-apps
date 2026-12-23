@@ -103,4 +103,38 @@ describe("an open page of cloud Photos", () => {
     expect(asked).toHaveLength(requests);
     expect(signedFetch).toHaveBeenCalledTimes(requests);
   });
+
+  const BUSY = () => Response.json({ message: "Service Unavailable" }, { status: 503 });
+  /** The page's requests for photos, without those for their files. */
+  const forPhotos = () => asked.filter((request) => request.includes("/photos/library"));
+
+  it("asks once per check while the cloud fails, also after it refused the page's value", async () => {
+    await openCloudPhotos();
+    plane.access += 1;
+    let answers = 1;
+    signedFetch.mockImplementation(async (path: string, init?: RequestInit) =>
+      answers-- > 0 ? plane.signed(path, init) : BUSY(),
+    );
+    await pass(ONE_CHECK_MS);
+    asked.length = 0;
+    await pass(10 * 60_000);
+    expect(forPhotos()).toHaveLength(20);
+    vi.spyOn(document, "hidden", "get").mockReturnValue(true);
+    document.dispatchEvent(new Event("visibilitychange"));
+    asked.length = 0;
+    await pass(10 * 60_000);
+    expect(forPhotos()).toHaveLength(0);
+  });
+
+  it("asks for one page per check while the cloud gives no value, however many have loaded", async () => {
+    plane.pageSize = 1;
+    signedFetch.mockImplementation(async (path: string, init?: RequestInit) =>
+      path === "/data/records/changes" ? BUSY() : plane.signed(path, init),
+    );
+    await openCloudPhotos();
+    expect(tileIds()).toEqual(["p1", "p2"]);
+    asked.length = 0;
+    await pass(10 * ONE_CHECK_MS);
+    expect(forPhotos()).toHaveLength(10);
+  });
 });

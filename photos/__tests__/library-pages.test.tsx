@@ -488,6 +488,17 @@ describe("the viewer in a long library", () => {
     expect(openPhoto()).toBe("p4");
   });
 
+  it("moves on by one photo when the member asked twice before the next photos arrived", async () => {
+    addDays(8);
+    await openPhotos();
+    const deliver = holdBack((q) => q.has("cursor"));
+    await click(screen.getAllByTestId("photo-tile")[2]!);
+    await press("ArrowRight");
+    await press("ArrowRight");
+    await deliver();
+    expect(openPhoto()).toBe("p4");
+  });
+
   it("stays on the photo that the member turned to while the next photos load", async () => {
     addDays(8);
     await openPhotos();
@@ -499,6 +510,76 @@ describe("the viewer in a long library", () => {
     expect(openPhoto()).toBe("p3");
     await deliver();
     expect(openPhoto()).toBe("p3");
+  });
+
+  it("stays closed when the member went Back while the next photos load", async () => {
+    addDays(8);
+    await openPhotos();
+    const deliver = holdBack((q) => q.has("cursor"));
+    await click(screen.getAllByTestId("photo-tile")[2]!);
+    await press("ArrowRight");
+    await act(async () => {
+      window.history.back();
+      await new Promise((r) => window.addEventListener("popstate", r, { once: true }));
+    });
+    await deliver();
+    expect(openPhoto()).toBeNull();
+  });
+
+  it("goes on looking when the page that arrives brings no photo", async () => {
+    addDays(8);
+    await openPhotos();
+    const deliver = holdBack((q) => q.has("cursor"));
+    const real = globalThis.fetch;
+    let empty = 1;
+    vi.stubGlobal("fetch", async (input: string, init?: RequestInit) => {
+      const answer = await real(input, init);
+      const cursor = new URL(String(input), "http://photos.test").searchParams.get("cursor");
+      if (cursor === null || empty-- <= 0) return answer;
+      // The same place in the library under another name, so the next page goes on from it.
+      return Response.json({ ...(await answer.json()), records: [], nextCursor: `${cursor} ` });
+    });
+    await click(screen.getAllByTestId("photo-tile")[2]!);
+    await press("ArrowRight");
+    await deliver();
+    await settle();
+    expect(openPhoto()).toBe("p4");
+  });
+
+  it("stays on a photo that the member is deleting while the next photos load", async () => {
+    addDays(8);
+    await openPhotos();
+    const real = globalThis.fetch;
+    let agree!: () => void;
+    const agreed = new Promise<void>((resolve) => (agree = resolve));
+    vi.stubGlobal("fetch", async (input: string, init?: RequestInit) => {
+      if (init?.method !== "DELETE") return real(input, init);
+      await agreed;
+      return Response.json({ ok: true });
+    });
+    const deliver = holdBack((q) => q.has("cursor"));
+    await click(screen.getAllByTestId("photo-tile")[2]!);
+    await press("ArrowRight");
+    await click(screen.getByRole("button", { name: "Delete" }));
+    await deliver();
+    expect(openPhoto()).toBe("p3");
+    agree();
+    await settle(2);
+    expect(openPhoto()).toBeNull();
+  });
+
+  it("forgets the press once the page says that photos cannot load", async () => {
+    addDays(8);
+    await openPhotos();
+    turnedAway = [BUSY, BUSY, BUSY];
+    await click(screen.getAllByTestId("photo-tile")[2]!);
+    await press("ArrowRight");
+    await pass(1_600);
+    expect(screen.getByRole("alert").textContent).toBe("Photos could not load more photos. Trying again…");
+    await pass(2_100);
+    expect(openPhoto()).toBe("p3");
+    await press("ArrowRight");
+    expect(openPhoto()).toBe("p4");
   });
 
   it("opens a link to a photo that has not loaded, and keeps the grid without it (PHOTOS-LIB-092)", async () => {

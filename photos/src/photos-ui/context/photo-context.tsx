@@ -67,17 +67,8 @@ export function photoReducer(state: PhotoState, action: PhotoAction): PhotoState
     case "REPLACE_IMAGES": {
       // Everything the page knows, read again: the loaded pages, and the photos
       // that it knows another way. A photo that is in neither has gone.
-      const read = [...action.pages, ...action.others];
-      const end = furthest(action.pages, null);
-      const { pageEnd } = state;
-      // A page that loaded meanwhile lies past the end of this reading.
-      if (action.nextCursor !== null && end && pageEnd && compareCaptureOrder(pageEnd, end) > 0) {
-        const loadedMeanwhile = state.images.filter(
-          (img) => compareCaptureOrder(img, end) > 0 && compareCaptureOrder(img, pageEnd) <= 0,
-        );
-        return { ...state, images: upsert(loadedMeanwhile, read) };
-      }
-      return { ...state, images: upsert([], read), nextCursor: action.nextCursor, pageEnd: end };
+      const images = upsert([], [...action.pages, ...action.others]);
+      return { ...state, images, nextCursor: action.nextCursor, pageEnd: furthest(action.pages, null) };
     }
     case "UPSERT_IMAGES":
       return { ...state, images: upsert(state.images, action.images) };

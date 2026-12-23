@@ -77,7 +77,9 @@ export function usePhotoPages({
   }, []);
 
   const reading = useRef(0);
-  /** The changes since the oldest read under way began. */
+  /** How many fresh readings have begun. */
+  const freshReadings = useRef(0);
+  /** The changes, and the answers of other reads, since the oldest read under way began. */
   const changes = useRef<PhotoAction[]>([]);
   const change = useCallback(
     (action: PhotoAction) => {
@@ -97,22 +99,24 @@ export function usePhotoPages({
       toAction: (answer: T) => PhotoAction | null,
     ): Promise<{ answer: T } | null> => {
       const from = changes.current.length;
+      const asOf = freshReadings.current;
       reading.current += 1;
       try {
         const answer = await ask();
         if (unmounted.current) return null;
+        // It can hold a photo whose deletion only the fresh reading knows of.
+        if (asOf !== freshReadings.current) throw new Error("the answer is older than a fresh reading");
         const action = toAction(answer);
-        if (action) {
-          dispatch(action);
-          for (const since of changes.current.slice(from)) dispatch(since);
-        }
+        // A fresh list goes below what landed meanwhile, and never on top of a later answer.
+        const put = action?.type === "REPLACE_IMAGES" ? dispatch : change;
+        if (action) for (const each of [action, ...changes.current.slice(from)]) put(each);
         return { answer };
       } finally {
         reading.current -= 1;
         if (reading.current === 0) changes.current = [];
       }
     },
-    [dispatch],
+    [change, dispatch],
   );
 
   /**
@@ -205,6 +209,7 @@ export function usePhotoPages({
   const known = useRef({ pageEnd, openPhotoId, albumPhotosRead });
   known.current = { pageEnd, openPhotoId, albumPhotosRead };
   const readAgain = useCallback(async () => {
+    freshReadings.current += 1;
     const result = await readOnce(
       async () => {
         const first = await listPhotos();
@@ -230,8 +235,6 @@ export function usePhotoPages({
           const record = await findPhoto(open);
           if (isOriginal(record)) others.push(toImage(record));
         }
-        // Last, because the member can open the albums during the reads above,
-        // and the swap would drop the photos that load for them.
         const albums = known.current.albumPhotosRead || readingAlbums.current;
         for (let cursor: string | null | undefined = albums ? undefined : null; cursor !== null; ) {
           const page = await listAlbumPhotos(cursor);

@@ -312,6 +312,29 @@ describe("a value that the data server cannot continue from", () => {
     expect(card().getByText("2 photos")).toBeTruthy();
   });
 
+  it("keeps the album photos that load while the list is read again", async () => {
+    addDays(9);
+    plane.pageSize = 3;
+    plane.addAlbum(BEACH, "Beach");
+    for (const id of ["p1", "p7", "p8"]) plane.records.get(id)!.albums.add(BEACH);
+    await openPhotos();
+    plane.access += 1;
+    const list = plane.signed.bind(plane);
+    let answer!: () => void;
+    const held = new Promise<void>((resolve) => (answer = resolve));
+    signedFetch.mockImplementation(async (_creds: unknown, path: string, init?: RequestInit) => {
+      if (path.startsWith("/data/records?") && path.includes("order=")) await held;
+      return list(path, init);
+    });
+    await hearChange();
+    await click(screen.getByRole("button", { name: "Albums" }));
+    const card = () => within(screen.getByRole("button", { name: "Open album Beach" }));
+    expect(card().getByText("3 photos")).toBeTruthy();
+    answer();
+    await settle(2);
+    expect(card().getByText("3 photos")).toBeTruthy();
+  });
+
   it("keeps a linked photo open that has not loaded in the grid", async () => {
     addDays(9);
     plane.pageSize = 3;

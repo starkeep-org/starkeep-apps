@@ -192,8 +192,7 @@ export function usePhotoPages({
   const readAgain = useCallback(async () => {
     const result = await read(
       async () => {
-        const { pageEnd: end, openPhotoId: open } = known.current;
-        const albums = known.current.albumPhotosRead || readingAlbums.current;
+        const { pageEnd: end } = known.current;
         const first = await listPhotos();
         const pages = first.records.map(toImage);
         let nextCursor = first.nextCursor;
@@ -204,14 +203,18 @@ export function usePhotoPages({
           nextCursor = page.nextCursor;
         }
         const others: AppImage[] = [];
+        const open = known.current.openPhotoId;
+        if (open !== null && !pages.some((img) => img.id === open)) {
+          const record = await findPhoto(open);
+          if (isOriginal(record)) others.push(toImage(record));
+        }
+        // Last, because the member can open the albums during the reads above,
+        // and the swap would drop the photos that load for them.
+        const albums = known.current.albumPhotosRead || readingAlbums.current;
         for (let cursor: string | null | undefined = albums ? undefined : null; cursor !== null; ) {
           const page = await listAlbumPhotos(cursor);
           others.push(...page.records.map(toImage));
           cursor = page.nextCursor;
-        }
-        if (open !== null && ![...pages, ...others].some((img) => img.id === open)) {
-          const record = await findPhoto(open);
-          if (isOriginal(record)) others.push(toImage(record));
         }
         return { first, pages, others, nextCursor };
       },

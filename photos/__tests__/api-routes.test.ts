@@ -130,6 +130,7 @@ const ROUTES: ReadonlyArray<[string, string]> = [
   ["GET", "/starkeep-runtime-config"],
   ["GET", "/api/session"],
   ["GET", "/api/photos/library"],
+  ["POST", "/api/photos/library/changes"],
   ["POST", "/api/photos/renditions"],
   ["POST", "/api/photos/crop"],
   ["GET", "/api/photos/cover"],

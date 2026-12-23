@@ -286,15 +286,28 @@ export function PhotosAppInner() {
   }, [nearLoadedEnd, loadMore, state.nextCursor]);
 
   // A member can ask for the next photo before its page is here. The viewer
-  // then moves on once the page arrives, unless the member left that photo.
+  // then moves on once the page arrives, unless the member did anything else
+  // meanwhile or the page said that photos cannot load.
   const nextOnItsWay =
     stepList === libraryImages && stepIndex >= 0 && !nextImage && hasMore;
+  const cannotLoad = pages.error !== null || refusal !== null;
   const [movingOnFrom, setMovingOnFrom] = useState<string | null>(null);
   useEffect(() => {
-    if (movingOnFrom === null || (movingOnFrom === photoId && nextOnItsWay)) return;
+    if (movingOnFrom === null) return;
+    if (movingOnFrom === photoId && nextOnItsWay && !cannotLoad) {
+      // Captured, so that a second "next" is forgotten here before the viewer
+      // hears it and asks again.
+      const forget = () => setMovingOnFrom(null);
+      window.addEventListener("click", forget, true);
+      window.addEventListener("keydown", forget, true);
+      return () => {
+        window.removeEventListener("click", forget, true);
+        window.removeEventListener("keydown", forget, true);
+      };
+    }
     setMovingOnFrom(null);
     if (movingOnFrom === photoId && nextImage) step(nextImage.id);
-  }, [movingOnFrom, photoId, nextOnItsWay, nextImage, step]);
+  }, [movingOnFrom, photoId, nextOnItsWay, cannotLoad, nextImage, step]);
 
   const freshness = usePhotoFreshness({
     onInitialLoad: (images, nextCursor) =>

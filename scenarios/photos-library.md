@@ -582,6 +582,9 @@ Scenario: [PHOTOS-LIB-091] A member who steps past the loaded photos goes on to 
 Scenario: [PHOTOS-LIB-094] A member who asks for the next photo before it has loaded sees it once it arrives
   # Intent: confirmed
   # Test: photos/__tests__/library-pages.test.tsx › "the viewer in a long library > moves on once the next photos arrive, when the member asked before (PHOTOS-LIB-094)"
+  # Test: photos/__tests__/library-pages.test.tsx › "the viewer in a long library > stays on a photo that the member is deleting while the next photos load"
+  # Test: photos/__tests__/library-pages.test.tsx › "the viewer in a long library > forgets the press once the page says that photos cannot load"
+  # Note: A click or another key meanwhile drops the request, and so does the message that Photos could not load more photos.
   Given the member's library holds 1,200 photos
   And the member opened the last photo that the grid has loaded, and the next photos are still loading
   When the member presses the right arrow key once and waits

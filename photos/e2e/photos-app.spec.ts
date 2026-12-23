@@ -171,7 +171,7 @@ test("an uploaded photo appears in the grid as a common record", async ({ page }
   const record = await eventually(() => findRecord(PNG_NAME));
   pngRecordId = record.id;
   expect(record.type).toBe("image/png");
-  // An uploaded original is general-interest shared data — nothing labels it.
+  // An uploaded original is general-interest common data — nothing labels it.
   // (Only derived images carry photos/rendition or photos/crop. The original is
   // deliberately not a rung: it is what rungs are derived from.)
   expect(record.labels).toEqual([]);
@@ -259,7 +259,7 @@ test("a small original takes no stand-ins, and the platform says it stands in fo
   }
 });
 
-test("captions live in the app-private image_enriched table, not in shared data", async ({
+test("captions live in the app-private image_enriched table, not in common data", async ({
   page,
 }) => {
   await page.goto(photosUrl);

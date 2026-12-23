@@ -39,15 +39,18 @@ export function CoverImageProvider({ children }: { children: React.ReactNode }):
   /** How often the member changed the cover here. A read that began before the last change can predate it, and does not count. */
   const changes = useRef(0);
 
-  const refresh = useCallback(async () => {
+  /** Show the stored cover. False when the read failed. */
+  const refresh = useCallback(async (): Promise<boolean> => {
     const before = changes.current;
     try {
       const res = await fetchWithSession(withBasePath("/api/photos/cover"));
-      if (!res.ok) return;
+      if (!res.ok) return false;
       const { url: next } = (await res.json()) as { url: string | null };
       if (changes.current === before) setUrl(next);
+      return true;
     } catch {
       // Best-effort: a missing cover is not an error worth surfacing.
+      return false;
     }
   }, []);
 
@@ -70,7 +73,8 @@ export function CoverImageProvider({ children }: { children: React.ReactNode }):
           throw new Error(body?.error ?? `Upload failed (${res.status})`);
         }
         changes.current += 1;
-        await refresh();
+        // The cover is stored, so the member's own file stands in for a read that failed.
+        if (!(await refresh())) setUrl(URL.createObjectURL(file));
       } catch (err) {
         setError(err instanceof Error ? err.message : String(err));
       } finally {

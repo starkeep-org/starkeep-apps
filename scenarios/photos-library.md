@@ -347,6 +347,34 @@ Scenario: [PHOTOS-LIB-022] A member sees a photo deleted on another device leave
 
 ```gherkin
 @local @cloud
+Scenario: [PHOTOS-LIB-547] A member sees photos that a slow device sends after another device changed the library
+  # Intent: confirmed
+  # Test: photos/__tests__/late-changes.test.tsx › "changes that a slow device sends late > shows three late photos in their places (PHOTOS-LIB-547)"
+  # Test: photos/__tests__/late-changes-in-the-cloud.test.tsx › "an open page of cloud Photos > shows late photos and drops a late deletion with its next check"
+  # Note: Cloud Photos shows the photos with its next check, within a minute. With an older data server, the photos show after a reload.
+  Given the member has Photos open
+  And the member's phone took in three photos and has not sent them yet
+  And the member then added a photo on another device, and the open page shows it
+  When the phone sends its three photos
+  Then the open page shows the three photos in their places without a reload
+```
+
+```gherkin
+@local @cloud
+Scenario: [PHOTOS-LIB-548] A photo deleted on a slow device leaves the open page once the deletion arrives
+  # Intent: confirmed
+  # Test: photos/__tests__/late-changes.test.tsx › "changes that a slow device sends late > drops a photo whose deletion comes late (PHOTOS-LIB-548)"
+  # Test: photos/__tests__/late-changes.test.tsx › "changes that a slow device sends late > drops a photo that a phone deleted before the page opened"
+  # Test: photos/__tests__/late-changes-in-the-cloud.test.tsx › "an open page of cloud Photos > shows late photos and drops a late deletion with its next check"
+  Given the member has Photos open, and the page shows two photos
+  And the member deleted the first photo on a phone that has not sent the deletion yet
+  And the member then deleted the second photo on another device, and the open page dropped it
+  When the phone sends the deletion of the first photo
+  Then the first photo leaves the open page without a reload
+```
+
+```gherkin
+@local @cloud
 Scenario: [PHOTOS-LIB-023] A member who returns to a Photos tab that was hidden for a minute sees the changes at once
   # Intent: confirmed
   # Note: A hidden tab stops asking for changes. A tab hidden for 30 seconds or less does not check for changes at once when it shows again.

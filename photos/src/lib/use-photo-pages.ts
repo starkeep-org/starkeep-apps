@@ -192,11 +192,14 @@ export function usePhotoPages({
   const readAgain = useCallback(async () => {
     const result = await read(
       async () => {
-        const { pageEnd: end } = known.current;
         const first = await listPhotos();
         const pages = first.records.map(toImage);
         let nextCursor = first.nextCursor;
-        const short = () => end !== null && !pages.some((img) => compareCaptureOrder(img, end) >= 0);
+        // Up to the end of now, so that a page that loads meanwhile is read again too.
+        const short = () => {
+          const { pageEnd: end } = known.current;
+          return end !== null && !pages.some((img) => compareCaptureOrder(img, end) >= 0);
+        };
         while (nextCursor !== null && short()) {
           const page = await listPhotos(nextCursor);
           pages.push(...page.records.map(toImage));

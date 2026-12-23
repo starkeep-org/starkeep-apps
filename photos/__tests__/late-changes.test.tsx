@@ -7,7 +7,7 @@
  * (`album-fake-plane.tsx`) that keeps each change under the device that made it.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { act, cleanup, fireEvent, screen, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { photoPath } from "../src/lib/photo-route";
 import {
   announceChange,
@@ -231,6 +231,18 @@ describe("a value that the data server cannot continue from", () => {
   /** Requests for the start of the library's list. */
   const listsRead = () => plane.listed.filter((q) => q.has("order") && !q.has("page_token") && !q.has("updated_after")).length;
 
+  /** Hold back the answers of the data server that `held` picks, until the returned function runs. */
+  const holdBack = (held: (path: string) => boolean): (() => void) => {
+    const list = plane.signed.bind(plane);
+    let answer!: () => void;
+    const released = new Promise<void>((resolve) => (answer = resolve));
+    signedFetch.mockImplementation(async (_creds: unknown, path: string, init?: RequestInit) => {
+      if (held(path)) await released;
+      return list(path, init);
+    });
+    return answer;
+  };
+
   it("reads the list again once, with every photo that was on the page", async () => {
     addDays(9);
     plane.pageSize = 3;
@@ -271,9 +283,65 @@ describe("a value that the data server cannot continue from", () => {
     expect(tileIds()).toEqual(["p1", "p2", "p3", "p4", "p5", "p6"]);
     answer();
     await settle(2);
-    expect(tileIds()).toEqual(["p1", "p3", "p4", "p5", "p6"]);
+    expect(tileIds()).toEqual(["p1", "p3", "p4", "p5", "p6", "p7"]);
     await scrollToEnd();
     expect(tileIds()).toEqual(["p1", "p3", "p4", "p5", "p6", "p7", "p8", "p9"]);
+  });
+
+  it("drops a photo that went, although its page loads while the list is read again", async () => {
+    addDays(9);
+    plane.pageSize = 3;
+    await openPhotos();
+    // The page knows p5 from its change, before the page of p5 loads.
+    plane.records.get("p5")!.updatedAt = ON_THE_COMPUTER;
+    await hearChange();
+    plane.access += 1;
+    plane.removeRecord("p5", ON_THE_PHONE, PHONE);
+    const answer = holdBack((path) => path.startsWith("/data/records?") && !path.includes("page_token"));
+    await hearChange();
+    await scrollToEnd();
+    answer();
+    await settle(2);
+    expect(tileIds()).toEqual(["p1", "p2", "p3", "p4", "p6", "p7"]);
+  });
+
+  it("keeps a page that loads while the albums' photos are read again", async () => {
+    addDays(9);
+    plane.pageSize = 3;
+    plane.addAlbum(BEACH, "Beach");
+    plane.records.get("p8")!.albums.add(BEACH);
+    await openPhotos();
+    await click(screen.getByRole("button", { name: "Albums" }));
+    await click(screen.getByRole("button", { name: "Photos" }));
+    plane.access += 1;
+    const answer = holdBack((path) => path.startsWith("/data/records?") && path.includes("&label="));
+    await hearChange();
+    await scrollToEnd();
+    answer();
+    await settle(2);
+    expect(tileIds()).toEqual(["p1", "p2", "p3", "p4", "p5", "p6"]);
+    await scrollToEnd();
+    expect(tileIds()).toEqual(["p1", "p2", "p3", "p4", "p5", "p6", "p7", "p8", "p9"]);
+  });
+
+  it("starts over when a later page of the fresh reading fails, and misses no change", async () => {
+    addDays(9);
+    plane.pageSize = 3;
+    await openPhotos();
+    await scrollToEnd();
+    plane.access += 1;
+    const list = plane.signed.bind(plane);
+    let busy = 1;
+    signedFetch.mockImplementation(async (_creds: unknown, path: string, init?: RequestInit) => {
+      if (!path.includes("page_token") || busy-- <= 0) return list(path, init);
+      // Both changes come after the first page was read.
+      plane.removeRecord("p1", ON_THE_PHONE, PHONE);
+      plane.addPhoto("late", "2026-11-29T18:00:00.000Z", { updatedAt: ON_THE_PHONE, writer: PHONE });
+      return Response.json({ message: "Service Unavailable" }, { status: 503 });
+    });
+    await hearChange();
+    expect(tileIds()).toEqual(["p1", "p2", "p3", "p4", "p5", "p6"]);
+    await waitFor(() => expect(tileIds()).toEqual(["late", "p2", "p3", "p4", "p5", "p6"]), { timeout: 5_000 });
   });
 
   it("shows no loading, no message and no gap meanwhile", async () => {

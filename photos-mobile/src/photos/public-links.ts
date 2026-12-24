@@ -109,8 +109,8 @@ const NO_SUCH_RECORD = "No such record to share";
 const NO_SUCH_LINK = "Not found";
 
 /**
- * How long one request may take. React Native's `fetch` has no limit of its
- * own, so a stalled connection would leave the link screen busy for good.
+ * How long one request may take. `fetch` alone would leave the link screen busy
+ * for a minute on a stalled connection (`NetworkLimits.kt`).
  *
  * A change waits longer than a read: the cloud works on a request for up to 30
  * seconds, and a change that lands after Photos gave it up stays unseen until

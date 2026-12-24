@@ -7,7 +7,7 @@
     "typecheck": "tsc --noEmit && tsc --noEmit -p __ui_tests__",
     "test": "vitest run && jest",
     "test:ui": "jest",
-    "test:android": "cd android && ./gradlew :starkeep-media-trigger:testDebugUnitTest :starkeep-media-hash:testDebugUnitTest :starkeep-share:testDebugUnitTest",
+    "test:android": "cd android && ./gradlew :starkeep-media-trigger:testDebugUnitTest :starkeep-media-hash:testDebugUnitTest :starkeep-network:testDebugUnitTest :starkeep-share:testDebugUnitTest",
     "test:device": "maestro test maestro",
     "test:device:cloud": "node ../scripts/link-core-harness.mjs && vitest run -c e2e-aws/vitest.config.ts",
     "typecheck:e2e": "node ../scripts/link-core-harness.mjs && pnpm --dir ../photos exec tsc --noEmit -p ../photos-mobile/e2e-aws",

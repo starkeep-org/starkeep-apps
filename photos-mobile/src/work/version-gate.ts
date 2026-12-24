@@ -8,8 +8,8 @@
  * - **An answer for the screen.** Until the cloud has answered once, the
  *   platform's gate rejects with the check's own error. A sync here fails with
  *   one sentence that a person can read, and the screen's check never fails.
- * - **A check that ends.** React Native's `fetch` has no timeout of its own,
- *   and one request that hangs would hold every sync.
+ * - **A check that ends soon.** A request that hangs ends after a minute
+ *   (`NetworkLimits.kt`), too long to hold every sync for one short answer.
  */
 import {
   createSyncVersionGate,

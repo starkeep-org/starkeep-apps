@@ -3,11 +3,11 @@
  *
  * ## The problem this solves
  *
- * React Native's `fetch` has no timeouts at all. `OkHttpClientProvider` builds
- * the client with connect, read and write timeouts set to zero, and both of
- * this app's network surfaces — the sync engine's HTTP transport and the remote
- * object storage adapter — go through it. In the foreground that is merely
- * impolite. In a background window it is the difference between a tick that
+ * `fetch` ends a request only after a minute of silence (`NetworkLimits.kt`),
+ * and never one that still moves. Both of this app's network surfaces — the
+ * sync engine's HTTP transport and the remote object storage adapter — go
+ * through it. In the foreground that is right, because a large file may take
+ * long. In a background window it is the difference between a tick that
  * reports what it did and a process that holds the day's entire execution
  * allowance open on a stalled socket.
  *

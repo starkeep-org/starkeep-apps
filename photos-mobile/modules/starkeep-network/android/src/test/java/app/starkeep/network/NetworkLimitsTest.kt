@@ -105,7 +105,8 @@ class NetworkLimitsTest {
     get(client, router.url)
     router.forgetConnections()
     assertThrows(IOException::class.java) { get(client, router.url) }
-    // OkHttp gives the connection one more second to answer a ping.
+    // OkHttp gives the connection one more second to answer a ping
+    // (`DEGRADED_PONG_TIMEOUT_NS` in `Http2Connection.kt`).
     Thread.sleep(1_500)
     assertArrayEquals("ok".toByteArray(), get(client, router.url))
   }
@@ -122,7 +123,8 @@ class NetworkLimitsTest {
       aborted.cancel()
     }
     assertThrows(IOException::class.java) { aborted.execute() }
-    // The abort tells OkHttp nothing about the connection, so the next request meets it too.
+    // An abort sends no ping (`cancel` in `Http2ExchangeCodec.kt`), so the next request
+    // meets the connection too.
     assertThrows(IOException::class.java) { get(client, router.url) }
     Thread.sleep(1_500)
     assertArrayEquals("ok".toByteArray(), get(client, router.url))

@@ -16,14 +16,16 @@ import okhttp3.OkHttpClient
  * the phone's connections, and the request then waits until Photos restarts.
  *
  * The limits sit in the client and not in JavaScript, because an abort from
- * JavaScript leaves a dead HTTP/2 connection in use, and the next request meets
- * it as well. After a read limit, OkHttp tests the connection and opens a new
- * one.
+ * JavaScript leaves a dead HTTP/2 connection in use (`cancel` in OkHttp's
+ * `Http2ExchangeCodec.kt`), and the next request meets it as well. After a read
+ * limit, OkHttp pings the connection (`StreamTimeout` in `Http2Stream.kt`). When
+ * no reply comes within a second, the next request opens a new one (`isHealthy`
+ * in `Http2Connection.kt`).
  *
  * Not every request gets the limits. A WebSocket builds on this client and
  * switches the read limit off (`WebSocketModule.kt`), so the connection for
  * change notices may stay silent for as long as it likes. `expo-file-system`
- * builds a client of its own for uploads.
+ * builds a client of its own for uploads (`FileSystemUploadTask.kt`).
  */
 object NetworkLimits {
   data class Limits(
@@ -54,8 +56,9 @@ object NetworkLimits {
 
   /** Give every client that React Native and Expo build from now on the limits. */
   fun install(cacheDir: () -> File) {
-    // The factory also serves clients that had no cache of their own, and two
-    // caches on one folder corrupt each other, so all clients share this one.
+    // The factory also serves clients that had no cache of their own. A cache
+    // needs its folder for itself (OkHttp's `DiskLruCache.kt`), so all clients
+    // share this one.
     val cache by lazy { Cache(File(cacheDir(), "http-cache"), CACHE_BYTES) }
     OkHttpClientProvider.setOkHttpClientFactory(
       object : OkHttpClientFactory {

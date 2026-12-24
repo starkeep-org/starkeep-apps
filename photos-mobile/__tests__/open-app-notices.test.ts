@@ -32,6 +32,10 @@ import {
   type FakeCloud,
 } from "./helpers/phone";
 
+// A test that times out goes on, and its loop then moves the clock of the tests
+// after it. An hour on a busy machine takes longer than Vitest's five seconds.
+vi.setConfig({ testTimeout: 60_000 });
+
 const DRIVE: SyncChannel = "starkeep-drive";
 const PHOTOS: SyncChannel = "photos";
 

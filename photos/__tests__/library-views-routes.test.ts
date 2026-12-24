@@ -61,6 +61,36 @@ describe("the reads of a view", () => {
     ]);
   });
 
+  it("hand a page links that it renews before the cloud's hour ends, and own links for longer", async () => {
+    const sizes = [
+      { fidelity: 640, role: "smaller", record_id: "s1", type: "image/jpeg", placement: "here", url: "https://c/s1" },
+    ];
+    answer = () =>
+      Response.json({
+        records: [
+          {
+            id: "r1",
+            type: "image/jpeg",
+            metadata: { width: 3000, height: 2000 },
+            stand_ins: { category: "image", fidelity: 3000, status: "archivable", top: 640, sizes },
+          },
+        ],
+      });
+    const minutesOf = async (path: string) => {
+      const res = await ask("POST", path, {
+        requests: [{ recordId: "r1", policyVersion: "p", requiredLongEdge: 400, targetLongEdge: 400 }],
+      });
+      const text = await res.text();
+      const end = /"expires_at":"([^"]+)"/i.exec(text)?.[1] ?? /"expiresAt":"([^"]+)"/i.exec(text)?.[1];
+      expect(end, text).toBeDefined();
+      return (Date.parse(end!) - Date.now()) / 60_000;
+    };
+    const inView = await minutesOf(`/api/library-views/${VIEW}/renditions`);
+    expect(inView).toBeGreaterThan(45);
+    expect(inView).toBeLessThan(55);
+    expect(await minutesOf("/api/photos/renditions")).toBeGreaterThan(120);
+  });
+
   it("never ask the own library, whatever the id of the view looks like", async () => {
     for (const id of ["x", `${VIEW}%2f..`, `${VIEW}0`, "accept"]) {
       for (const read of ["library", "albums", "captions/r1"]) {

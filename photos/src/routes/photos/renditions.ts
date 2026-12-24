@@ -1,6 +1,6 @@
 import { libraryAddress } from "@/lib/library-address";
 import { DERIVED_LABEL_REF } from "@/photos-lib/image-processing/publish-renditions";
-import { withStandInCandidates } from "@/photos-lib/stand-in-candidates";
+import { VIEW_URL_TRUST_MS, withStandInCandidates } from "@/photos-lib/stand-in-candidates";
 import {
   canonicalTarget,
   currentRenditionPolicies,
@@ -120,8 +120,9 @@ export async function POST(req: Request, viewId: string | null = null): Promise<
     });
   }
   const body = (await upstream.json()) as { records: UpstreamRecord[] };
+  const trustMs = viewId === null ? undefined : VIEW_URL_TRUST_MS;
   const records = new Map(
-    body.records.map((record) => [record.id, withStandInCandidates(record)] as const),
+    body.records.map((record) => [record.id, withStandInCandidates(record, undefined, trustMs)] as const),
   );
   const policies = currentRenditionPolicies();
   const cloud = process.env.STARKEEP_APP_CLIENT_MODE === "cloud";

@@ -35,6 +35,7 @@ import {
   Text,
   useWindowDimensions,
   View,
+  type ViewToken,
 } from "react-native";
 // Glide-backed, like the grid. Imported here only for `clearMemoryCache`, so
 // the screen can drop the decoded bitmaps when the app leaves the foreground.
@@ -308,6 +309,22 @@ export function HomeScreen({ onConnect }: Props) {
     [library.items, gridWidth, columns],
   );
 
+  const { noteOnScreen } = library;
+  // `FlatList` refuses a callback that changes, so the columns come from a ref.
+  const columnsRef = useRef(columns);
+  columnsRef.current = columns;
+  const onRowsOnScreen = useCallback(
+    ({ viewableItems }: { viewableItems: readonly ViewToken[] }) => {
+      const at = viewableItems.flatMap(({ index }) => (index === null ? [] : [index]));
+      if (at.length === 0) return;
+      noteOnScreen({
+        first: Math.min(...at) * columnsRef.current,
+        last: (Math.max(...at) + 1) * columnsRef.current - 1,
+      });
+    },
+    [noteOnScreen],
+  );
+
   const openItem = viewer.open;
   const renderRow = useCallback(
     ({ item }: { item: LibraryGridRow }) => <LibraryRow row={item} onOpen={openItem} />,
@@ -511,6 +528,7 @@ export function HomeScreen({ onConnect }: Props) {
           }
           onEndReachedThreshold={0.5}
           onEndReached={loadMoreQuietly}
+          onViewableItemsChanged={onRowsOnScreen}
           // Roughly two screens of tiles resident. Enough that a flick does not
           // outrun the renderer, few enough that the decoded bitmaps stay bounded
           // no matter how far the library is scrolled.

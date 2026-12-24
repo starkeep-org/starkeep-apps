@@ -8,7 +8,7 @@
  */
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Dimensions, PixelRatio } from "react-native";
+import { AppState, Dimensions, PixelRatio } from "react-native";
 import {
   ceilingChoices,
   createHLCClock,
@@ -28,7 +28,16 @@ import {
   resolveLibraryItems,
   type LibraryItem,
 } from "../library";
-import { readPages, rereadLibrary } from "../library-pages";
+import { continuing, readPages, rereadLibrary } from "../library-pages";
+import {
+  createFullPhotoDownloads,
+  mayDownloadFullPhotos,
+  waitingPhotosInReach,
+  withArrivedPhoto,
+  type FullPhotoDownloads,
+  type TilesOnScreen,
+  type WaitingPhoto,
+} from "../waiting-photos";
 import { libraryProblemOf, type LibraryProblem } from "../library-problem";
 import {
   IMAGE_EXIF_BACKFILL_LIMIT,
@@ -59,6 +68,7 @@ import {
 } from "../platform";
 import type { OpenMotionPhoto } from "../media/motion-photo-playback";
 import { acquireNode, closeNodeForReset, type NodeLease } from "../work/node-handle";
+import { readRealDeviceState } from "../work/phone-conditions";
 import { ceilingsOf, type DeviceSettings } from "../device-settings";
 import { GRID_GAP, libraryColumns, libraryGridWidth, libraryTileSize } from "./theme";
 import { type Dimensions as Box, type GridGeometry } from "../photos/render-target";
@@ -405,6 +415,8 @@ export interface LibraryState {
    * with a load already in flight, resolves without doing anything.
    */
   loadMore: () => Promise<void>;
+  /** The grid scrolled. Photos without a preview download only near these tiles. See `waiting-photos.ts`. */
+  noteOnScreen: (tiles: TilesOnScreen) => void;
   /**
    * Import without asking for anything.
    *
@@ -421,7 +433,8 @@ export interface LibraryState {
    * Let the next reload fetch again the previews whose fetch failed. A preview's
    * record can reach this phone before the preview's file reaches the cloud, and
    * its tile then stays blurred. Not for every sync: a file that never arrives
-   * would cost a request per tile each time.
+   * would cost a request per tile each time. The same for a full photo that
+   * failed, at most every few minutes.
    */
   retryMissingFiles: () => void;
   /**
@@ -697,6 +710,9 @@ export function useLibrary(node: NodeState): LibraryState {
   const cursor = useRef<string | null>(null);
   const shown = useRef<readonly LibraryItem[]>([]);
   const wanted = useRef(0);
+  /** The photos the grid leaves out between those tiles, and the tiles on screen. */
+  const left = useRef<readonly WaitingPhoto[]>([]);
+  const onScreen = useRef<TilesOnScreen>({ first: 0, last: 0 });
   /** The node the grid was last read from: another one shares no photo with it. */
   const readFor = useRef<typeof ready>(null);
   /** Guards against a second `loadMore` starting while the first is in flight. */
@@ -743,14 +759,19 @@ export function useLibrary(node: NodeState): LibraryState {
         grid,
         wanted: Math.min(Math.max(wanted.current, shown.current.length, limit), MAX_RELOADED_PAGES * limit),
         maxPages: firstRead ? Infinity : MAX_RELOADED_PAGES,
-        previous: { items: firstRead ? [] : shown.current, nextCursor: cursor.current },
+        previous: {
+          items: firstRead ? [] : shown.current,
+          waiting: firstRead ? [] : left.current,
+          nextCursor: cursor.current,
+        },
       });
       readFor.current = ready;
 
       cursor.current = read.nextCursor;
       shown.current = read.items;
+      left.current = read.waiting;
       setItems(read.items);
-      setWaiting(read.waiting);
+      setWaiting(read.waiting.length > 0);
       setHasMore(read.nextCursor !== null);
       setLoaded(true);
       setError(null);
@@ -796,6 +817,7 @@ export function useLibrary(node: NodeState): LibraryState {
       // cursor, and appending to it would duplicate rows and lose the reload's.
       if (cursor.current !== from) return;
       cursor.current = page.nextCursor;
+      left.current = [...left.current, ...continuing(shown.current, page.waiting)];
       shown.current = [...shown.current, ...page.items];
       wanted.current = shown.current.length;
       setItems(shown.current);
@@ -1336,8 +1358,54 @@ export function useLibrary(node: NodeState): LibraryState {
    */
   const triedDerivations = useRef(new Set<string>());
 
+  /** Whether the grid still loads or makes previews, which go before full photos. */
+  const loadingPreviews = useRef(true);
+  const fullPhotos = useRef<FullPhotoDownloads | null>(null);
+
+  useEffect(() => {
+    if (!ready?.node.engine) return;
+    const { node } = ready;
+    const deps = depsFor(ready);
+    const downloads = createFullPhotoDownloads({
+      inReach: () =>
+        loadingPreviews.current || readFor.current !== ready
+          ? []
+          : waitingPhotosInReach(left.current, shown.current, onScreen.current, libraryPageSize()),
+      isHere: (record) => (node.objectStorage.localFileUriFor?.(record.objectStorageKey) ?? null) !== null,
+      mayDownload: async () =>
+        AppState.currentState !== "background" && mayDownloadFullPhotos(await readRealDeviceState()),
+      download: async (record) => {
+        const current = await node.databaseAdapter.get(record.id);
+        // Not `fetchBlob` of this hook, which shows an error line for a tap.
+        return current !== null && !current.deletedAt && node.fetchBlob(current);
+      },
+      show: async (record) => {
+        // The one tile. A reload per photo would read the whole grid each time.
+        const item = await refreshLibraryItem(deps, record.id, gridGeometry());
+        if (!item || readFor.current !== ready) return false;
+        const grid = withArrivedPhoto({ items: shown.current, waiting: left.current }, item);
+        if (grid.items === shown.current) return false;
+        shown.current = grid.items;
+        left.current = grid.waiting;
+        setItems(grid.items);
+        return true;
+      },
+    });
+    fullPhotos.current = downloads;
+    return () => {
+      downloads.stop();
+      fullPhotos.current = null;
+    };
+  }, [ready, depsFor]);
+
+  const noteOnScreen = useCallback((tiles: TilesOnScreen) => {
+    onScreen.current = tiles;
+    fullPhotos.current?.look();
+  }, []);
+
   const retryMissingFiles = useCallback(() => {
     triedFetches.current.clear();
+    fullPhotos.current?.retry();
   }, []);
 
   /**
@@ -1376,11 +1444,12 @@ export function useLibrary(node: NodeState): LibraryState {
    * Both pools are FIFO and this loop walks `items`, which is the order the grid
    * lays tiles out. So a cold library resolves from the top down, which is where
    * somebody is looking, rather than in whatever order a content hash happens to
-   * sort.
+   * sort. The full photos come last: a preview takes a fraction of their time.
    */
   useEffect(() => {
     if (!ready) return;
     let cancelled = false;
+    loadingPreviews.current = true;
     void (async () => {
       for (const item of items) {
         if (cancelled) return;
@@ -1408,6 +1477,9 @@ export function useLibrary(node: NodeState): LibraryState {
         // records instead of queueing a page's worth in one frame.
         await fetchRendition(item, "tile");
       }
+      if (cancelled) return;
+      loadingPreviews.current = false;
+      fullPhotos.current?.look();
     })();
     return () => {
       cancelled = true;
@@ -1425,6 +1497,7 @@ export function useLibrary(node: NodeState): LibraryState {
     error,
     reload,
     loadMore,
+    noteOnScreen,
     importQuietly,
     retryMissingFiles,
     backfillDurations,

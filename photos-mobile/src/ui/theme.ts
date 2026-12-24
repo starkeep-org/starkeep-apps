@@ -150,6 +150,7 @@ export const styles = StyleSheet.create({
     justifyContent: "center",
   },
   tilePlaceholderMark: { color: colors.border, fontSize: 22 },
+  tileFailedText: { color: colors.muted, fontSize: 13, textAlign: "center", padding: 8 },
 
   /**
    * The app bar over the grid: the menu button and the title, below the status

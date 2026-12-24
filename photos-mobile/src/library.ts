@@ -17,8 +17,10 @@
  *
  * ## What a tile paints, and what it will not
  *
- * **A rendition, or the ThumbHash. Never the original.** A tile with no resident
- * rung paints its ~25-byte placeholder and waits.
+ * **A rendition, or the ThumbHash. Never an original from the camera roll.** A
+ * tile with no resident rung paints its ~25-byte placeholder and waits. An
+ * original that this phone downloaded is the exception, until a rung is here:
+ * this phone derives no rung from it, so its tile could wait forever.
  *
  * The list used to fall back to the record's own bytes, on the argument that the
  * original is already on the device so there is no download to avoid — only a
@@ -56,6 +58,7 @@ import { loadStandInsForPage } from "@starkeep/storage-adapter";
 import type { DatabaseAdapter, ObjectStorageAdapter, Query, SortField } from "@starkeep/storage-adapter";
 import type { MediaAliasStore } from "./media/media-alias";
 import type { MotionIndexStore } from "./media/motion-index";
+import type { WaitingPhoto } from "./waiting-photos";
 import {
   dimensionsFromMetadata,
   resolveLibraryRenditions,
@@ -105,9 +108,10 @@ export interface LibraryItem {
   /**
    * A URI an `<Image>` can render, or null when no rendition's bytes are here.
    *
-   * **On the list this names a rendition and nothing else**, so null is the
-   * ordinary state of a record nothing has derived yet, as well as of one whose
-   * rungs are elided or still owed. A grid that treated it as a failure would
+   * **On the list this names a rendition, or an original that this phone
+   * downloaded and has no rendition of**, so null is the ordinary state of a
+   * record nothing has derived yet, as well as of one whose rungs are elided or
+   * still owed. A grid that treated it as a failure would
    * report the working case of a phone that has just imported its camera roll as
    * broken; what it actually calls for is the ThumbHash and a derivation. See
    * this file's header.
@@ -216,7 +220,7 @@ export interface LibraryItem {
 export interface LibraryPage {
   readonly items: readonly LibraryItem[];
   /** Records of this page that wait for a file, which a grid leaves out. See {@link hasShowableFile}. */
-  readonly waiting: number;
+  readonly waiting: readonly WaitingPhoto[];
   readonly nextCursor: string | null;
   readonly hasMore: boolean;
 }
@@ -315,9 +319,16 @@ export async function listLibrary(
   });
 
   const items = await resolveLibraryItems(deps, result.records, query.grid ?? null);
+  const shown = new Set(items.map((item) => item.record.id));
+  const waiting: WaitingPhoto[] = [];
+  let after: StarkeepId | null = null;
+  for (const record of result.records) {
+    if (shown.has(record.id)) after = record.id;
+    else waiting.push({ record, after });
+  }
   return {
     items,
-    waiting: result.records.length - items.length,
+    waiting,
     nextCursor: result.nextCursor,
     hasMore: result.hasMore,
   };
@@ -412,6 +423,9 @@ export async function resolveLibraryItems(
     .map((record) => record.objectStorageKey as string);
   const withMotion = deps.motionIndex?.withMotion(motionKeys) ?? null;
 
+  /** The phone's own photo, whose rungs this phone makes. */
+  const isInCameraRoll = (record: DataRecord) => (deps.aliases?.get(record.objectStorageKey) ?? null) !== null;
+
   const shown = new Set<string>();
   const items = records.map((record): LibraryItem => {
     const resolved = renditions?.get(record.id) ?? null;
@@ -446,8 +460,8 @@ export async function resolveLibraryItems(
     const thumbHash = row?.["thumb_hash"];
     return {
       record,
-      // **The rungs, or nothing.** The rule is the plan's, unextended: the ideal
-      // rung, else the largest resident rung below it, else the ThumbHash.
+      // **The rungs, or a downloaded original, or nothing.** The ideal rung, else
+      // the largest resident rung below it, else the ThumbHash.
       //
       // This used to end `?? ownUri`, painting the camera-roll original when no
       // rung was resident. That is the decode the ladder exists to remove, and
@@ -465,7 +479,9 @@ export async function resolveLibraryItems(
         renditionUri ??
         (isVideo
           ? (residentUri(posters?.get(record.id)?.thumb) ?? residentUri(posters?.get(record.id)?.large))
-          : null),
+          : grid && ownUri && !isInCameraRoll(record)
+            ? ownUri
+            : null),
       bytesHere: ownUri !== null,
       // The record's own bytes, never the rendition's: a poster is a still and
       // a player handed one plays nothing. `localFileUriFor` already covers

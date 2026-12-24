@@ -387,14 +387,68 @@ Scenario: [PHOTOS-MOBSYNC-028] A member with Photos open on mobile data sees a p
 Scenario: [PHOTOS-MOBSYNC-041] A member with Photos open on mobile data does not see a photo that has no preview in the cloud
   # Intent: confirmed
   # Test: photos-mobile/__tests__/open-app-network.test.ts › "a phone that joins Wi-Fi with Photos open > shows a photo that has no preview in the cloud, and not before (PHOTOS-MOBSYNC-041)"
-  # Test: photos-mobile/__tests__/open-app-network.test.ts › "a phone that joins Wi-Fi with Photos open > shows a photo of a camera's size that has no preview in the cloud (PHOTOS-MOBSYNC-041)"
+  # Test: photos-mobile/__ui_tests__/full-photos.test.tsx › "a phone that joins Wi-Fi with Photos open › shows a photo of a camera's size that has no preview in the cloud (PHOTOS-MOBSYNC-041)"
   # Coverage: partial. The tests script the network, and check the photos that the grid lists, not the tiles.
-  # Note: "Sync now" brings the photo at once (PHOTOS-MOB-073 in photos-mobile.md). A blurred preview shows only while a file that exists is loading (PHOTOS-IMPORT-025 in photos-import-and-processing.md). Implementation gap: the phone downloads no original larger than the previews it keeps, so on Wi-Fi a photo of a camera's size still waits for a preview.
+  # Note: "Sync now" on mobile data brings a small photo at once (PHOTOS-MOB-073 in photos-mobile.md), and a photo of a camera's size still waits for Wi-Fi. PHOTOS-MOBSYNC-485 states which of these photos arrive on Wi-Fi. A blurred preview shows only while a file that exists is loading (PHOTOS-IMPORT-025 in photos-import-and-processing.md).
   Given the member's phone is signed in and on mobile data
   And the cloud holds the original of a photo added on the computer, but none of its previews
   When the member keeps Photos open on the phone for five minutes without tapping "Sync now"
   Then the phone's grid does not show the photo, not even as a blurred preview
   And the grid shows the photo once the phone joins Wi-Fi
+```
+
+```gherkin
+@mobile @cloud
+Scenario: [PHOTOS-MOBSYNC-485] A member on Wi-Fi who scrolls to a photo without a preview sees the photo
+  # Intent: confirmed
+  # Test: photos-mobile/__ui_tests__/full-photos.test.tsx › "a member on Wi-Fi who scrolls › to a photo without a preview sees the photo at its place (PHOTOS-MOBSYNC-485)"
+  # Coverage: partial. The test checks which file the grid gives the tile, and draws no picture. No test opens the photo in the viewer.
+  # Note: The phone downloads the full photo, because no smaller file exists, and shows the photo's preview once one reaches the cloud. A photo added in the last five minutes waits, because its previews usually follow.
+  Given the member uploaded a 4 MB photo from 2015 in cloud Photos yesterday, and nobody has scrolled to it since
+  And the member's phone is signed in and on Wi-Fi, with Photos open
+  When the member scrolls to 2015 in the phone's grid and waits
+  Then the photo's tile shows the picture, not only a blurred preview
+  And the photo opens on the whole screen
+```
+
+```gherkin
+@mobile @cloud
+Scenario: [PHOTOS-MOBSYNC-486] A member who adds 2,000 photos on the computer finds that the phone did not download them all in full
+  # Intent: confirmed
+  # Test: photos-mobile/__ui_tests__/full-photos.test.tsx › "2,000 photos from the computer whose previews take twenty minutes › leave the phone with previews, and with few of the photos in full (PHOTOS-MOBSYNC-486)"
+  # Coverage: partial. The test counts the photos that a fake cloud sends in full, and measures no storage.
+  # Note: The phone downloads a photo in full only near the tiles on screen (PHOTOS-MOBSYNC-485).
+  Given the member's phone is signed in and on Wi-Fi, with Photos open at the top of the grid
+  When the member adds 2,000 photos of about 4 MB each on the computer, and leaves the phone untouched until all their previews are in the cloud
+  Then the phone's grid shows the photos
+  And Photos' storage details in Android's app settings show that Photos grew by less than 2 GB, although the photos hold 8 GB
+```
+
+```gherkin
+@mobile @cloud
+Scenario: [PHOTOS-MOBSYNC-487] A member whose cloud holds a camera raw photo without a preview does not see the photo on the phone
+  # Intent: unclear
+  # Test: photos-mobile/__tests__/waiting-photos.test.ts › "a file that the phone never downloads by itself > is image/dng"
+  # Coverage: partial. The test checks that the phone downloads no such file, and draws no grid.
+  # Note: The phone may be unable to draw a camera raw file, which often holds 25 MB or more. A computer with Photos makes previews of the photo, and the phone then shows them (PHOTOS-IMPORT-034 in photos-import-and-processing.md).
+  Given the member uploaded the camera raw photo "IMG_0042.DNG" in cloud Photos yesterday, and the cloud holds no preview of it
+  And the member's phone is signed in and on Wi-Fi, with Photos open
+  When the member scrolls to the photo's date in the phone's grid
+  Then the grid does not show the photo
+  And the phone does not download the file
+```
+
+```gherkin
+@mobile @cloud
+Scenario: [PHOTOS-MOBSYNC-489] A member whose phone cannot draw a photo without a preview reads "Cannot be displayed" on its tile
+  # Intent: confirmed
+  # Test: photos-mobile/__ui_tests__/full-photos.test.tsx › "a full photo that the phone cannot draw › reads "Cannot be displayed" on its tile, until a preview is here (PHOTOS-MOBSYNC-489)"
+  # Coverage: partial. The test reports the picture's failure itself, and decodes no file.
+  # Note: Web Photos uses the same words (PHOTOS-IMPORT-035 in photos-import-and-processing.md). What the viewer reads is PHOTOS-MOB-029 in photos-mobile.md.
+  Given the cloud holds a damaged photo that the member added on the computer yesterday, and no preview of it
+  And the member's phone is signed in and on Wi-Fi, with Photos open
+  When the member scrolls to the photo's place in the phone's grid and waits
+  Then the photo's tile reads "Cannot be displayed"
 ```
 
 ```gherkin
@@ -484,7 +538,8 @@ Scenario: [PHOTOS-MOBSYNC-029] A member whose phone is nearly full still sees ne
 Scenario: [PHOTOS-MOBSYNC-030] A member whose phone is nearly full finds that Photos takes no more space while open
   # Intent: unclear
   # Test: photos-mobile/__ui_tests__/foreground-work.test.tsx › "a signed-in phone on Wi-Fi with less than a tenth of its storage free › downloads no previews while the member keeps Photos open (PHOTOS-MOBSYNC-030)"
-  # Coverage: partial. The test checks that the open app's syncs download no files. No test measures the space Photos takes, or the sizes the phone makes for its own photos.
+  # Test: photos-mobile/__ui_tests__/full-photos.test.tsx › "a phone on Wi-Fi with less than a tenth of its storage free › downloads no photo in full while the member keeps Photos open (PHOTOS-MOBSYNC-030)"
+  # Coverage: partial. The tests check that the open app's syncs download no files, and that the grid downloads no photo in full. No test measures the space Photos takes, or the sizes the phone makes for its own photos.
   Given the member's phone is signed in and on Wi-Fi, with less than a tenth of its storage free
   And the member added 2,000 photos on the computer, and they show in cloud Photos
   When the member opens Photos on the phone and keeps it open for an hour

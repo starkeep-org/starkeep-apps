@@ -10,18 +10,25 @@
 import { LIBRARY_ORDER, listLibrary, ORIGINALS_ONLY, resolveLibraryItems } from "./library";
 import type { LibraryDeps, LibraryItem } from "./library";
 import type { GridGeometry } from "./photos/render-target";
+import type { WaitingPhoto } from "./waiting-photos";
 
 export interface LibraryRead {
   readonly items: readonly LibraryItem[];
   /** Where the next page starts, or null at the end of the library. */
   readonly nextCursor: string | null;
-  /** Whether the read passed photos that wait for a file. */
-  readonly waiting: boolean;
+  /** The photos the read passed that wait for a file, in the library's order. */
+  readonly waiting: readonly WaitingPhoto[];
 }
 
 export interface PageOptions {
   readonly limit: number;
   readonly grid: GridGeometry;
+}
+
+/** The photos that wait in a page read on from `items`: those at its top come after the last of them. */
+export function continuing(items: readonly LibraryItem[], waiting: readonly WaitingPhoto[]): WaitingPhoto[] {
+  const last = items.at(-1)?.record.id ?? null;
+  return waiting.map((photo) => ({ ...photo, after: photo.after ?? last }));
 }
 
 /** Read on from `cursor` until there are `wanted` tiles, `maxPages` were read, or the library ends. */
@@ -30,16 +37,16 @@ export async function readPages(
   options: PageOptions & { readonly cursor: string | null; readonly wanted: number; readonly maxPages: number },
 ): Promise<LibraryRead> {
   const items: LibraryItem[] = [];
+  const waiting: WaitingPhoto[] = [];
   let cursor = options.cursor;
-  let waiting = false;
   for (let page = 0; page < options.maxPages; page += 1) {
     const read = await listLibrary(deps, {
       limit: options.limit,
       grid: options.grid,
       ...(cursor ? { cursor } : {}),
     });
+    waiting.push(...continuing(items, read.waiting));
     items.push(...read.items);
-    waiting ||= read.waiting > 0;
     cursor = read.hasMore ? read.nextCursor : null;
     if (cursor === null || items.length >= options.wanted) break;
   }
@@ -60,7 +67,7 @@ export async function rereadLibrary(
   options: PageOptions & {
     readonly wanted: number;
     readonly maxPages: number;
-    readonly previous: Pick<LibraryRead, "nextCursor"> & { readonly items: readonly LibraryItem[] };
+    readonly previous: LibraryRead;
   },
 ): Promise<LibraryRead> {
   const { previous, wanted } = options;
@@ -68,7 +75,7 @@ export async function rereadLibrary(
   const missing = wanted - top.items.length;
   if (top.nextCursor === null || missing <= 0) return top;
 
-  const found = new Set(top.items.map((item) => item.record.id));
+  const found = new Set([...top.items, ...top.waiting].map(({ record }) => record.id));
   const ids = previous.items.map((item) => item.record.id).filter((id) => !found.has(id));
   if (ids.length === 0) return top;
   const kept = await deps.database.query({
@@ -77,10 +84,19 @@ export async function rereadLibrary(
     limit: missing,
     filters: [...ORIGINALS_ONLY.filters, { field: "id", operator: "in", value: ids }],
   });
+  const items = [...top.items, ...(await resolveLibraryItems(deps, kept.records, options.grid))];
+  // The next page reads the photos after the last tile again.
+  const placed = new Set((kept.hasMore ? items.slice(0, -1) : items).map((item) => item.record.id));
   return {
-    items: [...top.items, ...(await resolveLibraryItems(deps, kept.records, options.grid))],
+    items,
     // A cursor names a place in the order, whatever the query filtered on.
     nextCursor: kept.hasMore ? kept.nextCursor : previous.nextCursor,
-    waiting: top.waiting,
+    // The read did not reach the photos that wait further down.
+    waiting: [
+      ...top.waiting,
+      ...previous.waiting.filter(
+        ({ record, after }) => !found.has(record.id) && after !== null && placed.has(after),
+      ),
+    ],
   };
 }

@@ -167,6 +167,62 @@ export function libraryRowKey(row: LibraryGridRow): string {
   return row.items[0]?.record.id ?? "empty";
 }
 
+/** A tile's picture, or why there is none. */
+function TilePicture({ item }: { readonly item: LibraryItem }) {
+  const [failedUri, setFailedUri] = useState<string | null>(null);
+  // A preview that fails keeps its blurred placeholder. Behind a full photo no
+  // smaller file exists, so an empty tile would stay without a reason.
+  const paintsFullPhoto = item.bytesHere && item.paintedRendition === null && !isVideo(item);
+  return (
+    <>
+      <Image
+        source={item.uri ? { uri: item.uri } : null}
+        style={styles.tileImage}
+        // A centre crop: the tile is square and the photograph is not.
+        contentFit="cover"
+        // **The floor of the paint rule, and why no tile is ever empty.**
+        // `expo-image` decodes the ThumbHash natively from this base64
+        // string — no JavaScript decode, no data URL, no dependency — and
+        // paints it until the real source resolves. A record with no
+        // placeholder yet falls through to the tile's own background, which
+        // is the state `backfillThumbHashes` removes.
+        placeholder={item.thumbHash ? { thumbhash: item.thumbHash } : null}
+        // The placeholder fills the tile rather than fitting inside it. A
+        // ThumbHash is a blur, not a picture: letterboxing one would draw
+        // attention to a stand-in that exists to be unnoticed, and there is
+        // nothing in it to crop away.
+        placeholderContentFit="cover"
+        // **The recycling key, and it is not optional in a virtualized
+        // list.** `expo-image` reuses the native view when a row scrolls
+        // out and another takes its slot; without a key tying the view to
+        // a record, the recycled view keeps painting the previous
+        // photograph until the new one decodes. The symptom is a grid that
+        // shows the wrong pictures for a frame or two during a fast
+        // scroll, which reads as data corruption rather than as a decode.
+        recyclingKey={item.record.id}
+        // **Memory and disk, where this used to be disk alone.** The old
+        // reasoning feared unbounded growth over a library of thousands,
+        // and that is not what a memory cache is: Glide sizes an LRU from
+        // the display and evicts against it, so the ceiling is a couple of
+        // screens whether the library holds sixty photographs or sixty
+        // thousand. What `disk` bought instead was a decode every time a
+        // tile came back into the window — 100 to 250 ms per AVIF on a
+        // Pixel 5 — which is the blank rectangle somebody sees scrolling
+        // back up over pictures they were just looking at.
+        cachePolicy="memory-disk"
+        // A tile loses to a photograph somebody is waiting to look at.
+        priority="low"
+        onError={() => setFailedUri(item.uri)}
+      />
+      {paintsFullPhoto && item.uri !== null && failedUri === item.uri ? (
+        <View style={styles.tileMissingOverlay} pointerEvents="none">
+          <Text style={styles.tileFailedText}>Cannot be displayed</Text>
+        </View>
+      ) : null}
+    </>
+  );
+}
+
 /**
  * One row of the library grid.
  *
@@ -194,44 +250,7 @@ export const LibraryRow = memo(function LibraryRow({
           // from, so the layout and the request agree about the box.
           style={[styles.gridTile, { width: row.tileSize, height: row.tileSize }]}
         >
-          <Image
-            source={item.uri ? { uri: item.uri } : null}
-            style={styles.tileImage}
-            // A centre crop: the tile is square and the photograph is not.
-            contentFit="cover"
-            // **The floor of the paint rule, and why no tile is ever empty.**
-            // `expo-image` decodes the ThumbHash natively from this base64
-            // string — no JavaScript decode, no data URL, no dependency — and
-            // paints it until the real source resolves. A record with no
-            // placeholder yet falls through to the tile's own background, which
-            // is the state `backfillThumbHashes` removes.
-            placeholder={item.thumbHash ? { thumbhash: item.thumbHash } : null}
-            // The placeholder fills the tile rather than fitting inside it. A
-            // ThumbHash is a blur, not a picture: letterboxing one would draw
-            // attention to a stand-in that exists to be unnoticed, and there is
-            // nothing in it to crop away.
-            placeholderContentFit="cover"
-            // **The recycling key, and it is not optional in a virtualized
-            // list.** `expo-image` reuses the native view when a row scrolls
-            // out and another takes its slot; without a key tying the view to
-            // a record, the recycled view keeps painting the previous
-            // photograph until the new one decodes. The symptom is a grid that
-            // shows the wrong pictures for a frame or two during a fast
-            // scroll, which reads as data corruption rather than as a decode.
-            recyclingKey={item.record.id}
-            // **Memory and disk, where this used to be disk alone.** The old
-            // reasoning feared unbounded growth over a library of thousands,
-            // and that is not what a memory cache is: Glide sizes an LRU from
-            // the display and evicts against it, so the ceiling is a couple of
-            // screens whether the library holds sixty photographs or sixty
-            // thousand. What `disk` bought instead was a decode every time a
-            // tile came back into the window — 100 to 250 ms per AVIF on a
-            // Pixel 5 — which is the blank rectangle somebody sees scrolling
-            // back up over pictures they were just looking at.
-            cachePolicy="memory-disk"
-            // A tile loses to a photograph somebody is waiting to look at.
-            priority="low"
-          />
+          <TilePicture item={item} />
           {/* The mark for a record with nothing on this device at all: no
               original and no rendition, so what is behind it is a ThumbHash or
               the tile's own colour. Opening it is the route back — the viewer

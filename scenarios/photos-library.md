@@ -250,6 +250,7 @@ Scenario: [PHOTOS-LIB-019] A member whose library cannot load reads what went wr
 Scenario: [PHOTOS-LIB-087] A member who scrolls to the end of the loaded photos sees more load, until the oldest photo
   # Intent: confirmed
   # Test: photos/__tests__/library-pages.test.tsx › "scrolling through a library longer than one page > brings the next photos at the end of the grid, until the last one (PHOTOS-LIB-087)"
+  # Test: photos/__tests__/late-changes.test.tsx › "Albums and the next photos that load at the same time > leave the member able to scroll on to the end (PHOTOS-LIB-087)"
   # Coverage: partial. The tests run a page over a fake data server whose pages hold three photos.
   # Note: Photos loads 500 photos at a time.
   Given the member's library holds 1,200 photos

@@ -61,8 +61,11 @@ describe("a question whose answer the phone's network client gave up on", () => 
     await expect(failing(err)).rejects.toEqual(new CloudUnansweredError());
   });
 
-  it("keeps the error of a cloud that answered", async () => {
-    const refusal = new Error("/sync/exchange failed: 500 Internal Server Error");
+  it.each([
+    "/sync/exchange failed: 500 Internal Server Error",
+    '/sync/exchange failed: 504 Gateway Timeout {"message":"Endpoint request timed out"}',
+  ])("keeps the error of a cloud that answered: %s", async (message) => {
+    const refusal = new Error(message);
     await expect(failing(refusal)).rejects.toBe(refusal);
   });
 });

@@ -15,7 +15,7 @@ class StarkeepNetworkPackage : Package {
   override fun createApplicationLifecycleListeners(context: Context): List<ApplicationLifecycleListener> =
     listOf(
       object : ApplicationLifecycleListener {
-        override fun onCreate(application: Application) = NetworkLimits.install(application)
+        override fun onCreate(application: Application) = NetworkLimits.install { application.cacheDir }
       },
     )
 }

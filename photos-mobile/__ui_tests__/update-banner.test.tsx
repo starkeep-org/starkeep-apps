@@ -33,11 +33,13 @@ jest.mock("../src/platform", () => ({
   onNetworkChange: () => ({ remove: () => undefined }),
 }));
 jest.mock("../src/work/background-task", () => ({
+  registerBackgroundWork: async () => undefined,
+}));
+jest.mock("../src/work/phone-conditions", () => ({
   readRealConditions: async () => ({
     device: { hasNetwork: true, isUnmetered: true, isCharging: true, isStorageLow: false, batteryLevel: 1 },
     networkKey: "WIFI",
   }),
-  registerBackgroundWork: async () => undefined,
 }));
 jest.mock("../src/auth/session", () => ({ onSessionRejected: () => () => undefined }));
 jest.mock("../src/ui/use-library", () => {

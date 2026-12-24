@@ -41,6 +41,9 @@ jest.mock("../src/platform", () => ({
 }));
 
 jest.mock("../src/work/background-task", () => ({
+  registerBackgroundWork: async () => undefined,
+}));
+jest.mock("../src/work/phone-conditions", () => ({
   readRealConditions: () =>
     jest.requireActual("../src/work/device-state").readPhoneConditions({
       network: {
@@ -55,7 +58,6 @@ jest.mock("../src/work/background-task", () => ({
         getPowerState: async () => ({ batteryLevel: 0.8, batteryState: 1, lowPowerMode: false }),
       },
     }),
-  registerBackgroundWork: async () => undefined,
 }));
 
 const MB = 1024 * 1024;

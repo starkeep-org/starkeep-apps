@@ -28,7 +28,8 @@ import { AppNotAllowedError } from "../auth/app-refusal";
 import { CloudUnansweredError } from "../work/version-gate";
 import type { UpdateNeeded } from "./UpdateBanner";
 import type { UploaderStats } from "@starkeep/sync-engine";
-import { readRealConditions, registerBackgroundWork } from "../work/background-task";
+import { registerBackgroundWork } from "../work/background-task";
+import { readRealConditions } from "../work/phone-conditions";
 import type { SyncChannel } from "../node";
 import type { LibraryState, NodeState, StorageState } from "./use-library";
 

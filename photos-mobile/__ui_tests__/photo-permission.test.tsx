@@ -26,6 +26,8 @@ jest.mock("../src/platform", () => ({
 
 jest.mock("../src/work/background-task", () => ({
   registerBackgroundWork: jest.fn(async () => undefined),
+}));
+jest.mock("../src/work/phone-conditions", () => ({
   readRealConditions: async () => ({
     device: { hasNetwork: true, isUnmetered: true, isCharging: false, isStorageLow: false },
     networkKey: "WIFI",

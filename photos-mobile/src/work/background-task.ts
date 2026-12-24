@@ -23,8 +23,6 @@
 
 import * as BackgroundTask from "expo-background-task";
 import * as TaskManager from "expo-task-manager";
-import { Paths } from "expo-file-system";
-import * as Network from "expo-network";
 import { createHLCClock } from "@starkeep/protocol-primitives";
 import {
   deriveFullRenditionsFor,
@@ -34,18 +32,11 @@ import {
   importRecentFor,
 } from "../platform";
 import { acquireNode } from "./node-handle";
-import {
-  readDeviceState,
-  readPhoneConditions,
-  type DeviceStateDeps,
-  type NetworkSnapshot,
-  type PhoneConditions,
-} from "./device-state";
 import { inFlightJob, runWorkTick, type TickReport } from "./tick";
-import type { DeviceState } from "./job-graph";
 import { createTickReportStore } from "./tick-report-store";
 import { claimFor, decideClaim, type Claim } from "./single-flight";
 import { EXPIRED, raceDeadline } from "../deadline";
+import { readRealDeviceState } from "./phone-conditions";
 import { backgroundWindow, nativeTimers } from "./native-timers";
 import StarkeepMediaTrigger from "../../modules/starkeep-media-trigger";
 
@@ -365,33 +356,4 @@ export async function registerBackgroundWork(): Promise<void> {
 export async function backgroundWorkStatus(): Promise<string> {
   const status = await BackgroundTask.getStatusAsync();
   return status === BackgroundTask.BackgroundTaskStatus.Available ? "available" : "restricted";
-}
-
-const REAL_DEVICE: DeviceStateDeps = {
-  network: {
-    getNetworkState: () => Network.getNetworkStateAsync(),
-    getIpAddress: () => Network.getIpAddressAsync(),
-  },
-  disk: {
-    readDisk: () => ({
-      availableBytes: Paths.availableDiskSpace,
-      totalBytes: Paths.totalDiskSpace,
-    }),
-  },
-};
-
-/**
- * The device conditions, read from the real modules.
- *
- * Exported so the screen shows the same reading the tick decides on. Two
- * readers with two sources is how a debug panel comes to disagree with the
- * scheduler it is meant to explain.
- */
-export function readRealDeviceState(): Promise<DeviceState> {
-  return readDeviceState(REAL_DEVICE);
-}
-
-/** {@link readRealDeviceState} and the network's key, for the open app. See `readPhoneConditions`. */
-export function readRealConditions(event?: NetworkSnapshot): Promise<PhoneConditions> {
-  return readPhoneConditions(REAL_DEVICE, event);
 }

@@ -103,7 +103,7 @@ export interface FullPhotoDownloadsDeps {
 export interface FullPhotoDownloads {
   /** Look for photos to download. Does nothing new while a download runs, which looks again itself. */
   look(): void;
-  /** Let photos whose download failed be tried again, each at most every {@link PREVIEW_WAIT_MS}. */
+  /** Try the photos whose download failed once more, each {@link PREVIEW_WAIT_MS} after its last try at the earliest. */
   retry(): void;
   stop(): void;
 }
@@ -111,6 +111,7 @@ export interface FullPhotoDownloads {
 export function createFullPhotoDownloads(deps: FullPhotoDownloadsDeps): FullPhotoDownloads {
   /** When this run of Photos last tried each photo. */
   const tried = new Map<string, number>();
+  let retryAskedAt = -Infinity;
   /** Photos with a file that got no tile. The next read of the library shows them. */
   const unplaced = new Set<string>();
   let running = false;
@@ -118,25 +119,26 @@ export function createFullPhotoDownloads(deps: FullPhotoDownloadsDeps): FullPhot
   let stopped = false;
   let timer: ReturnType<typeof setTimeout> | null = null;
 
-  const ageOf = (record: DataRecord) => Date.now() - record.createdAt.wallTime;
+  /** When the phone may ask for the photo, or never while nothing asked for another try. */
+  function readyAt(record: DataRecord): number {
+    const triedAt = tried.get(record.id);
+    if (triedAt === undefined) return record.createdAt.wallTime + PREVIEW_WAIT_MS;
+    return retryAskedAt >= triedAt ? triedAt + PREVIEW_WAIT_MS : Infinity;
+  }
 
   function next(): DataRecord | null {
     const photos = deps.inReach();
     const here = photos.find((record) => !unplaced.has(record.id) && deps.isHere(record));
     if (here) return here;
-    return (
-      photos.find(
-        (record) => !deps.isHere(record) && !tried.has(record.id) && ageOf(record) >= PREVIEW_WAIT_MS,
-      ) ?? null
-    );
+    return photos.find((record) => !deps.isHere(record) && readyAt(record) <= Date.now()) ?? null;
   }
 
-  /** Look again once the next young photo in reach is old enough. */
-  function waitForYoungPhotos(): void {
+  /** Look again once the phone may ask for the next photo in reach. */
+  function waitForNextPhoto(): void {
     const waits = deps
       .inReach()
-      .map((record) => PREVIEW_WAIT_MS - ageOf(record))
-      .filter((wait) => wait > 0);
+      .map((record) => readyAt(record) - Date.now())
+      .filter((wait) => wait > 0 && wait < Infinity);
     if (timer !== null) clearTimeout(timer);
     timer = waits.length > 0 ? setTimeout(look, Math.min(PREVIEW_WAIT_MS, ...waits)) : null;
   }
@@ -169,14 +171,14 @@ export function createFullPhotoDownloads(deps: FullPhotoDownloadsDeps): FullPhot
         running = false;
         if (stopped) return;
         if (lookAgain) look();
-        else waitForYoungPhotos();
+        else waitForNextPhoto();
       });
   }
 
   return {
     look,
     retry() {
-      for (const [id, at] of tried) if (Date.now() - at >= PREVIEW_WAIT_MS) tried.delete(id);
+      retryAskedAt = Date.now();
     },
     stop() {
       stopped = true;

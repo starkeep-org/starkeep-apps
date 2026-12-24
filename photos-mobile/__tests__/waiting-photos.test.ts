@@ -189,17 +189,37 @@ describe("a full photo whose download failed", () => {
     await look();
     expect(grid.ids()).toEqual([all[1]!.id, all[2]!.id]);
 
-    downloads.retry();
+    // Nothing asks for another try.
+    await vi.advanceTimersByTimeAsync(2 * PREVIEW_WAIT_MS);
     await look();
     expect(grid.asked).toHaveLength(3);
 
-    vi.advanceTimersByTime(PREVIEW_WAIT_MS);
-    grid.missing.clear();
-    await look();
-    expect(grid.asked).toHaveLength(3);
     downloads.retry();
     await look();
+    expect(grid.asked).toHaveLength(4);
+    downloads.retry();
+    await look();
+    expect(grid.asked).toHaveLength(4);
+    grid.missing.clear();
+    await vi.advanceTimersByTimeAsync(PREVIEW_WAIT_MS);
     expect(grid.ids()).toEqual(all.map((record) => record.id));
+  });
+
+  it("arrives with no other event when its file reached the cloud within those five minutes", async () => {
+    const [late] = photos(1);
+    vi.advanceTimersByTime(PREVIEW_WAIT_MS);
+    const grid = openGrid({ waiting: waitingAfter([late!], null) });
+    grid.missing.add(late!.id);
+    await look();
+    await vi.advanceTimersByTimeAsync(60_000);
+
+    // The cloud's notice of the file, and the sync that follows it.
+    grid.missing.clear();
+    downloads.retry();
+    await look();
+    expect(grid.asked).toHaveLength(1);
+    await vi.advanceTimersByTimeAsync(PREVIEW_WAIT_MS - 60_000);
+    expect(grid.ids()).toEqual([late!.id]);
   });
 });
 

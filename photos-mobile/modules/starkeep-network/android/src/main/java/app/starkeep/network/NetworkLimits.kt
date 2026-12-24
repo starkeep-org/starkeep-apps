@@ -1,6 +1,5 @@
 package app.starkeep.network
 
-import android.content.Context
 import com.facebook.react.modules.network.OkHttpClientFactory
 import com.facebook.react.modules.network.OkHttpClientProvider
 import java.io.File
@@ -46,11 +45,18 @@ object NetworkLimits {
       .readTimeout(limits.silenceMs, TimeUnit.MILLISECONDS)
       .writeTimeout(limits.silenceMs, TimeUnit.MILLISECONDS)
 
+  /**
+   * The read limit that React Native's shared client really has, 0 for none. The
+   * client keeps the settings of its first use, so a client from before [install]
+   * reports 0 as well.
+   */
+  fun readLimitMs(): Int = OkHttpClientProvider.getOkHttpClient().readTimeoutMillis
+
   /** Give every client that React Native and Expo build from now on the limits. */
-  fun install(context: Context) {
+  fun install(cacheDir: () -> File) {
     // The factory also serves clients that had no cache of their own, and two
     // caches on one folder corrupt each other, so all clients share this one.
-    val cache by lazy { Cache(File(context.cacheDir, "http-cache"), CACHE_BYTES) }
+    val cache by lazy { Cache(File(cacheDir(), "http-cache"), CACHE_BYTES) }
     OkHttpClientProvider.setOkHttpClientFactory(
       object : OkHttpClientFactory {
         override fun createNewNetworkModuleClient(): OkHttpClient =

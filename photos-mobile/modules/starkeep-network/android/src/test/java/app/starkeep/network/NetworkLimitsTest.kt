@@ -1,5 +1,6 @@
 package app.starkeep.network
 
+import com.facebook.react.modules.network.OkHttpClientProvider
 import java.io.IOException
 import java.io.OutputStream
 import java.net.InetAddress
@@ -24,7 +25,9 @@ import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
+import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.TemporaryFolder
 
 private const val SILENCE_MS = 500L
 
@@ -32,6 +35,9 @@ private const val SILENCE_MS = 500L
 private const val STUCK_MS = 15_000L
 
 class NetworkLimitsTest {
+  @get:Rule
+  val folder = TemporaryFolder()
+
   private val closers = CopyOnWriteArrayList<() -> Unit>()
 
   @After
@@ -44,6 +50,14 @@ class NetworkLimitsTest {
     assertEquals(60_000, client.readTimeoutMillis)
     assertEquals(60_000, client.writeTimeoutMillis)
     assertEquals("a limit on the whole transfer", 0, client.callTimeoutMillis)
+  }
+
+  @Test
+  fun `reaches the clients that React Native and Expo build`() {
+    NetworkLimits.install { folder.root }
+    assertEquals(60_000, NetworkLimits.readLimitMs())
+    // `ExpoFetchModule` builds the client behind `fetch` this way.
+    assertEquals(60_000, OkHttpClientProvider.createClient().readTimeoutMillis)
   }
 
   @Test(timeout = STUCK_MS)

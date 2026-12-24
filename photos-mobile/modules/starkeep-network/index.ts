@@ -1,13 +1,17 @@
 /**
- * The JavaScript face of {@link StarkeepNetworkModule}, which has no call: the
- * module's presence says that the binary ends a request that goes silent. The
- * limits themselves live in `NetworkLimits.kt`.
+ * The JavaScript face of {@link StarkeepNetworkModule}, which reports the limit
+ * on silence that `NetworkLimits.kt` sets. `src/silence-limit.ts` judges it.
  */
 
 import { requireOptionalNativeModule } from "expo";
 
+export interface StarkeepNetwork {
+  /** How long React Native's shared network client waits for a byte. 0 is no limit. */
+  readonly readLimitMs: number;
+}
+
 /**
  * Null when the native module is not in the binary, such as in a development
- * client built before the module existed. `src/platform.ts` logs that case.
+ * client built before the module existed.
  */
-export default requireOptionalNativeModule<object>("StarkeepNetwork");
+export default requireOptionalNativeModule<StarkeepNetwork>("StarkeepNetwork");

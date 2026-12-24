@@ -106,6 +106,7 @@ import { createOpSqliteDriver, type OpSqliteModule } from "./db/op-sqlite-driver
 import { createUpgradeCopies } from "./db/upgrade-copy";
 import { backgroundWindow, nativeTimers } from "./work/native-timers";
 import { createNoticeCloud } from "./work/notices";
+import { missingSilenceLimit } from "./silence-limit";
 import { createFileMultipartSessions } from "./storage/multipart-sessions";
 import { requireOriginalUri } from "./media/original-uri";
 import { deleteLibraryRecord, type DeleteRecordOutcome } from "./photos/delete-record";
@@ -559,9 +560,8 @@ export async function bringUpNode({ withoutCopy = false }: { readonly withoutCop
   return { node, identity, connection };
 }
 
-if (StarkeepNetwork === null) {
-  console.warn("[network] StarkeepNetwork is not in this binary — a request that goes silent will not end");
-}
+const noSilenceLimit = missingSilenceLimit(StarkeepNetwork);
+if (noSilenceLimit !== null) console.warn(noSilenceLimit);
 
 /**
  * Every request the channel makes, bounded by the window that made it. `fetch`

@@ -94,6 +94,18 @@ async function click(element: HTMLElement): Promise<void> {
   await settle(2);
 }
 
+/** Hold back the answers of the data server that `held` picks, until the returned function runs. */
+function holdBack(held: (path: string) => boolean): () => void {
+  const others = signedFetch.getMockImplementation()!;
+  let answer!: () => void;
+  const released = new Promise<void>((resolve) => (answer = resolve));
+  signedFetch.mockImplementation(async (creds: unknown, path: string, init?: RequestInit) => {
+    if (held(path)) await released;
+    return others(creds, path, init);
+  });
+  return answer;
+}
+
 /** What the page shows, as its text. */
 const text = () => document.body.textContent;
 const openPhoto = () => screen.queryByTestId("photo-viewer")?.getAttribute("data-record-id") ?? null;
@@ -227,21 +239,32 @@ describe("an older data server", () => {
   });
 });
 
+describe("Albums and the next photos that load at the same time", () => {
+  it("leave the member able to scroll on to the end (PHOTOS-LIB-087)", async () => {
+    addDays(12);
+    plane.pageSize = 3;
+    plane.addAlbum(BEACH, "Beach");
+    plane.records.get("p12")!.albums.add(BEACH);
+    await openPhotos();
+    const answerAlbums = holdBack((path) => path.includes("&label="));
+    await click(screen.getByRole("button", { name: "Albums" }));
+    await click(screen.getByRole("button", { name: "Photos" }));
+    await scrollToEnd();
+    const answerThirdPage = holdBack((path) => path.includes("page_token"));
+    await scrollToEnd();
+    answerAlbums();
+    await settle(2);
+    answerThirdPage();
+    await settle(2);
+    expect(tileIds()).toHaveLength(9);
+    await scrollToEnd();
+    expect(tileIds()).toHaveLength(12);
+  });
+});
+
 describe("a value that the data server cannot continue from", () => {
   /** Requests for the start of the library's list. */
   const listsRead = () => plane.listed.filter((q) => q.has("order") && !q.has("page_token") && !q.has("updated_after")).length;
-
-  /** Hold back the answers of the data server that `held` picks, until the returned function runs. */
-  const holdBack = (held: (path: string) => boolean): (() => void) => {
-    const list = plane.signed.bind(plane);
-    let answer!: () => void;
-    const released = new Promise<void>((resolve) => (answer = resolve));
-    signedFetch.mockImplementation(async (_creds: unknown, path: string, init?: RequestInit) => {
-      if (held(path)) await released;
-      return list(path, init);
-    });
-    return answer;
-  };
 
   it("reads the list again once, with every photo that was on the page", async () => {
     addDays(9);
@@ -265,7 +288,7 @@ describe("a value that the data server cannot continue from", () => {
     expect(tileIds()).toEqual(["p1", "late", "p3", "p5", "p6", "p7", "p8", "p9"]);
   });
 
-  it("keeps a page that loads while the list is read again", async () => {
+  it("loads a page that the member asks for while the list is read again, right after the reading", async () => {
     addDays(9);
     plane.pageSize = 3;
     await openPhotos();
@@ -280,10 +303,10 @@ describe("a value that the data server cannot continue from", () => {
     });
     await hearChange();
     await scrollToEnd();
-    expect(tileIds()).toEqual(["p1", "p2", "p3", "p4", "p5", "p6"]);
+    expect(tileIds()).toEqual(["p1", "p2", "p3"]);
     answer();
     await settle(2);
-    expect(tileIds()).toEqual(["p1", "p3", "p4", "p5", "p6", "p7"]);
+    expect(tileIds()).toEqual(["p1", "p3", "p4", "p5", "p6"]);
     await scrollToEnd();
     expect(tileIds()).toEqual(["p1", "p3", "p4", "p5", "p6", "p7", "p8", "p9"]);
   });
@@ -420,7 +443,7 @@ describe("a value that the data server cannot continue from", () => {
     expect(card().getByText("2 photos")).toBeTruthy();
   });
 
-  it("keeps the album photos that load while the list is read again", async () => {
+  it("counts an album right that the member opens while the list is read again", async () => {
     addDays(9);
     plane.pageSize = 3;
     plane.addAlbum(BEACH, "Beach");
@@ -437,7 +460,7 @@ describe("a value that the data server cannot continue from", () => {
     await hearChange();
     await click(screen.getByRole("button", { name: "Albums" }));
     const card = () => within(screen.getByRole("button", { name: "Open album Beach" }));
-    expect(card().getByText("3 photos")).toBeTruthy();
+    expect(card().queryByText(/^\d+ photo/)).toBeNull();
     answer();
     await settle(2);
     expect(card().getByText("3 photos")).toBeTruthy();

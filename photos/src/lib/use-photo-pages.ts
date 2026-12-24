@@ -77,9 +77,13 @@ export function usePhotoPages({
   }, []);
 
   const reading = useRef(0);
-  /** How many fresh readings have begun. */
-  const freshReadings = useRef(0);
-  /** The changes, and the answers of other reads, since the oldest read under way began. */
+  /**
+   * The end of the latest fresh reading of the list. It runs alone: the other
+   * reads wait for it. Only it knows of some deletions, and an answer from
+   * before its end can still hold such a photo.
+   */
+  const fresh = useRef<Promise<unknown>>(undefined);
+  /** The changes since the oldest read under way began. */
   const changes = useRef<PhotoAction[]>([]);
   const change = useCallback(
     (action: PhotoAction) => {
@@ -99,24 +103,19 @@ export function usePhotoPages({
       toAction: (answer: T) => PhotoAction | null,
     ): Promise<{ answer: T } | null> => {
       const from = changes.current.length;
-      const asOf = freshReadings.current;
       reading.current += 1;
       try {
         const answer = await ask();
         if (unmounted.current) return null;
-        // It can hold a photo whose deletion only the fresh reading knows of.
-        if (asOf !== freshReadings.current) throw new Error("the answer is older than a fresh reading");
         const action = toAction(answer);
-        // A fresh list goes below what landed meanwhile, and never on top of a later answer.
-        const put = action?.type === "REPLACE_IMAGES" ? dispatch : change;
-        if (action) for (const each of [action, ...changes.current.slice(from)]) put(each);
+        if (action) for (const each of [action, ...changes.current.slice(from)]) dispatch(each);
         return { answer };
       } finally {
         reading.current -= 1;
         if (reading.current === 0) changes.current = [];
       }
     },
-    [change, dispatch],
+    [dispatch],
   );
 
   /**
@@ -132,9 +131,14 @@ export function usePhotoPages({
       let failures = 0;
       try {
         for (let pause = RETRY_FIRST_MS; ; pause = Math.min(pause * 2, RETRY_LONGEST_MS)) {
+          const list = fresh.current;
+          await list;
           if (unmounted.current || !wanted()) return null;
           try {
-            return await readOnce(ask, toAction);
+            const result = await readOnce(ask, (answer) => (list === fresh.current ? toAction(answer) : null));
+            if (list === fresh.current) return result;
+            // A fresh reading began meanwhile, so ask again after it.
+            continue;
           } catch (err) {
             if (err instanceof AppNotAllowedError) {
               onRefusal(err.message);
@@ -154,20 +158,20 @@ export function usePhotoPages({
 
   const next = useRef(nextCursor);
   next.current = nextCursor;
-  /** The page last asked for. It stays set once loaded, so no page loads twice. */
-  const asked = useRef<string | null>(null);
+  /** `loadingMore`, known before the next render. */
+  const loading = useRef(false);
   const [loadingMore, setLoadingMore] = useState(false);
   const loadMore = useCallback(() => {
     const cursor = next.current;
-    if (cursor === null || asked.current === cursor) return;
-    asked.current = cursor;
+    if (cursor === null || loading.current) return;
+    loading.current = true;
     setLoadingMore(true);
     void read(
       () => listPhotos(cursor),
       (page) => ({ type: "ADD_PAGE", images: page.records.map(toImage), nextCursor: page.nextCursor }),
-    ).then((page) => {
+    ).then(() => {
       if (unmounted.current) return;
-      if (page === null) asked.current = null;
+      loading.current = false;
       setLoadingMore(false);
     });
   }, [read]);
@@ -206,11 +210,10 @@ export function usePhotoPages({
     () => openPhotoId === null || images.some((img) => img.id === openPhotoId && img.parentId === null),
     [images, openPhotoId],
   );
-  const known = useRef({ pageEnd, openPhotoId, albumPhotosRead });
-  known.current = { pageEnd, openPhotoId, albumPhotosRead };
+  const known = useRef({ pageEnd, openPhotoId });
+  known.current = { pageEnd, openPhotoId };
   const readAgain = useCallback(async () => {
-    freshReadings.current += 1;
-    const result = await readOnce(
+    const reading = readOnce(
       async () => {
         const first = await listPhotos();
         const pages = first.records.map(toImage);
@@ -219,24 +222,19 @@ export function usePhotoPages({
           return { first, news: { type: "UPSERT_IMAGES", images: pages } as const };
         }
         let nextCursor = first.nextCursor;
-        // Up to the end of now, so that a page that loads meanwhile is read again too.
-        const short = () => {
-          const { pageEnd: end } = known.current;
-          return end !== null && !pages.some((img) => compareCaptureOrder(img, end) >= 0);
-        };
+        const { pageEnd: end, openPhotoId: open } = known.current;
+        const short = () => end !== null && !pages.some((img) => compareCaptureOrder(img, end) >= 0);
         while (nextCursor !== null && short()) {
           const page = await listPhotos(nextCursor);
           pages.push(...page.records.map(toImage));
           nextCursor = page.nextCursor;
         }
         const others: AppImage[] = [];
-        const open = known.current.openPhotoId;
         if (open !== null && !pages.some((img) => img.id === open)) {
           const record = await findPhoto(open);
           if (isOriginal(record)) others.push(toImage(record));
         }
-        const albums = known.current.albumPhotosRead || readingAlbums.current;
-        for (let cursor: string | null | undefined = albums ? undefined : null; cursor !== null; ) {
+        for (let cursor: string | null | undefined = readingAlbums.current ? undefined : null; cursor !== null; ) {
           const page = await listAlbumPhotos(cursor);
           others.push(...page.records.map(toImage));
           cursor = page.nextCursor;
@@ -245,6 +243,8 @@ export function usePhotoPages({
       },
       ({ news }) => news,
     );
+    fresh.current = reading.catch(() => {});
+    const result = await reading;
     return result && result.answer.first;
   }, [readOnce]);
 

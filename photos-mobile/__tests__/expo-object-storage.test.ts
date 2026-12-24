@@ -12,7 +12,9 @@
  * every assertion about *content* while turning a seek to the ten-minute mark
  * into a ten-minute read.
  */
-import { describe, it, expect, beforeEach, vi } from "vitest";
+import { createHash } from "node:crypto";
+import { afterEach, describe, it, expect, beforeEach, vi } from "vitest";
+import { ChecksumMismatchError, hashFactory, setHashFactory } from "@starkeep/storage-adapter";
 import { ExpoObjectStorageAdapter } from "../src/storage/expo-object-storage";
 import { fakeExpoFs } from "./helpers/fake-expo-fs";
 
@@ -40,6 +42,7 @@ let adapter: ExpoObjectStorageAdapter;
 // Distinct per position, so an off-by-one is visible rather than hidden inside
 // a run of identical bytes.
 const PAYLOAD = new Uint8Array(Array.from({ length: 64 }, (_, i) => i));
+const sha256 = (bytes: Uint8Array) => createHash("sha256").update(bytes).digest("hex");
 
 beforeEach(async () => {
   harness = fakeExpoFs();
@@ -146,9 +149,7 @@ describe("streamed writes", () => {
   });
 
   it("accepts a stream matching the expected digest", async () => {
-    const { createHash } = await import("node:crypto");
-    const hex = createHash("sha256").update(PAYLOAD).digest("hex");
-    await adapter.putStream(HASH, source(PAYLOAD), { expectedSha256Hex: hex });
+    await adapter.putStream(HASH, source(PAYLOAD), { expectedSha256Hex: sha256(PAYLOAD) });
     expect(await adapter.has(HASH)).toBe(true);
   });
 
@@ -186,6 +187,35 @@ describe("streamed writes", () => {
     await adapter.put(HASH, new Uint8Array([9, 9, 9]));
     await adapter.putStream(HASH, source(PAYLOAD));
     expect(Buffer.from((await adapter.get(HASH))!.data).equals(Buffer.from(PAYLOAD))).toBe(true);
+  });
+});
+
+// JavaScript hashes about 1.4 MB a second on a phone, so the check of a 4 MB
+// photo would hold its thread for three seconds.
+describe("a streamed write on a phone that hashes files natively", () => {
+  const inJavaScript = hashFactory();
+  beforeEach(() => {
+    setHashFactory(() => {
+      throw new Error("hashed in JavaScript");
+    });
+    adapter = new ExpoObjectStorageAdapter({
+      fs: harness.fs,
+      basePath: "/docs/objects",
+      hashUri: async (uri) => ({ hex: sha256(harness.files.get(uri)!) }),
+    });
+  });
+  afterEach(() => setHashFactory(inJavaScript));
+  const write = (expectedSha256Hex: string) =>
+    adapter.putStream(HASH, new Response(PAYLOAD).body!, { expectedSha256Hex });
+
+  it("keeps a file that matches its digest", async () => {
+    await write(sha256(PAYLOAD));
+    expect(Buffer.from((await adapter.get(HASH))!.data).equals(Buffer.from(PAYLOAD))).toBe(true);
+  });
+
+  it("keeps nothing of a file that does not", async () => {
+    await expect(write("0".repeat(64))).rejects.toThrow(ChecksumMismatchError);
+    expect(harness.files.size).toBe(0);
   });
 });
 

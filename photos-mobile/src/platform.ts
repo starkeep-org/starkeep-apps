@@ -284,7 +284,11 @@ export function removeUpgradeCopies(): void {
 }
 
 export function createLocalObjectStorage(): ExpoObjectStorageAdapter {
-  return new ExpoObjectStorageAdapter({ fs: expoFileSystem, basePath: OBJECTS_PATH });
+  return new ExpoObjectStorageAdapter({
+    fs: expoFileSystem,
+    basePath: OBJECTS_PATH,
+    ...(sha256OfUri ? { hashUri: sha256OfUri } : {}),
+  });
 }
 
 /** SHA-256 as bytes, natively. */

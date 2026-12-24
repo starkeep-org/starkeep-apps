@@ -726,6 +726,8 @@ Scenario: [PHOTOS-MOBSYNC-477] A member on a slow connection plays a video whose
 @mobile @cloud
 Scenario: [PHOTOS-MOBSYNC-478] A member on a slow connection finds a video from the phone on the computer after an upload of an hour
   # Intent: confirmed
+  # Test: photos-mobile/modules/starkeep-media-hash/android/src/test/java/app/starkeep/mediahash/RangeUploadTest.kt › "sends the whole range to a receiver that pauses for longer than the limit on the answer"
+  # Coverage: partial. The test sends one part of a file to a slow receiver on the same machine, for seconds and with a short limit. No phone, no cloud and no computer take part, so nothing asserts the other parts, an hour's upload or the video on the computer.
   # Note: The length of an upload has no limit while bytes keep leaving the phone.
   Given the member recorded a 400 MB video with the phone's camera app
   And the phone is signed in and on Wi-Fi, on a connection so slow that the video needs an hour to upload

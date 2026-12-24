@@ -47,7 +47,27 @@ describe("each question of a sync, on both channels", () => {
   });
 });
 
-it("leaves the files without a limit", () => {
+describe("a question whose answer the phone's network client gave up on", () => {
+  const failing = (err: Error) => {
+    const cloud = { transport: { exchange: () => Promise.reject(err) }, remoteObjectStorage: {} };
+    return (limitAnswers(cloud as never, REAL_TIMERS) as typeof cloud).transport.exchange();
+  };
+
+  it.each([
+    ["no answer started", new Error("fetch failed: timeout")],
+    ["no connection came about", new Error("fetch failed: failed to connect to /10.0.0.1 (port 443) after 20000ms")],
+    ["the answer stopped halfway", new SyntaxError("JSON Parse error: Unexpected end of input")],
+  ])("reads as a cloud that Photos cannot reach when %s", async (_case, err) => {
+    await expect(failing(err)).rejects.toEqual(new CloudUnansweredError());
+  });
+
+  it("keeps the error of a cloud that answered", async () => {
+    const refusal = new Error("/sync/exchange failed: 500 Internal Server Error");
+    await expect(failing(refusal)).rejects.toBe(refusal);
+  });
+});
+
+it("leaves the files to the limit of the network client", () => {
   const { cloud, limited } = answeringAfter(0);
   expect(limited.remoteObjectStorage).toBe(cloud.remoteObjectStorage);
   expect(limited.photos.remoteObjectStorage).toBe(cloud.photos.remoteObjectStorage);

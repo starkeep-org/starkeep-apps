@@ -19,9 +19,25 @@ import { CloudUnansweredError } from "./work/version-gate";
  */
 export const CLOUD_ANSWER_LIMIT_MS = 5 * 60_000;
 
-/** `answer`, or an error once it took too long. An answer after that reaches nobody. */
+/**
+ * Whether the client behind `fetch` gave up on a silent cloud. It says so only
+ * in its text: "timeout" for an answer that never starts, and "failed to connect
+ * to … after 20000ms" for a connection. An answer that stops halfway reaches
+ * JavaScript as a complete one (`NativeResponse.kt`), so its JSON does not parse.
+ */
+const wentSilent = (err: unknown): boolean =>
+  err instanceof SyntaxError || (err instanceof Error && /time(d )?out|after \d+ms/i.test(err.message));
+
+/**
+ * `answer`, or an error once it took too long. An answer after that reaches
+ * nobody. The error is the same whether this limit or the client's own on
+ * silence came first, because Settings shows it to the member.
+ */
 export function withinAnswerLimit<T>(answer: Promise<T>, timers: Timers): Promise<T> {
-  return withDeadline(answer, {
+  const orUnanswered = answer.catch((err: unknown) => {
+    throw wentSilent(err) ? new CloudUnansweredError() : err;
+  });
+  return withDeadline(orUnanswered, {
     ms: CLOUD_ANSWER_LIMIT_MS,
     timers,
     onExpiry: () => new CloudUnansweredError(),

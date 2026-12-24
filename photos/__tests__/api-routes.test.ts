@@ -126,6 +126,7 @@ afterEach(() => {
  * reached. `notFound` is the router's own answer, so "not that" is the whole
  * assertion for a handler whose body needs a data plane.
  */
+const VIEW = "22222222-2222-4222-8222-222222222222";
 const ROUTES: ReadonlyArray<[string, string]> = [
   ["GET", "/starkeep-runtime-config"],
   ["GET", "/api/session"],
@@ -155,6 +156,15 @@ const ROUTES: ReadonlyArray<[string, string]> = [
   ["POST", "/api/public-links"],
   ["PATCH", "/api/public-links/rec1"],
   ["DELETE", "/api/public-links/rec1"],
+  ["GET", "/api/library-views"],
+  ["POST", "/api/library-views"],
+  ["POST", "/api/library-views/accept"],
+  ["DELETE", `/api/library-views/${VIEW}`],
+  ["GET", `/api/library-views/${VIEW}/library`],
+  ["POST", `/api/library-views/${VIEW}/library/changes`],
+  ["POST", `/api/library-views/${VIEW}/renditions`],
+  ["GET", `/api/library-views/${VIEW}/albums`],
+  ["GET", `/api/library-views/${VIEW}/captions/rec1`],
   ["GET", "/api/derive/status"],
   ["POST", "/api/derive/sweep"],
   ["GET", "/api/vision/config"],
@@ -192,6 +202,7 @@ describe("every declared route reaches a handler", () => {
     const listed = new Set(
       ROUTES.map(([, path]) =>
         path
+          .replace(VIEW, ":viewId")
           .replace(/\/rec1$/, "/:id")
           .replace(/\/rec1\//, "/:id/")
           .replace(/^\/api\/local-data\/.*/, "/api/local-data/*"),

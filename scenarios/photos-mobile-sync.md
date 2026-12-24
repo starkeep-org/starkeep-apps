@@ -681,8 +681,40 @@ Scenario: [PHOTOS-MOBSYNC-439] A member with Photos open gets change notices aft
 
 ```gherkin
 @mobile @cloud
+Scenario: [PHOTOS-MOBSYNC-475] A member with Photos open sees a new photo although the download of an earlier one got no answer
+  # Intent: confirmed
+  # Test: photos-mobile/__tests__/lost-answer.test.ts › "a download that gets no answer > keeps a photo that comes after it out of the grid for less than five minutes (PHOTOS-MOBSYNC-475)"
+  # Test: photos-mobile/modules/starkeep-network/android/src/test/java/app/starkeep/network/NetworkLimitsTest.kt › "ends a request that gets no answer"
+  # Coverage: partial. The cloud is a fake one in the test process, and no test restarts a router.
+  # Note: Photos gives up on a file after one minute without a single byte.
+  Given the member's phone is signed in and on Wi-Fi, with Photos open
+  And the phone was downloading a photo's file when the member's router restarted and forgot the phone's open connections
+  When the member adds another photo on the computer after the router is back
+  Then the phone's grid shows the new photo within five minutes
+  And the member did not have to restart Photos
+```
+
+```gherkin
+@mobile @cloud
+Scenario: [PHOTOS-MOBSYNC-476] A member receives a photo whole after a router restart cut its download off halfway
+  # Intent: confirmed
+  # Test: photos-mobile/__tests__/lost-answer.test.ts › "a download that gets no answer > brings a photo whole whose file stopped halfway (PHOTOS-MOBSYNC-476)"
+  # Test: photos-mobile/modules/starkeep-network/android/src/test/java/app/starkeep/network/NetworkLimitsTest.kt › "ends a download that stops halfway"
+  # Coverage: partial. The cloud is a fake one in the test process, and no test restarts a router.
+  # Note: The phone downloads the file again from the start.
+  Given the member's phone is signed in and on Wi-Fi, with Photos open
+  And half of a photo's file had reached the phone when the member's router restarted and forgot the phone's open connections
+  When the member keeps Photos open after the router is back, without touching it
+  Then the phone's grid shows the photo within five minutes
+  And the photo is complete when the member opens it
+```
+
+```gherkin
+@mobile @cloud
 Scenario: [PHOTOS-MOBSYNC-477] A member on a slow connection plays a video whose download takes twenty minutes
   # Intent: confirmed
+  # Test: photos-mobile/modules/starkeep-network/android/src/test/java/app/starkeep/network/NetworkLimitsTest.kt › "brings a slow download that lasts several limits whole"
+  # Coverage: partial. The test runs the network client alone, with short times, and plays no video.
   # Note: The length of a download has no limit while bytes keep arriving. What the play button reads meanwhile is PHOTOS-MOB-033 in photos-mobile.md.
   Given the member's library holds a video from the member's computer whose copies are not on the phone
   And the phone's connection is so slow that the video needs twenty minutes to arrive
@@ -699,6 +731,59 @@ Scenario: [PHOTOS-MOBSYNC-478] A member on a slow connection finds a video from 
   And the phone is signed in and on Wi-Fi, on a connection so slow that the video needs an hour to upload
   When the member keeps Photos open until Settings shows no more files to upload
   Then the video plays on the member's computer after the computer syncs
+```
+
+```gherkin
+@mobile @cloud
+Scenario: [PHOTOS-MOBSYNC-479] A member whose photo reached the cloud without an answer to the phone finds the photo once on the computer
+  # Intent: confirmed
+  # Test: photos-mobile/__tests__/lost-answer.test.ts › "an upload whose answer gets lost > goes up once, and the member's computer shows the photo once (PHOTOS-MOBSYNC-479)"
+  # Coverage: partial. The cloud is a fake one in the test process, and no test restarts a router.
+  # Note: The phone asks the cloud before it sends a file again, and sends nothing when the cloud holds the file.
+  Given the member's phone is signed in and on Wi-Fi, with Photos open
+  And the phone had sent the whole file of a new photo when the member's router restarted, so the cloud's answer never reached the phone
+  When the member keeps Photos open after the router is back
+  Then within five minutes the Sync section in Settings lists the photo's file no longer as waiting to upload
+  And Photos on the member's computer shows the photo once after the computer syncs
+```
+
+```gherkin
+@mobile @cloud
+Scenario: [PHOTOS-MOBSYNC-481] A member who locked the phone during a download finds the remaining photos arriving after unlocking it
+  # Intent: confirmed
+  # Test: photos-mobile/__tests__/lost-answer.test.ts › "a download that gets no answer > holds back no other photo after the member left and came back (PHOTOS-MOBSYNC-481)"
+  # Coverage: partial. The cloud is a fake one, and no test puts a phone to sleep.
+  Given the member's phone is signed in and on Wi-Fi, with Photos open
+  And 200 photos that the member added on the computer are downloading to the phone
+  When the member locks the phone for an hour, and then unlocks it with Photos still in front
+  Then further photos appear in the phone's grid within five minutes
+  And all 200 photos arrive while the member keeps Photos open
+```
+
+```gherkin
+@mobile @cloud
+Scenario: [PHOTOS-MOBSYNC-482] A member whose Wi-Fi lost the internet for twenty minutes sees waiting photos arrive within five minutes of its return
+  # Intent: confirmed
+  # Test: photos-mobile/__tests__/lost-answer.test.ts › "a connection that carries nothing for a while and then works again > holds back the waiting photos for less than five minutes after an outage of twenty (PHOTOS-MOBSYNC-482)"
+  # Coverage: partial. The cloud is a fake one, and the test scripts the outage.
+  # Note: The phone stays connected to the Wi-Fi all the time, so nothing tells Photos about the outage.
+  Given the member's phone is signed in and on Wi-Fi, with Photos open
+  And 200 photos that the member added on the computer were downloading when the Wi-Fi lost its internet connection
+  When the internet connection returns after twenty minutes, and the member keeps Photos open without touching it
+  Then further photos appear in the phone's grid within five minutes
+```
+
+```gherkin
+@mobile @cloud
+Scenario: [PHOTOS-MOBSYNC-484] A member whose connection pauses for two minutes during a download gets the photo by a second download
+  # Intent: confirmed
+  # Test: photos-mobile/__tests__/lost-answer.test.ts › "a connection that carries nothing for a while and then works again > brings the photo by a second download after two minutes (PHOTOS-MOBSYNC-484)"
+  # Coverage: partial. The cloud is a fake one, and the test scripts the pause.
+  # Note: Photos gives up on a file after one minute without a single byte, and downloads it again from the start.
+  Given the member's phone is signed in and on Wi-Fi, with Photos open
+  And half of a photo's file has reached the phone
+  When the member's Wi-Fi loses its internet connection for two minutes
+  Then the phone's grid shows the photo within five minutes of its return
 ```
 
 ## The phone's own previews and storage

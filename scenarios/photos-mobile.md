@@ -267,6 +267,19 @@ Scenario: [PHOTOS-MOB-017] A member opens a photo whose files are not on the pho
 ```
 
 ```gherkin
+@mobile @cloud
+Scenario: [PHOTOS-MOB-483] A member opens a photo again after its download got no answer, and sees it
+  # Intent: confirmed
+  # Test: photos-mobile/__tests__/lost-answer.test.ts › "a download that gets no answer > lets a second look at the photo start a new download (PHOTOS-MOB-483)"
+  # Coverage: partial. The test drives the node without the viewer, over a fake cloud.
+  # Note: Photos gives up on a file after one minute without a single byte, so a second try starts a new download.
+  Given a photo in the member's library has no file on the phone
+  And the member opened the photo on Wi-Fi, and its download got no answer because the member's router restarted
+  When the member goes back to the grid, waits two minutes, and opens the photo again
+  Then the viewer shows the photo once the size for the phone's screen downloads
+```
+
+```gherkin
 @mobile
 Scenario: [PHOTOS-MOB-018] A member learns what the mark on a tile with nothing on the phone means
   # Intent: unclear

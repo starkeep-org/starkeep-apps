@@ -131,53 +131,25 @@ describe("the delta watermark", () => {
     expect(listPhotosSince.mock.calls[0]![0]).toBe("2026-09-05T00:00:00.000Z");
   });
 
-  // An upload during the first load asks for the first page again. By the time
-  // that answer comes, the member can have scrolled on, and a second start would
-  // send the grid back to a page it already has.
-  it("asks for changes in place of a second start", async () => {
-    const answers: Array<(page: unknown) => void> = [];
-    listPhotos.mockImplementation(() => new Promise((resolve) => answers.push(resolve)));
-    listPhotosSince.mockResolvedValueOnce(page([record("added", "2026-09-02T00:00:00.000Z")], false));
-    const starts: string[][] = [];
-    const { result } = mount((images) => starts.push(images.map((i) => i.id)));
-    await waitFor(() => expect(answers).toHaveLength(1));
-    result.current.kick();
-    await waitFor(() => expect(answers).toHaveLength(2));
-    answers[0]!(firstPage([record("seed", "2026-09-01T00:00:00.000Z")]));
-    await settle();
-    answers[1]!(firstPage([record("added", "2026-09-02T00:00:00.000Z")]));
-    await settle();
-    expect(starts).toEqual([["seed"]]);
-    expect(merged).toEqual([["added"]]);
-    expect(listPhotosSince.mock.calls[0]![0]).toBe("2026-09-01T00:00:00.000Z");
-  });
-
-  it.each([
-    ["the first answer comes first", [0, 1]],
-    ["the second answer comes first", [1, 0]],
-  ])("never brings back a photo deleted between two first pages, when %s", async (_name, order) => {
-    const answers: Array<(page: unknown) => void> = [];
-    listPhotos.mockImplementation(() => new Promise((resolve) => answers.push(resolve)));
-    listPhotosSince.mockResolvedValue(page([], false));
+  // An upload during the first load asks for a check. Two answers on their way at
+  // once could arrive in the wrong order, so the check follows the first load.
+  it("asks for changes once the first load ends, when an upload asks during it", async () => {
+    let answer!: (page: unknown) => void;
+    listPhotos.mockImplementation(() => new Promise((resolve) => (answer = resolve)));
+    listPhotosSince.mockResolvedValueOnce(page([record("added", "2026-09-03T00:00:00.000Z")], false));
+    listDeletedPhotosSince.mockResolvedValueOnce(page([{ id: "gone", updated_at: "2026-09-02T00:00:00.000Z" }], false));
     const shown = new Set<string>();
     const { result } = mount((images) => images.forEach((i) => shown.add(i.id)), shown);
-    await waitFor(() => expect(answers).toHaveLength(1));
+    await waitFor(() => expect(listPhotos).toHaveBeenCalled());
     result.current.kick();
-    await waitFor(() => expect(answers).toHaveLength(2));
-    const seed = record("seed", "2026-09-01T00:00:00.000Z");
-    const pages = [
-      firstPage([seed, record("gone", "2026-08-01T00:00:00.000Z")]),
-      firstPage([seed, record("added", "2026-09-03T00:00:00.000Z")]),
-    ];
-    // The photo went on 2 September, so only a check from before that hears it.
-    listDeletedPhotosSince.mockImplementation(async (after: string) =>
-      page(after < "2026-09-02T00:00:00.000Z" ? [{ id: "gone", updated_at: "2026-09-02T00:00:00.000Z" }] : [], false),
-    );
-    for (const i of order) {
-      answers[i]!(pages[i]);
-      await settle();
-    }
-    expect(shown.has("gone")).toBe(false);
+    await settle();
+    expect(listPhotos).toHaveBeenCalledTimes(1);
+    expect(listPhotosSince).not.toHaveBeenCalled();
+    answer(firstPage([record("seed", "2026-09-01T00:00:00.000Z"), record("gone", "2026-08-01T00:00:00.000Z")]));
+    await settle();
+    expect([...shown]).toEqual(["seed", "added"]);
+    expect(listPhotos).toHaveBeenCalledTimes(1);
+    expect(listPhotosSince.mock.calls[0]![0]).toBe("2026-09-01T00:00:00.000Z");
   });
 
   it("stops after one page when the server says there is no more", async () => {

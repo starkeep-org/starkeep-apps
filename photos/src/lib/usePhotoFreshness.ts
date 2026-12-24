@@ -159,27 +159,17 @@ export function usePhotoFreshness({
   };
 
   const fetchAll = useCallback(async () => {
-    // The spinner belongs to the first load. A background re-list to pick up a
-    // rendition that just landed must not blank the grid the user is looking at.
-    const showSpinner = placeRef.current === null;
-    if (showSpinner) onLoadingChange(true);
+    onLoadingChange(true);
     try {
       const page = await listPhotos();
       heardAnswer();
       const images = page.records.map(toImage);
-      // An upload during the first load asks for this page a second time. The
-      // answer that comes last can be the older one, and can hold a photo that
-      // is deleted by now, so the check for changes takes its place.
-      if (placeRef.current !== null) {
-        await refreshRef.current();
-        return;
-      }
       placeRef.current = startOf(page, noteNewest(images));
       onInitialLoad(images, page.nextCursor);
     } catch (err) {
       reportFailure(err, "Failed to load photos");
     } finally {
-      if (showSpinner) onLoadingChange(false);
+      onLoadingChange(false);
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -362,7 +352,9 @@ export function usePhotoFreshness({
     let cancelled = false;
 
     void (async () => {
-      // Start the list immediately and resolve the strategy alongside it.
+      // Start the list immediately and resolve the strategy alongside it. A
+      // check that an upload asks for meanwhile follows the first load, because
+      // two at once can hear an older answer last.
       //
       // The strategy only decides what to subscribe to *after* the first load
       // — SSE or a poll timer — and the first load does not need it. Awaiting it
@@ -370,7 +362,7 @@ export function usePhotoFreshness({
       // In the cloud that request is a dynamic route on the same Lambda as
       // everything else, so a cold one would hold the grid on its empty state for
       // seconds before the library call.
-      const [strategy] = await Promise.all([getFreshnessStrategy(), fetchAll()]);
+      const [strategy] = await Promise.all([getFreshnessStrategy(), requestRefresh()]);
       if (cancelled) return;
       strategyRef.current = strategy;
       if (strategy.kind === "sse") {

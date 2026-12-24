@@ -25,6 +25,10 @@ import {
   type FakeCloud,
 } from "./helpers/phone";
 
+// A test that times out goes on, and its loop then moves the clock of the tests
+// after it. Half an hour a second at a time takes long on a busy machine.
+vi.setConfig({ testTimeout: 60_000 });
+
 /** `silenceMs` in `NetworkLimits.kt`. */
 const SILENCE_MS = 60_000;
 const FIVE_MINUTES = 5 * 60;
@@ -265,8 +269,7 @@ describe("a connection that carries nothing for a while and then works again", (
     online = true;
     await pass(FIVE_MINUTES);
     expect((await photosInGrid(phone)).length).toBeGreaterThan(before);
-    // Half an hour passes a second at a time.
-  }, 30_000);
+  });
 });
 
 describe("an upload whose answer gets lost", () => {

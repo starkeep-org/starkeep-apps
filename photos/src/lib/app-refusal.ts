@@ -18,6 +18,14 @@ export class AppNotAllowedError extends Error {
   }
 }
 
+/** Another member's photos no longer open: somebody ended the view, or one of the two may not use Photos. */
+export class ViewEndedError extends AppNotAllowedError {
+  constructor() {
+    super("This view has ended.");
+    this.name = "ViewEndedError";
+  }
+}
+
 /** The sentence of a refusal, or null for any other answer. */
 export function refusalSentence(status: number, body: string): string | null {
   if (status !== 403) return null;

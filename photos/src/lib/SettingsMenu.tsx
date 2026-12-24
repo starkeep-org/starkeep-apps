@@ -1,5 +1,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import { CoverImageControls } from "./CoverImage";
+import { useLibraryViews } from "./library-views";
+import { SharingSettings } from "@/photos-ui/components/views/sharing-settings";
 import {
   ROW_HEIGHT_MAX,
   ROW_HEIGHT_MIN,
@@ -49,6 +51,7 @@ export function SettingsMenu({
 }: SettingsMenuProps) {
   const [open, setOpen] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
+  const { views, invite } = useLibraryViews();
 
   // Dismissal is deliberately broad — a click anywhere else, or Escape —
   // because the menu covers content and a viewer who has finished with it
@@ -160,6 +163,17 @@ export function SettingsMenu({
           {offerCoverImage && (
             <Section title="Cover image">
               <CoverImageControls />
+            </Section>
+          )}
+
+          {views !== null && (
+            <Section title="Sharing">
+              <SharingSettings
+                onInvite={() => {
+                  setOpen(false);
+                  invite();
+                }}
+              />
             </Section>
           )}
 

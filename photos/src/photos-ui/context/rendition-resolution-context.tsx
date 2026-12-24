@@ -1,6 +1,7 @@
 import React, { createContext, useContext, useEffect, useMemo, useSyncExternalStore } from "react";
 import type { MediaPolicyKind, RenditionPolicies } from "@/photos-lib/rendition-policy";
-import { RenditionResolutionCache, resolutionKey } from "@/lib/rendition-resolution-client";
+import { RenditionResolutionCache, resolutionKey, sendTo } from "@/lib/rendition-resolution-client";
+import { useViewId } from "@/lib/library-view";
 import { setDerivationCompletedHandler } from "@/lib/on-demand-derivation";
 
 const fallbackCache = new RenditionResolutionCache(null);
@@ -13,7 +14,8 @@ export function RenditionResolutionProvider({
   policies: RenditionPolicies | null;
   children: React.ReactNode;
 }) {
-  const cache = useMemo(() => new RenditionResolutionCache(policies), []);
+  const viewId = useViewId();
+  const cache = useMemo(() => new RenditionResolutionCache(policies, sendTo(viewId)), []);
   useEffect(() => cache.setPolicies(policies), [cache, policies]);
   useEffect(() => {
     setDerivationCompletedHandler(() => cache.refreshPending());

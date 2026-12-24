@@ -4,6 +4,7 @@ import { displayForRenditionChoice, isVideoRecord } from "@/photos-lib/client";
 import type { RenditionChoice } from "@/photos-lib/rendition-resolution";
 import { canonicalMeasuredTarget, measuredPhysicalLongEdge } from "@/photos-lib/render-geometry";
 import type { VideoDecision } from "@/lib/rendition-resolution-client";
+import { useViewId } from "@/lib/library-view";
 import { requestDerivation } from "@/lib/on-demand-derivation";
 import { usePhotoUrls } from "../../context/photo-url-context";
 import {
@@ -153,7 +154,9 @@ export function PhotoThumbnail({
   // and how big it is — so this is a specific request rather than a guess from
   // an absence. Only for what is on screen, and only once per record per
   // session; the scheduler owns the rest, including the bound.
-  const pendingLongEdge = display?.awaitingBetter ? display.idealLongEdge : null;
+  // Never in a view: only the photo's owner makes its sizes.
+  const viewId = useViewId();
+  const pendingLongEdge = viewId === null && display?.awaitingBetter ? display.idealLongEdge : null;
   useEffect(() => {
     if (pendingLongEdge === null) return;
     requestDerivation(image.id, pendingLongEdge);

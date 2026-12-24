@@ -22,12 +22,7 @@ import {
 import {
   addPhotoFromPath,
   deletePhoto,
-  getPhotoFileUrls,
 } from "./src/lib/data-server-client";
-import {
-  createUrlBatchLoader,
-  type UrlBatchLoader,
-} from "./src/lib/url-batch-loader";
 import { AppNotAllowedError } from "./src/lib/app-refusal";
 import { FORCE_REMOTE } from "./src/lib/data-source-context";
 import { AuthGate } from "./src/lib/AuthGate";
@@ -36,9 +31,17 @@ import { LOCAL_ADMIN_STORAGE_URL, SettingsMenu } from "./src/lib/SettingsMenu";
 import { signOut } from "./src/lib/sign-out";
 import { photoRecordToAppImage } from "./src/lib/photoRecordToAppImage";
 import { usePhotoFreshness } from "./src/lib/usePhotoFreshness";
-import { usePhotoRoute } from "./src/lib/photo-route";
+import { useLibraryRoute, usePhotoRoute } from "./src/lib/photo-route";
 import { usePhotoPages } from "./src/lib/use-photo-pages";
-import { stepNeighbours, withinPages, withoutRecords } from "./src/lib/shown-photos";
+import { withinPages, withoutRecords } from "./src/lib/shown-photos";
+import { useViewerSteps } from "./src/lib/use-viewer-steps";
+import { useFullSizeUrlCache } from "./src/lib/use-full-size-url-cache";
+import { holdDerivation } from "./src/lib/on-demand-derivation";
+import { LibraryViewsProvider, useLibraryViews, useLibraryViewsState } from "./src/lib/library-views";
+import { useViewCode } from "./src/lib/view-code";
+import { AcceptView } from "./src/AcceptView";
+import { ViewedLibrary } from "./src/ViewedLibrary";
+import { InviteDialog } from "./src/photos-ui/components/views/invite-dialog";
 import { useListLayoutPreferences } from "./src/lib/list-layout-preferences";
 import {
   useNarrowViewport,
@@ -47,43 +50,6 @@ import {
 import { useHideOnScrollDown } from "./src/lib/use-hide-on-scroll-down";
 import { compareCaptureOrder, type Album } from "@/photos-lib/client";
 import { useAlbums } from "./src/lib/use-albums";
-
-function useFullSizeUrlCache() {
-  const [urlMap, setUrlMap] = useState<ReadonlyMap<string, string>>(new Map());
-
-  // Coalesce per-photo URL lookups into one batch call per flush window —
-  // with lazy thumbnails, a scroll burst becomes a single request instead of
-  // a request per visible photo. Created lazily (not at mount) and nulled on
-  // unmount so StrictMode's dev mount→unmount→mount cycle can't leave a
-  // disposed loader behind.
-  const loaderRef = useRef<UrlBatchLoader | null>(null);
-  useEffect(
-    () => () => {
-      loaderRef.current?.dispose();
-      loaderRef.current = null;
-    },
-    [],
-  );
-
-  return useCallback(
-    (imageId: string): string | null => {
-      const cached = urlMap.get(imageId);
-      if (cached) return cached;
-      loaderRef.current ??= createUrlBatchLoader({
-        loadBatch: getPhotoFileUrls,
-        onLoaded: (urls) =>
-          setUrlMap((prev) => {
-            const next = new Map(prev);
-            for (const [id, url] of urls) next.set(id, url);
-            return next;
-          }),
-      });
-      loaderRef.current.request(imageId);
-      return null;
-    },
-    [urlMap],
-  );
-}
 
 /**
  * Which screen the shell shows. The library and the albums are tabs; an album
@@ -104,9 +70,6 @@ const IMAGE_EXTENSIONS: Record<string, string> = {
   avif: "image/avif",
   tiff: "image/tiff",
 };
-
-/** How close to the last loaded photo the viewer comes before the next page loads. */
-const VIEWER_LOADS_AHEAD = 10;
 
 export function PhotosAppInner() {
   const { state, dispatch } = usePhotoContext();
@@ -247,65 +210,23 @@ export function PhotosAppInner() {
 
   // The grid displays originals, so the clicked tile already *is* the record
   // the viewer wants. There is no thumbnail-to-parent hop to make.
-  const selectedIndex = photoId
-    ? allDisplayImages.findIndex((img) => img.id === photoId)
-    : -1;
-  // A photo opened by a link, or outside the open album, still opens over
-  // the library.
-  const linkedIndex =
-    photoId && selectedIndex < 0
-      ? libraryImages.findIndex((img) => img.id === photoId)
-      : -1;
-  const stepList = selectedIndex >= 0 ? allDisplayImages : libraryImages;
-  const stepIndex = selectedIndex >= 0 ? selectedIndex : linkedIndex;
-  // A photo from beyond the loaded pages opens too, and has no neighbours yet:
-  // the page does not know the photos beside it.
-  const selectedImage =
-    stepIndex >= 0
-      ? stepList[stepIndex]
-      : (knownImages.find((img) => img.id === photoId) ?? null);
-  // The viewer steps through the same photos the grid shows, in the same
-  // order, so the arrow keys land on the tile beside the one that was opened.
-  const { previous: previousImage, next: nextImage } = stepNeighbours(
-    stepList,
-    stepIndex,
-    withoutFile,
-  );
+  const viewer = useViewerSteps({
+    photoId,
+    list: allDisplayImages,
+    library: libraryImages,
+    known: knownImages,
+    hidden: withoutFile,
+    nextCursor: state.nextCursor,
+    cannotLoad: pages.error !== null || refusal !== null,
+    loadMore: pages.loadMore,
+    step,
+  });
+  const selectedImage = viewer.image;
 
-  // The viewer goes on past the loaded photos. It asks for the next page a few
-  // photos early, so that the next photo is there when the member steps to it.
-  const { loadMore } = pages;
-  const nearLoadedEnd =
-    stepList === libraryImages &&
-    stepIndex >= 0 &&
-    (nextImage === null || stepIndex >= stepList.length - VIEWER_LOADS_AHEAD);
-  useEffect(() => {
-    if (nearLoadedEnd) loadMore();
-  }, [nearLoadedEnd, loadMore, state.nextCursor]);
-
-  // A member can ask for the next photo before its page is here. The viewer
-  // then moves on once the page arrives, unless the member did anything else
-  // meanwhile or the page said that photos cannot load.
-  const nextOnItsWay =
-    stepList === libraryImages && stepIndex >= 0 && !nextImage && hasMore;
-  const cannotLoad = pages.error !== null || refusal !== null;
-  const [movingOnFrom, setMovingOnFrom] = useState<string | null>(null);
-  useEffect(() => {
-    if (movingOnFrom === null) return;
-    if (movingOnFrom === photoId && nextOnItsWay && !cannotLoad) {
-      // Captured, so that a second "next" is forgotten here before the viewer
-      // hears it and asks again.
-      const forget = () => setMovingOnFrom(null);
-      window.addEventListener("click", forget, true);
-      window.addEventListener("keydown", forget, true);
-      return () => {
-        window.removeEventListener("click", forget, true);
-        window.removeEventListener("keydown", forget, true);
-      };
-    }
-    setMovingOnFrom(null);
-    if (movingOnFrom === photoId && nextImage) step(nextImage.id);
-  }, [movingOnFrom, photoId, nextOnItsWay, cannotLoad, nextImage, step]);
+  // Making a missing size takes a function of the cloud, as loading the photos
+  // and the albums does, so it waits for both.
+  const settled = state.loaded && !albums.loading;
+  useEffect(() => (settled ? undefined : holdDerivation()), [settled]);
 
   const freshness = usePhotoFreshness({
     onInitialLoad: (images, nextCursor) =>
@@ -485,6 +406,8 @@ export function PhotosAppInner() {
           </div>
         </div>
 
+        {refusal === null ? <OtherPeople /> : null}
+
         {(error ?? pages.error) && (
           <div
             // An error is the more urgent of the two banners, and the notice
@@ -606,7 +529,7 @@ export function PhotosAppInner() {
                 }
                 loaded={state.loaded}
                 hasMore={!openAlbum && hasMore}
-                onLoadMore={loadMore}
+                onLoadMore={pages.loadMore}
                 onSelect={open}
                 rowHeight={layout.rowHeight}
                 groupByDate={layout.groupByDate}
@@ -658,19 +581,8 @@ export function PhotosAppInner() {
             image={selectedImage}
             onClose={close}
             onShareLink={() => setLinkDialogFor(photoSubject(selectedImage.id))}
-            onPrevious={
-              previousImage ? () => step(previousImage.id) : undefined
-            }
-            onNext={
-              nextImage
-                ? () => step(nextImage.id)
-                : nextOnItsWay
-                  ? () => {
-                      setMovingOnFrom(photoId);
-                      loadMore();
-                    }
-                  : undefined
-            }
+            onPrevious={viewer.onPrevious}
+            onNext={viewer.onNext}
             // The viewer owns the confirmation and the refusal message; the library
             // state is this component's, like every other dispatch here. The grid
             // drops the row without refetching, which is what `OPTIMISTIC_DELETE`
@@ -699,13 +611,80 @@ export function PhotosAppInner() {
   );
 }
 
+/** The way to the photos of each member who lets this one view them. */
+function OtherPeople() {
+  const { views, openLibrary } = useLibraryViews();
+  if (!views || views.received.length === 0) return null;
+  return (
+    <nav
+      aria-label="Other people's photos"
+      style={{ display: "flex", flexWrap: "wrap", gap: 8, padding: "8px 20px" }}
+    >
+      {views.received.map((view) => (
+        <button
+          key={view.id}
+          type="button"
+          style={{ ...toolbarButtonStyle, overflowWrap: "anywhere" }}
+          onClick={() => openLibrary(view.id)}
+        >
+          {view.ownerEmail}
+        </button>
+      ))}
+    </nav>
+  );
+}
+
 export function App() {
   return (
     <AuthGate>
-      <PhotoProvider>
-        <ResolutionBoundary />
-      </PhotoProvider>
+      <Libraries />
     </AuthGate>
+  );
+}
+
+/** The library that the address names: the member's own, or another member's. A computer has the own one alone. */
+function Libraries() {
+  const { viewId: named, openLibrary } = useLibraryRoute();
+  const viewId = FORCE_REMOTE ? named : null;
+  const [code, putCodeAway] = useViewCode();
+  const [inviting, setInviting] = useState(false);
+  const invite = useCallback(() => setInviting(true), []);
+  const views = useLibraryViewsState({ invite, openLibrary, viewId });
+
+  if (FORCE_REMOTE && code !== null) {
+    return (
+      <AcceptView
+        code={code}
+        views={views}
+        onAccepted={(id) => {
+          putCodeAway();
+          openLibrary(id);
+        }}
+        onLeave={() => {
+          putCodeAway();
+          openLibrary(null);
+        }}
+      />
+    );
+  }
+  return (
+    <LibraryViewsProvider value={views}>
+      {viewId === null ? (
+        <PhotoProvider>
+          <ResolutionBoundary />
+        </PhotoProvider>
+      ) : (
+        <ViewedLibrary
+          key={viewId}
+          viewId={viewId}
+          ownerEmail={views.views?.received.find((v) => v.id === viewId)?.ownerEmail ?? null}
+          onBack={() => openLibrary(null)}
+        />
+      )}
+      {inviting ? (
+        <InviteDialog onCreated={() => void views.reload()} onClose={() => setInviting(false)} />
+      ) : null}
+    </LibraryViewsProvider>
   );
 }
 

@@ -1085,6 +1085,7 @@ A member can let one other member of the same cloud look at the member's photos,
 @cloud
 Scenario: [PHOTOS-SHARE-104] A member creates a link that lets one other person view the member's photos
   # Intent: confirmed
+  # Test: photos/__tests__/library-views-in-the-cloud.test.tsx › "sending and accepting the link > says what a view includes before a link exists, then shows a link for one person with its last day (PHOTOS-SHARE-104)"
   Given the member has Settings open in cloud Photos
   When the member chooses "Let someone view your photos"
   Then a dialog says "Includes captions, albums, scans and screenshots" before any link exists
@@ -1096,6 +1097,8 @@ Scenario: [PHOTOS-SHARE-104] A member creates a link that lets one other person 
 @cloud
 Scenario: [PHOTOS-SHARE-105] A signed-out member opens another member's link, signs in, and accepts
   # Intent: confirmed
+  # Test: photos/__tests__/library-views-in-the-cloud.test.tsx › "sending and accepting the link > asks before it opens anything, then shows the other member's photos under the address (PHOTOS-SHARE-105)"
+  # Coverage: partial. The test puts the code away on the sign-in page and opens Photos after it. No test signs in through the managed login page.
   # Note: The link's code stands behind "#" in the address, and the browser sends that part to no server.
   Given another member sent the member a link to view the other member's photos
   And the member holds no session for cloud Photos
@@ -1108,6 +1111,8 @@ Scenario: [PHOTOS-SHARE-105] A signed-out member opens another member's link, si
 @cloud
 Scenario Outline: [PHOTOS-SHARE-106] A member whose link cannot start a view reads why
   # Intent: confirmed
+  # Test: photos/__tests__/library-views-in-the-cloud.test.tsx › "sending and accepting the link > says why a link cannot start a view, and opens the own library (PHOTOS-SHARE-106)"
+  # Coverage: partial. The test gives the cloud's two answers. The cloud's own tests decide which link gets which.
   Given the member is signed in to cloud Photos
   When the member opens and accepts <link>
   Then Photos says "<message>"
@@ -1126,6 +1131,7 @@ Scenario Outline: [PHOTOS-SHARE-106] A member whose link cannot start a view rea
 @cloud
 Scenario: [PHOTOS-SHARE-107] A member finds another member's photos in a place of their own
   # Intent: confirmed
+  # Test: photos/__tests__/library-views-in-the-cloud.test.tsx › "looking at another member's photos > keeps them out of the own library, and in a place of their own behind the address (PHOTOS-SHARE-107)"
   Given the member accepted another member's link and never changed the setting "Other people's photos"
   When the member opens cloud Photos
   Then the library shows only the member's own photos
@@ -1136,6 +1142,8 @@ Scenario: [PHOTOS-SHARE-107] A member finds another member's photos in a place o
 @cloud
 Scenario: [PHOTOS-SHARE-108] A member sees another member's new photo appear, and a deleted one leave, without reloading
   # Intent: confirmed
+  # Test: photos/__tests__/library-views-in-the-cloud.test.tsx › "looking at another member's photos > brings a new photo and drops a deleted one within a minute (PHOTOS-SHARE-108)"
+  # Coverage: partial. The test changes a stand-in for the cloud.
   Given the member has another member's photos open
   When the other member adds one photo and deletes another, and both changes reach the cloud
   Then within a minute the new photo appears and the deleted photo leaves the grid
@@ -1145,6 +1153,7 @@ Scenario: [PHOTOS-SHARE-108] A member sees another member's new photo appear, an
 @cloud
 Scenario: [PHOTOS-SHARE-109] A member reads the caption of another member's photo
   # Intent: confirmed
+  # Test: photos/__tests__/library-views-in-the-cloud.test.tsx › "looking at another member's photos > shows the caption as text (PHOTOS-SHARE-109)"
   Given another member wrote the caption "Grandma's 80th" on a photo
   And the member may view the other member's photos
   When the member opens the photo
@@ -1155,6 +1164,7 @@ Scenario: [PHOTOS-SHARE-109] A member reads the caption of another member's phot
 @cloud
 Scenario: [PHOTOS-SHARE-110] A member sees another member's albums, without the deleted ones
   # Intent: confirmed
+  # Test: photos/__tests__/library-views-in-the-cloud.test.tsx › "looking at another member's photos > shows the albums without the deleted ones and without a word about links (PHOTOS-SHARE-110)"
   Given another member has the album "Beach" with three photos, one of them deleted since, and deleted the album "Old"
   And "Beach" has a public link
   And the member may view the other member's photos
@@ -1167,6 +1177,7 @@ Scenario: [PHOTOS-SHARE-110] A member sees another member's albums, without the 
 @cloud
 Scenario: [PHOTOS-SHARE-111] A member finds no control that changes another member's photo
   # Intent: confirmed
+  # Test: photos/__tests__/library-views-in-the-cloud.test.tsx › "looking at another member's photos > offers no control that changes a photo (PHOTOS-SHARE-111)"
   Given the member may view another member's photos
   When the member opens one of the photos
   Then the viewer offers no delete, no caption field, no "Add to album", no "Share link…" and no crop
@@ -1177,6 +1188,8 @@ Scenario: [PHOTOS-SHARE-111] A member finds no control that changes another memb
 @cloud
 Scenario: [PHOTOS-SHARE-121] A member sees a grey tile for another member's photo that has no smaller version yet
   # Intent: confirmed
+  # Test: photos/__tests__/library-views-in-the-cloud.test.tsx › "looking at another member's photos > never makes a missing size of another member's photo, and does so for an own one (PHOTOS-SHARE-121)"
+  # Coverage: partial. No test reads the colour or the shape of the tile.
   # Note: Photos makes a missing smaller version only for the owner of the photo.
   Given another member's photo has no smaller version in the cloud
   And the member may view the other member's photos
@@ -1249,6 +1262,7 @@ Scenario: [PHOTOS-SHARE-116] A member keeps the own timeline when another member
 @cloud
 Scenario: [PHOTOS-SHARE-117] A member sees who views the member's photos
   # Intent: confirmed
+  # Test: photos/__tests__/library-views-in-the-cloud.test.tsx › "seeing and ending a view > names each viewer and each waiting link in Settings (PHOTOS-SHARE-117)"
   Given one member accepted the member's link, and the member made a second link that nobody has accepted
   When the member opens Settings in cloud Photos
   Then Settings names the email address of the person who views the photos
@@ -1259,6 +1273,9 @@ Scenario: [PHOTOS-SHARE-117] A member sees who views the member's photos
 @cloud
 Scenario: [PHOTOS-SHARE-118] A member ends another member's view
   # Intent: confirmed
+  # Test: photos/__tests__/library-views-in-the-cloud.test.tsx › "seeing and ending a view > ends another member's view (PHOTOS-SHARE-118)"
+  # Test: photos/__tests__/library-views-in-the-cloud.test.tsx › "seeing and ending a view > takes the photos away and says so once the other member ended the view (PHOTOS-SHARE-118)"
+  # Coverage: partial. The page hears of the end from a stand-in for the cloud.
   Given another member has the member's photos open
   When the member ends the view in Settings
   Then Settings no longer names the other member
@@ -1269,6 +1286,7 @@ Scenario: [PHOTOS-SHARE-118] A member ends another member's view
 @cloud
 Scenario: [PHOTOS-SHARE-119] A member stops viewing another member's photos
   # Intent: confirmed
+  # Test: photos/__tests__/library-views-in-the-cloud.test.tsx › "seeing and ending a view > stops viewing from the open place, and shows the own library as it was (PHOTOS-SHARE-119)"
   Given the member may view another member's photos
   When the member ends the view in Settings
   Then the other member's photos leave the page, and the member's own library stays as it was
@@ -1278,6 +1296,7 @@ Scenario: [PHOTOS-SHARE-119] A member stops viewing another member's photos
 @local
 Scenario: [PHOTOS-SHARE-120] A member on a computer finds no way to view another member's photos or to let someone view
   # Intent: confirmed
+  # Test: photos/__tests__/library-views-on-a-computer.test.tsx › "shows only the own library on a computer, also behind the address or the link of a view (PHOTOS-SHARE-120)"
   Given the member lets another member view the member's photos, and views that member's photos in turn
   When the member opens Photos on a computer that is signed in to the cloud
   Then the library and the albums hold only the member's own

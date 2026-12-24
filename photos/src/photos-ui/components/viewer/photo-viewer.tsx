@@ -17,6 +17,7 @@ import { useSteadySrc } from "../../hooks/use-steady-src";
 import { useNarrowViewport } from "../../../lib/use-narrow-viewport";
 import { FaceOverlay } from "../vision/face-overlay";
 import type { ImageFaces } from "../../../lib/vision-client";
+import { useViewId } from "../../../lib/library-view";
 import { requestDerivation } from "../../../lib/on-demand-derivation";
 
 // EXIF orientations 5–8 rotate the image by ±90°, so the *displayed* image
@@ -228,7 +229,9 @@ export function PhotoViewer({ image, onClose, onDelete, onShareLink, onPrevious,
   const rendition = !isVideo && viewportTarget && resolution?.decision
     ? displayForRenditionChoice(resolution.decision as RenditionChoice, viewportTarget)
     : null;
-  const pendingLongEdge = rendition?.awaitingBetter ? rendition.idealLongEdge : null;
+  // Never in a view: only the photo's owner makes its sizes.
+  const viewId = useViewId();
+  const pendingLongEdge = viewId === null && rendition?.awaitingBetter ? rendition.idealLongEdge : null;
   useEffect(() => {
     if (pendingLongEdge === null) return;
     requestDerivation(image.id, pendingLongEdge);
@@ -492,7 +495,7 @@ export function PhotoViewer({ image, onClose, onDelete, onShareLink, onPrevious,
           )}
           {/* Inside the same box the <img> fills, so bbox percentages land on
               the right pixels without measuring the rendered image. */}
-          <FaceOverlay recordId={image.id} visible={facesVisible} onLoaded={onFacesLoaded} />
+          {viewId === null && <FaceOverlay recordId={image.id} visible={facesVisible} onLoaded={onFacesLoaded} />}
         </div>
         <style>{`@keyframes starkeep-skeleton-pulse { 0%, 100% { background-color: rgba(255, 255, 255, 0.07); } 50% { background-color: rgba(255, 255, 255, 0.16); } }`}</style>
 

@@ -3,6 +3,7 @@ import type { AppImage } from "@/photos-lib/client";
 import { AppNotAllowedError } from "./app-refusal";
 import { fetchRuntimeConfig } from "./runtime-config";
 import { withBasePath } from "./base-path";
+import { useViewId } from "./library-view";
 import {
   getLatestLibraryPolicies,
   listChanges,
@@ -126,6 +127,7 @@ export function usePhotoFreshness({
   onPolicies,
   refreshActiveResolutions,
 }: UsePhotoFreshnessOptions): PhotoFreshnessControls {
+  const viewId = useViewId();
   /** Null until a first page has arrived. */
   const placeRef = useRef<Place | null>(null);
   /** The newest change among the photos heard of, for a check by time that starts later. */
@@ -161,7 +163,7 @@ export function usePhotoFreshness({
   const fetchAll = useCallback(async () => {
     onLoadingChange(true);
     try {
-      const page = await listPhotos();
+      const page = await listPhotos(undefined, viewId);
       heardAnswer();
       const images = page.records.map(toImage);
       placeRef.current = startOf(page, noteNewest(images));
@@ -185,7 +187,7 @@ export function usePhotoFreshness({
     for (let page = 0; page < MAX_DELTA_PAGES; page++) {
       let answer: PhotoChanges;
       try {
-        answer = await listChanges(place.since);
+        answer = await listChanges(place.since, viewId);
       } catch (err) {
         const status = err instanceof RequestFailedError ? err.status : null;
         if (status === 404) return "too old";
@@ -267,8 +269,8 @@ export function usePhotoFreshness({
       // Without a usable value, nothing says what the page has missed, and a
       // fresh reading of the list does. When the server refuses the value of that
       // reading too, another would not help, so the page then asks by time, as it
-      // does with an older data server.
-      if (stopped === "too old" || readAgainRef.current) {
+      // does with an older data server. A view has no question by time.
+      if (viewId === null && (stopped === "too old" || readAgainRef.current)) {
         placeRef.current = fromTime(newestSeenRef.current);
         await refreshRef.current();
         return;

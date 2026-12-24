@@ -1,11 +1,11 @@
 /**
  * A limit on how long the phone waits for the cloud's answer to a sync.
  *
- * React Native's `fetch` has no limit of its own (`createClientBuilder` in
- * `OkHttpClientProvider.kt`), and an answer can get lost while the phone's
- * network holds, such as when a router forgets a connection.
- * One operation at a time runs on a channel, so a request that waited for such
- * an answer without end would hold back every later sync until Photos restarts.
+ * An answer can get lost while the phone's network holds, such as when a router
+ * forgets a connection. `NetworkLimits.kt` ends a request that goes silent for a
+ * minute. The limit here also ends an answer that trickles in, and the wait for
+ * a sign-in token. One operation at a time runs on a channel, so either one
+ * would otherwise hold back every later sync until Photos restarts.
  */
 
 import type { SyncTransport } from "@starkeep/sync-engine";
@@ -36,8 +36,8 @@ interface AnsweringCloud {
 }
 
 /**
- * `cloud`, with the limit on each question that a sync asks. Files have none: a
- * large one may rightly take longer.
+ * `cloud`, with the limit on each question that a sync asks. Files have only the
+ * limit on silence: a large one may rightly take longer.
  */
 export function limitAnswers<T extends AnsweringCloud>(cloud: T, timers: Timers): T {
   const limited = (transport: SyncTransport): SyncTransport => ({

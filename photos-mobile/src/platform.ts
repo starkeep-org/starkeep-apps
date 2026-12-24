@@ -82,6 +82,7 @@ import {
 import type { ThumbHashEncoder } from "./media/thumb-hash";
 import StarkeepAvif from "../modules/starkeep-avif";
 import StarkeepMediaHash from "../modules/starkeep-media-hash";
+import StarkeepNetwork from "../modules/starkeep-network";
 import StarkeepShare from "../modules/starkeep-share";
 import {
   deriveForRecord,
@@ -558,12 +559,16 @@ export async function bringUpNode({ withoutCopy = false }: { readonly withoutCop
   return { node, identity, connection };
 }
 
+if (StarkeepNetwork === null) {
+  console.warn("[network] StarkeepNetwork is not in this binary — a request that goes silent will not end");
+}
+
 /**
- * Every request the channel makes, bounded by the window that made it.
- * React Native's `fetch` has no timeouts of its own — `OkHttpClientProvider`
- * sets connect, read and write to zero — so a stalled socket in a background
- * window would otherwise hold the process until WorkManager cancelled it ten
- * minutes later, which is the whole daily allowance in the RARE bucket.
+ * Every request the channel makes, bounded by the window that made it. `fetch`
+ * itself ends only a request that goes silent for a minute, so a slow one in a
+ * background window would otherwise hold the process until WorkManager
+ * cancelled it ten minutes later, which is the whole daily allowance in the
+ * RARE bucket.
  */
 function boundedFetch(): typeof fetch {
   return backgroundWindow.boundFetch((input, init) => globalThis.fetch(input, init));

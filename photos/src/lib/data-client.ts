@@ -1,6 +1,8 @@
 import { fetchRuntimeConfig } from "./runtime-config";
 import { refusalSentence } from "./app-refusal";
-import { withBasePath } from "./base-path";
+import { appRelativePath, withBasePath } from "./base-path";
+import { FORCE_REMOTE } from "./data-source-context";
+import { createRequestLine, rankOf } from "./request-line";
 
 /**
  * Where this build runs. Decided once at boot from runtime config: if
@@ -164,8 +166,17 @@ const SESSION_REFUSALS = new Set([401, 403]);
  *
  * A 403 that refuses the account itself (`app-refusal.ts`) comes back at once.
  * The session is fine, and a fresh one belongs to the same account.
+ *
+ * In the cloud, the request first waits for its turn (`request-line.ts`).
  */
-export async function fetchWithSession(input: string, init?: RequestInit): Promise<Response> {
+export function fetchWithSession(input: string, init?: RequestInit): Promise<Response> {
+  const send = () => fetchNow(input, init);
+  return FORCE_REMOTE ? line.run(rankOf(init?.method ?? "GET", appRelativePath(input)), send) : send();
+}
+
+const line = createRequestLine();
+
+async function fetchNow(input: string, init?: RequestInit): Promise<Response> {
   const withCreds: RequestInit = { credentials: "same-origin", ...init };
   const first = await fetch(input, withCreds);
   if (!SESSION_REFUSALS.has(first.status)) return first;

@@ -24,9 +24,12 @@ export const CLOUD_ANSWER_LIMIT_MS = 5 * 60_000;
  * in its text: "timeout" for an answer that never starts, and "failed to connect
  * to … after 20000ms" for a connection. An answer that stops halfway reaches
  * JavaScript as a complete one (`NativeResponse.kt`), so its JSON does not parse.
+ * Expo's `FetchError` starts the text with "fetch failed:". A cloud that answered
+ * can name a timeout too, such as in a 504, and its error stays as it is.
  */
 const wentSilent = (err: unknown): boolean =>
-  err instanceof SyntaxError || (err instanceof Error && /time(d )?out|after \d+ms/i.test(err.message));
+  err instanceof SyntaxError ||
+  (err instanceof Error && err.message.startsWith("fetch failed:") && /time(d )?out|after \d+ms/i.test(err.message));
 
 /**
  * `answer`, or an error once it took too long. An answer after that reaches

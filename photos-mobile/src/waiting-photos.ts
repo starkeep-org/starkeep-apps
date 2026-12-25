@@ -41,9 +41,10 @@ export const WINDOWFUL_LASTS_MS = 60 * 60_000;
 /**
  * The image formats that `expo-image` draws on Android. The phone downloads no
  * photo in another format, such as camera raw, because its tile would stay empty.
+ * No tile paints a full GIF or AVIF either (`DECODED_AT_FULL_SIZE` in `library.ts`).
  */
 const DRAWABLE_TYPES = new Set(
-  ["jpeg", "png", "gif", "webp", "heic", "heif", "avif", "bmp", "svg", "ico"].map((format) => `image/${format}`),
+  ["jpeg", "png", "webp", "heic", "heif", "bmp", "svg", "ico"].map((format) => `image/${format}`),
 );
 
 /** Whether the phone may download a full photo that nobody tapped: on Wi-Fi, with space left. */

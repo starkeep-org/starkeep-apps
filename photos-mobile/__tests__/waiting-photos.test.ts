@@ -265,7 +265,7 @@ describe("a full photo whose download failed", () => {
 });
 
 describe("a file that the phone never downloads by itself", () => {
-  it.each(["video/mp4", "image/dng", "image/cr2", "image/tiff"])("is %s", async (type) => {
+  it.each(["video/mp4", "image/dng", "image/cr2", "image/tiff", "image/gif", "image/avif"])("is %s", async (type) => {
     const all = photos(3, type);
     vi.advanceTimersByTime(PREVIEW_WAIT_MS);
     const grid = openGrid({ waiting: waitingAfter(all, null) });

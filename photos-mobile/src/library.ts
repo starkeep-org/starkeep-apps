@@ -20,7 +20,8 @@
  * **A rendition, or the ThumbHash. Never an original from the camera roll.** A
  * tile with no resident rung paints its ~25-byte placeholder and waits. An
  * original that this phone downloaded is the exception, until a rung is here:
- * this phone derives no rung from it, so its tile could wait forever.
+ * this phone derives no rung from it, so its tile could wait forever. A GIF or
+ * AVIF original gets no tile instead (`DECODED_AT_FULL_SIZE`).
  *
  * An original in the camera roll needs no download, but it needs a decode, and
  * the decode is the whole expense on this surface. A justified row is thirty
@@ -288,6 +289,19 @@ export const LIBRARY_ORDER: SortField[] = [
 ];
 
 /**
+ * The types that `expo-image` decodes at the photo's full size on Android,
+ * whatever the tile's size. Its animation library
+ * (`com.github.penfeizhou.android.animation`) takes every GIF and AVIF, also a
+ * still one (`ByteBufferAnimationDecoder.handles`), and keeps buffers of the full
+ * size for each. A few photos of camera size fill the app's memory, and Photos
+ * closes.
+ *
+ * Previews are AVIF files too, and are small enough. Animated WebP and PNG take
+ * the same path, but a record's type does not tell them from still ones.
+ */
+export const DECODED_AT_FULL_SIZE: ReadonlySet<string> = new Set(["image/gif", "image/avif"]);
+
+/**
  * One page of the library, in {@link LIBRARY_ORDER}.
  *
  * ## What each item comes back with
@@ -421,6 +435,9 @@ export async function resolveLibraryItems(
 
   /** The phone's own photo, whose rungs this phone makes. */
   const isInCameraRoll = (record: DataRecord) => (deps.aliases?.get(record.objectStorageKey) ?? null) !== null;
+  /** No tile paints such a photo's own file, and this phone makes no rung of it. */
+  const waitsForRung = ({ record, uri, missingRendition }: LibraryItem) =>
+    DECODED_AT_FULL_SIZE.has(record.type) && !isInCameraRoll(record) && uri === null && missingRendition === null;
 
   const shown = new Set<string>();
   const items = records.map((record): LibraryItem => {
@@ -470,7 +487,7 @@ export async function resolveLibraryItems(
         renditionUri ??
         (isVideo
           ? (residentUri(posters?.get(record.id)?.thumb) ?? residentUri(posters?.get(record.id)?.large))
-          : grid && ownUri && !isInCameraRoll(record)
+          : grid && ownUri && !isInCameraRoll(record) && !DECODED_AT_FULL_SIZE.has(record.type)
             ? ownUri
             : null),
       bytesHere: ownUri !== null,
@@ -493,7 +510,8 @@ export async function resolveLibraryItems(
       renditionTarget: grid ? targetFor(record) : null,
     };
   });
-  return grid ? items.filter((item) => shown.has(item.record.id) || hasShowableFile(item)) : items;
+  if (!grid) return items;
+  return items.filter((item) => shown.has(item.record.id) || (hasShowableFile(item) && !waitsForRung(item)));
 }
 
 /**

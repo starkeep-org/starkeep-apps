@@ -404,6 +404,7 @@ Scenario: [PHOTOS-MOBSYNC-485] A member on Wi-Fi who scrolls to a photo without 
   # Test: photos-mobile/__ui_tests__/full-photos.test.tsx › "a member on Wi-Fi who scrolls › to a photo without a preview sees the photo at its place (PHOTOS-MOBSYNC-485)"
   # Coverage: partial. The test checks which file the grid gives the tile, and draws no picture. No test opens the photo in the viewer.
   # Note: The phone downloads the full photo, because no smaller file exists, and shows the photo's preview once one reaches the cloud. A photo added in the last five minutes waits, because its previews usually follow.
+  # Note: The phone does not download a GIF or AVIF photo in full (PHOTOS-MOBSYNC-645), a camera raw photo (PHOTOS-MOBSYNC-487) or a TIFF photo.
   Given the member uploaded a 4 MB photo from 2015 in cloud Photos yesterday, and nobody has scrolled to it since
   And the member's phone is signed in and on Wi-Fi, with Photos open
   When the member scrolls to 2015 in the phone's grid and waits
@@ -438,6 +439,21 @@ Scenario: [PHOTOS-MOBSYNC-487] A member whose cloud holds a camera raw photo wit
   When the member scrolls to the photo's date in the phone's grid
   Then the grid does not show the photo
   And the phone does not download the file
+```
+
+```gherkin
+@mobile @cloud
+Scenario: [PHOTOS-MOBSYNC-645] A member whose cloud holds a large GIF without a preview sees the GIF on the phone only once a preview exists
+  # Intent: unclear
+  # Test: photos-mobile/__ui_tests__/full-photos.test.tsx › "a GIF without a preview › stays off the grid on Wi-Fi, with no download, until its preview is in the cloud (PHOTOS-MOBSYNC-645)"
+  # Coverage: partial. The test checks which photos the grid lists and which files the phone asks for, and draws no picture.
+  # Note: The phone's image library decodes a GIF at its full size, also for a small tile, and a few large ones fill the memory that Android gives Photos. The same holds for AVIF photos. A GIF of at most 640 pixels on its long side shows without a preview.
+  Given the member uploaded the GIF "fireworks.gif" of 4000 × 3000 pixels in cloud Photos yesterday, and the cloud holds no preview of it
+  And the member's phone is signed in and on Wi-Fi, with Photos open
+  When the member scrolls to the GIF's date in the phone's grid
+  Then the grid does not show the GIF
+  And the phone does not download the file
+  And the grid shows the GIF once a computer with Photos has made its preview
 ```
 
 ```gherkin

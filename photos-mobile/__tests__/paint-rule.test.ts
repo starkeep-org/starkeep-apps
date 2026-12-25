@@ -103,12 +103,13 @@ async function seedParent(options: {
   /** `true` for a photo of the phone's own camera roll. */
   readonly bytesHere: boolean | "downloaded";
   readonly dimensions?: { width: number; height: number } | null;
+  readonly type?: string;
 }): Promise<DataRecord> {
   seq += 1;
   const key = keyFor(`parent-${seq}`);
   const record = createDataRecord(
     {
-      type: "image/jpeg",
+      type: options.type ?? "image/jpeg",
       originAppId: "photos",
       contentHash: String(seq).padStart(64, "0"),
       objectStorageKey: key,
@@ -359,6 +360,39 @@ describe("a record with no file to show", () => {
     held.add(parent.objectStorageKey!);
 
     expect((await tile()).record.id).toBe(parent.id);
+  });
+});
+
+// The image library decodes these formats at the photo's full size, whatever the tile's size.
+describe.each(["image/gif", "image/avif"])("a downloaded original of type %s", (type) => {
+  it("gets no tile while no preview exists", async () => {
+    await seedParent({ bytesHere: "downloaded", type });
+    const page = await listLibrary(deps(), { limit: 10, grid: GRID });
+    expect(page.items).toEqual([]);
+    expect(page.waiting).toHaveLength(1);
+  });
+
+  it("gets a tile that waits for the preview, and then paints it", async () => {
+    const parent = await seedParent({ bytesHere: "downloaded", type });
+    const thumb = await seedRendition(parent, 640, { resident: false });
+    const waiting = await tile();
+    expect(waiting.uri).toBeNull();
+    expect(waiting.missingRendition).toBe(thumb.id);
+
+    held.add(thumb.objectStorageKey!);
+    expect((await tile()).uri).toBe(uriOf(thumb));
+  });
+
+  it("paints itself when it is no larger than a preview", async () => {
+    const parent = await seedParent({ bytesHere: "downloaded", type, dimensions: { width: 300, height: 200 } });
+    expect((await tile()).uri).toBe(uriOf(parent));
+  });
+
+  it("keeps its tile when it is in the camera roll, so the phone makes its preview", async () => {
+    await seedParent({ bytesHere: true, type });
+    const item = await tile();
+    expect(item.uri).toBeNull();
+    expect(item.bytesHere).toBe(true);
   });
 });
 

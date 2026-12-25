@@ -66,13 +66,13 @@ let seq = 0;
 let syncs = 0;
 
 /** A photo of a camera's size from the computer. The phone holds its record alone. */
-async function addFromComputer(count = 1): Promise<DataRecord[]> {
+async function addFromComputer(count = 1, type = "image/jpeg"): Promise<DataRecord[]> {
   const added: DataRecord[] = [];
   for (let i = 0; i < count; i += 1) {
     seq += 1;
     const record = createDataRecord(
       {
-        type: "image/jpeg",
+        type,
         originAppId: "photos",
         contentHash: String(seq).padStart(64, "0"),
         objectStorageKey: `common-data/image/${seq}`,
@@ -264,6 +264,23 @@ describe("a member on Wi-Fi who scrolls", () => {
     expect(asked).toEqual([photo!.objectStorageKey]);
     const newestFirst = [...older, photo!, ...newer].reverse().map((record) => record.id);
     expect(photos.ids()).toEqual(newestFirst);
+  });
+});
+
+describe("a GIF without a preview", () => {
+  it("stays off the grid on Wi-Fi, with no download, until its preview is in the cloud (PHOTOS-MOBSYNC-645)", async () => {
+    const [gif] = await addFromComputer(1, "image/gif");
+    const [photo] = await addFromComputer();
+    await pass(6 * MINUTE);
+    const photos = await openPhotos();
+    expect(asked).toEqual([photo!.objectStorageKey]);
+    expect(photos.ids()).toEqual([photo!.id]);
+
+    const preview = await addPreview(gif!);
+    await photos.reload();
+    await pass(1_000);
+    expect(photos.item(gif!)?.uri).toBe(`file:///${preview.objectStorageKey}`);
+    expect(asked).not.toContain(gif!.objectStorageKey);
   });
 });
 

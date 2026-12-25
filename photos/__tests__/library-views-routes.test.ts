@@ -108,6 +108,19 @@ describe("the reads of a view", () => {
     expect(asked).toEqual([]);
   });
 
+  it("tell the browser to keep no answer", async () => {
+    const request = { recordId: "r1", policyVersion: "p", requiredLongEdge: 400, targetLongEdge: 400 };
+    const answers = await Promise.all([
+      ask("GET", `/api/library-views/${VIEW}/library`),
+      ask("POST", `/api/library-views/${VIEW}/library/changes`, { since: "v0" }),
+      ask("POST", `/api/library-views/${VIEW}/renditions`, { requests: [request] }),
+      ask("GET", `/api/library-views/${VIEW}/albums`),
+      ask("GET", `/api/library-views/${VIEW}/captions/r1`),
+    ]);
+    expect(answers.map((a) => a.status)).toEqual([200, 200, 200, 200, 200]);
+    expect(answers.map((a) => a.headers.get("cache-control"))).toEqual(answers.map(() => "no-store"));
+  });
+
   it("hand on the cloud's answer for a view that has ended", async () => {
     answer = () => Response.json({ error: "No such view", code: "NO_LIBRARY_VIEW" }, { status: 404 });
     for (const read of ["library", "albums", "captions/r1"]) {

@@ -187,9 +187,12 @@ app.post("/api/library-views", (c) => views.POST(c.req.raw));
 app.post("/api/library-views/accept", (c) => views.ACCEPT(c.req.raw));
 app.delete("/api/library-views/:viewId", (c) => views.DELETE(c.req.raw, c.req.param("viewId")));
 
-const inView = (read: (req: Request, viewId: string, c: Context) => Promise<Response>) => (c: Context) => {
+// No browser keeps an answer, because the view can end.
+const inView = (read: (req: Request, viewId: string, c: Context) => Promise<Response>) => async (c: Context) => {
   const viewId = c.req.param("viewId") ?? "";
-  return isViewId(viewId) ? read(c.req.raw, viewId, c) : views.noSuchView();
+  const answer = isViewId(viewId) ? await read(c.req.raw, viewId, c) : views.noSuchView();
+  answer.headers.set("Cache-Control", "no-store");
+  return answer;
 };
 app.get("/api/library-views/:viewId/library", inView(library.GET));
 app.post("/api/library-views/:viewId/library/changes", inView(changes.POST));

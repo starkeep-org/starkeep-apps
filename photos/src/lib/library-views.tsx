@@ -6,7 +6,8 @@
  */
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import { FORCE_REMOTE } from "./data-source-context";
-import { requestOwnApi } from "./data-server-client";
+import { AppNotAllowedError } from "./app-refusal";
+import { requestOwnApi, RequestFailedError } from "./data-server-client";
 
 /** Somebody who views the member's photos, or a link that nobody has accepted yet. */
 export interface GivenView {
@@ -31,6 +32,10 @@ export interface LibraryViews {
 const JSON_BODY = { "Content-Type": "application/json" };
 const PATH = "/api/library-views";
 
+/** The pause before a list that failed is asked for again. It doubles up to the longest. */
+const RETRY_FIRST_MS = 500;
+const RETRY_LONGEST_MS = 30_000;
+
 /** Make a link. The code appears in this one answer and nowhere else. */
 export function createView(): Promise<{ id: string; code: string; expiresAt: number }> {
   return requestOwnApi(PATH, { method: "POST" });
@@ -43,6 +48,8 @@ export function acceptView(code: string): Promise<ReceivedView> {
 export interface LibraryViewsState {
   /** Null until the cloud has answered, and where Photos has no views. */
   readonly views: LibraryViews | null;
+  /** Whether the first question for the list has ended, with a list or without. */
+  readonly asked: boolean;
   /** Read the list again. Null when the cloud did not answer it. */
   readonly reload: () => Promise<LibraryViews | null>;
   /** End a view, from either side, or a link that waits. */
@@ -55,6 +62,7 @@ export interface LibraryViewsState {
 
 const NONE: LibraryViewsState = {
   views: null,
+  asked: true,
   reload: async () => null,
   end: async () => {},
   invite: () => {},
@@ -73,20 +81,45 @@ export function useLibraryViewsState({
   viewId: string | null;
 }): LibraryViewsState {
   const [views, setViews] = useState<LibraryViews | null>(null);
+  const [asked, setAsked] = useState(!FORCE_REMOTE);
+  const read = useCallback(async () => {
+    const list = await requestOwnApi<LibraryViews>(PATH);
+    setViews(list);
+    return list;
+  }, []);
   const reload = useCallback(async () => {
     if (!FORCE_REMOTE) return null;
     try {
-      const list = await requestOwnApi<LibraryViews>(PATH);
-      setViews(list);
-      return list;
+      return await read();
     } catch (err) {
       console.warn("[library-views] the list did not load:", err);
       return null;
     }
-  }, []);
+  }, [read]);
+  // A busy cloud must not hide the other members' photos for the whole visit,
+  // so the first list is asked for until it comes or the cloud refuses it.
   useEffect(() => {
-    void reload();
-  }, [reload]);
+    if (!FORCE_REMOTE) return;
+    let wanted = true;
+    void (async () => {
+      for (let pause = RETRY_FIRST_MS; wanted; pause = Math.min(pause * 2, RETRY_LONGEST_MS)) {
+        try {
+          await read();
+          return;
+        } catch (err) {
+          console.warn("[library-views] the list did not load:", err);
+          if (err instanceof AppNotAllowedError) return;
+          if (err instanceof RequestFailedError && err.status < 500 && err.status !== 429) return;
+        } finally {
+          setAsked(true);
+        }
+        await new Promise((resolve) => setTimeout(resolve, pause));
+      }
+    })();
+    return () => {
+      wanted = false;
+    };
+  }, [read]);
   const end = useCallback(
     async (viewId: string) => {
       await requestOwnApi(`${PATH}/${viewId}`, { method: "DELETE" });
@@ -102,7 +135,7 @@ export function useLibraryViewsState({
     [open, openLibrary],
   );
   return useMemo(
-    () => ({ views, reload, end, invite, openLibrary }),
-    [views, reload, end, invite, openLibrary],
+    () => ({ views, asked, reload, end, invite, openLibrary }),
+    [views, asked, reload, end, invite, openLibrary],
   );
 }

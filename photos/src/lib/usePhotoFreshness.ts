@@ -79,6 +79,10 @@ interface UsePhotoFreshnessOptions {
   onPolicies?: (policies: RenditionPolicies) => void;
   /** Refreshes active pending or expiring measured decisions. */
   refreshActiveResolutions?: () => void;
+  /** Runs after each check of the page's own rhythm, and before the pause to the next one. */
+  afterCheck?: () => Promise<void>;
+  /** Whether another library's rhythm leads this one. After its first load, it then checks only when asked. */
+  led?: boolean;
 }
 
 export interface PhotoFreshnessControls {
@@ -89,6 +93,8 @@ export interface PhotoFreshnessControls {
    * cloud builds too: in the poll case it just runs one extra fetchSince now.
    */
   kick: () => void;
+  /** {@link kick}, with the end of the check. Never rejects. */
+  check: () => Promise<void>;
 }
 
 /**
@@ -126,6 +132,8 @@ export function usePhotoFreshness({
   onRefusal,
   onPolicies,
   refreshActiveResolutions,
+  afterCheck,
+  led = false,
 }: UsePhotoFreshnessOptions): PhotoFreshnessControls {
   const viewId = useViewId();
   /** Null until a first page has arrived. */
@@ -293,6 +301,13 @@ export function usePhotoFreshness({
     [],
   );
 
+  const afterCheckRef = useRef(afterCheck);
+  afterCheckRef.current = afterCheck;
+  const checkInRhythm = useCallback(async () => {
+    await requestRefresh();
+    await afterCheckRef.current?.();
+  }, [requestRefresh]);
+
   const stopPolling = useCallback(() => {
     if (pollTimerRef.current) {
       clearTimeout(pollTimerRef.current);
@@ -303,10 +318,10 @@ export function usePhotoFreshness({
   const scheduleNextPoll = useCallback(() => {
     stopPolling();
     pollTimerRef.current = setTimeout(async () => {
-      await requestRefresh();
+      await checkInRhythm();
       scheduleNextPoll();
     }, POLL_INTERVAL_MS);
-  }, [requestRefresh, stopPolling]);
+  }, [checkInRhythm, stopPolling]);
 
   const disconnectSSE = useCallback(() => {
     esRef.current?.close();
@@ -336,7 +351,7 @@ export function usePhotoFreshness({
         const hiddenDuration = hiddenAtRef.current != null ? Date.now() - hiddenAtRef.current : Infinity;
         hiddenAtRef.current = null;
         if (strategy.kind === "poll") {
-          if (hiddenDuration > RESUME_FETCH_THRESHOLD_MS) void requestRefresh();
+          if (hiddenDuration > RESUME_FETCH_THRESHOLD_MS) void checkInRhythm();
           scheduleNextPoll();
         } else {
           connectSSE();
@@ -347,11 +362,16 @@ export function usePhotoFreshness({
 
     document.addEventListener("visibilitychange", handleVisibilityChange);
     return () => document.removeEventListener("visibilitychange", handleVisibilityChange);
-  }, [stopPolling, disconnectSSE, scheduleNextPoll, connectSSE, requestRefresh]);
+  }, [stopPolling, disconnectSSE, scheduleNextPoll, connectSSE, requestRefresh, checkInRhythm]);
 
   useEffect(() => {
     placeRef.current = null;
     let cancelled = false;
+
+    if (led) {
+      void requestRefresh();
+      return;
+    }
 
     void (async () => {
       // Start the list immediately and resolve the strategy alongside it. A
@@ -382,5 +402,5 @@ export function usePhotoFreshness({
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  return { kick: () => { void requestRefresh(); } };
+  return { kick: () => { void requestRefresh(); }, check: requestRefresh };
 }

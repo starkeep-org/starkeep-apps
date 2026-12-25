@@ -36,7 +36,18 @@ import * as albumRoutes from "../src/routes/albums";
 import * as changesRoute from "../src/routes/photos/changes";
 import * as libraryRoute from "../src/routes/photos/library";
 import * as views from "../src/routes/views";
-import { FakeEventSource, FakePlane, MEASURED, OnScreenObserver, settle, tileIds } from "./album-fake-plane";
+import type { PhotoRecord } from "../src/lib/data-server-client";
+import { photoRecordToAppImage } from "../src/lib/photoRecordToAppImage";
+import {
+  FakeEventSource,
+  FakePlane,
+  MEASURED,
+  OnScreenObserver,
+  ScrollObserver,
+  scrollToEnd,
+  settle,
+  tileIds,
+} from "./album-fake-plane";
 
 const VIEW = "22222222-2222-4222-8222-222222222222";
 const WAITING = "33333333-3333-4333-8333-333333333333";
@@ -59,6 +70,10 @@ let asked: string[];
 let sent: string[];
 /** The records whose smaller versions do not exist yet. */
 let withoutSizes: Set<string>;
+/** Answers a read of a view in place of the cloud, or answers null. */
+let instead: (read: string) => Promise<Response> | null;
+/** The captions of the own photos, by record id. */
+let ownCaptions: Record<string, string>;
 /** Holds an answer back, to count the requests under way. */
 let delivery: () => Promise<void>;
 
@@ -83,6 +98,8 @@ async function cloud(path: string, init?: RequestInit): Promise<Response> {
     return Response.json({ error: "No such view", code: "NO_LIBRARY_VIEW" }, { status: 404 });
   }
   const read = `${method} /${rest.join("/")}`;
+  const other = instead(read);
+  if (other) return other;
   if (read === "GET /records" && [...url.searchParams.keys()].every((k) => TAKES.includes(k))) {
     return theirs.signed(`/data/records${url.search}`);
   }
@@ -130,6 +147,12 @@ function browser(): typeof fetch {
     if (read === "library/changes") return changesRoute.POST(req(), id);
     if (read === "albums") return albumRoutes.GET(req(), id);
     if (read?.startsWith("captions/")) return views.CAPTION(req(), id, read.slice("captions/".length));
+    const [, photo = ""] = /^\/api\/photos\/([^/]+)$/.exec(path) ?? [];
+    if (method === "GET" && own.records.has(photo)) {
+      const list = (await (await own.signed("/data/records?include=metadata")).json()) as { records: PhotoRecord[] };
+      const record = list.records.find((each) => each.id === photo)!;
+      return Response.json({ image: photoRecordToAppImage(record, record.metadata!, { caption: ownCaptions[photo] }) });
+    }
     if (!path.endsWith("/renditions")) return rest(url, init);
     // The sizes come ready, with the library in their address.
     const answer = await rest(new URL("/apps/photos/api/photos/renditions", url), init);
@@ -153,6 +176,10 @@ function browser(): typeof fetch {
   };
 }
 
+/** Ends each request that a test left without an answer, because the page's line outlives the test. */
+const hanging: Array<() => void> = [];
+const hang = () => new Promise<Response>((resolve) => hanging.push(() => resolve(Response.json({}, { status: 500 }))));
+
 beforeEach(() => {
   own = new FakePlane();
   theirs = new FakePlane();
@@ -172,6 +199,9 @@ beforeEach(() => {
   sent = [];
   withoutSizes = new Set();
   delivery = async () => {};
+  instead = () => null;
+  ownCaptions = {};
+  localStorage.clear();
   onAccept = () => Response.json({ error: "No such link" }, { status: 404 });
   forgetViewCode();
   resetDerivationRequests();
@@ -186,8 +216,10 @@ beforeEach(() => {
   for (const level of ["log", "warn", "error", "debug"] as const) vi.spyOn(console, level).mockImplementation(() => {});
 });
 
-afterEach(() => {
+afterEach(async () => {
   cleanup();
+  for (const answer of hanging.splice(0)) answer();
+  await settle(1);
   vi.useRealTimers();
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
@@ -471,8 +503,272 @@ describe("seeing and ending a view", () => {
   });
 });
 
+describe("another member's photos in the own timeline", { timeout: 20_000 }, () => {
+  const SETTING = "Other people's photos";
+  const CANNOT = `Photos of ${OWNER} could not load`;
+  const inTimeline = () =>
+    localStorage.setItem("starkeep:photos:listLayout", JSON.stringify({ othersPhotos: "timeline" }));
+  const tile = (id: string) => document.querySelector<HTMLElement>(`[data-testid="photo-tile"][data-record-id="${id}"]`)!;
+  const marked = () =>
+    screen.queryAllByTestId("owner-mark").map((el) => el.closest("[data-record-id]")!.getAttribute("data-record-id"));
+  const status = () => screen.queryAllByRole("status").map((el) => el.textContent);
+  /** Second by second, because the page draws between two attempts. */
+  const pass = async (seconds: number) => {
+    for (let i = 0; i < seconds; i++) {
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(1_000);
+      });
+      await settle(1);
+    }
+    await settle(2);
+  };
+
+  it("stand there once the member chose so, with a mark, and the browser keeps the choice (PHOTOS-SHARE-112)", async () => {
+    await open();
+    await click(button("Settings"));
+    const setting = screen.getByRole("combobox", { name: SETTING }) as HTMLSelectElement;
+    expect(setting.value).toBe("separate");
+    expect([...setting.options].map((o) => o.text)).toEqual(["Separate", "In my timeline"]);
+    await act(async () => {
+      fireEvent.change(setting, { target: { value: "timeline" } });
+    });
+    await settle();
+    const all = ["birthday", "both", "mine", "older"];
+    expect(tileIds()).toEqual(all);
+    expect(marked()).toEqual(["birthday", "older"]);
+    expect(screen.getAllByTestId("owner-mark")[0]!.textContent).toBe("s");
+    for (const id of all) {
+      const from = marked().includes(id) ? "theirs" : "own";
+      expect(tile(id).querySelector("img")!.getAttribute("src")).toBe(`https://files.test/${from}/${id}`);
+    }
+    // The separate place has gone with its way in.
+    expect(screen.queryByRole("button", { name: OWNER })).toBeNull();
+
+    cleanup();
+    await open();
+    expect(tileIds()).toEqual(all);
+    await click(tile("birthday"));
+    const viewer = screen.getByTestId("photo-viewer");
+    expect(viewer.textContent).toContain(OWNER);
+    expect(viewer.textContent).toContain("Grandma's 80th");
+    expect(window.location.search).toBe(`?view=${VIEW}`);
+  });
+
+  it("offers the setting only to a member who may view another member's photos", async () => {
+    received = [];
+    await open();
+    await click(button("Settings"));
+    expect(screen.queryByRole("combobox", { name: SETTING })).toBeNull();
+  });
+
+  it("returns to the separate place, and leaves it for the timeline, by the setting alone", async () => {
+    await open(inPlace);
+    const choose = async (value: string) => {
+      await click(button("Settings"));
+      await act(async () => {
+        fireEvent.change(screen.getByRole("combobox", { name: SETTING }), { target: { value } });
+      });
+      await settle();
+    };
+    await choose("timeline");
+    expect(tileIds()).toEqual(["birthday", "both", "mine", "older"]);
+    expect(window.location.pathname + window.location.search).toBe("/apps/photos");
+    await choose("separate");
+    expect(tileIds()).toEqual(["both", "mine"]);
+    expect(button(OWNER)).toBeTruthy();
+  });
+
+  it("offer no control that writes, and get no missing size", async () => {
+    inTimeline();
+    withoutSizes = new Set(["birthday", "older"]);
+    await open();
+    await click(tile("birthday"));
+    const controls = () =>
+      within(screen.getByTestId("photo-viewer")).getAllByRole("button").map((el) => el.textContent);
+    expect(controls()).toEqual(["Info", "×", "×"]);
+    expect(screen.getByTestId("photo-viewer").querySelector("textarea, input")).toBeNull();
+    // A step leads to an own photo with every control, and back.
+    fireEvent.keyDown(window, { key: "ArrowRight" });
+    await settle();
+    expect(screen.getByTestId("photo-viewer").getAttribute("data-record-id")).toBe("both");
+    expect(window.location.search).toBe("");
+    expect(controls()).toEqual(["Info", "Share link…", "Delete", "×", "×"]);
+    fireEvent.keyDown(window, { key: "ArrowLeft" });
+    await settle();
+    expect(controls()).toEqual(["Info", "×", "×"]);
+    expect(sent.filter((r) => /resize|^(PUT|PATCH|DELETE)|metadata/.test(r))).toEqual([]);
+  });
+
+  it("show the same photo once, with the own caption and controls (PHOTOS-SHARE-114)", async () => {
+    inTimeline();
+    ownCaptions = { both: "Mine to tell" };
+    theirs.tables.put("image_enriched", { record_id: "both", caption: "Theirs to tell" });
+    await open();
+    expect(tileIds().filter((id) => id === "both")).toHaveLength(1);
+    await click(tile("both"));
+    const viewer = screen.getByTestId("photo-viewer");
+    expect((viewer.querySelector("textarea") as HTMLTextAreaElement).value).toBe("Mine to tell");
+    expect(viewer.textContent).not.toContain("Theirs to tell");
+    expect(viewer.textContent).not.toContain(OWNER);
+    expect(within(viewer).getByRole("button", { name: "Delete" })).toBeTruthy();
+  });
+
+  it("stay out of a selection over a range (PHOTOS-SHARE-115)", async () => {
+    inTimeline();
+    theirs.addPhoto("between", "2026-11-01T20:00:00.000Z");
+    await open();
+    expect(tileIds()).toEqual(["birthday", "both", "between", "mine", "older"]);
+    fireEvent.pointerEnter(tile("both"), { pointerType: "mouse" });
+    await click(within(tile("both")).getByRole("checkbox"));
+    expect(screen.getAllByRole("checkbox")).toHaveLength(2);
+    fireEvent.click(tile("mine"), { shiftKey: true });
+    await settle(1);
+    const selected = [...document.querySelectorAll("[data-selected]")].map((el) => el.getAttribute("data-record-id"));
+    expect(selected).toEqual(["both", "mine"]);
+    expect(document.body.textContent).toContain("2 selected");
+  });
+
+  it("come page by page, each once and in order (PHOTOS-SHARE-113)", async () => {
+    inTimeline();
+    vi.stubGlobal("IntersectionObserver", ScrollObserver);
+    for (let i = 0; i < 12; i++) {
+      own.addPhoto(`own${i}`, new Date(Date.UTC(2026, 8, 28 - i * 2, 10)).toISOString());
+      theirs.addPhoto(`their${i}`, new Date(Date.UTC(2026, 8, 27 - i, 9)).toISOString());
+    }
+    own.pageSize = 4;
+    theirs.pageSize = 3;
+    const time = (id: string) => (own.records.get(id) ?? theirs.records.get(id))!.capturedAt!;
+    await open();
+    let before = tileIds();
+    for (let i = 0; i < 20; i++) {
+      await scrollToEnd();
+      await settle(1);
+      const now = tileIds();
+      expect(now.slice(0, before.length)).toEqual(before);
+      before = now;
+    }
+    const all = [...new Set([...own.records.keys(), ...theirs.records.keys()])];
+    expect(before).toHaveLength(all.length);
+    expect(before).toEqual(all.sort((a, b) => (time(a) < time(b) ? 1 : -1)));
+  });
+
+  it("leave the own photos alone while they cannot load, and join once they can (PHOTOS-SHARE-116)", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    inTimeline();
+    vi.stubGlobal("IntersectionObserver", ScrollObserver);
+    own.pageSize = 1;
+    let down = true;
+    instead = () => (down ? Promise.resolve(Response.json({ error: "down" }, { status: 500 })) : null);
+    await open();
+    expect(tileIds()).toEqual(["both"]);
+    await scrollToEnd();
+    expect(tileIds()).toEqual(["both", "mine"]);
+    await pass(5);
+    expect(status()).toEqual([CANNOT]);
+    down = false;
+    await pass(31);
+    expect(tileIds()).toEqual(["birthday", "both", "mine", "older"]);
+    expect(status()).toEqual([]);
+  });
+
+  it("hold the timeline for ten seconds at most when their next page never comes", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    inTimeline();
+    vi.stubGlobal("IntersectionObserver", ScrollObserver);
+    own.pageSize = 1;
+    theirs.pageSize = 1;
+    await open();
+    expect(tileIds()).toEqual(["birthday", "both"]);
+    instead = (read) => (read === "GET /records" ? hang() : null);
+    await scrollToEnd();
+    await scrollToEnd();
+    expect(tileIds()).toEqual(["birthday", "both"]);
+    await pass(11);
+    expect(tileIds()).toEqual(["birthday", "both", "mine"]);
+    expect(status()).toEqual([CANNOT]);
+  });
+
+  it("leave the page with an open one of them when the view ends", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    inTimeline();
+    await open(`/apps/photos/photo/older?view=${VIEW}`);
+    expect(screen.getByTestId("photo-viewer").getAttribute("data-record-id")).toBe("older");
+    received = [];
+    await pass(31);
+    expect(screen.queryByTestId("photo-viewer")).toBeNull();
+    expect(tileIds()).toEqual(["both", "mine"]);
+    expect(status()).toEqual([`Your view of ${OWNER} has ended.`]);
+    expect(window.location.pathname + window.location.search).toBe("/apps/photos");
+  });
+
+  it("leave at once when the member ends the view in Settings", async () => {
+    inTimeline();
+    await open();
+    await click(button("Settings"));
+    await click(button(`End: ${OWNER}`));
+    expect(tileIds()).toEqual(["both", "mine"]);
+    expect(marked()).toEqual([]);
+    expect(screen.queryByRole("combobox", { name: SETTING })).toBeNull();
+  });
+
+  it("are checked for changes after the own ones, and a failure there stops no own check", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    inTimeline();
+    await open();
+    sent.length = 0;
+    theirs.addPhoto("new", "2026-11-09T10:00:00.000Z", { updatedAt: "2026-12-20T10:00:00.000Z" });
+    await pass(31);
+    expect(sent.filter((r) => r.endsWith("/changes"))).toEqual([
+      "POST /api/photos/library/changes",
+      `POST /api/library-views/${VIEW}/library/changes`,
+    ]);
+    expect(tileIds()[0]).toBe("new");
+    instead = hang;
+    own.addPhoto("fresh", "2026-11-10T10:00:00.000Z", { updatedAt: "2026-12-20T11:00:00.000Z" });
+    await pass(31);
+    own.addPhoto("fresher", "2026-11-11T10:00:00.000Z", { updatedAt: "2026-12-20T12:00:00.000Z" });
+    await pass(41);
+    expect(tileIds().slice(0, 3)).toEqual(["fresher", "fresh", "new"]);
+  });
+
+  it("have their albums below the own ones, under the address, and stay out of the own albums", async () => {
+    inTimeline();
+    own.addAlbum("d".repeat(32), "Garden");
+    await open();
+    await click(button("Albums"));
+    const names = () => screen.getAllByRole("button", { name: /^Open album/ }).map((el) => el.getAttribute("aria-label"));
+    expect(names()).toEqual(["Open album Garden", "Open album Beach"]);
+    const section = screen.getByRole("region", { name: `Albums of ${OWNER}` });
+    expect(within(section).getByRole("heading", { name: OWNER })).toBeTruthy();
+    await click(within(section).getByRole("button", { name: "Open album Beach" }));
+    expect(tileIds()).toEqual(["birthday", "both"]);
+    expect(screen.queryByRole("button", { name: /Rename|Delete album|Public link|New album/ })).toBeNull();
+    // In their album, a photo that both hold is theirs.
+    await click(tile("both"));
+    const viewer = screen.getByTestId("photo-viewer");
+    expect(within(viewer).getAllByRole("button").map((el) => el.textContent)).toEqual(["Info", "×", "×"]);
+    fireEvent.keyDown(window, { key: "ArrowLeft" });
+    await settle();
+    expect(screen.getByTestId("photo-viewer").getAttribute("data-record-id")).toBe("birthday");
+    fireEvent.keyDown(window, { key: "Escape" });
+    await settle();
+    await click(button("← Albums"));
+    expect(names()).toEqual(["Open album Garden", "Open album Beach"]);
+
+    // The picker lists the own albums alone.
+    await click(button("Photos"));
+    fireEvent.pointerEnter(tile("mine"), { pointerType: "mouse" });
+    await click(within(tile("mine")).getByRole("checkbox"));
+    await click(button("Add to album…"));
+    const picker = screen.getByRole("dialog").textContent!;
+    expect(picker).toContain("Garden");
+    expect(picker).not.toContain("Beach");
+  });
+});
+
 describe("the load at the start", () => {
-  it("has at most three requests for data under way, and makes no size before the photos and albums are here", async () => {
+  it.each(["separate", "timeline"])("has at most three requests for data under way, and makes no size before the photos and albums are here (%s)", async (othersPhotos) => {
+    localStorage.setItem("starkeep:photos:listLayout", JSON.stringify({ othersPhotos }));
     withoutSizes = new Set(["mine"]);
     let underWay = 0;
     let most = 0;
@@ -494,5 +790,9 @@ describe("the load at the start", () => {
     expect(at("GET /api/library-views")).toBeGreaterThan(at("GET /api/albums"));
     expect(at("POST /api/resize")).toBeGreaterThan(at("GET /api/albums"));
     expect(sent).toContain("GET /api/public-links");
+    const theirList = at(`GET /api/library-views/${VIEW}/library`);
+    if (othersPhotos === "separate") return expect(theirList).toBe(-1);
+    expect(theirList).toBeGreaterThan(at("GET /api/library-views"));
+    expect(at("POST /api/resize")).toBeGreaterThan(theirList);
   });
 });

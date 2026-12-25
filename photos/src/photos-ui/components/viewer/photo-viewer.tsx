@@ -285,7 +285,8 @@ export function PhotoViewer({ image, onClose, onDelete, onShareLink, onPrevious,
 
   useEffect(() => {
     setCaption(image.caption ?? null);
-  }, [image.id, image.caption]);
+    // The same photo of two libraries has one id and two captions.
+  }, [image.id, image.caption, viewId]);
 
   // Off by default — boxes over every photo would be a permanent overlay on a
   // photo viewer. `facesKnown` stays null until the overlay has actually asked,
@@ -442,6 +443,9 @@ export function PhotoViewer({ image, onClose, onDelete, onShareLink, onPrevious,
             ×
           </button>
         </div>
+        {image.owner ? (
+          <div style={{ color: "#aaa", fontSize: 13, overflowWrap: "anywhere" }}>{image.owner.email}</div>
+        ) : null}
         {narrow && <div style={{ display: "flex", alignItems: "center", gap: 12 }}>{toggles}</div>}
         {deleteError && (
           <div role="alert" style={{ color: "#f0a8b0", fontSize: 13 }}>

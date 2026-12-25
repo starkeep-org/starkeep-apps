@@ -78,7 +78,8 @@ export function PhotoInfoPanel({ image, visible, onClose, onCaptionChange }: Pho
     return () => {
       cancelled = true;
     };
-  }, [image.id]);
+    // The same photo of two libraries has one id and two captions.
+  }, [image.id, viewId]);
 
   // If nobody has read this file's header, read it now, persist it in the
   // background, and re-load so the panel reflects the stored dimensions + EXIF.

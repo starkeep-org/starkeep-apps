@@ -1,6 +1,8 @@
 import React from "react";
 import type { AppImage } from "@/photos-lib/client";
 import { displayedAspect } from "@/photos-lib/render-geometry";
+import { LibraryScope } from "../../context/library-scope";
+import { NoSelection } from "../../context/selection-context";
 import { justifiedRows } from "./justified-layout";
 import { PhotoThumbnail } from "./photo-thumbnail";
 
@@ -47,15 +49,18 @@ export function PhotoRows({ images, containerWidth, rowHeight, onSelect }: Photo
           key={row.placements[0].item.id}
           style={{ display: "flex", gap: PHOTO_GAP, height: row.height }}
         >
-          {row.placements.map(({ item, width }) => (
-            <PhotoThumbnail
-              key={item.id}
-              image={item}
-              width={width}
-              height={row.height}
-              onSelect={onSelect}
-            />
-          ))}
+          {row.placements.map(({ item, width }) => {
+            const tile = (
+              <PhotoThumbnail key={item.id} image={item} width={width} height={row.height} onSelect={onSelect} />
+            );
+            if (!item.owner) return tile;
+            // Another member's photo reads through its own library, and nobody can select it.
+            return (
+              <LibraryScope key={item.id} viewId={item.owner.viewId}>
+                <NoSelection>{tile}</NoSelection>
+              </LibraryScope>
+            );
+          })}
         </div>
       ))}
     </div>

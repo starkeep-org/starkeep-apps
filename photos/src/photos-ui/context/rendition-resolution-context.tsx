@@ -17,10 +17,12 @@ export function RenditionResolutionProvider({
   const viewId = useViewId();
   const cache = useMemo(() => new RenditionResolutionCache(policies, sendTo(viewId)), []);
   useEffect(() => cache.setPolicies(policies), [cache, policies]);
+  // Photos makes sizes for the own library alone, so a view never listens.
   useEffect(() => {
+    if (viewId !== null) return;
     setDerivationCompletedHandler(() => cache.refreshPending());
     return () => setDerivationCompletedHandler(null);
-  }, [cache]);
+  }, [cache, viewId]);
   // A hidden tab shows nothing, so the cache stops asking until it shows again.
   useEffect(() => {
     const update = () => cache.setHidden(document.visibilityState === "hidden");
@@ -31,6 +33,9 @@ export function RenditionResolutionProvider({
   useEffect(() => () => cache.dispose(), [cache]);
   return <ResolutionContext.Provider value={cache}>{children}</ResolutionContext.Provider>;
 }
+
+/** Hands a subtree the sizes of another library, which a {@link RenditionResolutionProvider} elsewhere keeps. */
+export const ResolutionCacheProvider = ResolutionContext.Provider;
 
 export function useRenditionResolutionCache(): RenditionResolutionCache {
   return useContext(ResolutionContext);

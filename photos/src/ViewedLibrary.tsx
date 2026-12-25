@@ -6,7 +6,7 @@
  * place mounts in a tree of its own, so it shares no list, no size and no link
  * with the own library, and only one of the two asks for changes.
  */
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import React, { useState } from "react";
 import {
   AlbumsView,
   PhotoGrid,
@@ -15,22 +15,16 @@ import {
   PhotoViewer,
   RenditionResolutionProvider,
   usePhotoContext,
-  useRecordsWithoutFile,
-  useRenditionResolutionCache,
 } from "@/photos-ui";
 import { buttonStyle } from "./photos-ui/components/albums/modal";
-import { compareCaptureOrder } from "@/photos-lib/client";
-import { useListLayoutPreferences } from "./lib/list-layout-preferences";
+import { type ListLayoutPreferences, useListLayoutPreferences } from "./lib/list-layout-preferences";
 import { LibraryViewProvider } from "./lib/library-view";
 import { usePhotoRoute } from "./lib/photo-route";
 import { SettingsMenu } from "./lib/SettingsMenu";
-import { withinPages, withoutRecords } from "./lib/shown-photos";
+import { withoutRecords } from "./lib/shown-photos";
 import { signOut } from "./lib/sign-out";
-import { useFullSizeUrlCache } from "./lib/use-full-size-url-cache";
 import { useNarrowViewport } from "./lib/use-narrow-viewport";
-import { usePhotoFreshness } from "./lib/usePhotoFreshness";
-import { usePhotoPages } from "./lib/use-photo-pages";
-import { useViewedAlbums } from "./lib/use-viewed-albums";
+import { useViewedLibrary, type ViewedLibraryState } from "./lib/use-viewed-library";
 import { useViewerSteps } from "./lib/use-viewer-steps";
 
 type Shown = { kind: "library" } | { kind: "albums" } | { kind: "album"; id: string };
@@ -46,11 +40,18 @@ interface Props {
 
 export function ViewedLibrary(props: Props) {
   return (
-    <LibraryViewProvider value={props.viewId}>
+    <ViewedLibraryTree viewId={props.viewId}>
+      <Place {...props} />
+    </ViewedLibraryTree>
+  );
+}
+
+/** The list, the sizes and the links of one view, apart from every other library. */
+export function ViewedLibraryTree({ viewId, children }: { viewId: string; children: React.ReactNode }) {
+  return (
+    <LibraryViewProvider value={viewId}>
       <PhotoProvider>
-        <Sizes>
-          <Place {...props} />
-        </Sizes>
+        <Sizes>{children}</Sizes>
       </PhotoProvider>
     </LibraryViewProvider>
   );
@@ -62,75 +63,32 @@ function Sizes({ children }: { children: React.ReactNode }) {
 }
 
 function Place({ viewId, ownerEmail, onBack }: Props) {
-  const { state, dispatch } = usePhotoContext();
-  const sizes = useRenditionResolutionCache();
-  const withoutFile = useRecordsWithoutFile();
   const [layout, setLayout] = useListLayoutPreferences();
   const narrow = useNarrowViewport();
-  const [error, setError] = useState<string | null>(null);
-  /** Why nothing shows: the view has ended, or the cloud refuses this account. */
-  const [refusal, setRefusal] = useState<string | null>(null);
   const [shown, setShown] = useState<Shown>({ kind: "library" });
   const { photoId, open, step, close } = usePhotoRoute();
-
-  const pages = usePhotoPages({
-    // The albums' photos are not part of this list: `useViewedAlbums` holds them.
-    albumsShown: false,
+  const viewed = useViewedLibrary({
+    viewId,
     openPhotoId: photoId,
-    refused: refusal !== null,
-    onRefusal: setRefusal,
     onMissing: close,
+    albumsOpen: shown.kind !== "library",
   });
-  const albums = useViewedAlbums(viewId, shown.kind !== "library", setRefusal);
-  usePhotoFreshness({
-    onInitialLoad: (images, nextCursor) => dispatch({ type: "ADD_PAGE", images, nextCursor }),
-    onMerge: (images) => pages.change({ type: "UPSERT_IMAGES", images }),
-    onRemove: (ids) => {
-      pages.change({ type: "REMOVE_IMAGES", ids });
-      albums.forget(ids);
-    },
-    onReadAgain: pages.readAgain,
-    onLoadingChange: (loading) => dispatch({ type: "SET_LOADING", loading }),
-    onError: setError,
-    onRefusal: (sentence) => {
-      setRefusal(sentence);
-      if (sentence === null) setError(null);
-    },
-    onPolicies: (policies) => dispatch({ type: "SET_POLICIES", policies }),
-    refreshActiveResolutions: () => sizes.refreshPending(),
-  });
-
-  const known = useMemo(
-    () => state.images.filter((img) => img.parentId === null).sort(compareCaptureOrder),
-    [state.images],
-  );
-  const hasMore = state.nextCursor !== null;
-  const library = useMemo(() => withinPages(known, state.pageEnd, hasMore), [known, state.pageEnd, hasMore]);
-  const openAlbum = shown.kind === "album" ? (albums.albums.find((a) => a.id === shown.id) ?? null) : null;
-  const membersOf = useCallback(
-    (albumId: string) => albums.photos.filter((img) => img.albumIds?.includes(albumId)),
-    [albums.photos],
-  );
-  const all = openAlbum ? membersOf(openAlbum.id) : library;
-  const grid = withoutRecords(all, withoutFile);
-
-  useEffect(() => {
-    sizes.retainRecords(new Set([...known, ...albums.photos].map((img) => img.id)));
-  }, [known, albums.photos, sizes]);
+  const { state, library, hasMore, pages, albums, withoutFile, getFullSizeSrc, refusal } = viewed;
+  const openAlbumId = shown.kind === "album" ? shown.id : null;
+  const inAlbum = albums.albums.some((a) => a.id === openAlbumId);
 
   const viewer = useViewerSteps({
     photoId,
-    list: all,
+    list: inAlbum ? albums.membersOf(openAlbumId!) : library,
     library,
-    known: openAlbum ? albums.photos : known,
+    known: inAlbum ? albums.photos : viewed.known,
     hidden: withoutFile,
     nextCursor: state.nextCursor,
     cannotLoad: pages.error !== null || refusal !== null,
     loadMore: pages.loadMore,
     step,
   });
-  const getFullSizeSrc = useFullSizeUrlCache();
-  const banner = error ?? pages.error;
+  const banner = viewed.error ?? pages.error;
 
   return (
     <PhotoUrlProvider getThumbnailSrc={getFullSizeSrc} getFullSizeSrc={getFullSizeSrc}>
@@ -170,46 +128,28 @@ function Place({ viewId, ownerEmail, onBack }: Props) {
           <p role="alert" style={{ padding: "24px 16px", color: "#888", margin: 0 }}>
             {refusal}
           </p>
-        ) : shown.kind === "library" || openAlbum ? (
-          <>
-            {openAlbum ? (
-              <div style={{ padding: "12px 16px 0", display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
-                <button type="button" style={buttonStyle} onClick={() => setShown({ kind: "albums" })}>
-                  ← Albums
-                </button>
-                <h2 style={{ margin: 0, fontSize: 20 }}>{openAlbum.title}</h2>
-                <span style={{ fontSize: 13, color: "#888" }}>
-                  {all.length} {all.length === 1 ? "photo" : "photos"}
-                </span>
-              </div>
-            ) : null}
-            {openAlbum && all.length === 0 ? (
-              <p style={{ padding: "24px 16px", color: "#888", margin: 0 }}>This album is empty.</p>
-            ) : state.loaded && library.length === 0 && !hasMore ? (
-              <p style={{ padding: "24px 16px", color: "#888", margin: 0 }}>No photos yet.</p>
-            ) : (
-              <PhotoGrid
-                images={grid}
-                loading={state.loading || (!openAlbum && pages.loadingMore)}
-                loaded={state.loaded}
-                hasMore={!openAlbum && hasMore}
-                onLoadMore={pages.loadMore}
-                onSelect={open}
-                rowHeight={layout.rowHeight}
-                groupByDate={layout.groupByDate}
-                edgeToEdge={narrow}
-              />
-            )}
-          </>
+        ) : shown.kind !== "library" ? (
+          <ViewedAlbums
+            viewed={viewed}
+            openId={openAlbumId}
+            onOpen={(id) => setShown(id === null ? { kind: "albums" } : { kind: "album", id })}
+            onSelect={open}
+            layout={layout}
+            narrow={narrow}
+          />
+        ) : state.loaded && library.length === 0 && !hasMore ? (
+          <p style={{ padding: "24px 16px", color: "#888", margin: 0 }}>No photos yet.</p>
         ) : (
-          <AlbumsView
-            albums={albums.albums}
-            membersOf={membersOf}
-            shownMembersOf={(albumId) => withoutRecords(membersOf(albumId), withoutFile)}
-            linkedAlbumIds={NO_LINKS}
-            loading={albums.loading}
-            error={albums.failed ? "The albums could not load. Trying again…" : null}
-            onOpen={(album) => setShown({ kind: "album", id: album.id })}
+          <PhotoGrid
+            images={withoutRecords(library, withoutFile)}
+            loading={state.loading || pages.loadingMore}
+            loaded={state.loaded}
+            hasMore={hasMore}
+            onLoadMore={pages.loadMore}
+            onSelect={open}
+            rowHeight={layout.rowHeight}
+            groupByDate={layout.groupByDate}
+            edgeToEdge={narrow}
           />
         )}
 
@@ -218,6 +158,68 @@ function Place({ viewId, ownerEmail, onBack }: Props) {
         ) : null}
       </div>
     </PhotoUrlProvider>
+  );
+}
+
+/** The albums of a view, or the photos of the open one. Neither offers a control that writes. */
+export function ViewedAlbums({
+  viewed: { albums, withoutFile },
+  openId,
+  onOpen,
+  onSelect,
+  layout,
+  narrow,
+}: {
+  viewed: ViewedLibraryState;
+  openId: string | null;
+  /** Open an album, or with null the list of them. */
+  onOpen: (albumId: string | null) => void;
+  onSelect: (photoId: string) => void;
+  layout: ListLayoutPreferences;
+  narrow: boolean;
+}) {
+  const album = albums.albums.find((a) => a.id === openId);
+  if (!album) {
+    return (
+      <AlbumsView
+        albums={albums.albums}
+        membersOf={albums.membersOf}
+        shownMembersOf={(albumId) => withoutRecords(albums.membersOf(albumId), withoutFile)}
+        linkedAlbumIds={NO_LINKS}
+        loading={albums.loading}
+        error={albums.failed ? "The albums could not load. Trying again…" : null}
+        onOpen={(each) => onOpen(each.id)}
+      />
+    );
+  }
+  const photos = albums.membersOf(album.id);
+  return (
+    <>
+      <div style={{ padding: "12px 16px 0", display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
+        <button type="button" style={buttonStyle} onClick={() => onOpen(null)}>
+          ← Albums
+        </button>
+        <h2 style={{ margin: 0, fontSize: 20 }}>{album.title}</h2>
+        <span style={{ fontSize: 13, color: "#888" }}>
+          {photos.length} {photos.length === 1 ? "photo" : "photos"}
+        </span>
+      </div>
+      {photos.length === 0 ? (
+        <p style={{ padding: "24px 16px", color: "#888", margin: 0 }}>This album is empty.</p>
+      ) : (
+        <PhotoGrid
+          images={withoutRecords(photos, withoutFile)}
+          loading={false}
+          loaded
+          hasMore={false}
+          onLoadMore={() => {}}
+          onSelect={onSelect}
+          rowHeight={layout.rowHeight}
+          groupByDate={layout.groupByDate}
+          edgeToEdge={narrow}
+        />
+      )}
+    </>
   );
 }
 

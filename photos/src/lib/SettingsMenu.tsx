@@ -7,6 +7,7 @@ import {
   ROW_HEIGHT_MIN,
   ROW_HEIGHT_STEP,
   type ListLayoutPreferences,
+  type OthersPhotos,
 } from "./list-layout-preferences";
 
 /**
@@ -158,6 +159,26 @@ export function SettingsMenu({
                 style={{ accentColor: "#888" }}
               />
             </label>
+
+            {views !== null && views.received.length > 0 && (
+              <label style={rowStyle}>
+                <span style={{ color: "#bbb", fontSize: 13 }}>
+                  Other people's photos
+                </span>
+                <select
+                  value={layout.othersPhotos}
+                  onChange={(e) =>
+                    onLayoutChange({
+                      othersPhotos: e.target.value as OthersPhotos,
+                    })
+                  }
+                  style={selectStyle}
+                >
+                  <option value="separate">Separate</option>
+                  <option value="timeline">In my timeline</option>
+                </select>
+              </label>
+            )}
           </Section>
 
           {offerCoverImage && (
@@ -270,6 +291,15 @@ const rowStyle: React.CSSProperties = {
   alignItems: "center",
   justifyContent: "space-between",
   gap: 10,
+};
+
+const selectStyle: React.CSSProperties = {
+  background: "#2a2a2a",
+  border: "1px solid rgba(255,255,255,0.15)",
+  color: "#ddd",
+  borderRadius: 4,
+  padding: "4px 6px",
+  fontSize: 13,
 };
 
 const menuButtonStyle: React.CSSProperties = {

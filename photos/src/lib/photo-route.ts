@@ -45,19 +45,28 @@ export function viewIdFromSearch(search: string): string | null {
   return id !== null && isViewId(id) ? id : null;
 }
 
-/** Which library the address names, and how to go to another one. */
-export function useLibraryRoute(): { viewId: string | null; openLibrary: (viewId: string | null) => void } {
+/**
+ * Which library the address names, and how to go to another one. With
+ * `together`, one page shows every library, and the address of a view leads to it.
+ */
+export function useLibraryRoute(together: boolean): { viewId: string | null; openLibrary: (viewId: string | null) => void } {
   const [viewId, setViewId] = useState(() => viewIdFromSearch(window.location.search));
   useEffect(() => {
     const onPopState = () => setViewId(viewIdFromSearch(window.location.search));
     window.addEventListener("popstate", onPopState);
     return () => window.removeEventListener("popstate", onPopState);
   }, []);
+  useEffect(() => {
+    if (!together || viewId === null) return;
+    setViewId(null);
+    // The address of a photo stays, because the page opens the photo.
+    if (photoIdFromPath(window.location.pathname) === null) window.history.replaceState(null, "", APP_HOME);
+  }, [together, viewId]);
   const openLibrary = useCallback((id: string | null) => {
     window.history.pushState(null, "", inView(APP_HOME, id));
     setViewId(id);
   }, []);
-  return { viewId, openLibrary };
+  return { viewId: together ? null : viewId, openLibrary };
 }
 
 /** The photo a pathname names, or null for any path that is not `/photo/<id>`. */
@@ -80,36 +89,40 @@ function pushedHere(): boolean {
 
 export interface PhotoRoute {
   photoId: string | null;
-  open: (id: string) => void;
-  step: (id: string) => void;
+  /** The view that the photo's address names, or null for a photo of the own library. */
+  photoViewId: string | null;
+  /** `of` is the view of a photo of another library, on a page that shows several. */
+  open: (id: string, of?: string | null) => void;
+  step: (id: string, of?: string | null) => void;
   close: () => void;
 }
 
-export function usePhotoRoute(): PhotoRoute {
+/** With `together`, the page shows the photos of every library, and opens each of them. */
+export function usePhotoRoute({ together = false }: { together?: boolean } = {}): PhotoRoute {
   const viewId = useViewId();
   // Back can lead to a photo of another library. That one is not this hook's.
-  const read = useCallback(
-    () => (viewIdFromSearch(window.location.search) === viewId ? photoIdFromPath(window.location.pathname) : null),
-    [viewId],
-  );
-  const [photoId, setPhotoId] = useState(read);
+  const read = useCallback(() => {
+    const of = viewIdFromSearch(window.location.search);
+    return { photoId: together || of === viewId ? photoIdFromPath(window.location.pathname) : null, photoViewId: of };
+  }, [viewId, together]);
+  const [{ photoId, photoViewId }, setPhoto] = useState(read);
 
   useEffect(() => {
-    const onPopState = () => setPhotoId(read());
+    const onPopState = () => setPhoto(read());
     window.addEventListener("popstate", onPopState);
     return () => window.removeEventListener("popstate", onPopState);
   }, [read]);
 
-  const open = useCallback((id: string) => {
-    window.history.pushState(PUSHED, "", photoPath(id, viewId));
-    setPhotoId(id);
+  const open = useCallback((id: string, of: string | null = viewId) => {
+    window.history.pushState(PUSHED, "", photoPath(id, of));
+    setPhoto({ photoId: id, photoViewId: of });
   }, [viewId]);
 
-  const step = useCallback((id: string) => {
+  const step = useCallback((id: string, of: string | null = viewId) => {
     // The entry's state carries over, so a photo stepped to from one opened in
     // the grid still closes with Back.
-    window.history.replaceState(window.history.state, "", photoPath(id, viewId));
-    setPhotoId(id);
+    window.history.replaceState(window.history.state, "", photoPath(id, of));
+    setPhoto({ photoId: id, photoViewId: of });
   }, [viewId]);
 
   const close = useCallback(() => {
@@ -117,8 +130,8 @@ export function usePhotoRoute(): PhotoRoute {
     else window.history.replaceState(null, "", inView(APP_HOME, viewId));
     // Set now rather than on the `popstate` that `back()` fires later, so a
     // caller that closes from an effect does not close twice before it lands.
-    setPhotoId(null);
+    setPhoto({ photoId: null, photoViewId: viewId });
   }, [viewId]);
 
-  return { photoId, open, step, close };
+  return { photoId, photoViewId, open, step, close };
 }

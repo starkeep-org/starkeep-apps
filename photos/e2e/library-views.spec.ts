@@ -166,6 +166,8 @@ test.describe("the own timeline", () => {
 
   test("goes on with the own photos while the other library stays silent, and joins later (PHOTOS-SHARE-116)", async ({ page }) => {
     cloud.own.pageSize = 30;
+    // The other library's first pages end far above the place of the member.
+    cloud.theirs.pageSize = 10;
     cloud.theirs.mood = "silent";
     await openWith(page, "timeline");
     await expect(tile(page, "Lake 1")).toBeVisible();

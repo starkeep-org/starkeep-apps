@@ -200,15 +200,13 @@ function TilePicture({ item }: { readonly item: LibraryItem }) {
         // shows the wrong pictures for a frame or two during a fast
         // scroll, which reads as data corruption rather than as a decode.
         recyclingKey={item.record.id}
-        // **Memory and disk, where this used to be disk alone.** The old
-        // reasoning feared unbounded growth over a library of thousands,
-        // and that is not what a memory cache is: Glide sizes an LRU from
-        // the display and evicts against it, so the ceiling is a couple of
+        // **Memory and disk, not disk alone.** The memory cache does not grow
+        // with the library: Glide sizes an LRU from the display and evicts
+        // against it (`MemorySizeCalculator`), so the ceiling is a couple of
         // screens whether the library holds sixty photographs or sixty
-        // thousand. What `disk` bought instead was a decode every time a
-        // tile came back into the window — 100 to 250 ms per AVIF on a
-        // Pixel 5 — which is the blank rectangle somebody sees scrolling
-        // back up over pictures they were just looking at.
+        // thousand. `disk` alone would cost a decode every time a tile comes
+        // back into the window, which is the blank rectangle somebody sees
+        // scrolling back up over pictures they were just looking at.
         cachePolicy="memory-disk"
         // A tile loses to a photograph somebody is waiting to look at.
         priority="low"
@@ -258,11 +256,11 @@ export const LibraryRow = memo(function LibraryRow({
               eliding advances the watermark, so nothing in a sync round will
               offer those bytes again.
 
-              **Both halves of the condition are load-bearing now that the list
-              paints rungs only.** A null `uri` on its own no longer means
-              anything is wrong — it is the ordinary state of a photograph out of
-              this device's own camera roll that nothing has derived yet, which
-              wants a ThumbHash and a derivation rather than a mark saying its
+              **Both halves of the condition are load-bearing, because the list
+              paints no camera-roll original.** A null `uri` on its own does not
+              mean that anything is wrong — it is the ordinary state of a
+              photograph out of this device's own camera roll that nothing has
+              derived yet, which wants a ThumbHash and a derivation rather than a mark saying its
               bytes are elsewhere. `bytesHere` is what separates the two. */}
           {item.uri === null && !item.bytesHere ? (
             <View style={styles.tileMissingOverlay} pointerEvents="none">

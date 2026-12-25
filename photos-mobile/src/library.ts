@@ -22,20 +22,16 @@
  * original that this phone downloaded is the exception, until a rung is here:
  * this phone derives no rung from it, so its tile could wait forever.
  *
- * The list used to fall back to the record's own bytes, on the argument that the
- * original is already on the device so there is no download to avoid — only a
- * decode. The argument was sound about *cost of access* and wrong about *cost*:
+ * An original in the camera roll needs no download, but it needs a decode, and
  * the decode is the whole expense on this surface. A justified row is thirty
  * boxes a couple of hundred points wide, and filling one from a 12-megapixel
  * camera-roll JPEG is the work the entire ladder exists to make unnecessary. A
- * grid doing it thirty times a screen, again on every scroll, is the app's
- * largest self-inflicted cost, and it was invisible precisely because it looked
- * correct — every tile painted a picture.
+ * grid would do it thirty times a screen, again on every scroll.
  *
- * It also hid the real defect. A record with no rungs is a record nothing has
- * derived, and painting the original made that state indistinguishable from a
- * derived library. The placeholder makes it visible, and
- * `deriveForRecord` is what answers it — see `photos/derive-ladder.ts`.
+ * Painting the original would also hide a missing rung. A record with no rungs
+ * is a record nothing has derived, and the placeholder makes that state
+ * visible. `deriveForRecord` is what answers it — see
+ * `photos/derive-ladder.ts`.
  *
  * **The viewer keeps the fallback**, and the asymmetry is deliberate rather than
  * an omission: there is one of it, somebody is looking at it, and it is the one
@@ -439,13 +435,11 @@ export async function resolveLibraryItems(
       ? (deps.objectStorage.localFileUriFor?.(resolved.paint.objectStorageKey) ?? null)
       : null;
     const ownUri = uriFor(deps.objectStorage, record);
-    // A video is treated exactly like a still here, which since the list
-    // stopped painting originals means it paints a rung or a placeholder.
+    // A video paints a rung or a placeholder, also when its own file is here.
     //
     // **This is a real loss and it is taken knowingly.** `expo-image` does paint
-    // a video's first frame — settled on a handset 2026-09-02 in the
-    // camera-roll grid this app used to have — so a clip whose bytes
-    // are here *could* show a picture. It is not free: under Android that frame
+    // a video's first frame, so a clip whose bytes are here *could* show a
+    // picture. It is not free: under Android that frame
     // comes out of `MediaMetadataRetriever`, which is a decode of the original
     // and the most expensive one on the surface. And unlike a still, nothing on
     // this device will ever replace it, because the poster rungs are a `sharp`
@@ -463,12 +457,9 @@ export async function resolveLibraryItems(
       // **The rungs, or a downloaded original, or nothing.** The ideal rung, else
       // the largest resident rung below it, else the ThumbHash.
       //
-      // This used to end `?? ownUri`, painting the camera-roll original when no
-      // rung was resident. That is the decode the ladder exists to remove, and
-      // on a grid it is paid per tile per scroll — see this file's header. A
-      // record with no resident rung now paints its placeholder, which is both
-      // cheaper and more honest: it says the rungs are not here yet, which is a
-      // state something can act on.
+      // Never the camera-roll original: that is the decode the ladder exists to
+      // remove, and on a grid it is paid per tile per scroll — see this file's
+      // header. Such a record paints its placeholder until its rungs are here.
       //
       // `ownUri` is still computed, because {@link LibraryItem.bytesHere} and
       // {@link LibraryItem.playbackUri} are different questions with different

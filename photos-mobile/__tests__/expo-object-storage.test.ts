@@ -190,8 +190,8 @@ describe("streamed writes", () => {
   });
 });
 
-// JavaScript hashes about 1.4 MB a second on a phone, so the check of a 4 MB
-// photo would hold its thread for three seconds.
+// JavaScript hashes slowly on a phone (`sha256Bytes` in `platform.ts`), so the
+// check of a 4 MB photo would hold its thread for seconds.
 describe("a streamed write on a phone that hashes files natively", () => {
   const inJavaScript = hashFactory();
   beforeEach(() => {

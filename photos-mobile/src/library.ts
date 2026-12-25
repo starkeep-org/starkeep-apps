@@ -347,11 +347,10 @@ export async function listLibrary(
 /**
  * The records of one page, turned into what a grid draws.
  *
- * Split out of {@link listLibrary} so that re-deriving *one* record goes through
- * exactly this code — see {@link refreshLibraryItem}. The alternative was the
- * one this replaced: a rendition arriving re-listed and re-resolved the whole
- * loaded library to change a single tile, which on a Pixel 5 cost 5.8 s with the
- * JavaScript thread held, and did it once per arriving rendition.
+ * Separate from {@link listLibrary} so that re-deriving *one* record goes through
+ * exactly this code — see {@link refreshLibraryItem}. Resolving the whole loaded
+ * library again to change a single tile would hold the JavaScript thread for
+ * seconds, once per arriving rendition.
  *
  * Every query it issues is per call and never per record, which is what makes
  * the page affordable and the single-record case cheap for the same reason.

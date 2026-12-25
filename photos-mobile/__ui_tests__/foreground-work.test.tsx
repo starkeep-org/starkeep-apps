@@ -53,6 +53,9 @@ jest.mock("../src/platform", () => ({
 }));
 
 jest.mock("../src/work/background-task", () => ({
+  registerBackgroundWork: async () => undefined,
+}));
+jest.mock("../src/work/phone-conditions", () => ({
   readRealConditions: (event?: unknown) =>
     jest.requireActual("../src/work/device-state").readPhoneConditions(
       {
@@ -75,7 +78,6 @@ jest.mock("../src/work/background-task", () => ({
       },
       event,
     ),
-  registerBackgroundWork: async () => undefined,
 }));
 
 /** The member takes a photo: the media store lists it, and a registered observer hears of it. */
@@ -107,6 +109,7 @@ function fakeLibrary(): LibraryState {
     backfillThumbHashes: async () => true,
     deriveRenditions: async () => true,
     retryMissingFiles: () => undefined,
+    noteMemberHere: () => undefined,
     sweepNullModified: async () => undefined,
   } as unknown as LibraryState;
 }

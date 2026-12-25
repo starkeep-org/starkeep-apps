@@ -32,6 +32,9 @@ jest.mock("expo-battery", () => ({
 }));
 
 jest.mock("../src/work/background-task", () => ({
+  registerBackgroundWork: async () => undefined,
+}));
+jest.mock("../src/work/phone-conditions", () => ({
   readRealDeviceState: async () => ({
     hasNetwork: true,
     isUnmetered: true,
@@ -40,7 +43,6 @@ jest.mock("../src/work/background-task", () => ({
     batteryLevel: 0.8,
     isLowPowerMode: mockBatterySaver,
   }),
-  registerBackgroundWork: async () => undefined,
 }));
 
 /** Whether the phone is signed in to a cloud. */

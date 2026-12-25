@@ -26,6 +26,8 @@ jest.mock("../src/platform", () => ({
 
 jest.mock("../src/work/background-task", () => ({
   registerBackgroundWork: jest.fn(async () => undefined),
+}));
+jest.mock("../src/work/phone-conditions", () => ({
   readRealConditions: async () => ({
     device: { hasNetwork: true, isUnmetered: true, isCharging: false, isStorageLow: false },
     networkKey: "WIFI",
@@ -59,6 +61,7 @@ function libraryStub() {
     backfillPosters: jest.fn(async () => true),
     deriveRenditions: jest.fn(async () => true),
     retryMissingFiles: () => undefined,
+    noteMemberHere: () => undefined,
     sweepNullModified: jest.fn(async () => undefined),
   } as unknown as LibraryState & { importQuietly: jest.Mock };
 }

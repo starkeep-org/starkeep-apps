@@ -38,6 +38,7 @@ import {
 } from "@starkeep/protocol-primitives";
 import { MockDatabaseAdapter, type ObjectStorageAdapter } from "@starkeep/storage-adapter";
 import { listLibrary, resolveForViewer, type LibraryDeps } from "../src/library";
+import type { MediaAliasStore } from "../src/media/media-alias";
 import { viewerStageBox } from "../src/photos/render-target";
 
 const clock = createHLCClock({ nodeId: "phone" });
@@ -79,13 +80,16 @@ const STAGE = viewerStageBox(WINDOW, INSETS);
 
 let database: MockDatabaseAdapter;
 let held: Set<string>;
+/** The originals that lie in the phone's camera roll. Another one on the phone was downloaded. */
+let cameraRoll: Set<string>;
 
 const objectStorage = {
   localFileUriFor: (key: string) => (held.has(key) ? `file:///objects/${key}` : null),
 } as unknown as ObjectStorageAdapter;
 
 function deps(): LibraryDeps {
-  return { database, objectStorage, aliases: null };
+  const aliases = { get: (key: string) => (cameraRoll.has(key) ? {} : null) } as unknown as MediaAliasStore;
+  return { database, objectStorage, aliases };
 }
 
 let seq = 0;
@@ -96,14 +100,16 @@ function keyFor(name: string): string {
 
 /** A record with stored dimensions, and its bytes optionally on this device. */
 async function seedParent(options: {
-  readonly bytesHere: boolean;
+  /** `true` for a photo of the phone's own camera roll. */
+  readonly bytesHere: boolean | "downloaded";
   readonly dimensions?: { width: number; height: number } | null;
+  readonly type?: string;
 }): Promise<DataRecord> {
   seq += 1;
   const key = keyFor(`parent-${seq}`);
   const record = createDataRecord(
     {
-      type: "image/jpeg",
+      type: options.type ?? "image/jpeg",
       originAppId: "photos",
       contentHash: String(seq).padStart(64, "0"),
       objectStorageKey: key,
@@ -122,6 +128,7 @@ async function seedParent(options: {
     });
   }
   if (options.bytesHere) held.add(key);
+  if (options.bytesHere === true) cameraRoll.add(key);
   return record;
 }
 
@@ -174,6 +181,7 @@ beforeEach(async () => {
   database = new MockDatabaseAdapter();
   await database.init();
   held = new Set();
+  cameraRoll = new Set();
   seq = 0;
 });
 
@@ -250,6 +258,22 @@ describe("what a tile paints", () => {
     expect(item.paintedRendition).toBeNull();
     expect(item.uri).toBeNull();
     expect(item.bytesHere).toBe(true);
+  });
+
+  it("paints an original that the phone downloaded until a preview is here", async () => {
+    const parent = await seedParent({ bytesHere: "downloaded" });
+    expect((await tile()).uri).toBe(uriOf(parent));
+
+    // The preview's record arrives before its file does.
+    const thumb = await seedRendition(parent, 640, { resident: false });
+    const waiting = await tile();
+    expect(waiting.uri).toBe(uriOf(parent));
+    // What makes the grid fetch the preview.
+    expect(waiting.paintedRendition).toBeNull();
+    expect(waiting.missingRendition).toBe(thumb.id);
+
+    held.add(thumb.objectStorageKey!);
+    expect((await tile()).uri).toBe(uriOf(thumb));
   });
 
   it("paints nothing when neither a rung nor the original is here", async () => {
@@ -336,6 +360,40 @@ describe("a record with no file to show", () => {
     held.add(parent.objectStorageKey!);
 
     expect((await tile()).record.id).toBe(parent.id);
+  });
+});
+
+// The image library decodes these formats at the photo's full size, whatever the tile's size.
+describe.each(["image/gif", "image/avif"])("a downloaded original of type %s", (type) => {
+  it("keeps a blurred tile that opens it while no preview exists", async () => {
+    const parent = await seedParent({ bytesHere: "downloaded", type, dimensions: { width: 1000, height: 1000 } });
+    const item = await tile();
+    expect(item?.record.id).toBe(parent.id);
+    expect(item.uri).toBeNull();
+    expect(item.bytesHere).toBe(true);
+  });
+
+  it("gets a tile that waits for the preview, and then paints it", async () => {
+    const parent = await seedParent({ bytesHere: "downloaded", type });
+    const thumb = await seedRendition(parent, 640, { resident: false });
+    const waiting = await tile();
+    expect(waiting.uri).toBeNull();
+    expect(waiting.missingRendition).toBe(thumb.id);
+
+    held.add(thumb.objectStorageKey!);
+    expect((await tile()).uri).toBe(uriOf(thumb));
+  });
+
+  it("paints itself when it is no larger than a preview", async () => {
+    const parent = await seedParent({ bytesHere: "downloaded", type, dimensions: { width: 300, height: 200 } });
+    expect((await tile()).uri).toBe(uriOf(parent));
+  });
+
+  it("keeps its tile when it is in the camera roll, so the phone makes its preview", async () => {
+    await seedParent({ bytesHere: true, type });
+    const item = await tile();
+    expect(item.uri).toBeNull();
+    expect(item.bytesHere).toBe(true);
   });
 });
 

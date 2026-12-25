@@ -365,11 +365,12 @@ describe("a record with no file to show", () => {
 
 // The image library decodes these formats at the photo's full size, whatever the tile's size.
 describe.each(["image/gif", "image/avif"])("a downloaded original of type %s", (type) => {
-  it("gets no tile while no preview exists", async () => {
-    await seedParent({ bytesHere: "downloaded", type });
-    const page = await listLibrary(deps(), { limit: 10, grid: GRID });
-    expect(page.items).toEqual([]);
-    expect(page.waiting).toHaveLength(1);
+  it("keeps a blurred tile that opens it while no preview exists", async () => {
+    const parent = await seedParent({ bytesHere: "downloaded", type, dimensions: { width: 1000, height: 1000 } });
+    const item = await tile();
+    expect(item?.record.id).toBe(parent.id);
+    expect(item.uri).toBeNull();
+    expect(item.bytesHere).toBe(true);
   });
 
   it("gets a tile that waits for the preview, and then paints it", async () => {

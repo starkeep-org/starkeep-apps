@@ -21,7 +21,7 @@
  * tile with no resident rung paints its ~25-byte placeholder and waits. An
  * original that this phone downloaded is the exception, until a rung is here:
  * this phone derives no rung from it, so its tile could wait forever. A GIF or
- * AVIF original gets no tile instead (`DECODED_AT_FULL_SIZE`).
+ * AVIF original keeps its placeholder all the same (`DECODED_AT_FULL_SIZE`).
  *
  * An original in the camera roll needs no download, but it needs a decode, and
  * the decode is the whole expense on this surface. A justified row is thirty
@@ -434,9 +434,6 @@ export async function resolveLibraryItems(
 
   /** The phone's own photo, whose rungs this phone makes. */
   const isInCameraRoll = (record: DataRecord) => (deps.aliases?.get(record.objectStorageKey) ?? null) !== null;
-  /** No tile paints such a photo's own file, and this phone makes no rung of it. */
-  const waitsForRung = ({ record, uri, missingRendition }: LibraryItem) =>
-    DECODED_AT_FULL_SIZE.has(record.type) && !isInCameraRoll(record) && uri === null && missingRendition === null;
 
   const shown = new Set<string>();
   const items = records.map((record): LibraryItem => {
@@ -509,8 +506,7 @@ export async function resolveLibraryItems(
       renditionTarget: grid ? targetFor(record) : null,
     };
   });
-  if (!grid) return items;
-  return items.filter((item) => shown.has(item.record.id) || (hasShowableFile(item) && !waitsForRung(item)));
+  return grid ? items.filter((item) => shown.has(item.record.id) || hasShowableFile(item)) : items;
 }
 
 /**

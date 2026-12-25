@@ -52,11 +52,24 @@ export function lastOnScreen(): string | null {
  */
 export class KeepPlace extends React.Component<KeepPlaceProps, object, OnScreen[] | null> {
   private readonly root = React.createRef<HTMLDivElement>();
+  /**
+   * The photo that kept its place last, and where it left the page. It stays
+   * the one until the member scrolls. A photo that arrived in front of it on
+   * the screen would otherwise be the next to stay, and each page of a library
+   * that catches up would move the picture on.
+   */
+  private held: (OnScreen & { scrollY: number }) | null = null;
 
   override getSnapshotBeforeUpdate(previous: KeepPlaceProps): OnScreen[] | null {
     if (previous.others === null && this.props.others === null) return null;
     if (window.scrollY <= 0 && previous.others === this.props.others) return null;
-    return onScreen(this.root.current);
+    const tiles = onScreen(this.root.current);
+    const { held } = this;
+    const now = tiles.find(({ id }) => id === held?.id);
+    if (!held || !now || Math.abs(window.scrollY - held.scrollY) >= 1) return tiles;
+    // The browser rounds each correction. From the first place, the fractions do not add up.
+    const top = Math.abs(now.top - held.top) < 1 ? held.top : now.top;
+    return [{ id: held.id, top }, ...tiles.filter((tile) => tile !== now)];
   }
 
   override componentDidUpdate(_props: KeepPlaceProps, _state: object, before: OnScreen[] | null): void {
@@ -69,6 +82,7 @@ export class KeepPlace extends React.Component<KeepPlaceProps, object, OnScreen[
     if (!kept) return;
     const moved = tiles.get(kept.id)!.getBoundingClientRect().top - kept.top;
     if (Math.abs(moved) >= 1) scrollPageBy(moved);
+    this.held = { ...kept, scrollY: window.scrollY };
   }
 
   override render() {

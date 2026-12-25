@@ -1371,6 +1371,7 @@ export function useLibrary(node: NodeState): LibraryState {
         loadingPreviews.current || readFor.current !== ready
           ? []
           : waitingPhotosInReach(left.current, shown.current, onScreen.current, libraryPageSize()),
+      windowful: () => onScreen.current.last - onScreen.current.first + 1 + libraryPageSize(),
       isHere: (record) => (node.objectStorage.localFileUriFor?.(record.objectStorageKey) ?? null) !== null,
       mayDownload: async () =>
         AppState.currentState !== "background" && mayDownloadFullPhotos(await readRealDeviceState()),
@@ -1392,15 +1393,21 @@ export function useLibrary(node: NodeState): LibraryState {
       },
     });
     fullPhotos.current = downloads;
+    const subscription = AppState.addEventListener("change", (state) => {
+      if (state === "active") downloads.moved();
+    });
     return () => {
+      subscription.remove();
       downloads.stop();
       fullPhotos.current = null;
     };
   }, [ready, depsFor]);
 
   const noteOnScreen = useCallback((tiles: TilesOnScreen) => {
+    const { first, last } = onScreen.current;
     onScreen.current = tiles;
-    fullPhotos.current?.look();
+    // The grid also reports when a photo arrives at its top, with the same tiles.
+    if (tiles.first !== first || tiles.last !== last) fullPhotos.current?.moved();
   }, []);
 
   const retryMissingFiles = useCallback(() => {

@@ -416,8 +416,10 @@ Scenario: [PHOTOS-MOBSYNC-485] A member on Wi-Fi who scrolls to a photo without 
 Scenario: [PHOTOS-MOBSYNC-486] A member who adds 2,000 photos on the computer finds that the phone did not download them all in full
   # Intent: confirmed
   # Test: photos-mobile/__ui_tests__/full-photos.test.tsx › "2,000 photos from the computer whose previews take twenty minutes › leave the phone with previews, and with few of the photos in full (PHOTOS-MOBSYNC-486)"
-  # Coverage: partial. The test counts the photos that a fake cloud sends in full, and measures no storage.
-  # Note: The phone downloads a photo in full only near the tiles on screen (PHOTOS-MOBSYNC-485).
+  # Test: photos-mobile/__tests__/waiting-photos.test.ts › "an import of a photo every ten seconds, with nobody at the phone > downloads at most one windowful an hour when the previews take six minutes (PHOTOS-MOBSYNC-486)"
+  # Test: photos-mobile/__tests__/waiting-photos.test.ts › "an import of a photo every ten seconds, with nobody at the phone > downloads at most one windowful an hour when the phone's clock runs ten minutes ahead (PHOTOS-MOBSYNC-486)"
+  # Coverage: partial. The tests count the photos that a fake cloud sends in full, and measure no storage.
+  # Note: The phone downloads a photo in full only near the tiles on screen (PHOTOS-MOBSYNC-485). While nobody scrolls, it downloads at most one screen and one page of them in an hour. A scroll or a return to Photos brings the next ones at once.
   Given the member's phone is signed in and on Wi-Fi, with Photos open at the top of the grid
   When the member adds 2,000 photos of about 4 MB each on the computer, and leaves the phone untouched until all their previews are in the cloud
   Then the phone's grid shows the photos

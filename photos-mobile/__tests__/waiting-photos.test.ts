@@ -57,6 +57,7 @@ function openGrid(start: { items?: readonly DataRecord[]; waiting: readonly Wait
   };
   downloads = createFullPhotoDownloads({
     inReach: () => waitingPhotosInReach(grid.waiting, grid.items, grid.onScreen, PAGE),
+    windowful: () => grid.onScreen.last - grid.onScreen.first + 1 + PAGE,
     isHere: (record) => grid.here.has(record.id),
     mayDownload: async () => mayDownloadFullPhotos(grid.device),
     download: async (record) => {
@@ -106,7 +107,8 @@ describe("an import of 2,000 photos without previews", () => {
     expect(grid.asked).toHaveLength(first);
 
     grid.onScreen = { first: 40, last: 49 };
-    await look();
+    downloads.moved();
+    await settle();
     expect(grid.asked).toHaveLength(first + 40);
     expect(grid.ids()).toEqual(all.slice(0, first + 40).map((record) => record.id));
   });
@@ -134,6 +136,45 @@ describe("an import of 2,000 photos without previews", () => {
       await vi.advanceTimersByTimeAsync(60_000);
     }
     expect([...grid.asked].sort()).toEqual([...inReach].sort());
+  });
+});
+
+describe("an import of a photo every ten seconds, with nobody at the phone", () => {
+  /** 1,000 photos, each with its preview `previewAfterMs` later, on a phone whose clock runs `aheadMs` ahead. */
+  async function runImport(previewAfterMs: number, aheadMs = 0) {
+    const grid = openGrid({ waiting: [] });
+    const added: DataRecord[] = [];
+    for (let i = 0; i < 1_000; i += 1) {
+      const [next] = photos(1);
+      const createdAt = { ...next!.createdAt, wallTime: next!.createdAt.wallTime - aheadMs };
+      added.push({ ...next!, createdAt });
+      grid.waiting = [{ record: added.at(-1)!, after: null }, ...grid.waiting];
+      const previewed = added[i - previewAfterMs / 10_000];
+      if (previewed) Object.assign(grid, withArrivedPhoto(grid, tile(previewed)));
+      await look();
+      await vi.advanceTimersByTimeAsync(10_000);
+    }
+    return grid;
+  }
+  const windowful = ON_SCREEN.last + PAGE + 1;
+
+  it.each([
+    ["when the previews take six minutes", 6 * 60_000, 0],
+    ["when the phone's clock runs ten minutes ahead", 60_000, 10 * 60_000],
+  ])("downloads at most one windowful an hour %s (PHOTOS-MOBSYNC-486)", async (_, previewAfterMs, aheadMs) => {
+    const grid = await runImport(previewAfterMs, aheadMs);
+    // 1,000 photos take 2.8 hours.
+    expect(grid.asked.length).toBeLessThanOrEqual(3 * windowful);
+  });
+
+  it("goes on at once when the member moves the grid", async () => {
+    const grid = await runImport(Infinity);
+    const before = grid.asked.length;
+    await look();
+    expect(grid.asked).toHaveLength(before);
+    downloads.moved();
+    await settle();
+    expect(grid.asked.length).toBeGreaterThan(before);
   });
 });
 

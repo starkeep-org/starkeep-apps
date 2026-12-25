@@ -31,6 +31,14 @@ export interface TilesOnScreen {
 export const PREVIEW_WAIT_MS = 5 * 60_000;
 
 /**
+ * How long a windowful of full photos lasts while nobody moves the grid. An
+ * import whose previews are late would otherwise pass through the top of an
+ * open grid and arrive in full, photo by photo, as it would on a phone whose
+ * clock runs ahead, where a new photo looks older than {@link PREVIEW_WAIT_MS}.
+ */
+export const WINDOWFUL_LASTS_MS = 60 * 60_000;
+
+/**
  * The image formats that `expo-image` draws on Android. The phone downloads no
  * photo in another format, such as camera raw, because its tile would stay empty.
  */
@@ -92,6 +100,8 @@ export function withArrivedPhoto(
 export interface FullPhotoDownloadsDeps {
   /** The waiting photos in reach, in the grid's order. None while previews still load. */
   readonly inReach: () => readonly DataRecord[];
+  /** How many tiles are in reach at once: those on screen and those ahead of them. */
+  readonly windowful: () => number;
   readonly isHere: (record: DataRecord) => boolean;
   /** Asked before each file, because the phone can leave Wi-Fi or fill up between two. */
   readonly mayDownload: () => Promise<boolean>;
@@ -103,6 +113,8 @@ export interface FullPhotoDownloadsDeps {
 export interface FullPhotoDownloads {
   /** Look for photos to download. Does nothing new while a download runs, which looks again itself. */
   look(): void;
+  /** The member moved the grid or came back to it: look, whatever arrived within {@link WINDOWFUL_LASTS_MS}. */
+  moved(): void;
   /** Try the photos whose download failed once more, each {@link PREVIEW_WAIT_MS} after its last try at the earliest. */
   retry(): void;
   stop(): void;
@@ -112,6 +124,8 @@ export function createFullPhotoDownloads(deps: FullPhotoDownloadsDeps): FullPhot
   /** When this run of Photos last tried each photo. */
   const tried = new Map<string, number>();
   let retryAskedAt = -Infinity;
+  /** When each full photo arrived since the member last moved the grid. */
+  let arrivals: number[] = [];
   /** Photos with a file that got no tile. The next read of the library shows them. */
   const unplaced = new Set<string>();
   let running = false;
@@ -119,11 +133,17 @@ export function createFullPhotoDownloads(deps: FullPhotoDownloadsDeps): FullPhot
   let stopped = false;
   let timer: ReturnType<typeof setTimeout> | null = null;
 
+  /** When the grid takes a further full photo although nobody moved it. */
+  function roomAt(): number {
+    const arrivedAt = arrivals.at(-deps.windowful());
+    return arrivedAt === undefined ? -Infinity : arrivedAt + WINDOWFUL_LASTS_MS;
+  }
+
   /** When the phone may ask for the photo, or never while nothing asked for another try. */
   function readyAt(record: DataRecord): number {
     const triedAt = tried.get(record.id);
-    if (triedAt === undefined) return record.createdAt.wallTime + PREVIEW_WAIT_MS;
-    return retryAskedAt >= triedAt ? triedAt + PREVIEW_WAIT_MS : Infinity;
+    if (triedAt === undefined) return Math.max(roomAt(), record.createdAt.wallTime + PREVIEW_WAIT_MS);
+    return retryAskedAt >= triedAt ? Math.max(roomAt(), triedAt + PREVIEW_WAIT_MS) : Infinity;
   }
 
   function next(): DataRecord | null {
@@ -151,6 +171,7 @@ export function createFullPhotoDownloads(deps: FullPhotoDownloadsDeps): FullPhot
         if (stopped || next()?.id !== photo.id) continue;
         tried.set(photo.id, Date.now());
         if (!(await deps.download(photo))) continue;
+        arrivals.push(Date.now());
       }
       if (!(await deps.show(photo))) unplaced.add(photo.id);
     }
@@ -177,6 +198,10 @@ export function createFullPhotoDownloads(deps: FullPhotoDownloadsDeps): FullPhot
 
   return {
     look,
+    moved() {
+      arrivals = [];
+      look();
+    },
     retry() {
       retryAskedAt = Date.now();
     },

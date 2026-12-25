@@ -60,6 +60,8 @@ let files: Set<string>;
 let asked: string[];
 /** Holds the download of these keys open. */
 let slow: Set<string>;
+/** Puts Photos in the background, or opens it again. */
+let setAppState: (state: "active" | "background") => void;
 let seq = 0;
 
 /** A photo of a camera's size from the computer. The phone holds its record alone. */
@@ -183,7 +185,19 @@ beforeEach(async () => {
   clock = createHLCClock({ nodeId: "computer" });
   jest.spyOn(console, "warn").mockImplementation(() => undefined);
   jest.spyOn(console, "log").mockImplementation(() => undefined);
-  Object.defineProperty(AppState, "currentState", { get: () => "active", configurable: true });
+  let appState = "active";
+  Object.defineProperty(AppState, "currentState", { get: () => appState, configurable: true });
+  const appStateListeners = new Set<(state: "active" | "background") => void>();
+  jest.spyOn(AppState, "addEventListener").mockImplementation((_type, listener) => {
+    appStateListeners.add(listener as (state: "active" | "background") => void);
+    return { remove: () => appStateListeners.delete(listener as (state: "active" | "background") => void) } as ReturnType<
+      typeof AppState.addEventListener
+    >;
+  });
+  setAppState = (state) => {
+    appState = state;
+    act(() => appStateListeners.forEach((listener) => listener(state)));
+  };
   mockNetwork = "WIFI";
   mockFreeFraction = 0.5;
   mockNetworkListeners = new Set();
@@ -260,6 +274,40 @@ describe("2,000 photos from the computer whose previews take twenty minutes", ()
     expect(full).toBeLessThanOrEqual(libraryPageSize() + 1);
     expect(photos.ids().length).toBeGreaterThan(full);
   }, 60_000);
+});
+
+describe("photos without previews that keep arriving at the top of an open grid", () => {
+  it("download again once the member scrolls, and once the member comes back to Photos", async () => {
+    const photos = await openPhotos();
+    for (let i = 0; i < 100; i += 1) {
+      await addFromComputer();
+      await photos.reload();
+      await pass(10_000);
+    }
+    const windowful = libraryPageSize() + 1;
+    expect(asked).toHaveLength(windowful);
+
+    const addMore = async () => {
+      await addFromComputer(2 * windowful);
+      await photos.reload();
+      await pass(6 * MINUTE);
+      // The grid reports the same tiles when photos arrive at its top.
+      await photos.noteOnScreen(0, asked.length > windowful ? 1 : 0);
+      await pass(1_000);
+    };
+    await addMore();
+    expect(asked).toHaveLength(windowful);
+    await photos.noteOnScreen(0, 1);
+    await pass(1_000);
+    expect(asked).toHaveLength(2 * windowful + 1);
+
+    await addMore();
+    expect(asked).toHaveLength(2 * windowful + 1);
+    setAppState("background");
+    setAppState("active");
+    await pass(5_000);
+    expect(asked).toHaveLength(3 * windowful + 2);
+  });
 });
 
 describe("a phone on Wi-Fi with less than a tenth of its storage free", () => {

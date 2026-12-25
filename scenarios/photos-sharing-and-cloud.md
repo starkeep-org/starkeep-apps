@@ -1313,6 +1313,17 @@ Scenario: [PHOTOS-SHARE-124] A member sees another member's photos leave the tim
 
 ```gherkin
 @cloud
+Scenario: [PHOTOS-SHARE-127] A member who scrolls among another member's photos stays at that time when the view ends
+  # Intent: confirmed
+  # Test: photos/e2e/library-views.spec.ts › "the own timeline › goes on with the next own photo when the view ends among the other photos (PHOTOS-SHARE-127)"
+  Given the member shows another member's photos in the timeline
+  And the screen shows only photos that the other member took on one day
+  When the other member ends the view
+  Then the screen shows the member's own photos from before that day
+```
+
+```gherkin
+@cloud
 Scenario: [PHOTOS-SHARE-125] A member finds another member's albums below the member's own
   # Intent: confirmed
   # Test: photos/__tests__/library-views-in-the-cloud.test.tsx › "another member's photos in the own timeline > have their albums below the own ones, under the address, and stay out of the own albums (PHOTOS-SHARE-125)"

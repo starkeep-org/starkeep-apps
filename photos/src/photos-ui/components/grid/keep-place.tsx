@@ -15,17 +15,29 @@ interface OnScreen {
   top: number;
 }
 
-/** The photos of the grid that are on the screen, the first ones that show whole before the cut one above them. */
-function onScreen(root: HTMLElement | null): OnScreen[] {
+/**
+ * The photos of the grid that are on the screen, the first ones that show whole
+ * before the cut one above them. The photos below the screen and then the ones
+ * above it follow, the nearest first, each with the place of the first photo:
+ * one of them takes that place when every photo on the screen leaves.
+ */
+function byNearness(root: HTMLElement | null): OnScreen[] {
+  const tiles = [...(root?.querySelectorAll<HTMLElement>("[data-record-id]") ?? [])];
   const whole: OnScreen[] = [];
   const cut: OnScreen[] = [];
-  for (const tile of root?.querySelectorAll<HTMLElement>("[data-record-id]") ?? []) {
-    const { top, bottom } = tile.getBoundingClientRect();
-    if (bottom <= 0) continue;
-    if (top >= window.innerHeight) break;
-    (top >= 0 ? whole : cut).push({ id: tile.dataset.recordId!, top });
+  let first = 0;
+  let end = 0;
+  for (; end < tiles.length; end++) {
+    const { top, bottom } = tiles[end]!.getBoundingClientRect();
+    if (bottom <= 0) first = end + 1;
+    else if (top >= window.innerHeight) break;
+    else (top >= 0 ? whole : cut).push({ id: tiles[end]!.dataset.recordId!, top });
   }
-  return [...whole, ...cut];
+  const shown = [...whole, ...cut];
+  if (shown.length === 0) return [];
+  const { top } = shown[0]!;
+  const others = [...tiles.slice(end), ...tiles.slice(0, first).reverse()];
+  return [...shown, ...others.map((tile) => ({ id: tile.dataset.recordId!, top }))];
 }
 
 /** The last photo of the grid whose top is on or above the screen, or null without a grid. */
@@ -66,7 +78,7 @@ export class KeepPlace extends React.Component<KeepPlaceProps, object, OnScreen[
     if (previous.others === null && this.props.others === null) return null;
     if (window.scrollY <= 0 && previous.others === this.props.others) return null;
     this.gridTop = window.scrollY <= 0 ? this.root.current!.getBoundingClientRect().top : null;
-    const tiles = onScreen(this.root.current);
+    const tiles = byNearness(this.root.current);
     const { held } = this;
     const now = tiles.find(({ id }) => id === held?.id);
     if (!held || !now || Math.abs(window.scrollY - held.scrollY) >= 1) return tiles;

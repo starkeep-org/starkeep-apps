@@ -253,6 +253,29 @@ test.describe("the own timeline", () => {
     await expect(page.getByText(ended)).toBeAttached();
     expect(await inSight(ended)).toBe(true);
   });
+
+  test("goes on with the next own photo when the view ends among the other photos (PHOTOS-SHARE-127)", async ({ page }) => {
+    // 120 photos of one day fill more than a screen between two own photos.
+    const run = Array.from({ length: 120 }, (_, i) =>
+      cloud.theirs.add({ name: `Fair ${i + 1}`, capturedAt: new Date(Date.parse(day(9, 0)) + i * 60_000).toISOString(), arrivedAt: day(1) }),
+    );
+    const older = cloud.own.inOrder().find((p) => p.capturedAt! < day(9, 0))!.id;
+    await page.clock.install({ time: new Date(day(0)) });
+    await openWith(page, "timeline");
+    await expect(page.getByTestId("owner-mark").first()).toBeAttached();
+    await page.locator(`[data-record-id="${run[60]}"]`).scrollIntoViewIfNeeded();
+    await page.waitForTimeout(300);
+    const onScreen = () =>
+      tiles(page).evaluateAll((all) =>
+        all.filter((el) => el.getBoundingClientRect().bottom > 0 && el.getBoundingClientRect().top < innerHeight).map((el) => el.getAttribute("data-record-id")),
+      );
+    expect((await onScreen()).filter((id) => !run.includes(id!))).toEqual([]);
+
+    cloud.viewOf = null;
+    await page.clock.runFor(31_000);
+    await expect(page.getByTestId("owner-mark")).toHaveCount(0);
+    expect(await onScreen()).toContain(older);
+  });
 });
 
 test("the start asks for at most three things at once, and never writes for another member", async ({ page }) => {

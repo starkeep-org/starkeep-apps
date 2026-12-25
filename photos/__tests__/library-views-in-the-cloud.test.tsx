@@ -399,6 +399,17 @@ describe("looking at another member's photos", () => {
     expect(sent.filter((request) => /^(PUT|PATCH|DELETE)/.test(request))).toEqual([]);
   });
 
+  it("shows no other photo's caption when a caption cannot load", async () => {
+    await open(`/apps/photos/photo/birthday?view=${VIEW}`);
+    expect(screen.getByTestId("photo-viewer").textContent).toContain("Grandma's 80th");
+    instead = (read) => (read.includes("image_enriched") ? Promise.resolve(Response.json({ error: "down" }, { status: 503 })) : null);
+    fireEvent.keyDown(window, { key: "ArrowRight" });
+    await settle();
+    const viewer = screen.getByTestId("photo-viewer");
+    expect(viewer.getAttribute("data-record-id")).toBe("both");
+    expect(viewer.textContent).not.toContain("Grandma's 80th");
+  });
+
   it("shows the albums without the deleted ones and without a word about links (PHOTOS-SHARE-110)", async () => {
     await open(inPlace);
     await click(button("Albums"));

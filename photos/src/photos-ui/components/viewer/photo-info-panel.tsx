@@ -54,6 +54,9 @@ export function PhotoInfoPanel({ image, visible, onClose, onCaptionChange }: Pho
     setDetails(null);
     setDetailsLoaded(false);
     setLoading(true);
+    // A read that fails must not leave the caption of the photo before.
+    setCaption("");
+    setSavedCaption("");
     fetchDetails(image.id)
       .then((img) => {
         if (cancelled) return;

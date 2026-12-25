@@ -447,7 +447,7 @@ Scenario: [PHOTOS-MOBSYNC-645] A member whose cloud holds a large GIF without a 
   # Intent: unclear
   # Test: photos-mobile/__ui_tests__/full-photos.test.tsx › "a GIF without a preview › stays off the grid on Wi-Fi, with no download, until its preview is in the cloud (PHOTOS-MOBSYNC-645)"
   # Coverage: partial. The test checks which photos the grid lists and which files the phone asks for, and draws no picture.
-  # Note: The phone's image library decodes a GIF at its full size, also for a small tile, and a few large ones fill the memory that Android gives Photos. The same holds for AVIF photos. A GIF of at most 640 pixels on its long side shows without a preview. A GIF that a sync brought to the phone, such as one of 1000 × 1000 pixels, has a blurred tile that opens the GIF.
+  # Note: The phone's image library decodes a GIF at its full size, also for a small tile, and a few large ones fill the memory that Android gives Photos. The same holds for AVIF photos. A GIF of at most 640 pixels on its long side shows without a preview, and so does one of up to 1280 pixels unless it is nearly square. A GIF that a sync brought to the phone, such as one of 1000 × 1000 pixels, has a blurred tile that opens the GIF.
   Given the member uploaded the GIF "fireworks.gif" of 4000 × 3000 pixels in cloud Photos yesterday, and the cloud holds no preview of it
   And the member's phone is signed in and on Wi-Fi, with Photos open
   When the member scrolls to the GIF's date in the phone's grid

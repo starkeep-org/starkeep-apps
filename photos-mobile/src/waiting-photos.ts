@@ -64,6 +64,8 @@ export function waitingPhotosInReach(
   onScreen: TilesOnScreen,
   ahead: number,
 ): DataRecord[] {
+  // Most grids. The grid asks at every row that scrolls past.
+  if (waiting.length === 0) return [];
   const places = new Map(items.map((item, index) => [item.record.id, index + 1]));
   const inReach: DataRecord[] = [];
   for (const { record, after } of waiting) {

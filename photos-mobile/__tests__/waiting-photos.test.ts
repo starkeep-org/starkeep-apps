@@ -288,6 +288,13 @@ describe("a waiting photo whose file is on the phone", () => {
 });
 
 describe("the places of waiting photos", () => {
+  it("cost a grid without any no walk over its tiles, which every row that scrolls past would repeat", () => {
+    const items = photos(3).map(tile);
+    const map = vi.spyOn(items, "map");
+    expect(waitingPhotosInReach([], items, ON_SCREEN, PAGE)).toEqual([]);
+    expect(map).not.toHaveBeenCalled();
+  });
+
   it("are between the right tiles, also after a later photo arrived first", () => {
     const [a, b] = photos(2).map((record) => record) as [DataRecord, DataRecord];
     const [w1, w2, w3] = photos(3) as [DataRecord, DataRecord, DataRecord];

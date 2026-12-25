@@ -9,7 +9,7 @@ import { AppState } from "react-native";
 import { createDataRecord, createHLCClock, type DataRecord } from "@starkeep/protocol-primitives";
 import { MockDatabaseAdapter } from "@starkeep/storage-adapter";
 import { LibraryRow } from "../src/ui/LibraryGrid";
-import { useForegroundWork } from "../src/ui/use-foreground-work";
+import { useForegroundWork, type ForegroundWork } from "../src/ui/use-foreground-work";
 import { libraryPageSize, useLibrary, type NodeState, type StorageState } from "../src/ui/use-library";
 
 const MINUTE = 60_000;
@@ -152,9 +152,10 @@ async function pass(ms: number): Promise<void> {
 /** The member opens Photos and keeps it open. */
 async function openPhotos() {
   const node = phone();
+  let work: ForegroundWork;
   const { result, unmount } = renderHook(() => {
     const library = useLibrary(node);
-    useForegroundWork(node, library, storage);
+    work = useForegroundWork(node, library, storage);
     return library;
   });
   await pass(3_000);
@@ -166,7 +167,9 @@ async function openPhotos() {
     loadMore: () => act(async () => result.current.loadMore()),
     error: () => result.current.error,
     noteOnScreen: (first: number, last: number) => act(async () => result.current.noteOnScreen({ first, last })),
-    noteScrolled: () => act(async () => result.current.noteScrolled()),
+    noteMemberHere: () => act(async () => result.current.noteMemberHere()),
+    syncNow: () => act(async () => work.syncNow()),
+    pullDown: () => act(async () => void work.catchUpNow()),
   };
 }
 
@@ -307,7 +310,7 @@ describe("photos without previews that keep arriving at the top of an open grid"
 
     await addMore(photos);
     expect(asked).toHaveLength(windowful);
-    await photos.noteScrolled();
+    await photos.noteMemberHere();
     await pass(1_000);
     expect(asked).toHaveLength(2 * windowful);
 
@@ -322,6 +325,19 @@ describe("photos without previews that keep arriving at the top of an open grid"
     await photos.noteOnScreen(windowful - TILES, windowful - 1);
     await pass(5_000);
     expect(asked.length).toBeGreaterThan(3 * windowful);
+  });
+
+  it.each(["syncNow", "pullDown"] as const)("download again after %s", async (ask) => {
+    await addFromComputer(3 * windowful);
+    await pass(5 * MINUTE);
+    const photos = await openPhotos();
+    await layOutAgain(photos);
+    await pass(5_000);
+    await addMore(photos);
+    expect(asked).toHaveLength(windowful);
+    await photos[ask]();
+    await pass(5_000);
+    expect(asked).toHaveLength(2 * windowful);
   });
 });
 

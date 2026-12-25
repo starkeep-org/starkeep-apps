@@ -84,6 +84,7 @@ jest.mock("../src/ui/use-library", () => {
           backfillThumbHashes: done,
           deriveRenditions: done,
           retryMissingFiles: () => undefined,
+          noteMemberHere: () => undefined,
           sweepNullModified: async () => undefined,
         }),
         [],

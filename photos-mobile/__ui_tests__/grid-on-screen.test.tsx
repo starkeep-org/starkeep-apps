@@ -6,7 +6,7 @@ import { HomeScreen } from "../src/ui/HomeScreen";
 type Rendered = { type: unknown; props: Record<string, unknown> };
 
 const mockNoteOnScreen = jest.fn();
-const mockNoteScrolled = jest.fn();
+const mockNoteMemberHere = jest.fn();
 let mockItems: { record: { id: string; type: string } }[] = [];
 jest.mock("../src/platform", () => ({}));
 jest.mock("../src/auth/session", () => ({ onSessionRejected: () => () => undefined }));
@@ -17,7 +17,7 @@ jest.mock("../src/ui/use-library", () => ({
     loaded: true,
     reload: async () => undefined,
     noteOnScreen: mockNoteOnScreen,
-    noteScrolled: mockNoteScrolled,
+    noteMemberHere: mockNoteMemberHere,
   }),
   useStorage: () => ({ report: null, error: null, refresh: () => undefined, ceilings: null }),
 }));
@@ -59,7 +59,7 @@ it("reports a photo that arrives at the top row by row, and tells it from a scro
   expect(mockNoteOnScreen.mock.calls.map(([tiles]) => tiles)).toEqual(
     [1, 3, 5, 7, 9].map((last) => ({ first: 0, last })),
   );
-  expect(mockNoteScrolled).not.toHaveBeenCalled();
+  expect(mockNoteMemberHere).not.toHaveBeenCalled();
 
   act(() =>
     scrollView().props.onScroll({
@@ -71,5 +71,5 @@ it("reports a photo that arrives at the top row by row, and tells it from a scro
       },
     }),
   );
-  expect(mockNoteScrolled).toHaveBeenCalled();
+  expect(mockNoteMemberHere).toHaveBeenCalled();
 });

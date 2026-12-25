@@ -87,6 +87,7 @@ const library = {
   backfillThumbHashes: async () => true,
   deriveRenditions: async () => true,
   retryMissingFiles: () => undefined,
+  noteMemberHere: () => undefined,
   sweepNullModified: async () => undefined,
 } as unknown as LibraryState;
 

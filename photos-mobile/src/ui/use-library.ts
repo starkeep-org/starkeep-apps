@@ -417,8 +417,8 @@ export interface LibraryState {
   loadMore: () => Promise<void>;
   /** The grid was laid out or scrolled. Photos without a preview download only near these tiles. See `waiting-photos.ts`. */
   noteOnScreen: (tiles: TilesOnScreen) => void;
-  /** The member scrolled the grid, even by less than a row. For every scroll event. */
-  noteScrolled: () => void;
+  /** The member scrolled the grid, even by less than a row, or asked for a sync. For every scroll event. */
+  noteMemberHere: () => void;
   /**
    * Import without asking for anything.
    *
@@ -1417,7 +1417,7 @@ export function useLibrary(node: NodeState): LibraryState {
     fullPhotos.current?.look();
   }, []);
 
-  const noteScrolled = useCallback(() => fullPhotos.current?.moved(), []);
+  const noteMemberHere = useCallback(() => fullPhotos.current?.moved(), []);
 
   const retryMissingFiles = useCallback(() => {
     triedFetches.current.clear();
@@ -1514,7 +1514,7 @@ export function useLibrary(node: NodeState): LibraryState {
     reload,
     loadMore,
     noteOnScreen,
-    noteScrolled,
+    noteMemberHere,
     importQuietly,
     retryMissingFiles,
     backfillDurations,

@@ -114,8 +114,8 @@ export interface FullPhotoDownloads {
   /** Look for photos to download. Does nothing new while a download runs, which looks again itself. */
   look(): void;
   /**
-   * The member moved the grid or came back to it: the limit of
-   * {@link WINDOWFUL_LASTS_MS} starts over. Does nothing when no full photo
+   * The member moved the grid, came back to it or asked for a sync: the limit
+   * of {@link WINDOWFUL_LASTS_MS} starts over. Does nothing when no full photo
    * arrived since the last time, so every scroll event may call it.
    */
   moved(): void;

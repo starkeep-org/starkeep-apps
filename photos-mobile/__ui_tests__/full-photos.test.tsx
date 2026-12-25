@@ -63,6 +63,7 @@ let slow: Set<string>;
 /** Puts Photos in the background, or opens it again. */
 let setAppState: (state: "active" | "background") => void;
 let seq = 0;
+let syncs = 0;
 
 /** A photo of a camera's size from the computer. The phone holds its record alone. */
 async function addFromComputer(count = 1): Promise<DataRecord[]> {
@@ -108,7 +109,10 @@ async function addPreview(photo: DataRecord): Promise<DataRecord> {
 
 function phone(): NodeState {
   // A sync brings no row, as when the phone already knows every photo.
-  const exchange = async () => ({ rounds: 1, applied: 0, shipped: 0, elided: 0, complete: true, stalled: false });
+  const exchange = async () => {
+    syncs += 1;
+    return { rounds: 1, applied: 0, shipped: 0, elided: 0, complete: true, stalled: false };
+  };
   return {
     status: "ready",
     node: {
@@ -151,9 +155,9 @@ async function pass(ms: number): Promise<void> {
 
 /** The member opens Photos and keeps it open. */
 async function openPhotos() {
-  const node = phone();
+  let node = phone();
   let work: ForegroundWork;
-  const { result, unmount } = renderHook(() => {
+  const { result, unmount, rerender } = renderHook(() => {
     const library = useLibrary(node);
     work = useForegroundWork(node, library, storage);
     return library;
@@ -161,6 +165,12 @@ async function openPhotos() {
   await pass(3_000);
   return {
     unmount,
+    /** Photos opens its library again, as after a sign-in. */
+    openLibraryAgain: async () => {
+      node = phone();
+      rerender({});
+      await pass(3_000);
+    },
     item: (record: DataRecord) => result.current.items.find((item) => item.record.id === record.id),
     ids: () => result.current.items.map((item) => item.record.id),
     reload: () => act(async () => result.current.reload()),
@@ -211,6 +221,7 @@ beforeEach(async () => {
   asked = [];
   slow = new Set();
   seq = 0;
+  syncs = 0;
 });
 afterEach(() => {
   if (originalCurrentState) Object.defineProperty(AppState, "currentState", originalCurrentState);
@@ -338,6 +349,60 @@ describe("photos without previews that keep arriving at the top of an open grid"
     await photos[ask]();
     await pass(5_000);
     expect(asked).toHaveLength(2 * windowful);
+  });
+
+  /** An open grid that took its windowful, with more photos in reach. */
+  async function openFullGrid() {
+    await addFromComputer(4 * windowful);
+    await pass(5 * MINUTE);
+    const photos = await openPhotos();
+    await layOutAgain(photos);
+    await pass(5_000);
+    await addMore(photos);
+    expect(asked).toHaveLength(windowful);
+    return photos;
+  }
+
+  it("download no further one for a sync that nobody asked for", async () => {
+    await openFullGrid();
+    const before = syncs;
+    join("CELLULAR");
+    join("WIFI");
+    await pass(10 * MINUTE);
+    expect(syncs).toBeGreaterThan(before);
+    expect(asked).toHaveLength(windowful);
+  });
+
+  it("fill the larger screen after a turn at the top of the grid, and no more", async () => {
+    const photos = await openFullGrid();
+    await photos.noteOnScreen(0, TILES + 4);
+    await pass(5_000);
+    expect(asked).toHaveLength(windowful + 5);
+  });
+
+  it("download one windowful more after Photos starts again, and after it opens its library again", async () => {
+    const photos = await openFullGrid();
+    await photos.openLibraryAgain();
+    await layOutAgain(photos);
+    await pass(5_000);
+    expect(asked).toHaveLength(2 * windowful);
+    await addMore(photos);
+    expect(asked).toHaveLength(2 * windowful);
+    photos.unmount();
+    const next = await openPhotos();
+    await layOutAgain(next);
+    await pass(5_000);
+    expect(asked).toHaveLength(3 * windowful);
+  });
+
+  it.each([
+    ["one windowful more when the clock moves an hour ahead", 60 * MINUTE, 2 * windowful],
+    ["no further one when the clock moves back", -60 * MINUTE, windowful],
+  ])("download %s", async (_, by, expected) => {
+    await openFullGrid();
+    jest.setSystemTime(Date.now() + by);
+    await pass(10 * MINUTE);
+    expect(asked).toHaveLength(expected);
   });
 });
 

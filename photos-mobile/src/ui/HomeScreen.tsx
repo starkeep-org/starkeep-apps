@@ -529,6 +529,7 @@ export function HomeScreen({ onConnect }: Props) {
           onEndReachedThreshold={0.5}
           onEndReached={loadMoreQuietly}
           onViewableItemsChanged={onRowsOnScreen}
+          onScroll={library.noteScrolled}
           // Roughly two screens of tiles resident. Enough that a flick does not
           // outrun the renderer, few enough that the decoded bitmaps stay bounded
           // no matter how far the library is scrolled.

@@ -166,6 +166,7 @@ async function openPhotos() {
     loadMore: () => act(async () => result.current.loadMore()),
     error: () => result.current.error,
     noteOnScreen: (first: number, last: number) => act(async () => result.current.noteOnScreen({ first, last })),
+    noteScrolled: () => act(async () => result.current.noteScrolled()),
   };
 }
 
@@ -277,36 +278,50 @@ describe("2,000 photos from the computer whose previews take twenty minutes", ()
 });
 
 describe("photos without previews that keep arriving at the top of an open grid", () => {
-  it("download again once the member scrolls, and once the member comes back to Photos", async () => {
+  const TILES = 10;
+  const windowful = libraryPageSize() + TILES;
+
+  /** What the grid reports after a photo arrived at its top. `grid-on-screen.test.tsx` shows it. */
+  async function layOutAgain(photos: Awaited<ReturnType<typeof openPhotos>>) {
+    for (let last = 1; last < TILES; last += 2) await photos.noteOnScreen(0, last);
+  }
+  /** An import adds photos, whose previews do not come. */
+  async function addMore(photos: Awaited<ReturnType<typeof openPhotos>>) {
+    await addFromComputer(2 * windowful);
+    await photos.reload();
+    await layOutAgain(photos);
+    await pass(6 * MINUTE);
+    await layOutAgain(photos);
+    await pass(1_000);
+  }
+
+  it("download again once the member scrolls, comes back to Photos or turns the phone", async () => {
     const photos = await openPhotos();
     for (let i = 0; i < 100; i += 1) {
       await addFromComputer();
       await photos.reload();
+      await layOutAgain(photos);
       await pass(10_000);
     }
-    const windowful = libraryPageSize() + 1;
     expect(asked).toHaveLength(windowful);
 
-    const addMore = async () => {
-      await addFromComputer(2 * windowful);
-      await photos.reload();
-      await pass(6 * MINUTE);
-      // The grid reports the same tiles when photos arrive at its top.
-      await photos.noteOnScreen(0, asked.length > windowful ? 1 : 0);
-      await pass(1_000);
-    };
-    await addMore();
+    await addMore(photos);
     expect(asked).toHaveLength(windowful);
-    await photos.noteOnScreen(0, 1);
+    await photos.noteScrolled();
     await pass(1_000);
-    expect(asked).toHaveLength(2 * windowful + 1);
+    expect(asked).toHaveLength(2 * windowful);
 
-    await addMore();
-    expect(asked).toHaveLength(2 * windowful + 1);
+    await addMore(photos);
+    expect(asked).toHaveLength(2 * windowful);
     setAppState("background");
     setAppState("active");
     await pass(5_000);
-    expect(asked).toHaveLength(3 * windowful + 2);
+    expect(asked).toHaveLength(3 * windowful);
+
+    // A member who turns the phone sees other photos at the same scroll offset.
+    await photos.noteOnScreen(windowful - TILES, windowful - 1);
+    await pass(5_000);
+    expect(asked.length).toBeGreaterThan(3 * windowful);
   });
 });
 

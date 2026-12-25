@@ -415,8 +415,10 @@ export interface LibraryState {
    * with a load already in flight, resolves without doing anything.
    */
   loadMore: () => Promise<void>;
-  /** The grid scrolled. Photos without a preview download only near these tiles. See `waiting-photos.ts`. */
+  /** The grid was laid out or scrolled. Photos without a preview download only near these tiles. See `waiting-photos.ts`. */
   noteOnScreen: (tiles: TilesOnScreen) => void;
+  /** The member scrolled the grid, even by less than a row. For every scroll event. */
+  noteScrolled: () => void;
   /**
    * Import without asking for anything.
    *
@@ -1394,7 +1396,9 @@ export function useLibrary(node: NodeState): LibraryState {
     });
     fullPhotos.current = downloads;
     const subscription = AppState.addEventListener("change", (state) => {
-      if (state === "active") downloads.moved();
+      if (state !== "active") return;
+      downloads.moved();
+      downloads.look();
     });
     return () => {
       subscription.remove();
@@ -1404,11 +1408,16 @@ export function useLibrary(node: NodeState): LibraryState {
   }, [ready, depsFor]);
 
   const noteOnScreen = useCallback((tiles: TilesOnScreen) => {
-    const { first, last } = onScreen.current;
+    const { first } = onScreen.current;
     onScreen.current = tiles;
-    // The grid also reports when a photo arrives at its top, with the same tiles.
-    if (tiles.first !== first || tiles.last !== last) fullPhotos.current?.moved();
+    // The last tile alone does not tell: a photo that arrives at the top lays out
+    // every row again, and the grid reports the rows on screen one by one. The
+    // first tile also changes with no scroll, as when the member turns the phone.
+    if (tiles.first !== first) fullPhotos.current?.moved();
+    fullPhotos.current?.look();
   }, []);
+
+  const noteScrolled = useCallback(() => fullPhotos.current?.moved(), []);
 
   const retryMissingFiles = useCallback(() => {
     triedFetches.current.clear();
@@ -1505,6 +1514,7 @@ export function useLibrary(node: NodeState): LibraryState {
     reload,
     loadMore,
     noteOnScreen,
+    noteScrolled,
     importQuietly,
     retryMissingFiles,
     backfillDurations,

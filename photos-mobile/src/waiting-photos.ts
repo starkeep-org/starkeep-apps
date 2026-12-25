@@ -113,7 +113,11 @@ export interface FullPhotoDownloadsDeps {
 export interface FullPhotoDownloads {
   /** Look for photos to download. Does nothing new while a download runs, which looks again itself. */
   look(): void;
-  /** The member moved the grid or came back to it: look, whatever arrived within {@link WINDOWFUL_LASTS_MS}. */
+  /**
+   * The member moved the grid or came back to it: the limit of
+   * {@link WINDOWFUL_LASTS_MS} starts over. Does nothing when no full photo
+   * arrived since the last time, so every scroll event may call it.
+   */
   moved(): void;
   /** Try the photos whose download failed once more, each {@link PREVIEW_WAIT_MS} after its last try at the earliest. */
   retry(): void;
@@ -199,6 +203,7 @@ export function createFullPhotoDownloads(deps: FullPhotoDownloadsDeps): FullPhot
   return {
     look,
     moved() {
+      if (arrivals.length === 0) return;
       arrivals = [];
       look();
     },

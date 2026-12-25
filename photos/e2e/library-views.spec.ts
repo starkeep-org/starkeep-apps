@@ -229,6 +229,30 @@ test.describe("the own timeline", () => {
     await expect(tile(page, "Garden 1")).toHaveCount(0);
     await expect(tile(page, "Lake 1")).toHaveCount(1);
   });
+
+  test("shows a message about the other library at the top of the page (PHOTOS-SHARE-116, PHOTOS-SHARE-124)", async ({ page }) => {
+    /** Whether the message itself is what stands at its place, and no header over it. */
+    const inSight = (text: string) =>
+      page.getByText(text).evaluate((el) => {
+        const { left, top, height } = el.getBoundingClientRect();
+        return document.elementFromPoint(left + 30, top + height / 2) === el;
+      });
+    cloud.theirs.mood = "fails";
+    await openWith(page, "timeline");
+    await expect(page.getByText(CANNOT)).toBeAttached({ timeout: 30_000 });
+    expect(await inSight(CANNOT)).toBe(true);
+
+    cloud.theirs.mood = "answers";
+    await page.clock.install({ time: new Date(day(0)) });
+    await page.reload();
+    await expect(tile(page, "Garden 1")).toBeAttached();
+    await page.evaluate(() => window.scrollTo(0, 0));
+    cloud.viewOf = null;
+    await page.clock.runFor(31_000);
+    const ended = `Your view of ${OWNER} has ended.`;
+    await expect(page.getByText(ended)).toBeAttached();
+    expect(await inSight(ended)).toBe(true);
+  });
 });
 
 test("the start asks for at most three things at once, and never writes for another member", async ({ page }) => {

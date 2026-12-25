@@ -1264,6 +1264,7 @@ Scenario: [PHOTOS-SHARE-116] A member keeps the own timeline when another member
   # Test: photos/__tests__/merged-timeline.test.ts › "a library that does not answer > goes on below the photos of a late library, and loads from the own one (PHOTOS-SHARE-116)"
   # Test: photos/__tests__/library-views-in-the-cloud.test.tsx › "another member's photos in the own timeline > leave the own photos alone while they cannot load, and join once they can (PHOTOS-SHARE-116)"
   # Test: photos/e2e/library-views.spec.ts › "the own timeline › goes on with the own photos while the other library stays silent, and joins later (PHOTOS-SHARE-116)"
+  # Test: photos/e2e/library-views.spec.ts › "the own timeline › shows a message about the other library at the top of the page (PHOTOS-SHARE-116, PHOTOS-SHARE-124)"
   Given the member shows another member's photos in the timeline
   And the other member's library does not answer
   When the member opens Photos
@@ -1301,6 +1302,7 @@ Scenario: [PHOTOS-SHARE-124] A member sees another member's photos leave the tim
   # Intent: confirmed
   # Test: photos/__tests__/library-views-in-the-cloud.test.tsx › "another member's photos in the own timeline > leave the page with an open one of them when the view ends (PHOTOS-SHARE-124)"
   # Test: photos/e2e/library-views.spec.ts › "the own timeline › lets the other photos go, and says so, when the view ends (PHOTOS-SHARE-124)"
+  # Test: photos/e2e/library-views.spec.ts › "the own timeline › shows a message about the other library at the top of the page (PHOTOS-SHARE-116, PHOTOS-SHARE-124)"
   # Coverage: partial. The page hears of the end from a stand-in for the cloud.
   Given the member shows another member's photos in the timeline, and has one of them open
   When the other member ends the view

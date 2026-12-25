@@ -59,10 +59,13 @@ export class KeepPlace extends React.Component<KeepPlaceProps, object, OnScreen[
    * that catches up would move the picture on.
    */
   private held: (OnScreen & { scrollY: number }) | null = null;
+  /** Where the grid began before the change, at the top of the page. Null further down. */
+  private gridTop: number | null = null;
 
   override getSnapshotBeforeUpdate(previous: KeepPlaceProps): OnScreen[] | null {
     if (previous.others === null && this.props.others === null) return null;
     if (window.scrollY <= 0 && previous.others === this.props.others) return null;
+    this.gridTop = window.scrollY <= 0 ? this.root.current!.getBoundingClientRect().top : null;
     const tiles = onScreen(this.root.current);
     const { held } = this;
     const now = tiles.find(({ id }) => id === held?.id);
@@ -81,8 +84,11 @@ export class KeepPlace extends React.Component<KeepPlaceProps, object, OnScreen[
     const kept = before.find(({ id }) => tiles.has(id));
     if (!kept) return;
     const moved = tiles.get(kept.id)!.getBoundingClientRect().top - kept.top;
-    if (Math.abs(moved) >= 1) scrollPageBy(moved);
-    this.held = { ...kept, scrollY: window.scrollY };
+    // At the top of the page, a message above the grid moves the whole grid down, and stays in sight.
+    const withGrid =
+      this.gridTop !== null && Math.abs(this.root.current!.getBoundingClientRect().top - this.gridTop - moved) < 1;
+    if (!withGrid && Math.abs(moved) >= 1) scrollPageBy(moved);
+    this.held = { id: kept.id, top: withGrid ? kept.top + moved : kept.top, scrollY: window.scrollY };
   }
 
   override render() {

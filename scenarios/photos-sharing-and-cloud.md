@@ -1132,6 +1132,7 @@ Scenario Outline: [PHOTOS-SHARE-106] A member whose link cannot start a view rea
 Scenario: [PHOTOS-SHARE-107] A member finds another member's photos in a place of their own
   # Intent: confirmed
   # Test: photos/__tests__/library-views-in-the-cloud.test.tsx › "looking at another member's photos > keeps them out of the own library, and in a place of their own behind the address (PHOTOS-SHARE-107)"
+  # Test: photos/e2e/library-views.spec.ts › "the place of its own › keeps the other photos out of the own library, and opens them behind the address (PHOTOS-SHARE-107)"
   Given the member accepted another member's link and never changed the setting "Other people's photos"
   When the member opens cloud Photos
   Then the library shows only the member's own photos
@@ -1154,6 +1155,7 @@ Scenario: [PHOTOS-SHARE-108] A member sees another member's new photo appear, an
 Scenario: [PHOTOS-SHARE-109] A member reads the caption of another member's photo
   # Intent: confirmed
   # Test: photos/__tests__/library-views-in-the-cloud.test.tsx › "looking at another member's photos > shows the caption as text (PHOTOS-SHARE-109)"
+  # Test: photos/e2e/library-views.spec.ts › "the place of its own › shows a photo with its caption and without a control that changes it (PHOTOS-SHARE-109, PHOTOS-SHARE-111)"
   Given another member wrote the caption "Grandma's 80th" on a photo
   And the member may view the other member's photos
   When the member opens the photo
@@ -1178,6 +1180,7 @@ Scenario: [PHOTOS-SHARE-110] A member sees another member's albums, without the 
 Scenario: [PHOTOS-SHARE-111] A member finds no control that changes another member's photo
   # Intent: confirmed
   # Test: photos/__tests__/library-views-in-the-cloud.test.tsx › "looking at another member's photos > offers no control that changes a photo (PHOTOS-SHARE-111)"
+  # Test: photos/e2e/library-views.spec.ts › "the place of its own › shows a photo with its caption and without a control that changes it (PHOTOS-SHARE-109, PHOTOS-SHARE-111)"
   Given the member may view another member's photos
   When the member opens one of the photos
   Then the viewer offers no delete, no caption field, no "Add to album", no "Share link…" and no crop
@@ -1204,6 +1207,8 @@ Scenario: [PHOTOS-SHARE-121] A member sees a grey tile for another member's phot
 @cloud
 Scenario: [PHOTOS-SHARE-112] A member puts another member's photos into the member's own timeline
   # Intent: confirmed
+  # Test: photos/__tests__/library-views-in-the-cloud.test.tsx › "another member's photos in the own timeline > stand there once the member chose so, with a mark, and the browser keeps the choice (PHOTOS-SHARE-112)"
+  # Test: photos/e2e/library-views.spec.ts › "the own timeline › takes the other photos in by the setting, marks them, and keeps the choice (PHOTOS-SHARE-112)"
   # Note: The browser keeps the choice, as it keeps the row height (PHOTOS-LIB-008).
   Given the member may view another member's photos
   When the member sets "Other people's photos" to "In my timeline" in Settings
@@ -1216,6 +1221,9 @@ Scenario: [PHOTOS-SHARE-112] A member puts another member's photos into the memb
 @cloud
 Scenario: [PHOTOS-SHARE-113] A member who scrolls a timeline of two libraries never sees a photo out of order
   # Intent: confirmed
+  # Test: photos/__tests__/merged-timeline.test.ts › "one timeline from two libraries > shows the exact beginning of the whole timeline after every page, and loses no photo (PHOTOS-SHARE-113)"
+  # Test: photos/__tests__/library-views-in-the-cloud.test.tsx › "another member's photos in the own timeline > come page by page, each once and in order (PHOTOS-SHARE-113)"
+  # Test: photos/e2e/library-views.spec.ts › "the own timeline › holds every photo once and in order, and none appears above one that the member passed (PHOTOS-SHARE-113)"
   Given the member shows another member's photos in the timeline
   And both libraries hold more photos than one page loads
   When the member scrolls to the oldest photo
@@ -1227,6 +1235,9 @@ Scenario: [PHOTOS-SHARE-113] A member who scrolls a timeline of two libraries ne
 @cloud
 Scenario: [PHOTOS-SHARE-114] A member who holds the same photo as another member sees it once, as the member's own
   # Intent: confirmed
+  # Test: photos/__tests__/merged-timeline.test.ts › "one timeline from two libraries > shows the same file once, as the own copy, at the place of the first copy (PHOTOS-SHARE-114)"
+  # Test: photos/__tests__/library-views-in-the-cloud.test.tsx › "another member's photos in the own timeline > show the same photo once, with the own caption and controls (PHOTOS-SHARE-114)"
+  # Test: photos/e2e/library-views.spec.ts › "the own timeline › shows a photo of both libraries once, with the own caption and controls (PHOTOS-SHARE-114)"
   # Note: A copy that a messenger made smaller is another file, and shows as well.
   Given the member and another member hold the same photo file, and each wrote a caption
   And the member shows the other member's photos in the timeline
@@ -1239,6 +1250,8 @@ Scenario: [PHOTOS-SHARE-114] A member who holds the same photo as another member
 @cloud
 Scenario: [PHOTOS-SHARE-115] A member's selection over a range leaves out another member's photos
   # Intent: confirmed
+  # Test: photos/__tests__/library-views-in-the-cloud.test.tsx › "another member's photos in the own timeline > stay out of a selection over a range (PHOTOS-SHARE-115)"
+  # Test: photos/e2e/library-views.spec.ts › "the own timeline › leaves the other photos out of a selection over a range (PHOTOS-SHARE-115)"
   Given the member shows another member's photos in the timeline
   When the member selects a range from one own photo to another, with the other member's photos between them
   Then only the member's own photos are selected
@@ -1248,12 +1261,75 @@ Scenario: [PHOTOS-SHARE-115] A member's selection over a range leaves out anothe
 @cloud
 Scenario: [PHOTOS-SHARE-116] A member keeps the own timeline when another member's photos cannot load
   # Intent: confirmed
+  # Test: photos/__tests__/merged-timeline.test.ts › "a library that does not answer > goes on below the photos of a late library, and loads from the own one (PHOTOS-SHARE-116)"
+  # Test: photos/__tests__/library-views-in-the-cloud.test.tsx › "another member's photos in the own timeline > leave the own photos alone while they cannot load, and join once they can (PHOTOS-SHARE-116)"
+  # Test: photos/e2e/library-views.spec.ts › "the own timeline › goes on with the own photos while the other library stays silent, and joins later (PHOTOS-SHARE-116)"
   Given the member shows another member's photos in the timeline
   And the other member's library does not answer
   When the member opens Photos
   Then the member's own photos show at once, and scrolling reaches the oldest one
   And Photos says "Photos of <email address> could not load"
   And the other member's photos join the timeline once their library answers, while the picture on the screen keeps its place
+```
+
+```gherkin
+@cloud
+Scenario: [PHOTOS-SHARE-122] A member who opens Photos keeps the picture on the screen while another member's photos arrive
+  # Intent: confirmed
+  # Test: photos/e2e/library-views.spec.ts › "the own timeline › keeps the picture on the screen in its place when the other photos arrive (PHOTOS-SHARE-122)"
+  Given the member shows another member's photos in the timeline
+  And the other member took photos after the member's newest one
+  When the member opens Photos, and the other member's photos arrive after the member's own
+  Then the picture on the screen keeps its place
+  And the member scrolls up to the other member's newer photos
+```
+
+```gherkin
+@cloud
+Scenario: [PHOTOS-SHARE-123] A member finds no control that changes another member's photo in the timeline
+  # Intent: confirmed
+  # Test: photos/__tests__/library-views-in-the-cloud.test.tsx › "another member's photos in the own timeline > offer no control that writes, and get no missing size (PHOTOS-SHARE-123)"
+  Given the member shows another member's photos in the timeline
+  When the member opens one of the other member's photos
+  Then the viewer offers no delete, no caption field, no "Share link…" and no crop
+  And a step to one of the member's own photos brings these controls back
+```
+
+```gherkin
+@cloud
+Scenario: [PHOTOS-SHARE-124] A member sees another member's photos leave the timeline when the view ends
+  # Intent: confirmed
+  # Test: photos/__tests__/library-views-in-the-cloud.test.tsx › "another member's photos in the own timeline > leave the page with an open one of them when the view ends (PHOTOS-SHARE-124)"
+  # Test: photos/e2e/library-views.spec.ts › "the own timeline › lets the other photos go, and says so, when the view ends (PHOTOS-SHARE-124)"
+  # Coverage: partial. The page hears of the end from a stand-in for the cloud.
+  Given the member shows another member's photos in the timeline, and has one of them open
+  When the other member ends the view
+  Then within three minutes the open photo closes, and the other member's photos leave the timeline
+  And Photos says "Your view of <email address> has ended."
+  And the member's own photos stay
+```
+
+```gherkin
+@cloud
+Scenario: [PHOTOS-SHARE-125] A member finds another member's albums below the member's own
+  # Intent: confirmed
+  # Test: photos/__tests__/library-views-in-the-cloud.test.tsx › "another member's photos in the own timeline > have their albums below the own ones, under the address, and stay out of the own albums (PHOTOS-SHARE-125)"
+  Given the member shows another member's photos in the timeline
+  And both members have albums
+  When the member opens the Albums tab
+  Then the other member's albums stand below the member's own, under the other member's email address
+  And "Add to album…" offers only the member's own albums
+```
+
+```gherkin
+@cloud
+Scenario: [PHOTOS-SHARE-126] A member takes another member's photos out of the timeline again
+  # Intent: confirmed
+  # Test: photos/__tests__/library-views-in-the-cloud.test.tsx › "another member's photos in the own timeline > returns to the separate place, and leaves it for the timeline, by the setting alone (PHOTOS-SHARE-126)"
+  Given the member shows another member's photos in the timeline
+  When the member sets "Other people's photos" to "Separate" in Settings
+  Then the library shows only the member's own photos
+  And the other member's email address leads to the other member's photos
 ```
 
 ### Seeing and ending a view

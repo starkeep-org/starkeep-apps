@@ -561,7 +561,7 @@ describe("another member's photos in the own timeline", { timeout: 20_000 }, () 
     expect(screen.queryByRole("combobox", { name: SETTING })).toBeNull();
   });
 
-  it("returns to the separate place, and leaves it for the timeline, by the setting alone", async () => {
+  it("returns to the separate place, and leaves it for the timeline, by the setting alone (PHOTOS-SHARE-126)", async () => {
     await open(inPlace);
     const choose = async (value: string) => {
       await click(button("Settings"));
@@ -578,7 +578,7 @@ describe("another member's photos in the own timeline", { timeout: 20_000 }, () 
     expect(button(OWNER)).toBeTruthy();
   });
 
-  it("offer no control that writes, and get no missing size", async () => {
+  it("offer no control that writes, and get no missing size (PHOTOS-SHARE-123)", async () => {
     inTimeline();
     withoutSizes = new Set(["birthday", "older"]);
     await open();
@@ -688,7 +688,7 @@ describe("another member's photos in the own timeline", { timeout: 20_000 }, () 
     expect(status()).toEqual([CANNOT]);
   });
 
-  it("leave the page with an open one of them when the view ends", async () => {
+  it("leave the page with an open one of them when the view ends (PHOTOS-SHARE-124)", async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     inTimeline();
     await open(`/apps/photos/photo/older?view=${VIEW}`);
@@ -731,7 +731,7 @@ describe("another member's photos in the own timeline", { timeout: 20_000 }, () 
     expect(tileIds().slice(0, 3)).toEqual(["fresher", "fresh", "new"]);
   });
 
-  it("have their albums below the own ones, under the address, and stay out of the own albums", async () => {
+  it("have their albums below the own ones, under the address, and stay out of the own albums (PHOTOS-SHARE-125)", async () => {
     inTimeline();
     own.addAlbum("d".repeat(32), "Garden");
     await open();

@@ -61,11 +61,26 @@ describe("useListLayoutPreferences", () => {
     const { result } = renderHook(() => useListLayoutPreferences());
     act(() => result.current[1]({ rowHeight: 260, groupByDate: true }));
 
-    expect(result.current[0]).toEqual({ rowHeight: 260, groupByDate: true });
+    expect(result.current[0]).toEqual({ rowHeight: 260, groupByDate: true, othersPhotos: "separate" });
     expect(JSON.parse(localStorage.getItem(STORAGE_KEY)!)).toEqual({
       rowHeight: 260,
       groupByDate: true,
+      othersPhotos: "separate",
     });
+  });
+
+  it("tells every part of the page about a change, and keeps it for the visit without storage", () => {
+    const one = renderHook(() => useListLayoutPreferences());
+    const other = renderHook(() => useListLayoutPreferences());
+    const refused = vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+      throw new Error("no storage");
+    });
+    act(() => one.result.current[1]({ othersPhotos: "timeline" }));
+    expect(other.result.current[0].othersPhotos).toBe("timeline");
+    refused.mockRestore();
+    act(() => one.result.current[1]({ groupByDate: true }));
+    expect(other.result.current[0]).toMatchObject({ groupByDate: true, othersPhotos: "timeline" });
+    expect(JSON.parse(localStorage.getItem(STORAGE_KEY)!)).toMatchObject({ othersPhotos: "timeline" });
   });
 
   it("flat, undated view is the default", () => {

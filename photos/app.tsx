@@ -22,12 +22,7 @@ import {
 import {
   addPhotoFromPath,
   deletePhoto,
-  getPhotoFileUrls,
 } from "./src/lib/data-server-client";
-import {
-  createUrlBatchLoader,
-  type UrlBatchLoader,
-} from "./src/lib/url-batch-loader";
 import { AppNotAllowedError } from "./src/lib/app-refusal";
 import { FORCE_REMOTE } from "./src/lib/data-source-context";
 import { AuthGate } from "./src/lib/AuthGate";
@@ -36,9 +31,21 @@ import { LOCAL_ADMIN_STORAGE_URL, SettingsMenu } from "./src/lib/SettingsMenu";
 import { signOut } from "./src/lib/sign-out";
 import { photoRecordToAppImage } from "./src/lib/photoRecordToAppImage";
 import { usePhotoFreshness } from "./src/lib/usePhotoFreshness";
-import { usePhotoRoute } from "./src/lib/photo-route";
+import { useLibraryRoute, usePhotoRoute } from "./src/lib/photo-route";
 import { usePhotoPages } from "./src/lib/use-photo-pages";
-import { stepNeighbours, withinPages, withoutRecords } from "./src/lib/shown-photos";
+import { withoutRecords } from "./src/lib/shown-photos";
+import { useTimeline } from "./src/lib/use-timeline";
+import { LibraryScope, OtherCachesProvider } from "./src/photos-ui/context/library-scope";
+import { KeepPlace } from "./src/photos-ui/components/grid/keep-place";
+import { OtherLibrary } from "./src/OtherLibrary";
+import { useViewerSteps } from "./src/lib/use-viewer-steps";
+import { useFullSizeUrlCache } from "./src/lib/use-full-size-url-cache";
+import { holdDerivation } from "./src/lib/on-demand-derivation";
+import { LibraryViewsProvider, type ReceivedView, useLibraryViews, useLibraryViewsState } from "./src/lib/library-views";
+import { useViewCode } from "./src/lib/view-code";
+import { AcceptView } from "./src/AcceptView";
+import { ViewedLibrary } from "./src/ViewedLibrary";
+import { InviteDialog } from "./src/photos-ui/components/views/invite-dialog";
 import { useListLayoutPreferences } from "./src/lib/list-layout-preferences";
 import {
   useNarrowViewport,
@@ -48,50 +55,18 @@ import { useHideOnScrollDown } from "./src/lib/use-hide-on-scroll-down";
 import { compareCaptureOrder, type Album } from "@/photos-lib/client";
 import { useAlbums } from "./src/lib/use-albums";
 
-function useFullSizeUrlCache() {
-  const [urlMap, setUrlMap] = useState<ReadonlyMap<string, string>>(new Map());
-
-  // Coalesce per-photo URL lookups into one batch call per flush window —
-  // with lazy thumbnails, a scroll burst becomes a single request instead of
-  // a request per visible photo. Created lazily (not at mount) and nulled on
-  // unmount so StrictMode's dev mount→unmount→mount cycle can't leave a
-  // disposed loader behind.
-  const loaderRef = useRef<UrlBatchLoader | null>(null);
-  useEffect(
-    () => () => {
-      loaderRef.current?.dispose();
-      loaderRef.current = null;
-    },
-    [],
-  );
-
-  return useCallback(
-    (imageId: string): string | null => {
-      const cached = urlMap.get(imageId);
-      if (cached) return cached;
-      loaderRef.current ??= createUrlBatchLoader({
-        loadBatch: getPhotoFileUrls,
-        onLoaded: (urls) =>
-          setUrlMap((prev) => {
-            const next = new Map(prev);
-            for (const [id, url] of urls) next.set(id, url);
-            return next;
-          }),
-      });
-      loaderRef.current.request(imageId);
-      return null;
-    },
-    [urlMap],
-  );
-}
-
 /**
  * Which screen the shell shows. The library and the albums are tabs; an album
  * is the library grid narrowed to its members. Kept in state rather than the
  * URL: the open photo is the one thing a link names.
  */
 type View =
-  { kind: "library" } | { kind: "albums" } | { kind: "album"; id: string };
+  | { kind: "library" }
+  | { kind: "albums" }
+  /** `viewId` names the view of another member's album. */
+  | { kind: "album"; id: string; viewId?: string };
+
+const NO_VIEWS: readonly ReceivedView[] = [];
 
 const IMAGE_EXTENSIONS: Record<string, string> = {
   jpg: "image/jpeg",
@@ -104,9 +79,6 @@ const IMAGE_EXTENSIONS: Record<string, string> = {
   avif: "image/avif",
   tiff: "image/tiff",
 };
-
-/** How close to the last loaded photo the viewer comes before the next page loads. */
-const VIEWER_LOADS_AHEAD = 10;
 
 export function PhotosAppInner() {
   const { state, dispatch } = usePhotoContext();
@@ -129,7 +101,11 @@ export function PhotosAppInner() {
   const headerHidden = useHideOnScrollDown(narrow);
   const reducedMotion = usePrefersReducedMotion();
   const fileInputRef = useRef<HTMLInputElement>(null);
-  const { photoId, open, step, close } = usePhotoRoute();
+  // Other members' photos stand among the own ones when the member chose so.
+  const { views, asked: viewsAsked } = useLibraryViews();
+  const together = FORCE_REMOTE && layout.othersPhotos === "timeline";
+  const otherViews = (together && refusal === null && views?.received) || NO_VIEWS;
+  const { photoId, photoViewId, open, step, close } = usePhotoRoute({ together });
 
   // Build the display list. Renditions never appear here in their own right:
   // the library query excludes them server-side by label, so every record in
@@ -154,7 +130,7 @@ export function PhotosAppInner() {
   //
   // `knownImages` holds photos from beyond the loaded pages too. An album, the
   // viewer and the public-link dialog look a photo up there. The library grid
-  // shows `libraryImages`, which ends where the pages do.
+  // shows the timeline, which ends where the pages do.
   const knownImages = React.useMemo(
     () =>
       state.images
@@ -162,19 +138,10 @@ export function PhotosAppInner() {
         .sort(compareCaptureOrder),
     [state.images],
   );
-  const hasMore = state.nextCursor !== null;
-  const libraryImages = React.useMemo(
-    () => withinPages(knownImages, state.pageEnd, hasMore),
-    [knownImages, state.pageEnd, hasMore],
-  );
 
   // A photo whose tile found no file to show stays out of the grid, the
   // albums and the viewer's steps until a file arrives (PHOTOS-SHARE-065).
   const withoutFile = useRecordsWithoutFile();
-  const shownLibrary = React.useMemo(
-    () => withoutRecords(libraryImages, withoutFile),
-    [libraryImages, withoutFile],
-  );
   const shownKnown = React.useMemo(
     () => withoutRecords(knownImages, withoutFile),
     [knownImages, withoutFile],
@@ -183,7 +150,7 @@ export function PhotosAppInner() {
   const [view, setView] = useState<View>({ kind: "library" });
   const pages = usePhotoPages({
     albumsShown: view.kind !== "library",
-    openPhotoId: photoId,
+    openPhotoId: photoViewId === null ? photoId : null,
     refused: refusal !== null,
     onRefusal: setRefusal,
     onMissing: close,
@@ -193,6 +160,23 @@ export function PhotosAppInner() {
       pages.change({ type: "SET_ALBUM_MEMBERSHIP", ids, albumId, member }),
     (albumId) => pages.change({ type: "FORGET_ALBUM", albumId }),
     refusal !== null,
+  );
+  const timeline = useTimeline(
+    {
+      known: knownImages,
+      pageEnd: state.pageEnd,
+      nextCursor: state.nextCursor,
+      loaded: state.loaded,
+      withoutFile,
+      loadingMore: pages.loadingMore,
+      loadMore: pages.loadMore,
+    },
+    otherViews,
+    photoId,
+  );
+  const shownLibrary = React.useMemo(
+    () => withoutRecords(timeline.photos, timeline.hidden),
+    [timeline.photos, timeline.hidden],
   );
   const [linkDialogFor, setLinkDialogFor] = useState<LinkSubject | null>(null);
   const albumDeletion = useDeleteAlbum(albums.remove);
@@ -207,7 +191,7 @@ export function PhotosAppInner() {
     [knownImages],
   );
   const openAlbum =
-    view.kind === "album"
+    view.kind === "album" && view.viewId === undefined
       ? (albums.albums.find((a) => a.id === view.id) ?? null)
       : null;
   // An album counts every photo in it, including the ones the grid leaves out
@@ -229,83 +213,69 @@ export function PhotosAppInner() {
   // The same list with the photos that have no file yet. It counts the album,
   // decides whether it is empty, and keeps a photo opened directly open while
   // its file is on its way.
-  const allDisplayImages = openAlbum ? membersOf(openAlbum.id) : libraryImages;
+  const allDisplayImages = openAlbum
+    ? membersOf(openAlbum.id)
+    : timeline.photos;
   // Photos that all wait for their files leave the grid with nothing to show,
   // and neither "empty" message would be true.
   const onlyWaiting = displayImages.length === 0 && allDisplayImages.length > 0;
   const shownIds = React.useMemo(
-    () => displayImages.map((img) => img.id),
+    // Another member's photo is in no selection, and in no range of one.
+    () => displayImages.filter((img) => !img.owner).map((img) => img.id),
     [displayImages],
   );
   const shownIdSet = React.useMemo(() => new Set(shownIds), [shownIds]);
 
   // An album deleted elsewhere, or by this page, leaves for the albums tab.
   useEffect(() => {
-    if (view.kind === "album" && !albums.loading && !openAlbum)
-      setView({ kind: "albums" });
+    if (view.kind !== "album" || view.viewId !== undefined) return;
+    if (!albums.loading && !openAlbum) setView({ kind: "albums" });
   }, [view, albums.loading, openAlbum]);
 
   // The grid displays originals, so the clicked tile already *is* the record
   // the viewer wants. There is no thumbnail-to-parent hop to make.
-  const selectedIndex = photoId
-    ? allDisplayImages.findIndex((img) => img.id === photoId)
-    : -1;
-  // A photo opened by a link, or outside the open album, still opens over
-  // the library.
-  const linkedIndex =
-    photoId && selectedIndex < 0
-      ? libraryImages.findIndex((img) => img.id === photoId)
-      : -1;
-  const stepList = selectedIndex >= 0 ? allDisplayImages : libraryImages;
-  const stepIndex = selectedIndex >= 0 ? selectedIndex : linkedIndex;
-  // A photo from beyond the loaded pages opens too, and has no neighbours yet:
-  // the page does not know the photos beside it.
-  const selectedImage =
-    stepIndex >= 0
-      ? stepList[stepIndex]
-      : (knownImages.find((img) => img.id === photoId) ?? null);
-  // The viewer steps through the same photos the grid shows, in the same
-  // order, so the arrow keys land on the tile beside the one that was opened.
-  const { previous: previousImage, next: nextImage } = stepNeighbours(
-    stepList,
-    stepIndex,
-    withoutFile,
+  const everyKnown = React.useMemo(
+    () => [...knownImages, ...timeline.others.flatMap((library) => library.known)],
+    [knownImages, timeline.others],
   );
+  const ownerView = useRef(new Map<string, string>());
+  ownerView.current = React.useMemo(
+    () => new Map(timeline.photos.flatMap((img) => (img.owner ? [[img.id, img.owner.viewId]] : []))),
+    [timeline.photos],
+  );
+  const openShown = useCallback((id: string) => open(id, ownerView.current.get(id) ?? null), [open]);
+  const stepShown = useCallback((id: string) => step(id, ownerView.current.get(id) ?? null), [step]);
+  // An open album of another member shows its photos itself (`OtherLibrary`).
+  const inOthersAlbum = view.kind === "album" && view.viewId !== undefined;
+  const viewer = useViewerSteps({
+    photoId: inOthersAlbum ? null : photoId,
+    list: allDisplayImages,
+    library: timeline.photos,
+    known: everyKnown,
+    hidden: openAlbum ? withoutFile : timeline.hidden,
+    nextCursor: timeline.nextPage,
+    cannotLoad: pages.error !== null || refusal !== null,
+    loadMore: timeline.loadMore,
+    step: stepShown,
+  });
+  const selectedImage = viewer.image;
 
-  // The viewer goes on past the loaded photos. It asks for the next page a few
-  // photos early, so that the next photo is there when the member steps to it.
-  const { loadMore } = pages;
-  const nearLoadedEnd =
-    stepList === libraryImages &&
-    stepIndex >= 0 &&
-    (nextImage === null || stepIndex >= stepList.length - VIEWER_LOADS_AHEAD);
+  // The open photo went with its view, or its address names a view that the member does not have.
+  const photoGone =
+    together &&
+    photoViewId !== null &&
+    photoId !== null &&
+    views !== null &&
+    selectedImage === null &&
+    (!otherViews.some((v) => v.id === photoViewId) || timeline.ended(photoViewId));
   useEffect(() => {
-    if (nearLoadedEnd) loadMore();
-  }, [nearLoadedEnd, loadMore, state.nextCursor]);
+    if (photoGone) close();
+  }, [photoGone, close]);
 
-  // A member can ask for the next photo before its page is here. The viewer
-  // then moves on once the page arrives, unless the member did anything else
-  // meanwhile or the page said that photos cannot load.
-  const nextOnItsWay =
-    stepList === libraryImages && stepIndex >= 0 && !nextImage && hasMore;
-  const cannotLoad = pages.error !== null || refusal !== null;
-  const [movingOnFrom, setMovingOnFrom] = useState<string | null>(null);
-  useEffect(() => {
-    if (movingOnFrom === null) return;
-    if (movingOnFrom === photoId && nextOnItsWay && !cannotLoad) {
-      // Captured, so that a second "next" is forgotten here before the viewer
-      // hears it and asks again.
-      const forget = () => setMovingOnFrom(null);
-      window.addEventListener("click", forget, true);
-      window.addEventListener("keydown", forget, true);
-      return () => {
-        window.removeEventListener("click", forget, true);
-        window.removeEventListener("keydown", forget, true);
-      };
-    }
-    setMovingOnFrom(null);
-    if (movingOnFrom === photoId && nextImage) step(nextImage.id);
-  }, [movingOnFrom, photoId, nextOnItsWay, cannotLoad, nextImage, step]);
+  // Making a missing size takes a function of the cloud, as loading the photos
+  // and the albums does, so it waits for both.
+  const settled = state.loaded && !albums.loading && (!together || (viewsAsked && timeline.settled));
+  useEffect(() => (settled ? undefined : holdDerivation()), [settled]);
 
   const freshness = usePhotoFreshness({
     onInitialLoad: (images, nextCursor) =>
@@ -318,6 +288,7 @@ export function PhotosAppInner() {
     onRefusal: setRefusal,
     onPolicies: (policies) => dispatch({ type: "SET_POLICIES", policies }),
     refreshActiveResolutions: () => resolutionCache.refreshPending(),
+    afterCheck: timeline.checkOthers,
   });
 
   useEffect(() => {
@@ -485,6 +456,21 @@ export function PhotosAppInner() {
           </div>
         </div>
 
+        {refusal === null && !together ? <OtherPeople /> : null}
+        {otherViews.map(({ id, ownerEmail }) =>
+          timeline.ended(id) || timeline.failing(id) ? (
+            <p
+              key={id}
+              role="status"
+              style={{ margin: 0, padding: "8px 20px", color: "#ffd86b", fontSize: 13, overflowWrap: "anywhere" }}
+            >
+              {timeline.ended(id)
+                ? `Your view of ${ownerEmail} has ended.`
+                : `Photos of ${ownerEmail} could not load`}
+            </p>
+          ) : null,
+        )}
+
         {(error ?? pages.error) && (
           <div
             // An error is the more urgent of the two banners, and the notice
@@ -562,7 +548,7 @@ export function PhotosAppInner() {
               setView({ kind: "album", id: album.id });
             }}
           />
-        ) : (
+        ) : inOthersAlbum ? null : (
           <SelectionProvider key={openAlbum?.id ?? "library"} order={shownIds}>
             {openAlbum ? (
               <AlbumHeader
@@ -597,21 +583,28 @@ export function PhotosAppInner() {
                 This album is empty. Select photos in the library and choose
                 "Add to album…".
               </p>
-            ) : onlyWaiting && (openAlbum || !hasMore) ? null : (
-              <PhotoGrid
-                images={displayImages}
-                loading={
-                  state.loading ||
-                  (openAlbum ? !pages.albumPhotosKnown : pages.loadingMore)
-                }
-                loaded={state.loaded}
-                hasMore={!openAlbum && hasMore}
-                onLoadMore={loadMore}
-                onSelect={open}
-                rowHeight={layout.rowHeight}
-                groupByDate={layout.groupByDate}
-                edgeToEdge={narrow}
-              />
+            ) : onlyWaiting && (openAlbum || !timeline.hasMore) ? null : (
+              <KeepPlace others={openAlbum || otherViews.length === 0 ? null : timeline.others}>
+                <OtherCachesProvider value={timeline.caches}>
+                  <PhotoGrid
+                    images={displayImages}
+                    loading={
+                      state.loading ||
+                      (openAlbum
+                        ? !pages.albumPhotosKnown
+                        : timeline.loadingMore ||
+                          (timeline.photos.length === 0 && !timeline.settled))
+                    }
+                    loaded={state.loaded}
+                    hasMore={!openAlbum && timeline.hasMore}
+                    onLoadMore={timeline.loadMore}
+                    onSelect={openAlbum ? open : openShown}
+                    rowHeight={layout.rowHeight}
+                    groupByDate={layout.groupByDate}
+                    edgeToEdge={narrow}
+                  />
+                </OtherCachesProvider>
+              </KeepPlace>
             )}
             <SelectionLayer
               shownIds={shownIdSet}
@@ -627,6 +620,30 @@ export function PhotosAppInner() {
             />
           </SelectionProvider>
         )}
+
+        {otherViews.map((each) => (
+          <OtherLibrary
+            key={each.id}
+            view={each}
+            report={timeline.report}
+            photoId={photoViewId === each.id ? photoId : null}
+            open={(id) => open(id, each.id)}
+            step={(id) => step(id, each.id)}
+            close={close}
+            albums={
+              view.kind === "albums"
+                ? { openId: null }
+                : view.kind === "album" && view.viewId === each.id
+                  ? { openId: view.id }
+                  : null
+            }
+            onAlbum={(id) =>
+              setView(id === null ? { kind: "albums" } : { kind: "album", id, viewId: each.id })
+            }
+            layout={layout}
+            narrow={narrow}
+          />
+        ))}
 
         {linkDialogFor && refusal === null ? (
           <PublicLinkDialog
@@ -654,33 +671,31 @@ export function PhotosAppInner() {
         {refusal === null ? albumDeletion.dialog : null}
 
         {selectedImage && refusal === null && (
-          <PhotoViewer
-            image={selectedImage}
-            onClose={close}
-            onShareLink={() => setLinkDialogFor(photoSubject(selectedImage.id))}
-            onPrevious={
-              previousImage ? () => step(previousImage.id) : undefined
-            }
-            onNext={
-              nextImage
-                ? () => step(nextImage.id)
-                : nextOnItsWay
-                  ? () => {
-                      setMovingOnFrom(photoId);
-                      loadMore();
-                    }
-                  : undefined
-            }
-            // The viewer owns the confirmation and the refusal message; the library
-            // state is this component's, like every other dispatch here. The grid
-            // drops the row without refetching, which is what `OPTIMISTIC_DELETE`
-            // means — the server has already agreed by the time this runs.
-            onDelete={async () => {
-              await deletePhoto(selectedImage.id);
-              pages.change({ type: "OPTIMISTIC_DELETE", id: selectedImage.id });
-              close();
-            }}
-          />
+          <OtherCachesProvider value={timeline.caches}>
+            <LibraryScope viewId={selectedImage.owner?.viewId ?? null}>
+              <PhotoViewer
+                image={selectedImage}
+                onClose={close}
+                onPrevious={viewer.onPrevious}
+                onNext={viewer.onNext}
+                // Another member's photo offers nothing that writes.
+                {...(selectedImage.owner
+                  ? {}
+                  : {
+                      onShareLink: () => setLinkDialogFor(photoSubject(selectedImage.id)),
+                      // The viewer owns the confirmation and the refusal message; the library
+                      // state is this component's, like every other dispatch here. The grid
+                      // drops the row without refetching, which is what `OPTIMISTIC_DELETE`
+                      // means — the server has already agreed by the time this runs.
+                      onDelete: async () => {
+                        await deletePhoto(selectedImage.id);
+                        pages.change({ type: "OPTIMISTIC_DELETE", id: selectedImage.id });
+                        close();
+                      },
+                    })}
+              />
+            </LibraryScope>
+          </OtherCachesProvider>
         )}
 
         {showVision && (
@@ -699,13 +714,81 @@ export function PhotosAppInner() {
   );
 }
 
+/** The way to the photos of each member who lets this one view them. */
+function OtherPeople() {
+  const { views, openLibrary } = useLibraryViews();
+  if (!views || views.received.length === 0) return null;
+  return (
+    <nav
+      aria-label="Other people's photos"
+      style={{ display: "flex", flexWrap: "wrap", gap: 8, padding: "8px 20px" }}
+    >
+      {views.received.map((view) => (
+        <button
+          key={view.id}
+          type="button"
+          style={{ ...toolbarButtonStyle, overflowWrap: "anywhere" }}
+          onClick={() => openLibrary(view.id)}
+        >
+          {view.ownerEmail}
+        </button>
+      ))}
+    </nav>
+  );
+}
+
 export function App() {
   return (
     <AuthGate>
-      <PhotoProvider>
-        <ResolutionBoundary />
-      </PhotoProvider>
+      <Libraries />
     </AuthGate>
+  );
+}
+
+/** The library that the address names: the member's own, or another member's. A computer has the own one alone. */
+function Libraries() {
+  const [{ othersPhotos }] = useListLayoutPreferences();
+  const { viewId: named, openLibrary } = useLibraryRoute(FORCE_REMOTE && othersPhotos === "timeline");
+  const viewId = FORCE_REMOTE ? named : null;
+  const [code, putCodeAway] = useViewCode();
+  const [inviting, setInviting] = useState(false);
+  const invite = useCallback(() => setInviting(true), []);
+  const views = useLibraryViewsState({ invite, openLibrary, viewId });
+
+  if (FORCE_REMOTE && code !== null) {
+    return (
+      <AcceptView
+        code={code}
+        views={views}
+        onAccepted={(id) => {
+          putCodeAway();
+          openLibrary(id);
+        }}
+        onLeave={() => {
+          putCodeAway();
+          openLibrary(null);
+        }}
+      />
+    );
+  }
+  return (
+    <LibraryViewsProvider value={views}>
+      {viewId === null ? (
+        <PhotoProvider>
+          <ResolutionBoundary />
+        </PhotoProvider>
+      ) : (
+        <ViewedLibrary
+          key={viewId}
+          viewId={viewId}
+          ownerEmail={views.views?.received.find((v) => v.id === viewId)?.ownerEmail ?? null}
+          onBack={() => openLibrary(null)}
+        />
+      )}
+      {inviting ? (
+        <InviteDialog onCreated={() => void views.reload()} onClose={() => setInviting(false)} />
+      ) : null}
+    </LibraryViewsProvider>
   );
 }
 

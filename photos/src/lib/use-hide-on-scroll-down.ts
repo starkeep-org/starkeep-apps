@@ -14,6 +14,15 @@ const ALWAYS_SHOWN_ABOVE_PX = 64;
  */
 const MOVEMENT_THRESHOLD_PX = 6;
 
+/** Where {@link scrollPageBy} left the page, until its scroll event has come. */
+let placed: number | null = null;
+
+/** Scroll for the page's own sake. The header takes it for no move of the viewer. */
+export function scrollPageBy(delta: number): void {
+  window.scrollBy({ top: delta, behavior: "instant" });
+  placed = window.scrollY;
+}
+
 /**
  * Whether a header should currently be slid out of view.
  *
@@ -38,6 +47,12 @@ export function useHideOnScrollDown(enabled: boolean): boolean {
 
     const onScroll = () => {
       const y = window.scrollY;
+      const byPage = y === placed;
+      placed = null;
+      if (byPage) {
+        lastY.current = y;
+        return;
+      }
       const delta = y - lastY.current;
       if (Math.abs(delta) < MOVEMENT_THRESHOLD_PX) return;
       lastY.current = y;

@@ -48,7 +48,7 @@ function button(
   );
 }
 
-const layout = { rowHeight: 200, groupByDate: true };
+const layout = { rowHeight: 200, groupByDate: true, othersPhotos: "separate" as const };
 
 afterEach(() => {
   document.body.innerHTML = "";

@@ -3,6 +3,7 @@ import type { AppImage } from "@/photos-lib/client";
 import { AppNotAllowedError } from "./app-refusal";
 import { fetchRuntimeConfig } from "./runtime-config";
 import { withBasePath } from "./base-path";
+import { useViewId } from "./library-view";
 import {
   getLatestLibraryPolicies,
   listChanges,
@@ -78,6 +79,10 @@ interface UsePhotoFreshnessOptions {
   onPolicies?: (policies: RenditionPolicies) => void;
   /** Refreshes active pending or expiring measured decisions. */
   refreshActiveResolutions?: () => void;
+  /** Runs after each check of the page's own rhythm, and before the pause to the next one. */
+  afterCheck?: () => Promise<void>;
+  /** Whether another library's rhythm leads this one. After its first load, it then checks only when asked. */
+  led?: boolean;
 }
 
 export interface PhotoFreshnessControls {
@@ -88,6 +93,8 @@ export interface PhotoFreshnessControls {
    * cloud builds too: in the poll case it just runs one extra fetchSince now.
    */
   kick: () => void;
+  /** {@link kick}, with the end of the check. Never rejects. */
+  check: () => Promise<void>;
 }
 
 /**
@@ -125,7 +132,10 @@ export function usePhotoFreshness({
   onRefusal,
   onPolicies,
   refreshActiveResolutions,
+  afterCheck,
+  led = false,
 }: UsePhotoFreshnessOptions): PhotoFreshnessControls {
+  const viewId = useViewId();
   /** Null until a first page has arrived. */
   const placeRef = useRef<Place | null>(null);
   /** The newest change among the photos heard of, for a check by time that starts later. */
@@ -161,7 +171,7 @@ export function usePhotoFreshness({
   const fetchAll = useCallback(async () => {
     onLoadingChange(true);
     try {
-      const page = await listPhotos();
+      const page = await listPhotos(undefined, viewId);
       heardAnswer();
       const images = page.records.map(toImage);
       placeRef.current = startOf(page, noteNewest(images));
@@ -185,7 +195,7 @@ export function usePhotoFreshness({
     for (let page = 0; page < MAX_DELTA_PAGES; page++) {
       let answer: PhotoChanges;
       try {
-        answer = await listChanges(place.since);
+        answer = await listChanges(place.since, viewId);
       } catch (err) {
         const status = err instanceof RequestFailedError ? err.status : null;
         if (status === 404) return "too old";
@@ -267,8 +277,8 @@ export function usePhotoFreshness({
       // Without a usable value, nothing says what the page has missed, and a
       // fresh reading of the list does. When the server refuses the value of that
       // reading too, another would not help, so the page then asks by time, as it
-      // does with an older data server.
-      if (stopped === "too old" || readAgainRef.current) {
+      // does with an older data server. A view has no question by time.
+      if (viewId === null && (stopped === "too old" || readAgainRef.current)) {
         placeRef.current = fromTime(newestSeenRef.current);
         await refreshRef.current();
         return;
@@ -291,6 +301,13 @@ export function usePhotoFreshness({
     [],
   );
 
+  const afterCheckRef = useRef(afterCheck);
+  afterCheckRef.current = afterCheck;
+  const checkInRhythm = useCallback(async () => {
+    await requestRefresh();
+    await afterCheckRef.current?.();
+  }, [requestRefresh]);
+
   const stopPolling = useCallback(() => {
     if (pollTimerRef.current) {
       clearTimeout(pollTimerRef.current);
@@ -301,10 +318,10 @@ export function usePhotoFreshness({
   const scheduleNextPoll = useCallback(() => {
     stopPolling();
     pollTimerRef.current = setTimeout(async () => {
-      await requestRefresh();
+      await checkInRhythm();
       scheduleNextPoll();
     }, POLL_INTERVAL_MS);
-  }, [requestRefresh, stopPolling]);
+  }, [checkInRhythm, stopPolling]);
 
   const disconnectSSE = useCallback(() => {
     esRef.current?.close();
@@ -334,7 +351,7 @@ export function usePhotoFreshness({
         const hiddenDuration = hiddenAtRef.current != null ? Date.now() - hiddenAtRef.current : Infinity;
         hiddenAtRef.current = null;
         if (strategy.kind === "poll") {
-          if (hiddenDuration > RESUME_FETCH_THRESHOLD_MS) void requestRefresh();
+          if (hiddenDuration > RESUME_FETCH_THRESHOLD_MS) void checkInRhythm();
           scheduleNextPoll();
         } else {
           connectSSE();
@@ -345,11 +362,16 @@ export function usePhotoFreshness({
 
     document.addEventListener("visibilitychange", handleVisibilityChange);
     return () => document.removeEventListener("visibilitychange", handleVisibilityChange);
-  }, [stopPolling, disconnectSSE, scheduleNextPoll, connectSSE, requestRefresh]);
+  }, [stopPolling, disconnectSSE, scheduleNextPoll, connectSSE, requestRefresh, checkInRhythm]);
 
   useEffect(() => {
     placeRef.current = null;
     let cancelled = false;
+
+    if (led) {
+      void requestRefresh();
+      return;
+    }
 
     void (async () => {
       // Start the list immediately and resolve the strategy alongside it. A
@@ -380,5 +402,5 @@ export function usePhotoFreshness({
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  return { kick: () => { void requestRefresh(); } };
+  return { kick: () => { void requestRefresh(); }, check: requestRefresh };
 }

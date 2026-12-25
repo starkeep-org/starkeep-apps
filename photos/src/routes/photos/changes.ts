@@ -1,4 +1,5 @@
 import { type AuthorizedPhotosFetch, authorizePhotosRoute, withRefreshedSession } from "@/lib/photos-route-server";
+import { libraryAddress } from "@/lib/library-address";
 import { DERIVED_LABEL_REF } from "@/photos-lib/image-processing/publish-renditions";
 import { currentRenditionPolicies } from "@/photos-lib/rendition-policy";
 
@@ -11,9 +12,14 @@ const LIMIT = 500;
  *
  * The value stands for a place in each device's own changes, so the answer
  * holds the changes that a slow device sent late. `updated_after` skips those.
+ * `viewId` names another member's library, and null the own one.
  */
-export function askForChanges(call: AuthorizedPhotosFetch["fetch"], since: string | null): Promise<Response> {
-  return call("/data/records/changes", {
+export function askForChanges(
+  call: AuthorizedPhotosFetch["fetch"],
+  since: string | null,
+  viewId: string | null,
+): Promise<Response> {
+  return call(`${libraryAddress(viewId)}/records/changes`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ since, limit: LIMIT, include: ["metadata", "labels"], notLabel: DERIVED_LABEL_REF }),
@@ -29,7 +35,7 @@ export function askForChanges(call: AuthorizedPhotosFetch["fetch"], since: strin
  * from one that is too old for the question, and 400 for a value that it cannot
  * continue from.
  */
-export async function POST(req: Request): Promise<Response> {
+export async function POST(req: Request, viewId: string | null = null): Promise<Response> {
   const authorized = await authorizePhotosRoute(req);
   if (authorized instanceof Response) return authorized;
 
@@ -37,7 +43,7 @@ export async function POST(req: Request): Promise<Response> {
   if (typeof body?.since !== "string") {
     return Response.json({ error: "since must be a value from an earlier answer" }, { status: 400 });
   }
-  const upstream = await askForChanges(authorized.fetch, body.since);
+  const upstream = await askForChanges(authorized.fetch, body.since, viewId);
   if (!upstream.ok) {
     return new Response(await upstream.text(), {
       status: upstream.status,

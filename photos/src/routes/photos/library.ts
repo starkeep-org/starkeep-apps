@@ -1,4 +1,5 @@
 import { type AuthorizedPhotosFetch, authorizePhotosRoute, withRefreshedSession } from "@/lib/photos-route-server";
+import { libraryAddress } from "@/lib/library-address";
 import { DERIVED_LABEL_REF } from "@/photos-lib/image-processing/publish-renditions";
 import { ORIGINAL_RUNG, type VariantCandidate, type WireStandInSummary } from "@/photos-lib/stand-in-candidates";
 import { cloudCanDecode } from "@/photos-lib/image-processing/derive-ladder";
@@ -43,8 +44,10 @@ import { askForChanges } from "./changes";
  * mode stays open, because on the loopback surface the browser, the data and
  * the person are all on one machine and gating on-device data behind a sign-in
  * would break local-first.
+ *
+ * `viewId` names another member's library, and null the own one.
  */
-export async function GET(req: Request): Promise<Response> {
+export async function GET(req: Request, viewId: string | null = null): Promise<Response> {
   const startedAt = Date.now();
   const authorized = await authorizePhotosRoute(req);
   if (authorized instanceof Response) return authorized;
@@ -62,6 +65,9 @@ export async function GET(req: Request): Promise<Response> {
   // the two reads a page needs for photos it has not scrolled to.
   const albumsOnly = url.searchParams.get("albums") === "only";
   const id = url.searchParams.get("id");
+  if (viewId !== null && (updatedAfter || deletedOnly)) {
+    return Response.json({ error: "a view answers its changes by value alone" }, { status: 400 });
+  }
   const params = [
     `limit=${clampLimit(url.searchParams.get("limit"))}`,
     ...(deletedOnly ? ["deleted=only"] : ["include=metadata,labels"]),
@@ -124,8 +130,8 @@ export async function GET(req: Request): Promise<Response> {
   const upstreamStartedAt = Date.now();
   // Before the page and not beside it: the first check for changes then brings
   // a change that lands between the two.
-  const start = url.searchParams.get("newest_change") === "1" ? await readStart(authorized.fetch) : {};
-  const upstream = await authorized.fetch(`/data/records?${params.join("&")}`);
+  const start = url.searchParams.get("newest_change") === "1" ? await readStart(authorized.fetch, viewId) : {};
+  const upstream = await authorized.fetch(`${libraryAddress(viewId)}/records?${params.join("&")}`);
   if (!upstream.ok) {
     return new Response(await upstream.text(), {
       status: upstream.status,
@@ -157,13 +163,15 @@ export async function GET(req: Request): Promise<Response> {
  * the time of the newest change when the server will never hand one out. A 404
  * comes from a server too old for the question, and a 400 from one that refuses
  * this form of it. Empty after any other failure, and the page then reads its
- * list again.
+ * list again. A view has no check by time, so it answers the value or nothing.
  */
 async function readStart(
   call: AuthorizedPhotosFetch["fetch"],
+  viewId: string | null,
 ): Promise<{ since?: string; newestChange?: string | null }> {
-  const res = await askForChanges(call, null).catch(() => null);
+  const res = await askForChanges(call, null, viewId).catch(() => null);
   if (res?.ok) return { since: ((await res.json()) as { next: string }).next };
+  if (viewId !== null) return {};
   return res?.status === 404 || res?.status === 400 ? { newestChange: await readNewestChange(call) } : {};
 }
 

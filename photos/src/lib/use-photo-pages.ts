@@ -11,6 +11,7 @@ import { compareCaptureOrder, type AppImage } from "@/photos-lib/client";
 import { usePhotoContext, type PhotoAction } from "@/photos-ui/context/photo-context";
 import { AppNotAllowedError } from "./app-refusal";
 import { findPhoto, listAlbumPhotos, listPhotos, type PhotoPage, type PhotoRecord } from "./data-server-client";
+import { useViewId } from "./library-view";
 import { photoRecordToAppImage } from "./photoRecordToAppImage";
 
 /** The pause before a read that failed runs again. It doubles up to the longest. */
@@ -65,6 +66,7 @@ export function usePhotoPages({
   onMissing: () => void;
 }): PhotoPages {
   const { state, dispatch } = usePhotoContext();
+  const viewId = useViewId();
   const { loaded, nextCursor, images, pageEnd } = state;
   const complete = loaded && nextCursor === null;
 
@@ -167,14 +169,14 @@ export function usePhotoPages({
     loading.current = true;
     setLoadingMore(true);
     void read(
-      () => listPhotos(cursor),
+      () => listPhotos(cursor, viewId),
       (page) => ({ type: "ADD_PAGE", images: page.records.map(toImage), nextCursor: page.nextCursor }),
     ).then(() => {
       if (unmounted.current) return;
       loading.current = false;
       setLoadingMore(false);
     });
-  }, [read]);
+  }, [read, viewId]);
 
   // The albums' photos lie anywhere in the library, so they load on their own
   // the first time the member looks at the albums. A library that has loaded to
@@ -190,7 +192,7 @@ export function usePhotoPages({
       do {
         const from = cursor;
         const page = await read(
-          () => listAlbumPhotos(from),
+          () => listAlbumPhotos(from, viewId),
           ({ records }) => ({ type: "UPSERT_IMAGES", images: records.map(toImage) }),
         );
         if (page === null) {
@@ -201,7 +203,7 @@ export function usePhotoPages({
       } while (cursor !== undefined);
       setAlbumPhotosRead(true);
     })();
-  }, [albumsShown, loaded, refused, albumPhotosKnown, read]);
+  }, [albumsShown, loaded, refused, albumPhotosKnown, read, viewId]);
 
   // A photo that the address names and the page does not know: one that has not
   // loaded yet, one deleted on another device while it was open, or an unknown
@@ -215,7 +217,7 @@ export function usePhotoPages({
   const readAgain = useCallback(async () => {
     const reading = readOnce(
       async () => {
-        const first = await listPhotos();
+        const first = await listPhotos(undefined, viewId);
         const pages = first.records.map(toImage);
         // Without a place to start from, the next check reads again. The rest waits for it.
         if (first.since === undefined && first.newestChange === undefined) {
@@ -225,17 +227,17 @@ export function usePhotoPages({
         const { pageEnd: end, openPhotoId: open } = known.current;
         const short = () => end !== null && !pages.some((img) => compareCaptureOrder(img, end) >= 0);
         while (nextCursor !== null && short()) {
-          const page = await listPhotos(nextCursor);
+          const page = await listPhotos(nextCursor, viewId);
           pages.push(...page.records.map(toImage));
           nextCursor = page.nextCursor;
         }
         const others: AppImage[] = [];
         if (open !== null && !pages.some((img) => img.id === open)) {
-          const record = await findPhoto(open);
+          const record = await findPhoto(open, viewId);
           if (isOriginal(record)) others.push(toImage(record));
         }
         for (let cursor: string | null | undefined = readingAlbums.current ? undefined : null; cursor !== null; ) {
-          const page = await listAlbumPhotos(cursor);
+          const page = await listAlbumPhotos(cursor, viewId);
           others.push(...page.records.map(toImage));
           cursor = page.nextCursor;
         }
@@ -246,7 +248,7 @@ export function usePhotoPages({
     fresh.current = reading.catch(() => {});
     const result = await reading;
     return result && result.answer.first;
-  }, [readOnce]);
+  }, [readOnce, viewId]);
 
   const [found, setFound] = useState(0);
   useEffect(() => {
@@ -257,7 +259,7 @@ export function usePhotoPages({
     }
     let wanted = true;
     void read(
-      () => findPhoto(openPhotoId),
+      () => findPhoto(openPhotoId, viewId),
       (record) => (isOriginal(record) ? { type: "UPSERT_IMAGES", images: [toImage(record)] } : null),
       () => wanted,
     ).then((result) => {
@@ -269,7 +271,7 @@ export function usePhotoPages({
     return () => {
       wanted = false;
     };
-  }, [openPhotoId, openPhotoKnown, loaded, complete, refused, found, read, onMissing]);
+  }, [openPhotoId, openPhotoKnown, loaded, complete, refused, found, read, onMissing, viewId]);
 
   return { change, loadMore, loadingMore, readAgain, albumPhotosKnown, error: failing > 0 ? CANNOT_LOAD : null };
 }

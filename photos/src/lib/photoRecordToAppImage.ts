@@ -11,6 +11,7 @@ export function photoRecordToAppImage(
   const overrideDate = enriched?.date_taken_override ?? null;
   return {
     id: record.id,
+    contentHash: record.content_hash,
     // Folder-watched records intentionally have no advisory MIME type. Their
     // canonical Starkeep type still identifies the media and must drive image
     // versus video behavior instead of pretending every such record is JPEG.

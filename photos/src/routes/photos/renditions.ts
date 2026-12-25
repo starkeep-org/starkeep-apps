@@ -1,5 +1,6 @@
+import { libraryAddress } from "@/lib/library-address";
 import { DERIVED_LABEL_REF } from "@/photos-lib/image-processing/publish-renditions";
-import { withStandInCandidates } from "@/photos-lib/stand-in-candidates";
+import { VIEW_URL_TRUST_MS, withStandInCandidates } from "@/photos-lib/stand-in-candidates";
 import {
   canonicalTarget,
   currentRenditionPolicies,
@@ -82,7 +83,8 @@ function validateBody(value: unknown): { ok: true; requests: RequestedResolution
   return { ok: true, requests: normalized };
 }
 
-export async function POST(req: Request): Promise<Response> {
+/** `viewId` names another member's library, and null the own one. */
+export async function POST(req: Request, viewId: string | null = null): Promise<Response> {
   const authorized = await authorizePhotosRoute(req);
   if (authorized instanceof Response) return authorized;
   let raw: unknown;
@@ -110,7 +112,7 @@ export async function POST(req: Request): Promise<Response> {
     "include=metadata,stand-in-urls",
     `variant=${encodeURIComponent(DERIVED_LABEL_REF)}`,
   ];
-  const upstream = await authorized.fetch(`/data/records?${params.join("&")}`);
+  const upstream = await authorized.fetch(`${libraryAddress(viewId)}/records?${params.join("&")}`);
   if (!upstream.ok) {
     return new Response(await upstream.text(), {
       status: upstream.status,
@@ -118,8 +120,9 @@ export async function POST(req: Request): Promise<Response> {
     });
   }
   const body = (await upstream.json()) as { records: UpstreamRecord[] };
+  const trustMs = viewId === null ? undefined : VIEW_URL_TRUST_MS;
   const records = new Map(
-    body.records.map((record) => [record.id, withStandInCandidates(record)] as const),
+    body.records.map((record) => [record.id, withStandInCandidates(record, undefined, trustMs)] as const),
   );
   const policies = currentRenditionPolicies();
   const cloud = process.env.STARKEEP_APP_CLIENT_MODE === "cloud";

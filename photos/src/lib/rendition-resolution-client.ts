@@ -1,6 +1,6 @@
 import type { RenditionChoice } from "@/photos-lib/rendition-resolution";
 import { canonicalTarget, type RenditionPolicies, type MediaPolicyKind } from "@/photos-lib/rendition-policy";
-import { requestOwnApi } from "./data-server-client";
+import { requestLibrary } from "./data-server-client";
 
 export const RENDITION_BATCH_MAX = 100;
 const FLUSH_DELAY_MS = 12;
@@ -171,6 +171,23 @@ function retainStableUrls(
   };
 }
 
+type SendRequests = (requests: Array<{
+  recordId: string;
+  policyVersion: string;
+  requiredLongEdge: number;
+  targetLongEdge: number;
+}>) => Promise<ResolutionResponse>;
+
+/** Asks for the sizes of the photos in one library: the own one for null, or a view's. */
+export const sendTo =
+  (viewId: string | null): SendRequests =>
+  (requests) =>
+    requestLibrary<ResolutionResponse>(viewId, "/api/photos/renditions", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ requests }),
+    });
+
 export class RenditionResolutionCache {
   private entries = new Map<string, ResolutionEntry>();
   private listeners = new Map<string, Set<() => void>>();
@@ -198,17 +215,7 @@ export class RenditionResolutionCache {
 
   constructor(
     private policies: RenditionPolicies | null,
-    private readonly send: (requests: Array<{
-      recordId: string;
-      policyVersion: string;
-      requiredLongEdge: number;
-      targetLongEdge: number;
-    }>) => Promise<ResolutionResponse> = (requests) =>
-      requestOwnApi<ResolutionResponse>("/api/photos/renditions", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ requests }),
-      }),
+    private readonly send: SendRequests = sendTo(null),
   ) {}
 
   setPolicies(policies: RenditionPolicies | null): void {

@@ -434,6 +434,9 @@ describe("looking at another member's photos", () => {
     await open(inPlace);
     expect(screen.queryAllByRole("checkbox")).toEqual([]);
     expect(screen.queryByRole("button", { name: /Upload|Add/ })).toBeNull();
+    await click(button("Settings"));
+    expect(document.body.textContent).not.toContain("Cover image");
+    await click(button("Settings"));
     await click(document.querySelector<HTMLElement>('[data-record-id="birthday"]')!);
     const viewer = screen.getByTestId("photo-viewer");
     const controls = within(viewer).getAllByRole("button").map((el) => el.textContent);
@@ -778,6 +781,18 @@ describe("another member's photos in the own timeline", { timeout: 20_000 }, () 
 });
 
 describe("the load at the start", () => {
+  it("adds one question for the list of views, and nothing later, for a member without a view", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    received = [];
+    await open();
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(65_000);
+    });
+    await settle();
+    expect(sent.filter((r) => r.endsWith("/library/changes"))).toHaveLength(2);
+    expect(sent.filter((r) => r.includes("library-views"))).toEqual(["GET /api/library-views"]);
+  });
+
   it.each(["separate", "timeline"])("has at most three requests for data under way, and makes no size before the photos and albums are here (%s)", async (othersPhotos) => {
     localStorage.setItem("starkeep:photos:listLayout", JSON.stringify({ othersPhotos }));
     withoutSizes = new Set(["mine"]);

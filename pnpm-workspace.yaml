@@ -2,4 +2,5 @@ packages:
   - "photos"
   - "photos/infra"
   - "photos-mobile"
+  - "todo"
   - "packages/*"

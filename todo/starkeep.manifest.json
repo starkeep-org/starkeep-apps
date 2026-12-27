@@ -1,0 +1,28 @@
+{
+  "id": "todo",
+  "name": "Todo",
+  "version": "0.0.1",
+  "description": "Tasks that sync between your devices and work offline.",
+  "tier": "official",
+  "protocolMinVersion": "1.2.0",
+  "targets": ["local", "cloud"],
+  "infraRequirements": {
+    "appSpecificSyncable": {
+      "tables": [
+        {
+          "name": "tasks",
+          "columns": [
+            { "name": "id", "type": "text", "primaryKey": true, "notNull": true },
+            { "name": "title", "type": "text", "notNull": true },
+            { "name": "notes", "type": "text" },
+            { "name": "status", "type": "text", "notNull": true },
+            { "name": "due", "type": "text" },
+            { "name": "created_at", "type": "timestamp", "notNull": true }
+          ],
+          "indexes": [{ "columns": ["status", "due"] }]
+        }
+      ]
+    },
+    "offline": { "replica": true }
+  }
+}

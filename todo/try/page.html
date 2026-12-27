@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Todo: two devices</title>
+    <style>
+      body { margin: 0; padding: 16px; font: 14px system-ui, sans-serif; background: #d9dbe0; color: #1c1c1f; }
+      #devices { display: flex; gap: 20px; align-items: flex-start; justify-content: center; }
+      .device { display: flex; flex-direction: column; gap: 8px; }
+      .device:first-child { flex: 0 1 800px; min-width: 0; }
+      .device:last-child { flex: 0 0 380px; }
+      .bar { display: flex; gap: 14px; align-items: center; }
+      iframe { width: 100%; height: calc(100vh - 76px); border: 1px solid #a9acb5; border-radius: 12px; background: #fff; }
+      #samples { margin-left: auto; }
+    </style>
+  </head>
+  <body>
+    <div id="devices"></div>
+    <script>
+      const devices = /*DEVICES*/[];
+      for (const device of devices) {
+        const box = document.createElement("div");
+        box.className = "device";
+        box.innerHTML = `<div class="bar"><strong>${device.name}</strong>
+          <label><input type="checkbox" checked> Online</label></div><iframe title="${device.name}"></iframe>`;
+        const frame = box.querySelector("iframe");
+        const online = box.querySelector("input");
+        const tell = () => frame.contentWindow.postMessage({ kind: "try-network", online: online.checked }, "*");
+        online.onchange = async () => {
+          await fetch(`/network?device=${device.name}&online=${online.checked}`, { method: "POST" });
+          tell();
+        };
+        window.addEventListener("message", (e) => {
+          if (e.source === frame.contentWindow && e.data?.kind === "try-hello") tell();
+        });
+        if (device === devices[0]) {
+          const samples = document.createElement("button");
+          samples.id = "samples";
+          samples.textContent = "Add sample tasks";
+          samples.onclick = () => frame.contentWindow.postMessage({ kind: "try-samples" }, "*");
+          box.querySelector(".bar").append(samples);
+        }
+        // A new load of this page starts with both devices online.
+        fetch(`/network?device=${device.name}&online=true`, { method: "POST" }).then(() => (frame.src = device.url));
+        document.getElementById("devices").append(box);
+      }
+    </script>
+  </body>
+</html>

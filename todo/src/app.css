@@ -63,8 +63,8 @@ nav .add button { padding: 0 10px; }
 .owner-actions p { margin: 0; }
 
 .fold { padding: 0; font-weight: 600; }
-.fold::before { content: "▸ "; }
-.fold[aria-expanded="true"]::before { content: "▾ "; }
+.fold::before { content: "▸ " / ""; }
+.fold[aria-expanded="true"]::before { content: "▾ " / ""; }
 .tasks li { display: flex; align-items: center; border-bottom: 1px solid var(--line); }
 .tasks li.open { background: var(--side); }
 .title { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; text-align: left; padding: 11px 4px; }

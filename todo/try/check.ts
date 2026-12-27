@@ -58,6 +58,7 @@ assert.ok(!JSON.stringify(robin).includes(project) && robin.tasks.length === 0 &
 await expect(404, "Robin", "PATCH", `projects/${project}`, { name: "No" });
 await expect(404, "Robin", "DELETE", `projects/${project}`);
 await expect(404, "Robin", "PUT", member("Robin"), { canWrite: true });
+await expect(404, "Robin", "DELETE", member("Kim"));
 await expect(404, "Robin", "POST", `projects/${project}/tasks`, { id: randomUUID(), title: "No" });
 await expect(404, "Robin", "PATCH", `tasks/${task}`, { title: "No" });
 await expect(404, "Robin", "DELETE", `tasks/${task}`);

@@ -29,6 +29,20 @@ export interface Comment {
   created_by: string;
 }
 
+export interface Attachment {
+  id: string;
+  task_id: string;
+  name: string;
+  type: string;
+  size: number;
+  created_at: string;
+}
+
+export const MARKDOWN = "text/markdown";
+/** No SVG, because an SVG file can hold a script. */
+export const ATTACHMENT_TYPES: readonly string[] = [MARKDOWN, "image/png", "image/jpeg", "image/gif", "image/webp"];
+export const MAX_ATTACHMENT_BYTES = 25 * 1024 * 1024;
+
 export interface Everything {
   me: string;
   /** The people who use the app, whom an owner can pick. */
@@ -37,6 +51,7 @@ export interface Everything {
   projects: Project[];
   tasks: Task[];
   comments: Comment[];
+  attachments: Attachment[];
 }
 
 export type TaskChange = Partial<Pick<Task, "title" | "notes" | "status" | "assignee">>;

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { api } from "./api";
+import { Files } from "./Files";
 import { search } from "./search";
 import { STATUSES, type Everything, type Project, type Status, type Task, type TaskChange } from "./shared";
 
@@ -54,11 +55,11 @@ function useEverything() {
     };
   }, [load]);
 
-  return { all, error, write };
+  return { all, error, clearError: () => setError(null), write };
 }
 
 export function App() {
-  const { all, error, write } = useEverything();
+  const { all, error, clearError, write } = useEverything();
   const [projectId, setProjectId] = useState<string | null>(null);
   const [taskId, setTaskId] = useState<string | null>(null);
   const [query, setQuery] = useState("");
@@ -99,7 +100,6 @@ export function App() {
         <button className="to-list" onClick={() => setListShown(true)}>
           Projects
         </button>
-        {error && <p className="error" role="alert">{error}</p>}
         {searching ? (
           <Results all={all} query={query} openId={taskId} onOpen={setTaskId} />
         ) : project ? (
@@ -124,6 +124,14 @@ export function App() {
           write={write}
           onClose={() => setTaskId(null)}
         />
+      )}
+      {error && (
+        <div className="problem" role="alert">
+          <span>{error}</span>
+          <button className="plain" onClick={clearError}>
+            Close
+          </button>
+        </div>
       )}
     </div>
   );
@@ -275,7 +283,11 @@ function TaskRow(props: {
   onToggle?: (() => void) | undefined;
 }) {
   const { all, task } = props;
-  const comments = all.comments.filter((comment) => comment.task_id === task.id).length;
+  const of = (entries: { task_id: string }[], one: string, many: string) => {
+    const count = entries.filter((entry) => entry.task_id === task.id).length;
+    return count === 0 ? [] : [count === 1 ? `1 ${one}` : `${count} ${many}`];
+  };
+  const extras = [...of(all.attachments, "file", "files"), ...of(all.comments, "comment", "comments")];
   return (
     <li className={`${task.status}${props.open ? " open" : ""}`}>
       <button
@@ -291,7 +303,7 @@ function TaskRow(props: {
           <bdi>{task.title}</bdi>
           {props.detail && <span className="excerpt dim">{props.detail}</span>}
         </span>
-        {comments > 0 && <span className="dim">{comments === 1 ? "1 comment" : `${comments} comments`}</span>}
+        {extras.length > 0 && <span className="dim">{extras.join(" · ")}</span>}
         {task.assignee && <bdi className="assignee">{all.names[task.assignee] ?? "No name"}</bdi>}
       </button>
     </li>
@@ -492,6 +504,12 @@ function Detail(props: {
           onSave={(notes) => change({ notes: notes.trim() ? notes : null })}
         />
       )}
+      <Files
+        task={task.id}
+        files={all.attachments.filter((attachment) => attachment.task_id === task.id)}
+        canWrite={canWrite}
+        write={write}
+      />
       {(canWrite || comments.length > 0) && <h2>Comments</h2>}
       <ul className="comments">
         {comments.map((comment) => (
@@ -506,7 +524,7 @@ function Detail(props: {
                   })}
                 </time>
               </span>
-              {canWrite && comment.created_by === all.me && (
+              {canWrite && (comment.created_by === all.me || project.access === "owner") && (
                 <button
                   className="plain"
                   aria-label="Delete comment"

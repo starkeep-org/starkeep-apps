@@ -25,8 +25,10 @@ export async function readableProjects(
   store: Store,
   me: string,
 ): Promise<{ project: ProjectRow; access: Access }[]> {
-  const own = await store.list<ProjectRow>("projects", { created_by: me });
-  const mine = await store.list<MemberRow>("members", { person_id: me });
+  const [own, mine] = await Promise.all([
+    store.list<ProjectRow>("projects", { created_by: me }),
+    store.list<MemberRow>("members", { person_id: me }),
+  ]);
   const shared = await store.listIn<ProjectRow>("projects", "id", mine.map((m) => m.project_id));
   return [
     ...own.map((project) => ({ project, access: "owner" as const })),

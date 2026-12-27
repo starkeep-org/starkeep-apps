@@ -34,7 +34,8 @@ async function send<T>(method: string, path: string, body?: unknown): Promise<T>
     });
     const answer = (await res.json().catch(() => null)) as (T & { error?: string }) | null;
     if (res.ok && answer !== null) return answer;
-    if (res.status === 401) {
+    // The gateway answers an ended token with 403 and no `error`, which each refusal of the server has.
+    if (res.status === 401 || (res.status === 403 && !answer?.error)) {
       if (!refreshed && (await refresh())) {
         refreshed = true;
         continue;

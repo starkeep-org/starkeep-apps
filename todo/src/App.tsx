@@ -5,7 +5,8 @@ import { STATUSES, type Everything, type Project, type Status, type Task, type T
 
 const STATUS_NAMES: Record<Status, string> = { todo: "To do", doing: "In progress", done: "Done" };
 
-type Write = (work: () => Promise<unknown>) => Promise<boolean>;
+/** Sends a change. `now` shows it on the page before the cloud answers. */
+type Write = (work: () => Promise<unknown>, now?: (all: Everything) => Everything) => Promise<boolean>;
 
 interface Problem {
   text: string;
@@ -20,7 +21,10 @@ function useEverything() {
   const [all, setAll] = useState<Everything | null>(null);
   const [problem, setProblem] = useState<Problem | null>(null);
   const latest = useRef(0);
-  const shown = useRef("");
+  /** The last answer of the server, without the changes that are on their way. */
+  const stored = useRef<Everything | null>(null);
+  const writing = useRef(0);
+  const lastWrite = useRef<Promise<unknown>>(Promise.resolve());
 
   const load = useCallback(async () => {
     const mine = ++latest.current;
@@ -30,30 +34,36 @@ function useEverything() {
     } catch (e) {
       // A person who lost the app must not keep reading the projects here.
       if (e instanceof Refused && e.status === 403) {
-        shown.current = "";
+        stored.current = null;
         setAll(null);
       }
       throw e;
     }
     if (mine !== latest.current) return;
-    const text = JSON.stringify(next);
-    if (text === shown.current) return;
-    shown.current = text;
+    stored.current = next;
     setAll(next);
   }, []);
 
   const write = useCallback<Write>(
-    async (work) => {
+    async (work, now) => {
       let saved = true;
+      writing.current++;
+      // A load that is on its way does not know this change.
+      latest.current++;
+      if (now) setAll((shown) => shown && now(shown));
       try {
-        await work();
+        // One after the other, so a change of a new task never arrives before the task.
+        const mine = lastWrite.current.then(work);
+        lastWrite.current = mine.catch(() => {});
+        await mine;
         setProblem(null);
       } catch (e) {
         saved = false;
         setProblem(problemOf(e, "Not saved. "));
-        if (e instanceof Refused && e.status === 401) return false;
+        setAll(stored.current);
       }
-      await load().catch(() => {});
+      // The last of several changes loads for all of them.
+      if (--writing.current === 0) await load().catch(() => {});
       return saved;
     },
     [load],
@@ -64,7 +74,7 @@ function useEverything() {
   useEffect(() => {
     let running = false;
     const open = async (first: boolean) => {
-      if (running || document.visibilityState !== "visible") return;
+      if (running || writing.current > 0 || document.visibilityState !== "visible") return;
       running = true;
       try {
         await load();
@@ -76,7 +86,7 @@ function useEverything() {
         running = false;
       }
     };
-    const back = () => void open(shown.current === "");
+    const back = () => void open(stored.current === null);
     back();
     window.addEventListener("focus", back);
     document.addEventListener("visibilitychange", back);
@@ -88,6 +98,12 @@ function useEverything() {
 
   return { all, problem, clearProblem: () => setProblem(null), write };
 }
+
+const changeTask = (write: Write, task: Task, change: TaskChange) =>
+  write(
+    () => api.changeTask(task.id, change),
+    (shown) => ({ ...shown, tasks: shown.tasks.map((t) => (t.id === task.id ? { ...t, ...change } : t)) }),
+  );
 
 export function App() {
   const { all, problem, clearProblem, write } = useEverything();
@@ -128,9 +144,15 @@ export function App() {
         onShow={show}
         onAdd={async (name) => {
           const id = crypto.randomUUID();
-          const saved = await write(() => api.addProject({ id, name }));
-          if (saved) show(id);
-          return saved;
+          const saving = write(
+            () => api.addProject({ id, name }),
+            (shown) => ({
+              ...shown,
+              projects: [...shown.projects, { id, name, owner: shown.me, access: "owner", members: [] }],
+            }),
+          );
+          show(id);
+          return saving;
         }}
       />
       <main>
@@ -275,7 +297,19 @@ function ProjectView(props: {
       {canWrite && (
         <AddForm
           label="New task"
-          onAdd={(title) => write(() => api.addTask(project.id, { id: crypto.randomUUID(), title }))}
+          onAdd={(title) => {
+            const task = { id: crypto.randomUUID(), title };
+            return write(
+              () => api.addTask(project.id, task),
+              (shown) => ({
+                ...shown,
+                tasks: [
+                  ...shown.tasks,
+                  { ...task, project_id: project.id, notes: null, status: "todo", assignee: null, created_at: new Date().toISOString() },
+                ],
+              }),
+            );
+          }}
         />
       )}
       {tasks.length === 0 && <p className="dim">No tasks</p>}
@@ -305,10 +339,7 @@ function ProjectView(props: {
                     onOpen={() => props.onOpen(task.id)}
                     onToggle={
                       canWrite
-                        ? () =>
-                            void write(() =>
-                              api.changeTask(task.id, { status: task.status === "done" ? "todo" : "done" }),
-                            )
+                        ? () => void changeTask(write, task, { status: task.status === "done" ? "todo" : "done" })
                         : undefined
                     }
                   />
@@ -389,6 +420,21 @@ function People({ all, project, write }: { all: Everything; project: Project; wr
     (person) => person !== project.owner && !project.members.some((m) => m.person === person),
   );
   const nameOf = (person: string) => all.names[person] ?? "No name";
+  const setMember = (person: string, canWrite: boolean) =>
+    void write(
+      () => api.setMember(project.id, person, canWrite),
+      (shown) => ({
+        ...shown,
+        projects: shown.projects.map((p) => {
+          if (p.id !== project.id) return p;
+          const known = p.members.some((m) => m.person === person);
+          const members = known
+            ? p.members.map((m) => (m.person === person ? { person, canWrite } : m))
+            : [...p.members, { person, canWrite }];
+          return { ...p, members };
+        }),
+      }),
+    );
   return (
     <section className="people" aria-label="People">
       <ul>
@@ -404,9 +450,7 @@ function People({ all, project, write }: { all: Everything; project: Project; wr
                 <select
                   aria-label={`Access of ${nameOf(person)}`}
                   value={canWrite ? "write" : "read"}
-                  onChange={(e) =>
-                    void write(() => api.setMember(project.id, person, e.target.value === "write"))
-                  }
+                  onChange={(e) => setMember(person, e.target.value === "write")}
                 >
                   <option value="read">Can read</option>
                   <option value="write">Can write</option>
@@ -429,7 +473,7 @@ function People({ all, project, write }: { all: Everything; project: Project; wr
         <select
           aria-label="Add a person"
           value=""
-          onChange={(e) => void write(() => api.setMember(project.id, e.target.value, true))}
+          onChange={(e) => setMember(e.target.value, true)}
         >
           <option value="" disabled>
             Add a person
@@ -483,7 +527,7 @@ function Detail(props: {
 }) {
   const { all, task, project, write } = props;
   const canWrite = project.access !== "read";
-  const change = (patch: TaskChange) => write(() => api.changeTask(task.id, patch));
+  const change = (patch: TaskChange) => changeTask(write, task, patch);
   const readers = [project.owner, ...project.members.map((m) => m.person)];
   const comments = all.comments.filter((comment) => comment.task_id === task.id);
   return (
@@ -497,7 +541,10 @@ function Detail(props: {
             className="delete"
             onClick={() => {
               props.onClose();
-              void write(() => api.deleteTask(task.id));
+              void write(
+                () => api.deleteTask(task.id),
+                (shown) => ({ ...shown, tasks: shown.tasks.filter((t) => t.id !== task.id) }),
+              );
             }}
           >
             Delete
@@ -566,7 +613,12 @@ function Detail(props: {
                 <button
                   className="plain"
                   aria-label="Delete comment"
-                  onClick={() => void write(() => api.deleteComment(comment.id))}
+                  onClick={() =>
+                    void write(
+                      () => api.deleteComment(comment.id),
+                      (shown) => ({ ...shown, comments: shown.comments.filter((c) => c.id !== comment.id) }),
+                    )
+                  }
                 >
                   Delete
                 </button>
@@ -580,7 +632,19 @@ function Detail(props: {
         <AddForm
           label="New comment"
           multiline
-          onAdd={(text) => write(() => api.addComment(task.id, { id: crypto.randomUUID(), text }))}
+          onAdd={(text) => {
+            const comment = { id: crypto.randomUUID(), text };
+            return write(
+              () => api.addComment(task.id, comment),
+              (shown) => ({
+                ...shown,
+                comments: [
+                  ...shown.comments,
+                  { ...comment, task_id: task.id, created_at: new Date().toISOString(), created_by: shown.me },
+                ],
+              }),
+            );
+          }}
         />
       )}
     </aside>

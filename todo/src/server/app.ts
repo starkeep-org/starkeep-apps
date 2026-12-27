@@ -189,6 +189,7 @@ export function createApp(options: {
   return app;
 }
 
+/** Asks two questions at a time: a cloud runs few functions at once, and other people load too. */
 async function everything(store: Store, me: string): Promise<Everything> {
   let readable = await readableProjects(store, me);
   if (!readable.some(({ access }) => access === "owner")) {
@@ -199,9 +200,14 @@ async function everything(store: Store, me: string): Promise<Everything> {
   }
   const byId = new Map<string, ProjectRow>(readable.map(({ project }) => [project.id, project]));
 
-  const members = await store.listIn<MemberRow>("members", "project_id", byId.keys());
-  const tasks = await store.listIn<TaskRow>("tasks", "project_id", byId.keys());
-  const comments = await store.listIn<CommentRow>("comments", "project_id", byId.keys());
+  const [members, tasks] = await Promise.all([
+    store.listIn<MemberRow>("members", "project_id", byId.keys()),
+    store.listIn<TaskRow>("tasks", "project_id", byId.keys()),
+  ]);
+  const [comments, users] = await Promise.all([
+    store.listIn<CommentRow>("comments", "project_id", byId.keys()),
+    store.people(),
+  ]);
   const projects: Project[] = readable.map(({ project, access }) => ({
     id: project.id,
     name: project.name,
@@ -212,7 +218,6 @@ async function everything(store: Store, me: string): Promise<Everything> {
       .map((m) => ({ person: m.person_id, canWrite: m.can_write })),
   }));
 
-  const users = await store.people();
   const known = new Set(users.map((user) => user.id));
   const others = [
     ...projects.flatMap((p) => [p.owner, ...p.members.map((m) => m.person)]),

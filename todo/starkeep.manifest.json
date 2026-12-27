@@ -1,28 +1,59 @@
 {
   "id": "todo",
   "name": "Todo",
-  "version": "0.0.1",
-  "description": "Tasks that sync between your devices and work offline.",
+  "version": "0.0.2",
+  "description": "Projects and tasks that people work on together.",
   "tier": "official",
-  "protocolMinVersion": "1.2.0",
-  "targets": ["local", "cloud"],
+  "protocolMinVersion": "1.4.0",
+  "targets": ["cloud"],
   "infraRequirements": {
-    "appSpecificSyncable": {
+    "appSharedData": {
       "tables": [
         {
-          "name": "tasks",
+          "name": "projects",
+          "changeBy": "author",
           "columns": [
             { "name": "id", "type": "text", "primaryKey": true, "notNull": true },
+            { "name": "name", "type": "text", "notNull": true }
+          ]
+        },
+        {
+          "name": "members",
+          "changeBy": "author",
+          "columns": [
+            { "name": "project_id", "type": "text", "primaryKey": true, "notNull": true },
+            { "name": "person_id", "type": "text", "primaryKey": true, "notNull": true },
+            { "name": "can_write", "type": "boolean", "notNull": true }
+          ],
+          "indexes": [{ "columns": ["person_id"] }]
+        },
+        {
+          "name": "tasks",
+          "changeBy": "everyone",
+          "columns": [
+            { "name": "id", "type": "text", "primaryKey": true, "notNull": true },
+            { "name": "project_id", "type": "text", "notNull": true },
             { "name": "title", "type": "text", "notNull": true },
             { "name": "notes", "type": "text" },
             { "name": "status", "type": "text", "notNull": true },
-            { "name": "due", "type": "text" },
+            { "name": "assignee", "type": "text" },
             { "name": "created_at", "type": "timestamp", "notNull": true }
           ],
-          "indexes": [{ "columns": ["status", "due"] }]
+          "indexes": [{ "columns": ["project_id"] }]
+        },
+        {
+          "name": "comments",
+          "changeBy": "author",
+          "columns": [
+            { "name": "id", "type": "text", "primaryKey": true, "notNull": true },
+            { "name": "project_id", "type": "text", "notNull": true },
+            { "name": "task_id", "type": "text", "notNull": true },
+            { "name": "text", "type": "text", "notNull": true },
+            { "name": "created_at", "type": "timestamp", "notNull": true }
+          ],
+          "indexes": [{ "columns": ["project_id"] }]
         }
       ]
-    },
-    "offline": { "replica": true }
+    }
   }
 }

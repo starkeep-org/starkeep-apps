@@ -1,221 +1,281 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
-import type { OfflineData } from "@starkeep/app-client/browser";
-import {
-  addTask,
-  changeTask,
-  deleteTask,
-  dueLabel,
-  listTasks,
-  type Status,
-  type Task,
-  type TaskChange,
-} from "./tasks";
-import { watchSamples } from "./try-hooks";
+import { api } from "./api";
+import { search } from "./search";
+import { STATUSES, type Everything, type Project, type Status, type Task, type TaskChange } from "./shared";
 
 const STATUS_NAMES: Record<Status, string> = { todo: "To do", doing: "In progress", done: "Done" };
-/** The offline copy reports no arriving change, so the page reads the copy again. */
-const READ_EVERY_MS = 1_000;
+/** No notice tells the page about another person's change, so an open page asks again. */
+const LOAD_EVERY_MS = Number(import.meta.env.VITE_LOAD_EVERY_MS ?? 0);
 
-function useTasks(data: OfflineData) {
-  const [tasks, setTasks] = useState<Task[] | null>(null);
+type Write = (work: () => Promise<unknown>) => Promise<boolean>;
+
+function useEverything() {
+  const [all, setAll] = useState<Everything | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const shown = useRef("");
   const latest = useRef(0);
+  const shown = useRef("");
 
-  const reload = useCallback(async () => {
-    // Until the copy opens, a read goes to the network.
-    if (data.status === "online-only" && !navigator.onLine) return;
+  const load = useCallback(async () => {
     const mine = ++latest.current;
-    try {
-      const next = await listTasks(data);
-      if (mine !== latest.current) return;
-      const text = JSON.stringify(next);
-      if (text !== shown.current) {
-        shown.current = text;
-        setTasks(next);
-      }
-    } catch {
-      // The next read tries again.
-    }
-  }, [data]);
+    const next = await api.all();
+    if (mine !== latest.current) return;
+    const text = JSON.stringify(next);
+    if (text === shown.current) return;
+    shown.current = text;
+    setAll(next);
+  }, []);
 
-  const write = useCallback(
-    async (work: () => Promise<unknown>) => {
+  const write = useCallback<Write>(
+    async (work) => {
+      let saved = true;
       try {
         await work();
         setError(null);
       } catch (e) {
+        saved = false;
         setError(`Not saved. ${e instanceof Error ? e.message : String(e)}`);
-        return false;
       }
-      void reload();
-      return true;
+      await load().catch(() => {});
+      return saved;
     },
-    [reload],
+    [load],
   );
 
   useEffect(() => {
-    void reload();
-    const timer = setInterval(() => document.visibilityState === "visible" && void reload(), READ_EVERY_MS);
-    const off = data.onChange(() => void reload());
-    if (import.meta.env.VITE_TRY) watchSamples(data, () => void reload());
+    const quiet = () => void load().catch(() => {});
+    void load().catch((e: Error) => setError(e.message));
+    window.addEventListener("focus", quiet);
+    const timer = LOAD_EVERY_MS
+      ? setInterval(() => document.visibilityState === "visible" && quiet(), LOAD_EVERY_MS)
+      : undefined;
     return () => {
+      window.removeEventListener("focus", quiet);
       clearInterval(timer);
-      off();
     };
-  }, [data, reload]);
+  }, [load]);
 
-  return { tasks, error, write };
+  return { all, error, write };
 }
 
-/** How long the page waits for the offline copy before it works without one. */
-const COPY_WAIT_MS = 8_000;
+export function App() {
+  const { all, error, write } = useEverything();
+  const [projectId, setProjectId] = useState<string | null>(null);
+  const [taskId, setTaskId] = useState<string | null>(null);
+  const [query, setQuery] = useState("");
+  /** On a narrow window, the list of projects and the project take turns. */
+  const [listShown, setListShown] = useState(false);
+  if (!all) return error ? <p className="error" role="alert">{error}</p> : null;
 
-/** Whether writes have a place to go: the offline copy, or the network without one. */
-function useReady(data: OfflineData): boolean {
-  const [ready, setReady] = useState(data.status === "offline-ready");
-  useEffect(() => {
-    const update = () => data.status !== "online-only" && setReady(true);
-    const timer = setTimeout(() => setReady(true), COPY_WAIT_MS);
-    const off = data.onChange(update);
-    update();
-    return () => {
-      clearTimeout(timer);
-      off();
-    };
-  }, [data]);
-  return ready;
-}
-
-function useSyncLine(data: OfflineData, ready: boolean): string {
-  const read = () => {
-    if (!ready) return "Opening…";
-    const waiting = data.pendingChanges();
-    const count = waiting === 1 ? "1 change waiting" : `${waiting} changes waiting`;
-    if (data.status === "signed-out") return "Signed out";
-    if (data.status === "update-required") return "Update required";
-    if (data.status === "refused") return "Cloud refused changes";
-    if (data.status !== "offline-ready") return navigator.onLine ? "Online only" : "Offline";
-    if (!navigator.onLine) return waiting ? `Offline · ${count}` : "Offline";
-    return waiting ? count : "Synced";
+  const project = all.projects.find((p) => p.id === projectId) ?? all.projects[0] ?? null;
+  const task = all.tasks.find((t) => t.id === taskId) ?? null;
+  const taskProject = task && all.projects.find((p) => p.id === task.project_id);
+  const show = (id: string) => {
+    setProjectId(id);
+    setTaskId(null);
+    setQuery("");
+    setListShown(false);
   };
-  const [line, setLine] = useState(read);
-  useEffect(() => {
-    const update = () => setLine(read());
-    const off = data.onChange(update);
-    window.addEventListener("online", update);
-    window.addEventListener("offline", update);
-    update();
-    return () => {
-      off();
-      window.removeEventListener("online", update);
-      window.removeEventListener("offline", update);
-    };
-  }, [data, ready]);
-  return line;
-}
-
-export function App({ data }: { data: OfflineData }) {
-  const { tasks, error, write } = useTasks(data);
-  const ready = useReady(data);
-  const syncLine = useSyncLine(data, ready);
-  const [openId, setOpenId] = useState<string | null>(null);
-  const [showDone, setShowDone] = useState(false);
-  const [title, setTitle] = useState("");
-  const open = tasks?.find((t) => t.id === openId) ?? null;
-
-  const add = (event: FormEvent) => {
-    event.preventDefault();
-    const text = title.trim();
-    if (!text || !ready) return;
-    setTitle("");
-    void write(() => addTask(data, { title: text })).then(
-      (saved) => saved || setTitle((typed) => typed || text),
-    );
-  };
-  const change = (id: string, patch: TaskChange) => write(() => changeTask(data, id, patch));
-
-  const group = (status: Status) => {
-    const members = tasks?.filter((t) => t.status === status) ?? [];
-    if (members.length === 0) return null;
-    const collapsed = status === "done" && !showDone;
-    return (
-      <section key={status}>
-        <h2>
-          {status === "done" ? (
-            <button className="fold" aria-expanded={showDone} onClick={() => setShowDone(!showDone)}>
-              {STATUS_NAMES[status]} <span className="count">{members.length}</span>
-            </button>
-          ) : (
-            <>
-              {STATUS_NAMES[status]} <span className="count">{members.length}</span>
-            </>
-          )}
-        </h2>
-        {!collapsed && (
-          <ul>
-            {members.map((task) => (
-              <TaskRow
-                key={task.id}
-                task={task}
-                open={task.id === openId}
-                onOpen={() => setOpenId(task.id)}
-                onToggle={() => void change(task.id, { status: task.status === "done" ? "todo" : "done" })}
-              />
-            ))}
-          </ul>
-        )}
-      </section>
-    );
-  };
+  const searching = query.trim() !== "";
 
   return (
-    <div className={open ? "app with-detail" : "app"}>
+    <div className={`app${task ? " with-detail" : ""}${listShown ? " list-shown" : ""}`}>
+      <Sidebar
+        all={all}
+        current={searching ? null : (project?.id ?? null)}
+        query={query}
+        onQuery={(text) => {
+          setQuery(text);
+          setListShown(false);
+        }}
+        onShow={show}
+        onAdd={async (name) => {
+          const id = crypto.randomUUID();
+          const saved = await write(() => api.addProject({ id, name }));
+          if (saved) show(id);
+          return saved;
+        }}
+      />
       <main>
-        <header>
-          <h1>Todo</h1>
-          <span className="sync" role="status">
-            {syncLine}
-          </span>
-        </header>
-        <form onSubmit={add}>
-          <input
-            aria-label="New task"
-            placeholder="New task"
-            value={title}
-            onChange={(e) => setTitle(e.target.value)}
+        <button className="to-list" onClick={() => setListShown(true)}>
+          Projects
+        </button>
+        {error && <p className="error" role="alert">{error}</p>}
+        {searching ? (
+          <Results all={all} query={query} openId={taskId} onOpen={setTaskId} />
+        ) : project ? (
+          <ProjectView
+            key={project.id}
+            all={all}
+            project={project}
+            openId={taskId}
+            onOpen={setTaskId}
+            write={write}
           />
-          <button type="submit" disabled={!ready || !title.trim()}>
-            Add
-          </button>
-        </form>
-        {error && (
-          <p className="error" role="alert">
-            {error}
-          </p>
+        ) : (
+          <p className="dim">No projects</p>
         )}
-        {tasks?.length === 0 && <p className="empty">No tasks</p>}
-        {(["doing", "todo", "done"] as const).map(group)}
       </main>
-      {open && (
+      {task && taskProject && (
         <Detail
-          key={open.id}
-          task={open}
-          onChange={(patch) => change(open.id, patch)}
-          onClose={() => setOpenId(null)}
-          onDelete={() => {
-            setOpenId(null);
-            void write(() => deleteTask(data, open.id));
-          }}
+          key={task.id}
+          all={all}
+          task={task}
+          project={taskProject}
+          write={write}
+          onClose={() => setTaskId(null)}
         />
       )}
     </div>
   );
 }
 
-function TaskRow(props: { task: Task; open: boolean; onOpen: () => void; onToggle: () => void }) {
-  const { task } = props;
-  const due = task.due ? dueLabel(task.due) : null;
+function Sidebar(props: {
+  all: Everything;
+  current: string | null;
+  query: string;
+  onQuery: (query: string) => void;
+  onShow: (project: string) => void;
+  onAdd: (name: string) => Promise<boolean>;
+}) {
+  const { all } = props;
+  return (
+    <nav aria-label="Projects">
+      <input
+        type="search"
+        aria-label="Search"
+        placeholder="Search"
+        value={props.query}
+        onChange={(e) => props.onQuery(e.target.value)}
+      />
+      <ul>
+        {all.projects.map((project) => (
+          <li key={project.id}>
+            <button
+              className="project"
+              aria-current={project.id === props.current}
+              onClick={() => props.onShow(project.id)}
+            >
+              <bdi>{project.name}</bdi>
+              {project.access !== "owner" && <bdi className="dim">{all.names[project.owner]}</bdi>}
+            </button>
+          </li>
+        ))}
+      </ul>
+      <AddForm label="New project" onAdd={props.onAdd} />
+    </nav>
+  );
+}
+
+/** One text field with "Add". A refused text comes back into the empty field. */
+function AddForm(props: { label: string; multiline?: boolean; onAdd: (text: string) => Promise<boolean> }) {
+  const [text, setText] = useState("");
+  const add = (event: FormEvent) => {
+    event.preventDefault();
+    const sent = text.trim();
+    if (!sent) return;
+    setText("");
+    void props.onAdd(sent).then((saved) => saved || setText((typed) => typed || sent));
+  };
+  const field = {
+    "aria-label": props.label,
+    placeholder: props.label,
+    value: text,
+    dir: "auto" as const,
+    onChange: (e: { target: { value: string } }) => setText(e.target.value),
+  };
+  return (
+    <form className="add" onSubmit={add}>
+      {props.multiline ? <textarea rows={2} {...field} /> : <input {...field} />}
+      <button type="submit" disabled={!text.trim()}>
+        Add
+      </button>
+    </form>
+  );
+}
+
+function ProjectView(props: {
+  all: Everything;
+  project: Project;
+  openId: string | null;
+  onOpen: (task: string) => void;
+  write: Write;
+}) {
+  const { all, project, write } = props;
+  const [showDone, setShowDone] = useState(false);
+  const [showPeople, setShowPeople] = useState(false);
+  const canWrite = project.access !== "read";
+  const tasks = all.tasks.filter((task) => task.project_id === project.id);
+
+  return (
+    <>
+      <header>
+        <h1><bdi>{project.name}</bdi></h1>
+        {!canWrite && <span className="dim">Read only</span>}
+        <button className="plain" aria-expanded={showPeople} onClick={() => setShowPeople(!showPeople)}>
+          People <span className="dim">{project.members.length + 1}</span>
+        </button>
+      </header>
+      {showPeople && <People all={all} project={project} write={write} />}
+      {canWrite && (
+        <AddForm
+          label="New task"
+          onAdd={(title) => write(() => api.addTask(project.id, { id: crypto.randomUUID(), title }))}
+        />
+      )}
+      {tasks.length === 0 && <p className="dim">No tasks</p>}
+      {(["doing", "todo", "done"] as const).map((status) => {
+        const group = tasks.filter((task) => task.status === status);
+        if (group.length === 0) return null;
+        const count = <span className="dim">{group.length}</span>;
+        return (
+          <section key={status}>
+            <h2>
+              {status === "done" ? (
+                <button className="fold" aria-expanded={showDone} onClick={() => setShowDone(!showDone)}>
+                  {STATUS_NAMES.done} {count}
+                </button>
+              ) : (
+                <>{STATUS_NAMES[status]} {count}</>
+              )}
+            </h2>
+            {(status !== "done" || showDone) && (
+              <ul className="tasks">
+                {group.map((task) => (
+                  <TaskRow
+                    key={task.id}
+                    all={all}
+                    task={task}
+                    open={task.id === props.openId}
+                    onOpen={() => props.onOpen(task.id)}
+                    onToggle={
+                      canWrite
+                        ? () =>
+                            void write(() =>
+                              api.changeTask(task.id, { status: task.status === "done" ? "todo" : "done" }),
+                            )
+                        : undefined
+                    }
+                  />
+                ))}
+              </ul>
+            )}
+          </section>
+        );
+      })}
+    </>
+  );
+}
+
+function TaskRow(props: {
+  all: Everything;
+  task: Task;
+  open: boolean;
+  detail?: string | null;
+  onOpen: () => void;
+  onToggle?: (() => void) | undefined;
+}) {
+  const { all, task } = props;
+  const comments = all.comments.filter((comment) => comment.task_id === task.id).length;
   return (
     <li className={`${task.status}${props.open ? " open" : ""}`}>
       <button
@@ -223,63 +283,250 @@ function TaskRow(props: { task: Task; open: boolean; onOpen: () => void; onToggl
         role="checkbox"
         aria-checked={task.status === "done"}
         aria-label={`${task.title}: done`}
+        disabled={!props.onToggle}
         onClick={props.onToggle}
       />
       <button className="title" onClick={props.onOpen}>
-        <span className="text">{task.title}</span>
-        {task.notes && <span className="has-notes" title="Has notes">≡</span>}
-        {due && <span className={due.late && task.status !== "done" ? "due late" : "due"}>{due.text}</span>}
+        <span className="text">
+          <bdi>{task.title}</bdi>
+          {props.detail && <span className="excerpt dim">{props.detail}</span>}
+        </span>
+        {comments > 0 && <span className="dim">{comments === 1 ? "1 comment" : `${comments} comments`}</span>}
+        {task.assignee && <bdi className="assignee">{all.names[task.assignee] ?? "No name"}</bdi>}
       </button>
     </li>
   );
 }
 
-function Detail(props: {
-  task: Task;
-  onChange: (patch: TaskChange) => Promise<unknown>;
-  onClose: () => void;
-  onDelete: () => void;
+function Results(props: {
+  all: Everything;
+  query: string;
+  openId: string | null;
+  onOpen: (task: string) => void;
 }) {
-  const { task, onChange } = props;
+  const hits = search(props.all, props.query);
+  return (
+    <>
+      <header>
+        <h1>Search</h1>
+      </header>
+      {hits.length === 0 && <p className="dim">No tasks found</p>}
+      <ul className="tasks">
+        {hits.map(({ task, project, excerpt }) => (
+          <TaskRow
+            key={task.id}
+            all={props.all}
+            task={task}
+            detail={excerpt ? `${project} · ${excerpt}` : project}
+            open={task.id === props.openId}
+            onOpen={() => props.onOpen(task.id)}
+          />
+        ))}
+      </ul>
+    </>
+  );
+}
+
+function People({ all, project, write }: { all: Everything; project: Project; write: Write }) {
+  const isOwner = project.access === "owner";
+  const others = all.people.filter(
+    (person) => person !== project.owner && !project.members.some((m) => m.person === person),
+  );
+  const nameOf = (person: string) => all.names[person] ?? "No name";
+  return (
+    <section className="people" aria-label="People">
+      <ul>
+        <li>
+          <bdi>{nameOf(project.owner)}</bdi>
+          <span className="dim">Owner</span>
+        </li>
+        {project.members.map(({ person, canWrite }) => (
+          <li key={person}>
+            <bdi>{nameOf(person)}</bdi>
+            {isOwner ? (
+              <>
+                <select
+                  aria-label={`Access of ${nameOf(person)}`}
+                  value={canWrite ? "write" : "read"}
+                  onChange={(e) =>
+                    void write(() => api.setMember(project.id, person, e.target.value === "write"))
+                  }
+                >
+                  <option value="read">Can read</option>
+                  <option value="write">Can write</option>
+                </select>
+                <button
+                  className="plain"
+                  aria-label={`Remove ${nameOf(person)}`}
+                  onClick={() => void write(() => api.removeMember(project.id, person))}
+                >
+                  Remove
+                </button>
+              </>
+            ) : (
+              <span className="dim">{canWrite ? "Can write" : "Can read"}</span>
+            )}
+          </li>
+        ))}
+      </ul>
+      {isOwner && others.length > 0 && (
+        <select
+          aria-label="Add a person"
+          value=""
+          onChange={(e) => void write(() => api.setMember(project.id, e.target.value, true))}
+        >
+          <option value="" disabled>
+            Add a person
+          </option>
+          {others.map((person) => (
+            <option key={person} value={person}>
+              {nameOf(person)}
+            </option>
+          ))}
+        </select>
+      )}
+      {isOwner && <OwnerActions project={project} write={write} />}
+    </section>
+  );
+}
+
+function OwnerActions({ project, write }: { project: Project; write: Write }) {
+  const [asking, setAsking] = useState(false);
+  return (
+    <div className="owner-actions">
+      <Draft
+        label="Project name"
+        value={project.name}
+        onSave={(name) => (name.trim() ? write(() => api.renameProject(project.id, name)) : Promise.resolve())}
+      />
+      {asking ? (
+        <p>
+          Delete this project and its tasks for everyone?{" "}
+          <button className="delete" onClick={() => void write(() => api.deleteProject(project.id))}>
+            Delete project
+          </button>{" "}
+          <button className="plain" onClick={() => setAsking(false)}>
+            Cancel
+          </button>
+        </p>
+      ) : (
+        <button className="delete" onClick={() => setAsking(true)}>
+          Delete project
+        </button>
+      )}
+    </div>
+  );
+}
+
+function Detail(props: {
+  all: Everything;
+  task: Task;
+  project: Project;
+  write: Write;
+  onClose: () => void;
+}) {
+  const { all, task, project, write } = props;
+  const canWrite = project.access !== "read";
+  const change = (patch: TaskChange) => write(() => api.changeTask(task.id, patch));
+  const readers = [project.owner, ...project.members.map((m) => m.person)];
+  const comments = all.comments.filter((comment) => comment.task_id === task.id);
   return (
     <aside aria-label="Task">
       <div className="bar">
-        <button onClick={props.onClose}>Close</button>
-        <button className="delete" onClick={props.onDelete}>
-          Delete
+        <button className="plain" onClick={props.onClose}>
+          Close
         </button>
+        {canWrite && (
+          <button
+            className="delete"
+            onClick={() => {
+              props.onClose();
+              void write(() => api.deleteTask(task.id));
+            }}
+          >
+            Delete
+          </button>
+        )}
       </div>
       <Draft
         label="Title"
+        className="title-field"
         value={task.title}
-        onSave={(title) => (title.trim() ? onChange({ title: title.trim() }) : Promise.resolve())}
+        readOnly={!canWrite}
+        onSave={(title) => (title.trim() ? change({ title }) : Promise.resolve())}
       />
       <div className="field" role="radiogroup" aria-label="Status">
-        {(Object.keys(STATUS_NAMES) as Status[]).map((status) => (
+        {STATUSES.map((status) => (
           <button
             key={status}
             role="radio"
             aria-checked={task.status === status}
-            onClick={() => void onChange({ status })}
+            disabled={!canWrite}
+            onClick={() => void change({ status })}
           >
             {STATUS_NAMES[status]}
           </button>
         ))}
       </div>
       <label className="field">
-        <span>Due</span>
-        <input
-          type="date"
-          value={task.due ?? ""}
-          onChange={(e) => void onChange({ due: e.target.value || null })}
-        />
+        <span>Assignee</span>
+        <select
+          value={task.assignee ?? ""}
+          disabled={!canWrite}
+          onChange={(e) => void change({ assignee: e.target.value || null })}
+        >
+          <option value="">Nobody</option>
+          {readers.map((person) => (
+            <option key={person} value={person}>
+              {all.names[person] ?? "No name"}
+            </option>
+          ))}
+        </select>
       </label>
-      <Draft
-        label="Notes"
-        multiline
-        value={task.notes ?? ""}
-        onSave={(notes) => onChange({ notes: notes || null })}
-      />
+      {(canWrite || task.notes) && (
+        <Draft
+          label="Notes"
+          multiline
+          value={task.notes ?? ""}
+          readOnly={!canWrite}
+          onSave={(notes) => change({ notes: notes.trim() ? notes : null })}
+        />
+      )}
+      {(canWrite || comments.length > 0) && <h2>Comments</h2>}
+      <ul className="comments">
+        {comments.map((comment) => (
+          <li key={comment.id}>
+            <div className="bar">
+              <span>
+                <bdi className="author">{all.names[comment.created_by] ?? "No name"}</bdi>{" "}
+                <time className="dim" dateTime={comment.created_at}>
+                  {new Date(comment.created_at).toLocaleString(undefined, {
+                    dateStyle: "medium",
+                    timeStyle: "short",
+                  })}
+                </time>
+              </span>
+              {canWrite && comment.created_by === all.me && (
+                <button
+                  className="plain"
+                  aria-label="Delete comment"
+                  onClick={() => void write(() => api.deleteComment(comment.id))}
+                >
+                  Delete
+                </button>
+              )}
+            </div>
+            <p dir="auto">{comment.text}</p>
+          </li>
+        ))}
+      </ul>
+      {canWrite && (
+        <AddForm
+          label="New comment"
+          multiline
+          onAdd={(text) => write(() => api.addComment(task.id, { id: crypto.randomUUID(), text }))}
+        />
+      )}
     </aside>
   );
 }
@@ -288,10 +535,12 @@ function Detail(props: {
 function Draft(props: {
   label: string;
   value: string;
+  className?: string;
   multiline?: boolean;
+  readOnly?: boolean;
   onSave: (value: string) => Promise<unknown>;
 }) {
-  // While a draft exists, another device's change of the same field does not replace the text.
+  // While a draft exists, another person's change of the same field does not replace the text.
   const [draft, setDraft] = useState<string | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const unsaved = useRef<string | null>(null);
@@ -309,6 +558,9 @@ function Draft(props: {
   const field = {
     "aria-label": props.label,
     placeholder: props.label,
+    className: props.className,
+    readOnly: props.readOnly,
+    dir: "auto" as const,
     value: draft ?? props.value,
     onChange: (e: { target: { value: string } }) => {
       setDraft(e.target.value);
@@ -318,5 +570,5 @@ function Draft(props: {
     },
     onBlur: () => void flush().then(() => unsaved.current === null && setDraft(null)),
   };
-  return props.multiline ? <textarea rows={6} {...field} /> : <input className="title-field" {...field} />;
+  return props.multiline ? <textarea rows={6} {...field} /> : <input {...field} />;
 }

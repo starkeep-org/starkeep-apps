@@ -1,14 +1,16 @@
 {
   "name": "todo-web",
-  "version": "0.0.1",
+  "version": "0.0.2",
   "type": "module",
   "private": true,
   "scripts": {
     "try": "tsx try/serve.ts",
+    "check": "tsx try/check.ts",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
     "@starkeep/app-client": "^0.18.0",
+    "hono": "^4.13.26",
     "react": "^19.0.0",
     "react-dom": "^19.0.0"
   },

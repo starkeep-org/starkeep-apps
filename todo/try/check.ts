@@ -2,12 +2,10 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import type { Everything } from "../src/shared";
-import { startFiles } from "./files";
 import { storeFor } from "../src/server/store";
-import { ask, callerOf, idOf, realFetch, startPeople, type Name } from "./people";
+import { ask, callerOf, idOf, startPeople, type Name } from "./people";
 
-const files = await startFiles();
-const appOf = startPeople(() => "", files);
+const appOf = startPeople(() => "");
 const call = (name: Name, method: string, path: string, body?: unknown) => ask(appOf(name), method, path, body);
 const all = async (name: Name): Promise<Everything> => {
   const { status, body } = await call(name, "GET", "all");
@@ -55,39 +53,9 @@ for (const name of ["Kim", "Alex"] as const) {
   await expect(403, name, "PUT", member("Robin"), { canWrite: true });
   await expect(403, name, "DELETE", member("Kim"));
 }
-// Files: a writer adds one, and a reader opens it.
-const file = randomUUID();
-const note = Buffer.from("# Colors");
-const PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==", "base64");
-async function attach(name: Name, id: string, type: string, bytes: Buffer, fileName: string) {
-  const { status, body } = await call(name, "POST", `tasks/${task}/uploads`, { id, type, size: Buffer.byteLength(bytes) });
-  assert.equal(status, 200, JSON.stringify(body));
-  const { url } = body as { url: string };
-  const put = () => realFetch(url, { method: "PUT", headers: { "content-type": type }, body: new Uint8Array(bytes) });
-  assert.equal((await put()).status, 200);
-  assert.equal((await put()).status, 403, "an upload link works once");
-  await expect(200, name, "POST", `tasks/${task}/attachments`, { id, name: fileName });
-}
-await expect(400, "Kim", "POST", `tasks/${task}/attachments`, { id: file, name: "never-sent.md" });
-await attach("Kim", file, "text/markdown", note, "colors.md");
-await attach("Sam", randomUUID(), "image/png", PNG, "wall.png");
-await expect(409, "Kim", "POST", `tasks/${task}/uploads`, { id: file, type: "text/markdown", size: 1 });
-await expect(400, "Kim", "POST", `tasks/${task}/uploads`, { id: randomUUID(), type: "image/svg+xml", size: 1 });
-await expect(400, "Kim", "POST", `tasks/${task}/uploads`, { id: randomUUID(), type: "image/png", size: 26 * 1024 * 1024 });
-const opened = await call("Alex", "GET", `attachments/${file}/file`);
-assert.equal(opened.status, 302);
-assert.equal(await (await realFetch(opened.body as string)).text(), note.toString());
-assert.deepEqual((await all("Alex")).attachments.map((a) => a.name), ["colors.md", "wall.png"]);
-await expect(403, "Alex", "POST", `tasks/${task}/uploads`, { id: randomUUID(), type: "image/png", size: 1 });
-await expect(403, "Alex", "POST", `tasks/${task}/attachments`, { id: randomUUID(), name: "no.png" });
-await expect(403, "Alex", "DELETE", `attachments/${file}`);
-await expect(404, "Robin", "GET", `attachments/${file}/file`);
-await expect(404, "Robin", "DELETE", `attachments/${file}`);
-await expect(404, "Robin", "POST", `tasks/${task}/uploads`, { id: randomUUID(), type: "image/png", size: 1 });
-await expect(404, "Robin", "POST", `tasks/${task}/attachments`, { id: file, name: "no.png" });
 // Somebody else learns nothing about the project.
 const robin = await all("Robin");
-assert.ok(!JSON.stringify(robin).includes(project) && robin.tasks.length === 0 && robin.comments.length === 0 && robin.attachments.length === 0);
+assert.ok(!JSON.stringify(robin).includes(project) && robin.tasks.length === 0 && robin.comments.length === 0);
 await expect(404, "Robin", "PATCH", `projects/${project}`, { name: "No" });
 await expect(404, "Robin", "DELETE", `projects/${project}`);
 await expect(404, "Robin", "PUT", member("Robin"), { canWrite: true });
@@ -121,13 +89,9 @@ await expect(404, "Alex", "PATCH", `tasks/${task}`, { status: "todo" });
 await expect(200, "Sam", "PUT", member("Alex"), { canWrite: true });
 await expect(200, "Alex", "PATCH", `tasks/${task}`, { status: "todo" });
 
-// A removed file is gone, and a deleted project leaves nothing behind.
-await expect(200, "Sam", "DELETE", `attachments/${file}`);
-await expect(404, "Sam", "GET", `attachments/${file}/file`);
-assert.equal(files.keys().length, 1);
+// A deleted project leaves nothing behind.
 await expect(200, "Sam", "DELETE", `projects/${project}`);
-assert.deepEqual(files.keys(), []);
-for (const table of ["projects", "members", "tasks", "comments", "attachments"] as const) {
+for (const table of ["projects", "members", "tasks", "comments"] as const) {
   const left = await storeFor(callerOf("Sam")).list<{ id?: string; project_id?: string }>(table, {});
   assert.deepEqual(left.filter((row) => (row.project_id ?? row.id) === project), [], table);
 }
@@ -135,5 +99,4 @@ for (const name of ["Sam", "Kim", "Alex"] as const) {
   assert.ok(!(await all(name)).projects.some((p) => p.id === project));
   await expect(404, name, "PATCH", `tasks/${task}`, { status: "todo" });
 }
-files.close();
 console.log("Access checks passed");

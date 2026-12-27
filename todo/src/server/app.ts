@@ -1,12 +1,11 @@
 /** Todo's server: the page, and the routes that check access and keep the shared entries. */
 import { Hono, type Context } from "hono";
 import type { SharedDataCaller } from "@starkeep/app-client";
+import { createSessionRoutes, createSignInPage } from "@starkeep/app-client/auth";
 import { honoOriginGate } from "@starkeep/app-client/hono";
+import manifest from "../../starkeep.manifest.json" with { type: "json" };
 import {
-  ATTACHMENT_TYPES,
-  MAX_ATTACHMENT_BYTES,
   STATUSES,
-  type Attachment,
   type Comment,
   type Everything,
   type Project,
@@ -14,12 +13,13 @@ import {
   type TaskChange,
 } from "../shared";
 import { membersOf, readableProjects, requireAccess, type MemberRow, type ProjectRow } from "./access";
-import type { SharedFiles } from "./files";
-import { Refusal, storeFor, type Store } from "./store";
+import { APP_ID, Refusal, storeFor, type Store } from "./store";
 
 export interface SignedIn {
   id: string;
   caller: SharedDataCaller;
+  /** A renewed session cookie, for the answer. */
+  setCookie?: string;
 }
 
 interface TaskRow extends Task {
@@ -28,37 +28,42 @@ interface TaskRow extends Task {
 interface CommentRow extends Comment {
   project_id: string;
 }
-interface AttachmentRow extends Attachment {
-  project_id: string;
-}
-
-const fileKey = (row: { project_id: string; task_id: string; id: string }) =>
-  `${row.project_id}/${row.task_id}/${row.id}`;
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
 export function createApp(options: {
   signedIn: (req: Request) => Promise<SignedIn | null>;
   page: () => string;
-  files: SharedFiles;
 }): Hono {
-  const { files } = options;
   const app = new Hono();
-  app.use("*", honoOriginGate({ publicPaths: ["/_immutable/*"], signInPath: "/sign-in" }));
+  const [handler] = manifest.infraRequirements.compute.handlers;
+  app.use("*", honoOriginGate({ publicPaths: handler!.publicPaths, signInPath: "/sign-in" }));
 
-  /** Runs a route for the signed-in person. A route returns the answer or its JSON body. */
+  const signInPage = createSignInPage({ appId: APP_ID, appName: manifest.name });
+  app.get("/sign-in", () => signInPage());
+  const session = createSessionRoutes({ appId: APP_ID });
+  app.on(["GET", "POST"], "/api/session/*", (c) => {
+    const action = c.req.path.slice("/api/session/".length).split("/").filter(Boolean);
+    const context = { params: Promise.resolve({ action }) };
+    return c.req.method === "POST" ? session.POST(c.req.raw, context) : session.GET(c.req.raw, context);
+  });
+
+  /** Runs a route for the signed-in person. A route returns the JSON body of its answer. */
   const route =
     (run: (args: { store: Store; me: string; c: Context }) => Promise<unknown>) =>
     async (c: Context) => {
       const person = await options.signedIn(c.req.raw);
       if (!person) return Response.json({ error: "Not signed in" }, { status: 401 });
-      try {
-        const answer = await run({ store: storeFor(person.caller), me: person.id, c });
-        return answer instanceof Response ? answer : Response.json(answer ?? {});
-      } catch (err) {
-        if (!(err instanceof Refusal)) throw err;
-        return Response.json({ error: err.message }, { status: err.status });
-      }
+      const answer = await run({ store: storeFor(person.caller), me: person.id, c }).then(
+        (body) => Response.json(body ?? {}),
+        (err: unknown) => {
+          if (!(err instanceof Refusal)) throw err;
+          return Response.json({ error: err.message }, { status: err.status });
+        },
+      );
+      answer.headers.set("Cache-Control", "no-store");
+      if (person.setCookie) answer.headers.append("Set-Cookie", person.setCookie);
+      return answer;
     };
 
   app.get("/api/all", route(({ store, me }) => everything(store, me)));
@@ -87,7 +92,7 @@ export function createApp(options: {
         await store.remove("members", { project_id: project.id, person_id: member.person_id });
       }
       for (const task of await store.list<TaskRow>("tasks", { project_id: project.id })) {
-        await removeTask(store, files, task);
+        await removeTask(store, task);
       }
     }),
   );
@@ -147,7 +152,7 @@ export function createApp(options: {
     route(async ({ store, me, c }) => {
       const task = await taskOf(store, param(c, "id"));
       await requireAccess(store, me, task.project_id, "write");
-      await removeTask(store, files, task);
+      await removeTask(store, task);
     }),
   );
 
@@ -179,55 +184,7 @@ export function createApp(options: {
     }),
   );
 
-  app.post(
-    "/api/tasks/:id/uploads",
-    route(async ({ store, me, c }) => {
-      const task = await taskOf(store, param(c, "id"));
-      await requireAccess(store, me, task.project_id, "write");
-      const { id, type, size } = await sent(c);
-      if (typeof type !== "string" || !ATTACHMENT_TYPES.includes(type)) {
-        throw new Refusal(400, "Only images and Markdown files");
-      }
-      if (typeof size !== "number" || !(size <= MAX_ATTACHMENT_BYTES)) {
-        throw new Refusal(400, `A file can have up to ${MAX_ATTACHMENT_BYTES / 1024 / 1024} MB`);
-      }
-      const key = fileKey({ project_id: task.project_id, task_id: task.id, id: newId(id) });
-      // An upload to the ID of an attachment would replace a file that people already see.
-      if (await files.stat(key)) throw new Refusal(409, "This file is already there");
-      return { url: await files.uploadLink(key, type, size) };
-    }),
-  );
-  app.post(
-    "/api/tasks/:id/attachments",
-    route(async ({ store, me, c }) => {
-      const task = await taskOf(store, param(c, "id"));
-      await requireAccess(store, me, task.project_id, "write");
-      const body = await sent(c);
-      const place = { id: newId(body.id), project_id: task.project_id, task_id: task.id };
-      const file = await files.stat(fileKey(place));
-      if (!file) throw new Refusal(400, "The file did not arrive");
-      const created_at = new Date().toISOString();
-      await store.add("attachments", { ...place, ...file, name: text(body.name, "name"), created_at });
-    }),
-  );
-  app.get(
-    "/api/attachments/:id/file",
-    route(async ({ store, me, c }) => {
-      const attachment = await attachmentOf(store, param(c, "id"));
-      await requireAccess(store, me, attachment.project_id, "read");
-      return c.redirect(await files.viewLink(fileKey(attachment)));
-    }),
-  );
-  app.delete(
-    "/api/attachments/:id",
-    route(async ({ store, me, c }) => {
-      const attachment = await attachmentOf(store, param(c, "id"));
-      await requireAccess(store, me, attachment.project_id, "write");
-      await removeAttachment(store, files, attachment);
-    }),
-  );
-
-  app.get("/", (c) => c.html(options.page()));
+  app.get("/", (c) => c.html(options.page(), 200, { "Cache-Control": "no-store" }));
   app.notFound((c) => c.json({ error: "Not found" }, 404));
   return app;
 }
@@ -245,7 +202,6 @@ async function everything(store: Store, me: string): Promise<Everything> {
   const members = await store.listIn<MemberRow>("members", "project_id", byId.keys());
   const tasks = await store.listIn<TaskRow>("tasks", "project_id", byId.keys());
   const comments = await store.listIn<CommentRow>("comments", "project_id", byId.keys());
-  const attachments = await store.listIn<AttachmentRow>("attachments", "project_id", byId.keys());
   const projects: Project[] = readable.map(({ project, access }) => ({
     id: project.id,
     name: project.name,
@@ -278,10 +234,6 @@ async function everything(store: Store, me: string): Promise<Everything> {
       .filter((comment) => taskIds.has(comment.task_id))
       .map(({ id, task_id, text, created_at, created_by }) => ({ id, task_id, text, created_at, created_by }))
       .sort((a, b) => a.created_at.localeCompare(b.created_at) || a.id.localeCompare(b.id)),
-    attachments: attachments
-      .filter((attachment) => taskIds.has(attachment.task_id))
-      .map(({ id, task_id, name, type, size, created_at }) => ({ id, task_id, name, type, size, created_at }))
-      .sort((a, b) => a.created_at.localeCompare(b.created_at) || a.id.localeCompare(b.id)),
   };
 }
 
@@ -291,24 +243,10 @@ async function taskOf(store: Store, id: string): Promise<TaskRow> {
   return task;
 }
 
-async function attachmentOf(store: Store, id: string): Promise<AttachmentRow> {
-  const [attachment] = await store.list<AttachmentRow>("attachments", { id });
-  if (!attachment) throw new Refusal(404, "Not found");
-  return attachment;
-}
-
-async function removeAttachment(store: Store, files: SharedFiles, attachment: AttachmentRow): Promise<void> {
-  await files.remove(fileKey(attachment));
-  await store.remove("attachments", { id: attachment.id });
-}
-
-async function removeTask(store: Store, files: SharedFiles, task: TaskRow): Promise<void> {
+async function removeTask(store: Store, task: TaskRow): Promise<void> {
   await store.remove("tasks", { id: task.id });
   for (const comment of await store.list<CommentRow>("comments", { task_id: task.id })) {
     await store.remove("comments", { id: comment.id });
-  }
-  for (const attachment of await store.list<AttachmentRow>("attachments", { task_id: task.id })) {
-    await removeAttachment(store, files, attachment);
   }
 }
 

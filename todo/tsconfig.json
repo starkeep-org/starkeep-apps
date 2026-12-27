@@ -20,15 +20,16 @@
     ],
     "paths": {
       "@starkeep/app-client": [
-        "../../starkeep-core-sta-463/packages/app-client/dist/index"
+        "../../starkeep-core-ship-463/packages/app-client/dist/index"
       ],
       "@starkeep/app-client/*": [
-        "../../starkeep-core-sta-463/packages/app-client/dist/*"
+        "../../starkeep-core-ship-463/packages/app-client/dist/*"
       ]
     }
   },
   "include": [
     "src",
-    "try"
+    "try",
+    "*.ts"
   ]
 }

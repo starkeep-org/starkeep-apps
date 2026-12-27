@@ -1,22 +1,63 @@
-import { ATTACHMENT_TYPES, MARKDOWN, type Everything, type TaskChange } from "./shared";
+import type { Everything, TaskChange } from "./shared";
 
 const base = import.meta.env.BASE_URL.replace(/\/+$/, "");
 
+/** An answer of the server that is no success. `status` 401 means that the session ended. */
+export class Refused extends Error {
+  constructor(
+    readonly status: number,
+    message: string,
+  ) {
+    super(message);
+  }
+}
+
+const WAITS_MS = [500, 1500, 3000];
+let refreshing: Promise<boolean> | null = null;
+
+/** Trades the long session for a new token, which ends after about an hour. */
+function refresh(): Promise<boolean> {
+  refreshing ??= fetch(`${base}/api/session/refresh`, { method: "POST" })
+    .then(async (res) => res.ok && ((await res.json()) as { signedIn?: boolean }).signedIn === true)
+    .finally(() => (refreshing = null));
+  return refreshing;
+}
+
 async function send<T>(method: string, path: string, body?: unknown): Promise<T> {
-  const res = await fetch(`${base}/api/${path}`, {
-    method,
-    ...(body === undefined
-      ? {}
-      : { headers: { "content-type": "application/json" }, body: JSON.stringify(body) }),
-  });
-  const answer = (await res.json().catch(() => null)) as (T & { error?: string }) | null;
-  if (!res.ok || answer === null) throw new Error(answer?.error ?? `Error ${res.status}`);
-  return answer;
+  let refreshed = false;
+  for (let attempt = 0; ; ) {
+    const res = await fetch(`${base}/api/${path}`, {
+      method,
+      ...(body === undefined
+        ? {}
+        : { headers: { "content-type": "application/json" }, body: JSON.stringify(body) }),
+    });
+    const answer = (await res.json().catch(() => null)) as (T & { error?: string }) | null;
+    if (res.ok && answer !== null) return answer;
+    if (res.status === 401) {
+      if (!refreshed && (await refresh())) {
+        refreshed = true;
+        continue;
+      }
+      throw new Refused(401, "You are signed out.");
+    }
+    // Without an `error`, the gateway answered for a busy cloud, and the server never ran.
+    const wait = (res.status === 503 || res.status === 429) && !answer?.error ? WAITS_MS[attempt++] : undefined;
+    if (wait === undefined) throw new Refused(res.status, answer?.error ?? `Starkeep answered ${res.status}.`);
+    await new Promise((done) => setTimeout(done, wait * (0.5 + Math.random())));
+  }
+}
+
+export const signInUrl = `${base}/sign-in`;
+
+/** Ends the session here and on the platform's sign-in page. */
+export async function signOut(): Promise<void> {
+  const res = await fetch(`${base}/api/session/sign-out`, { method: "POST" });
+  const { signOutUrl } = (await res.json()) as { signOutUrl?: string };
+  location.assign(signOutUrl ?? signInUrl);
 }
 
 const id = encodeURIComponent;
-
-export const fileUrl = (attachment: string) => `${base}/api/attachments/${id(attachment)}/file`;
 
 export const api = {
   all: () => send<Everything>("GET", "all"),
@@ -33,20 +74,5 @@ export const api = {
   deleteTask: (task: string) => send("DELETE", `tasks/${id(task)}`),
   addComment: (task: string, comment: { id: string; text: string }) =>
     send("POST", `tasks/${id(task)}/comments`, comment),
-  /** The page sends the bytes to the file store, and then tells the server about them. */
-  addAttachment: async (task: string, file: File) => {
-    const type = /\.(md|markdown)$/i.test(file.name) ? MARKDOWN : file.type;
-    if (!ATTACHMENT_TYPES.includes(type)) throw new Error("Only images and Markdown files");
-    const attachment = crypto.randomUUID();
-    const { url } = await send<{ url: string }>("POST", `tasks/${id(task)}/uploads`, {
-      id: attachment,
-      type,
-      size: file.size,
-    });
-    const res = await fetch(url, { method: "PUT", headers: { "content-type": type }, body: file });
-    if (!res.ok) throw new Error(`The upload failed with ${res.status}`);
-    await send("POST", `tasks/${id(task)}/attachments`, { id: attachment, name: file.name });
-  },
-  deleteAttachment: (attachment: string) => send("DELETE", `attachments/${id(attachment)}`),
   deleteComment: (comment: string) => send("DELETE", `comments/${id(comment)}`),
 };

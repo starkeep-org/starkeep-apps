@@ -5,10 +5,9 @@ import type { SharedDataCaller } from "@starkeep/app-client";
 import type { Hono } from "hono";
 import manifest from "../starkeep.manifest.json" with { type: "json" };
 import { createApp } from "../src/server/app";
-import type { SharedFiles } from "../src/server/files";
 
 /** The checkout that `tsconfig.json` takes `@starkeep/app-client` from. */
-const core = fileURLToPath(new URL("../../../starkeep-core-sta-463/", import.meta.url));
+const core = fileURLToPath(new URL("../../../starkeep-core-ship-463/", import.meta.url));
 const { createFakeSharedData } = await import(
   pathToFileURL(resolve(core, "packages/testkit/src/index.ts")).href
 );
@@ -26,11 +25,8 @@ export const idOf = (name: Name): string => PEOPLE.find((person) => person.name 
 /** What a person's server signs its requests with. */
 export let callerOf: (name: Name) => SharedDataCaller;
 
-/** The real `fetch`, for the file store. */
-export const realFetch = globalThis.fetch;
-
 /** Replaces `fetch`, so the servers reach the stand-in and nothing else. */
-export function startPeople(page: () => string, files: SharedFiles): (name: Name) => Hono {
+export function startPeople(page: () => string): (name: Name) => Hono {
   const cloud = createFakeSharedData({
     appId: manifest.id,
     tables: manifest.infraRequirements.appSharedData.tables,
@@ -40,7 +36,7 @@ export function startPeople(page: () => string, files: SharedFiles): (name: Name
   callerOf = (name) => ({ userToken: cloud.tokenOf(idOf(name)) as string, creds: cloud.creds });
   return (name) => {
     const [id, caller] = [idOf(name), callerOf(name)];
-    return createApp({ signedIn: async () => ({ id, caller }), page, files });
+    return createApp({ signedIn: async () => ({ id, caller }), page });
   };
 }
 
@@ -51,6 +47,5 @@ export async function ask(app: Hono, method: string, path: string, body?: unknow
     headers: { "content-type": "application/json", origin: "http://localhost", host: "localhost" },
     ...(body === undefined ? {} : { body: JSON.stringify(body) }),
   });
-  const answer: unknown = res.status === 302 ? res.headers.get("location") : await res.json();
-  return { status: res.status, body: answer };
+  return { status: res.status, body: (await res.json()) as unknown };
 }

@@ -1,18 +1,6 @@
 import { randomUUID } from "node:crypto";
 import type { Hono } from "hono";
-import { ask, idOf, realFetch, type Name } from "./people";
-
-const LIST = `# Packing list
-
-| Who | What |
-| --- | --- |
-| Sam | Tickets |
-| Kim | Chargers |
-
-- [x] Rain jackets
-- [ ] Walking shoes
-- [ ] A book for the train
-`;
+import { ask, idOf, type Name } from "./people";
 
 /** Kim's project, which Sam can write and Alex can read. */
 export async function addSamples(appOf: (name: Name) => Hono): Promise<void> {
@@ -38,10 +26,6 @@ export async function addSamples(appOf: (name: Name) => Hono): Promise<void> {
     ["Kim", "Good, take that one."],
   ]);
   await task({ title: "Reserve a hotel", notes: "Three rooms, close to the harbor.", assignee: idOf("Alex") });
-  const packing = await task({ title: "Pack rain jackets" });
-  const [id, type] = [randomUUID(), "text/markdown"];
-  const { url } = await send("Kim", "POST", `tasks/${packing}/uploads`, { id, type, size: Buffer.byteLength(LIST) });
-  await realFetch(url, { method: "PUT", headers: { "content-type": type }, body: LIST });
-  await send("Kim", "POST", `tasks/${packing}/attachments`, { id, name: "packing-list.md" });
+  await task({ title: "Pack rain jackets" });
   await task({ title: "Ask the neighbors to water the plants", status: "done", assignee: idOf("Kim") });
 }

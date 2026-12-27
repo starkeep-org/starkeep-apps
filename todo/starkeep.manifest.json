@@ -1,7 +1,7 @@
 {
   "id": "todo",
   "name": "Todo",
-  "version": "0.0.3",
+  "version": "0.0.4",
   "description": "Projects and tasks that people work on together.",
   "tier": "official",
   "protocolMinVersion": "1.4.0",
@@ -52,20 +52,28 @@
             { "name": "created_at", "type": "timestamp", "notNull": true }
           ],
           "indexes": [{ "columns": ["project_id"] }]
-        },
+        }
+      ]
+    },
+    "compute": {
+      "enabled": true,
+      "handlers": [
         {
-          "name": "attachments",
-          "changeBy": "everyone",
-          "columns": [
-            { "name": "id", "type": "text", "primaryKey": true, "notNull": true },
-            { "name": "project_id", "type": "text", "notNull": true },
-            { "name": "task_id", "type": "text", "notNull": true },
-            { "name": "name", "type": "text", "notNull": true },
-            { "name": "type", "type": "text", "notNull": true },
-            { "name": "size", "type": "integer", "notNull": true },
-            { "name": "created_at", "type": "timestamp", "notNull": true }
-          ],
-          "indexes": [{ "columns": ["project_id"] }]
+          "name": "static",
+          "handler": "cloud.handler",
+          "memoryMb": 512,
+          "timeoutSeconds": 29,
+          "routes": ["GET /", "ANY /{proxy+}"],
+          "auth": "session",
+          "publicPaths": ["/_immutable/*", "/sign-in", "/api/session/*"],
+          "staticAssetPaths": ["/_immutable/*"],
+          "bundleAssetsDir": "assets",
+          "env": {
+            "STARKEEP_API_GATEWAY_URL": "",
+            "STARKEEP_USER_POOL_ID": "",
+            "STARKEEP_USER_POOL_CLIENT_ID": "",
+            "STARKEEP_IDENTITY_POOL_ID": ""
+          }
         }
       ]
     }

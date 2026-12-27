@@ -9,18 +9,16 @@ export interface Hit {
 
 const EXCERPT_LENGTH = 90;
 
-/** The tasks whose title, notes, comments and file names together hold every word of the query. */
+/** The tasks whose title, notes and comments together hold every word of the query. */
 export function search(all: Everything, query: string): Hit[] {
   const words = query.toLocaleLowerCase().split(/\s+/).filter(Boolean);
   if (words.length === 0) return [];
   const projects = new Map(all.projects.map((project) => [project.id, project.name]));
   const hits = all.tasks.flatMap((task) => {
     const comments = all.comments.filter((comment) => comment.task_id === task.id);
-    const files = all.attachments.filter((attachment) => attachment.task_id === task.id);
     const texts = [
       task.notes ?? "",
       ...comments.map((comment) => comment.text),
-      ...files.map((file) => file.name),
     ];
     const title = task.title.toLocaleLowerCase();
     const whole = [title, ...texts.map((text) => text.toLocaleLowerCase())].join("\n");

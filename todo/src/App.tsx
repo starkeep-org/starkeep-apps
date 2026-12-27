@@ -1,24 +1,40 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
-import { api } from "./api";
-import { Files } from "./Files";
+import { api, Refused, signInUrl, signOut } from "./api";
 import { search } from "./search";
 import { STATUSES, type Everything, type Project, type Status, type Task, type TaskChange } from "./shared";
 
 const STATUS_NAMES: Record<Status, string> = { todo: "To do", doing: "In progress", done: "Done" };
-/** No notice tells the page about another person's change, so an open page asks again. */
-const LOAD_EVERY_MS = Number(import.meta.env.VITE_LOAD_EVERY_MS ?? 0);
 
 type Write = (work: () => Promise<unknown>) => Promise<boolean>;
 
+interface Problem {
+  text: string;
+  signedOut: boolean;
+}
+const problemOf = (e: unknown, before = ""): Problem => ({
+  text: before + (e instanceof Refused ? e.message : "Starkeep did not answer."),
+  signedOut: e instanceof Refused && e.status === 401,
+});
+
 function useEverything() {
   const [all, setAll] = useState<Everything | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [problem, setProblem] = useState<Problem | null>(null);
   const latest = useRef(0);
   const shown = useRef("");
 
   const load = useCallback(async () => {
     const mine = ++latest.current;
-    const next = await api.all();
+    let next: Everything;
+    try {
+      next = await api.all();
+    } catch (e) {
+      // A person who lost the app must not keep reading the projects here.
+      if (e instanceof Refused && e.status === 403) {
+        shown.current = "";
+        setAll(null);
+      }
+      throw e;
+    }
     if (mine !== latest.current) return;
     const text = JSON.stringify(next);
     if (text === shown.current) return;
@@ -31,10 +47,11 @@ function useEverything() {
       let saved = true;
       try {
         await work();
-        setError(null);
+        setProblem(null);
       } catch (e) {
         saved = false;
-        setError(`Not saved. ${e instanceof Error ? e.message : String(e)}`);
+        setProblem(problemOf(e, "Not saved. "));
+        if (e instanceof Refused && e.status === 401) return false;
       }
       await load().catch(() => {});
       return saved;
@@ -42,30 +59,50 @@ function useEverything() {
     [load],
   );
 
+  // No notice tells the page about another person's change, so a return to the
+  // window loads. A return can send both events, and one load answers them.
   useEffect(() => {
-    const quiet = () => void load().catch(() => {});
-    void load().catch((e: Error) => setError(e.message));
-    window.addEventListener("focus", quiet);
-    const timer = LOAD_EVERY_MS
-      ? setInterval(() => document.visibilityState === "visible" && quiet(), LOAD_EVERY_MS)
-      : undefined;
+    let running = false;
+    const open = async (first: boolean) => {
+      if (running || document.visibilityState !== "visible") return;
+      running = true;
+      try {
+        await load();
+        setProblem((shownNow) => (first || shownNow?.signedOut ? null : shownNow));
+      } catch (e) {
+        if (first && e instanceof Refused && e.status === 401) location.assign(signInUrl);
+        else if (first || e instanceof Refused) setProblem(problemOf(e));
+      } finally {
+        running = false;
+      }
+    };
+    const back = () => void open(shown.current === "");
+    back();
+    window.addEventListener("focus", back);
+    document.addEventListener("visibilitychange", back);
     return () => {
-      window.removeEventListener("focus", quiet);
-      clearInterval(timer);
+      window.removeEventListener("focus", back);
+      document.removeEventListener("visibilitychange", back);
     };
   }, [load]);
 
-  return { all, error, clearError: () => setError(null), write };
+  return { all, problem, clearProblem: () => setProblem(null), write };
 }
 
 export function App() {
-  const { all, error, clearError, write } = useEverything();
+  const { all, problem, clearProblem, write } = useEverything();
   const [projectId, setProjectId] = useState<string | null>(null);
   const [taskId, setTaskId] = useState<string | null>(null);
   const [query, setQuery] = useState("");
   /** On a narrow window, the list of projects and the project take turns. */
   const [listShown, setListShown] = useState(false);
-  if (!all) return error ? <p className="error" role="alert">{error}</p> : null;
+  if (!all) {
+    return problem ? (
+      <p className="error" role="alert">{problem.text}</p>
+    ) : (
+      <p className="loading dim" role="status">Loading</p>
+    );
+  }
 
   const project = all.projects.find((p) => p.id === projectId) ?? all.projects[0] ?? null;
   const task = all.tasks.find((t) => t.id === taskId) ?? null;
@@ -125,10 +162,15 @@ export function App() {
           onClose={() => setTaskId(null)}
         />
       )}
-      {error && (
+      {problem && (
         <div className="problem" role="alert">
-          <span>{error}</span>
-          <button className="plain" onClick={clearError}>
+          <span>{problem.text}</span>
+          {problem.signedOut && (
+            <a href={signInUrl} target="_blank" rel="noreferrer">
+              Sign in in a new tab
+            </a>
+          )}
+          <button className="plain" onClick={clearProblem}>
             Close
           </button>
         </div>
@@ -170,6 +212,12 @@ function Sidebar(props: {
         ))}
       </ul>
       <AddForm label="New project" onAdd={props.onAdd} />
+      <div className="me">
+        <bdi>{all.names[all.me] ?? "No name"}</bdi>
+        <button className="plain" onClick={() => void signOut()}>
+          Sign out
+        </button>
+      </div>
     </nav>
   );
 }
@@ -283,11 +331,7 @@ function TaskRow(props: {
   onToggle?: (() => void) | undefined;
 }) {
   const { all, task } = props;
-  const of = (entries: { task_id: string }[], one: string, many: string) => {
-    const count = entries.filter((entry) => entry.task_id === task.id).length;
-    return count === 0 ? [] : [count === 1 ? `1 ${one}` : `${count} ${many}`];
-  };
-  const extras = [...of(all.attachments, "file", "files"), ...of(all.comments, "comment", "comments")];
+  const comments = all.comments.filter((comment) => comment.task_id === task.id).length;
   return (
     <li className={`${task.status}${props.open ? " open" : ""}`}>
       <button
@@ -303,7 +347,7 @@ function TaskRow(props: {
           <bdi>{task.title}</bdi>
           {props.detail && <span className="excerpt dim">{props.detail}</span>}
         </span>
-        {extras.length > 0 && <span className="dim">{extras.join(" · ")}</span>}
+        {comments > 0 && <span className="dim">{comments === 1 ? "1 comment" : `${comments} comments`}</span>}
         {task.assignee && <bdi className="assignee">{all.names[task.assignee] ?? "No name"}</bdi>}
       </button>
     </li>
@@ -504,12 +548,6 @@ function Detail(props: {
           onSave={(notes) => change({ notes: notes.trim() ? notes : null })}
         />
       )}
-      <Files
-        task={task.id}
-        files={all.attachments.filter((attachment) => attachment.task_id === task.id)}
-        canWrite={canWrite}
-        write={write}
-      />
       {(canWrite || comments.length > 0) && <h2>Comments</h2>}
       <ul className="comments">
         {comments.map((comment) => (
@@ -569,7 +607,8 @@ function Draft(props: {
     clearTimeout(timer.current);
     const text = unsaved.current;
     unsaved.current = null;
-    if (text !== null) await save.current(text);
+    // A refused text stays in the field, and the next save sends it again.
+    if (text !== null && (await save.current(text)) === false) unsaved.current ??= text;
   }, []);
   useEffect(() => () => void flush(), [flush]);
 

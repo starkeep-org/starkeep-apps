@@ -4,6 +4,7 @@ import { displayForRenditionChoice, isVideoRecord } from "@/photos-lib/client";
 import type { RenditionChoice } from "@/photos-lib/rendition-resolution";
 import { canonicalMeasuredTarget, measuredPhysicalLongEdge } from "@/photos-lib/render-geometry";
 import type { VideoDecision } from "@/lib/rendition-resolution-client";
+import { useViewId } from "@/lib/library-view";
 import { requestDerivation } from "@/lib/on-demand-derivation";
 import { usePhotoUrls } from "../../context/photo-url-context";
 import {
@@ -153,7 +154,9 @@ export function PhotoThumbnail({
   // and how big it is — so this is a specific request rather than a guess from
   // an absence. Only for what is on screen, and only once per record per
   // session; the scheduler owns the rest, including the bound.
-  const pendingLongEdge = display?.awaitingBetter ? display.idealLongEdge : null;
+  // Never in a view: only the photo's owner makes its sizes.
+  const viewId = useViewId();
+  const pendingLongEdge = viewId === null && display?.awaitingBetter ? display.idealLongEdge : null;
   useEffect(() => {
     if (pendingLongEdge === null) return;
     requestDerivation(image.id, pendingLongEdge);
@@ -298,6 +301,7 @@ export function PhotoThumbnail({
       ) : null}
       {loading ? <LoadingSpinner /> : null}
       {video ? <PlayBadge tileShortEdge={Math.min(width, height)} /> : null}
+      {image.owner ? <OwnerMark email={image.owner.email} /> : null}
       {selected ? <SelectedFrame /> : null}
       {showCheckbox ? (
         <SelectCheckbox
@@ -307,6 +311,38 @@ export function PhotoThumbnail({
         />
       ) : null}
     </div>
+  );
+}
+
+/** The first letter of the address of the member whose photo this is. Own photos carry none. */
+function OwnerMark({ email }: { email: string }) {
+  return (
+    <span
+      role="img"
+      aria-label={`Photo of ${email}`}
+      title={email}
+      data-testid="owner-mark"
+      style={{
+        position: "absolute",
+        right: 6,
+        bottom: 6,
+        width: 20,
+        height: 20,
+        borderRadius: "50%",
+        background: "rgba(0,0,0,0.6)",
+        border: "1px solid rgba(255,255,255,0.7)",
+        color: "#fff",
+        fontSize: 11,
+        fontWeight: 600,
+        lineHeight: "18px",
+        textAlign: "center",
+        textTransform: "uppercase",
+        boxSizing: "border-box",
+        pointerEvents: "none",
+      }}
+    >
+      {email.slice(0, 1)}
+    </span>
   );
 }
 

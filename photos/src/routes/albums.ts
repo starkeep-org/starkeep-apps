@@ -1,4 +1,5 @@
 import { authorizePhotosRoute, withRefreshedSession, type AuthorizedPhotosFetch } from "@/lib/photos-route-server";
+import { libraryAddress } from "@/lib/library-address";
 import {
   albumsFromRows,
   chunk,
@@ -90,13 +91,19 @@ const PAGE_LIMIT = 500;
  */
 type Read<T> = { ok: true; value: T } | { ok: false; error: Response };
 
-async function readAlbumRows(authorized: AuthorizedPhotosFetch): Promise<Read<AlbumRow[]>> {
+/** The rows of every album. The cloud leaves the deleted albums out of a view, and sets the size of its pages. */
+async function readAlbumRows(authorized: AuthorizedPhotosFetch, viewId: string | null): Promise<Read<AlbumRow[]>> {
   const rows: AlbumRow[] = [];
   let pageToken: string | null = null;
   do {
-    const params = new URLSearchParams({ limit: String(PAGE_LIMIT) });
+    const params = new URLSearchParams(viewId === null ? { limit: String(PAGE_LIMIT) } : {});
     if (pageToken) params.set("page_token", pageToken);
-    const res = await ask(authorized, `/app-data/db/albums?${params.toString()}`);
+    const table = viewId === null ? "/app-data/db/albums" : `${libraryAddress(viewId)}/app-rows/albums`;
+    const res = await ask(authorized, `${table}?${params.toString()}`);
+    // The page of a view needs the cloud's own answer when the view has ended.
+    if (viewId !== null && res.status === 404) {
+      return { ok: false, error: Response.json(await res.json().catch(() => ({})), { status: 404 }) };
+    }
     if (!res.ok) return { ok: false, error: await upstreamError(res, "The albums couldn't be read.") };
     const page = (await res.json()) as { rows?: AlbumRow[]; page_token?: string | null };
     rows.push(...(page.rows ?? []));
@@ -120,10 +127,11 @@ function patchAlbumRow(
   return send(authorized, "PATCH", "/app-data/db/albums", { where: { album_id: id }, patch });
 }
 
-export async function GET(req: Request): Promise<Response> {
+/** `viewId` names another member's library, and null the own one. */
+export async function GET(req: Request, viewId: string | null = null): Promise<Response> {
   const authorized = await authorizePhotosRoute(req);
   if (authorized instanceof Response) return authorized;
-  const rows = await readAlbumRows(authorized);
+  const rows = await readAlbumRows(authorized, viewId);
   if (!rows.ok) return rows.error;
   return withRefreshedSession(
     Response.json({

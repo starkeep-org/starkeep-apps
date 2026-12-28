@@ -1,6 +1,7 @@
-import { AppNotAllowedError, refusalSentence } from "./app-refusal";
+import { AppNotAllowedError, refusalSentence, ViewEndedError } from "./app-refusal";
 import { fetchWithSession, resolveDataSource } from "./data-client";
 import { withBasePath } from "./base-path";
+import { libraryAddress } from "./library-address";
 import { starkeepTypeFromFilename } from "./file-extension";
 import { extractExif } from "../photos-lib/metadata/exif-reader";
 import { exifColumnFacts } from "../photos-lib/metadata/exif-generator";
@@ -376,9 +377,11 @@ export function getLatestLibraryPolicies(): RenditionPolicies | null {
 // One page, in the library's order. `cursor` continues after the last photo of
 // an earlier page, by that photo's place in the order and not by a count, so a
 // photo that arrives or goes in between shifts nothing.
-export async function listPhotos(cursor?: string): Promise<PhotoPage> {
+//
+// Here and below, `viewId` names another member's library, and null the own one.
+export async function listPhotos(cursor?: string, viewId: string | null = null): Promise<PhotoPage> {
   // Only the first page needs to know where the check for changes starts.
-  return readPage(cursor === undefined ? "newest_change=1" : `cursor=${encodeURIComponent(cursor)}`);
+  return readPage(viewId, cursor === undefined ? "newest_change=1" : `cursor=${encodeURIComponent(cursor)}`);
 }
 
 export interface PhotoPage {
@@ -395,23 +398,23 @@ export interface PhotoPage {
 }
 
 /** One page of the photos that are in any album. A photo comes once per album. */
-export async function listAlbumPhotos(cursor?: string): Promise<PhotoPage> {
-  return readPage(`albums=only${cursor === undefined ? "" : `&cursor=${encodeURIComponent(cursor)}`}`);
+export async function listAlbumPhotos(cursor?: string, viewId: string | null = null): Promise<PhotoPage> {
+  return readPage(viewId, `albums=only${cursor === undefined ? "" : `&cursor=${encodeURIComponent(cursor)}`}`);
 }
 
 /** One photo with everything a page would say about it, or null when the library does not hold it. */
-export async function findPhoto(id: string): Promise<PhotoRecord | null> {
-  return (await readPage(`id=${encodeURIComponent(id)}`)).records[0] ?? null;
+export async function findPhoto(id: string, viewId: string | null = null): Promise<PhotoRecord | null> {
+  return (await readPage(viewId, `id=${encodeURIComponent(id)}`)).records[0] ?? null;
 }
 
-async function readPage(query: string): Promise<PhotoPage> {
-  const result = await requestOwnApi<{
+async function readPage(viewId: string | null, query: string): Promise<PhotoPage> {
+  const result = await requestLibrary<{
     records: PhotoRecord[];
     nextCursor?: string | null;
     since?: string;
     newestChange?: string | null;
     policies: RenditionPolicies;
-  }>(libraryQuery(query));
+  }>(viewId, libraryQuery(query));
   latestLibraryPolicies = result.policies;
   return {
     records: result.records,
@@ -436,8 +439,9 @@ export interface PhotoChanges {
  * {@link RequestFailedError} of status 404 on an older data server, and of
  * status 400 for a value that the server cannot continue from.
  */
-export async function listChanges(since: string): Promise<PhotoChanges> {
-  const { policies, ...changes } = await requestOwnApi<PhotoChanges & { policies: RenditionPolicies }>(
+export async function listChanges(since: string, viewId: string | null = null): Promise<PhotoChanges> {
+  const { policies, ...changes } = await requestLibrary<PhotoChanges & { policies: RenditionPolicies }>(
+    viewId,
     "/api/photos/library/changes",
     { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ since }) },
   );
@@ -512,6 +516,26 @@ export async function requestOwnApi<T>(path: string, init?: RequestInit): Promis
 }
 
 /**
+ * {@link requestOwnApi} for a read that the own library and a view both have.
+ * `path` is the own library's. A view has the same reads below its own address,
+ * and answers 404 once it no longer opens.
+ */
+export async function requestLibrary<T>(viewId: string | null, path: string, init?: RequestInit): Promise<T> {
+  if (viewId === null) return requestOwnApi<T>(path, init);
+  try {
+    return await requestOwnApi<T>(path.replace(/^\/api\/(photos\/)?/, `/api/library-views/${viewId}/`), init);
+  } catch (err) {
+    throw err instanceof RequestFailedError && err.status === 404 ? new ViewEndedError() : err;
+  }
+}
+
+/** The caption of one photo of a view, or null when it has none. */
+export async function readViewedCaption(viewId: string, photoId: string): Promise<string | null> {
+  const path = `/api/photos/captions/${encodeURIComponent(photoId)}`;
+  return (await requestLibrary<{ caption: string | null }>(viewId, path)).caption;
+}
+
+/**
  * Delete one photograph.
  *
  * Through this app's own route rather than the data server's, because deleting a
@@ -544,7 +568,10 @@ export const FILE_URL_BATCH_MAX = 100;
  * Chunks run sequentially on purpose. Ids the server omitted (unknown,
  * unreadable, no file) are simply absent from the returned map.
  */
-export async function getPhotoFileUrls(ids: readonly string[]): Promise<Map<string, string>> {
+export async function getPhotoFileUrls(
+  ids: readonly string[],
+  viewId: string | null = null,
+): Promise<Map<string, string>> {
   const unique = [...new Set(ids)];
   const out = new Map<string, string>();
   if (unique.length === 0) return out;
@@ -552,7 +579,7 @@ export async function getPhotoFileUrls(ids: readonly string[]): Promise<Map<stri
   for (let i = 0; i < unique.length; i += FILE_URL_BATCH_MAX) {
     const chunk = unique.slice(i, i + FILE_URL_BATCH_MAX);
     const result = await request<{ urls: Record<string, { url: string }> }>(
-      "/data/records/file-urls",
+      `${libraryAddress(viewId)}/records/file-urls`,
       source,
       {
         method: "POST",

@@ -4,6 +4,7 @@
   "version": "0.1.0",
   "description": "Browse, organize, and caption your photo library.",
   "tier": "official",
+  "protocolMinVersion": "1.3.0",
   "targets": [
     "local",
     "cloud"
@@ -94,6 +95,37 @@
       }
     ],
     "publicSharing": true,
+    "libraryViews": {
+      "consent": {
+        "library": "photos",
+        "extras": "captions and albums"
+      },
+      "labelKeys": [
+        "album"
+      ],
+      "tables": [
+        {
+          "name": "image_enriched",
+          "columns": [
+            "record_id",
+            "caption"
+          ],
+          "recordColumn": "record_id"
+        },
+        {
+          "name": "albums",
+          "columns": [
+            "album_id",
+            "title",
+            "cover_record_id",
+            "created_at_ms"
+          ],
+          "onlyWhere": {
+            "deleted": false
+          }
+        }
+      ]
+    },
     "appSpecificSyncable": {
       "files": true,
       "tables": [

@@ -22,6 +22,7 @@ import { ErrorBoundary } from "./ErrorBoundary";
 import { appRelativePath } from "./lib/base-path";
 import { PUBLIC_SHARE_ROUTE_PREFIX, SIGN_IN_ROUTE } from "./client-routes";
 import { linkTokenOf } from "./public/public-share-client";
+import { takeViewCode } from "./lib/view-code";
 
 // Each screen is its own chunk. A public link's visitor downloads the viewer
 // and nothing of the signed-in app: none of its data routes, its session
@@ -31,6 +32,9 @@ const SignInPage = lazy(() => import("./SignInPage").then((m) => ({ default: m.S
 const PublicAlbumPage = lazy(() =>
   import("./public/PublicAlbumPage").then((m) => ({ default: m.PublicAlbumPage })),
 );
+
+// On every page, because a signed-out member lands on the sign-in page with it.
+takeViewCode();
 
 const root = document.getElementById("root");
 if (!root) throw new Error("photos: index.html has no #root to mount into");

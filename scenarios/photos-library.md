@@ -917,7 +917,7 @@ Scenario: [PHOTOS-LIB-068] A member who restores a deleted photo finds its capti
 @local @cloud
 Scenario: [PHOTOS-LIB-069] A member opens Settings from the gear and closes it with Escape or a click elsewhere
   # Intent: confirmed
-  # Note: On a computer the menu adds "On-device face recognition" under "Library" (photos-people.md). In cloud Photos it adds "Sign out" under "Account" (PHOTOS-LIB-003).
+  # Note: On a computer the menu adds "On-device face recognition" under "Library" (photos-people.md). In cloud Photos it adds "Let someone view your photos" under "Sharing" (PHOTOS-SHARE-104) and "Sign out" under "Account" (PHOTOS-LIB-003). "Display" gains "Other people's photos" once the member may view another member's photos (PHOTOS-SHARE-112).
   Given the member has Photos open
   When the member clicks the gear button at the right of the header
   Then a "Settings" menu opens with "Display", "Cover image", and "Archive quality" sections

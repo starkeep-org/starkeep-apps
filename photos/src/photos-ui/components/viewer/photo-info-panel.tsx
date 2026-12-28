@@ -2,7 +2,8 @@ import { useEffect, useState } from "react";
 import type { AppImage } from "@/photos-lib/client";
 import { withBasePath } from "@/lib/base-path";
 import { fetchWithSession } from "@/lib/data-client";
-import { backfillImageMetadata } from "@/lib/data-server-client";
+import { backfillImageMetadata, readViewedCaption } from "@/lib/data-server-client";
+import { useViewId } from "@/lib/library-view";
 import { photoInfoRows } from "@starkeep/photos-info";
 
 interface InfoRowProps {
@@ -29,6 +30,7 @@ interface PhotoInfoPanelProps {
 }
 
 export function PhotoInfoPanel({ image, visible, onClose, onCaptionChange }: PhotoInfoPanelProps) {
+  const viewId = useViewId();
   const [caption, setCaption] = useState<string>("");
   const [savedCaption, setSavedCaption] = useState<string>("");
   const [loading, setLoading] = useState<boolean>(true);
@@ -40,6 +42,8 @@ export function PhotoInfoPanel({ image, visible, onClose, onCaptionChange }: Pho
   const [detailsLoaded, setDetailsLoaded] = useState<boolean>(false);
 
   function fetchDetails(id: string): Promise<AppImage | null> {
+    // The list of a view carries everything but the caption, and a view opens no other read.
+    if (viewId !== null) return readViewedCaption(viewId, id).then((text) => ({ ...image, caption: text }));
     return fetchWithSession(withBasePath(`/api/photos/${encodeURIComponent(id)}`))
       .then((r) => (r.ok ? r.json() : { image: null }))
       .then((data: { image: AppImage | null }) => data.image);
@@ -50,6 +54,9 @@ export function PhotoInfoPanel({ image, visible, onClose, onCaptionChange }: Pho
     setDetails(null);
     setDetailsLoaded(false);
     setLoading(true);
+    // A read that fails must not leave the caption of the photo before.
+    setCaption("");
+    setSavedCaption("");
     fetchDetails(image.id)
       .then((img) => {
         if (cancelled) return;
@@ -74,7 +81,8 @@ export function PhotoInfoPanel({ image, visible, onClose, onCaptionChange }: Pho
     return () => {
       cancelled = true;
     };
-  }, [image.id]);
+    // The same photo of two libraries has one id and two captions.
+  }, [image.id, viewId]);
 
   // If nobody has read this file's header, read it now, persist it in the
   // background, and re-load so the panel reflects the stored dimensions + EXIF.
@@ -98,7 +106,7 @@ export function PhotoInfoPanel({ image, visible, onClose, onCaptionChange }: Pho
   // container facts come from ffprobe during derivation (`video/probe.ts`), so
   // "has anyone read this header" is not a question this panel asks about one.
   const detailed = details ?? image;
-  const exifRead = !detailed.mimeType.startsWith("image/") || detailed.exif.present != null;
+  const exifRead = viewId !== null || !detailed.mimeType.startsWith("image/") || detailed.exif.present != null;
   useEffect(() => {
     if (!detailsLoaded || exifRead) return;
     let cancelled = false;
@@ -190,7 +198,11 @@ export function PhotoInfoPanel({ image, visible, onClose, onCaptionChange }: Pho
 
       <div style={{ marginTop: 20 }}>
         <div style={{ color: "#888", fontSize: 12, marginBottom: 6 }}>Caption</div>
-        <textarea
+        {viewId !== null ? (
+          <div style={{ color: "#ddd", fontSize: 12, whiteSpace: "pre-wrap" }}>
+            {loading ? "Loading…" : caption || "No caption"}
+          </div>
+        ) : <textarea
           value={caption}
           onChange={(e) => setCaption(e.target.value)}
           onBlur={saveCaption}
@@ -209,7 +221,7 @@ export function PhotoInfoPanel({ image, visible, onClose, onCaptionChange }: Pho
             fontFamily: "inherit",
             resize: "vertical",
           }}
-        />
+        />}
       </div>
     </div>
   );

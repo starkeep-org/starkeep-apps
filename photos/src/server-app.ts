@@ -6,7 +6,7 @@
  * `.ts` before `.tsx`. The browser bundle would then pull in the signing proxy,
  * sharp, `onnxruntime-node` and every Node builtin behind them.
  *
- * Thirty-one handlers and one gate. Everything else a browser asks for is the
+ * The route handlers and one gate. Everything else a browser asks for is the
  * client half: `index.html` and the content-hashed bundle beside it, served
  * from disk by `createWebAppHandler` in the cloud and by `src/serve.ts`
  * locally.
@@ -26,7 +26,7 @@
  * that no file under `src/routes/` is missing from this graph.
  */
 
-import { Hono } from "hono";
+import { Hono, type Context } from "hono";
 import { appBasePath, honoOriginGate } from "@starkeep/app-client/hono";
 import manifest from "../starkeep.manifest.json";
 import { proxy } from "./routes/local-data";
@@ -43,6 +43,8 @@ import * as changes from "./routes/photos/changes";
 import * as library from "./routes/photos/library";
 import * as renditions from "./routes/photos/renditions";
 import * as styleGraphic from "./routes/photos/style-graphic";
+import * as views from "./routes/views";
+import { isViewId } from "./lib/library-address";
 import * as deriveStatus from "./routes/derive/status";
 import * as deriveSweep from "./routes/derive/sweep";
 import * as visionConfig from "./routes/vision/config";
@@ -177,6 +179,29 @@ app.get("/api/public-links", (c) => publicLinks.GET(c.req.raw));
 app.post("/api/public-links", (c) => publicLinks.POST(c.req.raw));
 app.patch("/api/public-links/:id", (c) => publicLinks.PATCH(c.req.raw, c.req.param("id")));
 app.delete("/api/public-links/:id", (c) => publicLinks.DELETE(c.req.raw, c.req.param("id")));
+
+// Views of another member's library. `accept` stands ahead of the parameter,
+// and every read of a view is the own library's handler with the view's id.
+app.get("/api/library-views", (c) => views.GET(c.req.raw));
+app.post("/api/library-views", (c) => views.POST(c.req.raw));
+app.post("/api/library-views/accept", (c) => views.ACCEPT(c.req.raw));
+app.delete("/api/library-views/:viewId", (c) => views.DELETE(c.req.raw, c.req.param("viewId")));
+
+// No browser keeps an answer, because the view can end.
+const inView = (read: (req: Request, viewId: string, c: Context) => Promise<Response>) => async (c: Context) => {
+  const viewId = c.req.param("viewId") ?? "";
+  const answer = isViewId(viewId) ? await read(c.req.raw, viewId, c) : views.noSuchView();
+  answer.headers.set("Cache-Control", "no-store");
+  return answer;
+};
+app.get("/api/library-views/:viewId/library", inView(library.GET));
+app.post("/api/library-views/:viewId/library/changes", inView(changes.POST));
+app.post("/api/library-views/:viewId/renditions", inView(renditions.POST));
+app.get("/api/library-views/:viewId/albums", inView(albums.GET));
+app.get(
+  "/api/library-views/:viewId/captions/:id",
+  inView((req, viewId, c) => views.CAPTION(req, viewId, c.req.param("id") ?? "")),
+);
 
 app.get("/api/derive/status", () => deriveStatus.GET());
 app.post("/api/derive/sweep", (c) => deriveSweep.POST(c.req.raw));

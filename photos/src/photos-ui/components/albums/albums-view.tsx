@@ -39,7 +39,8 @@ export function AlbumsView({
   loading: boolean;
   error: string | null;
   onOpen: (album: Album) => void;
-  onCreate: (title: string) => Promise<void>;
+  /** Absent for another member's albums, which nobody can add to. */
+  onCreate?: (title: string) => Promise<void>;
 }) {
   const [naming, setNaming] = useState(false);
   const [title, setTitle] = useState("");
@@ -48,7 +49,7 @@ export function AlbumsView({
 
   return (
     <div style={{ padding: 16, display: "flex", flexDirection: "column", gap: 16 }}>
-      <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
+      {onCreate ? <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
         {naming ? (
           <form
             onSubmit={async (e) => {
@@ -85,7 +86,7 @@ export function AlbumsView({
             New album
           </button>
         )}
-      </div>
+      </div> : null}
 
       {error ? (
         <p role="alert" style={{ margin: 0, color: "#f88", fontSize: 13 }}>
@@ -97,7 +98,9 @@ export function AlbumsView({
         <p style={{ color: "#666" }}>Loading…</p>
       ) : albums.length === 0 ? (
         <p style={{ color: "#888" }}>
-          No albums yet. Select photos in the library and choose "Add to album…", or make one here.
+          {onCreate
+            ? 'No albums yet. Select photos in the library and choose "Add to album…", or make one here.'
+            : "No albums yet."}
         </p>
       ) : (
         <NoSelection>

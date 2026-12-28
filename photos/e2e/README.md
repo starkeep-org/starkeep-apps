@@ -1,7 +1,8 @@
 # Photos e2e — and how to test an app on the Starkeep platform
 
-Two Playwright suites, both against a real local platform booted from a
-`starkeep-core` checkout:
+Two Playwright suites run against a real local platform booted from a
+`starkeep-core` checkout. A third, `library-views.spec.ts`, needs no platform
+(section "Another member's photos, without a platform").
 
 - **`photos-app.spec.ts`** asserts **photos' own behavior**: metadata
   extraction, the derived rendition ladder, the shared-vs-app-private data
@@ -44,6 +45,19 @@ belongs here.
 Run with `pnpm test:e2e`. It needs a `starkeep-core` checkout set up with
 `pnpm install`, beside this repository or named by `STARKEEP_CORE_DIR`. Unit tests (`pnpm test`) need no platform at all. The tier-3
 cloud journey is separate — see `e2e-aws/README.md`.
+
+## Another member's photos, without a platform
+
+`library-views.spec.ts` checks another member's photos in cloud Photos, in a
+place of their own and in the own timeline. The local platform has no second
+member, so a stand-in answers for the cloud: `stand-in-cloud.ts` builds the
+client as the cloud bundle has it and serves it with invented photos.
+
+- Run the tests with `pnpm --filter photos-web test:e2e:views`. They need no
+  `starkeep-core` checkout.
+- Look at the page yourself with `pnpm --filter photos-web try:views`, and open
+  the address that the command prints.
+- The stand-in covers neither the sign-in nor the data server and its rights.
 
 ## Gotchas
 

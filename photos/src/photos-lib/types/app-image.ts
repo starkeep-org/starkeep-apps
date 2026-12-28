@@ -34,17 +34,32 @@ export interface AppImageExif {
  */
 export type DerivedKind = "thumbnail" | "crop";
 
+/** Another member, and the view that opens this member's photos. */
+export interface PhotoOwner {
+  readonly viewId: string;
+  readonly email: string;
+}
+
 /**
  * App-layer aggregation built from a DataRecord plus the image's metadata row.
  */
 export interface AppImage {
   // From DataRecord
   id: string;
+  /** The hash of the file's bytes, which is the same for the same file in every library. */
+  contentHash?: string;
   mimeType: string;
   objectStorageKey: string;
   sizeBytes: number;
   createdAt: string; // serialized HLC
   updatedAt: string; // serialized HLC
+
+  /**
+   * The member whose photo this is, for a photo that stands among the own ones
+   * and belongs to another member. Absent for an own photo, and in a place that
+   * shows one library alone.
+   */
+  owner?: PhotoOwner;
 
   /** null for originals; the source record's ID for anything derived. */
   parentId: string | null;

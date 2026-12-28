@@ -110,11 +110,15 @@ const BROWSER_VIDEO_TYPES = new Set(["video/mp4", "video/webm", "video/quicktime
  * How long a summary URL is trusted. Both data servers sign stand-in URLs for
  * six hours; an hour less leaves room for clock skew and a slow page.
  */
-const URL_TRUST_MS = 5 * 60 * 60 * 1000;
+export const URL_TRUST_MS = 5 * 60 * 60 * 1000;
+
+/** The same for another member's library, whose URLs the cloud signs for one hour. */
+export const VIEW_URL_TRUST_MS = 50 * 60 * 1000;
 
 export function candidatesFromStandIns(
   record: Omit<StandInRecord, "variant_candidates">,
   now = Date.now(),
+  urlTrustMs = URL_TRUST_MS,
 ): VariantCandidate[] {
   const summary = record.stand_ins;
   if (!summary) return [];
@@ -145,7 +149,7 @@ export function candidatesFromStandIns(
       ...(size.url
         ? {
             url: size.url,
-            url_lifetime: { kind: "expires" as const, expires_at: new Date(now + URL_TRUST_MS).toISOString() },
+            url_lifetime: { kind: "expires" as const, expires_at: new Date(now + urlTrustMs).toISOString() },
           }
         : {}),
       ...(size.awaiting_upload ? { awaiting_upload: true as const } : {}),
@@ -161,10 +165,10 @@ export function candidatesFromStandIns(
  */
 export function withStandInCandidates<
   T extends Omit<StandInRecord, "variant_candidates"> & { variant_candidates?: readonly unknown[] },
->(record: T, now = Date.now()): T {
+>(record: T, now = Date.now(), urlTrustMs = URL_TRUST_MS): T {
   return {
     ...record,
-    variant_candidates: [...candidatesFromStandIns(record, now), ...(record.variant_candidates ?? [])],
+    variant_candidates: [...candidatesFromStandIns(record, now, urlTrustMs), ...(record.variant_candidates ?? [])],
   } as T;
 }
 

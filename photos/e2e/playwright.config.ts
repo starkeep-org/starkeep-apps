@@ -8,6 +8,8 @@ import { defineConfig, devices } from "@playwright/test";
 export default defineConfig({
   testDir: ".",
   testMatch: "**/*.spec.ts",
+  // Runs without the platform, through `views.playwright.config.ts`.
+  testIgnore: "library-views.spec.ts",
   globalSetup: "./global-setup.ts",
   workers: 1,
   fullyParallel: false,

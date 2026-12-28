@@ -73,6 +73,8 @@ const requested = new Set<string>();
 const queue: Request[] = [];
 let inFlight = 0;
 let budget: number | null = null;
+/** How many callers hold the queue back. */
+let holds = 0;
 let completedHandler: ((recordId: string, targetLongEdge: number) => void) | null = null;
 
 export function setDerivationCompletedHandler(
@@ -98,6 +100,21 @@ export function requestDerivation(recordId: string, targetLongEdge: number): voi
   void pump();
 }
 
+/**
+ * Hold every request back until the answer is called. The page does so while
+ * its photos and albums load, because both draw on the same few functions.
+ */
+export function holdDerivation(): () => void {
+  holds += 1;
+  let held = true;
+  return () => {
+    if (!held) return;
+    held = false;
+    holds -= 1;
+    void pump();
+  };
+}
+
 /** Test seam, and what a sign-out should call. */
 export function resetDerivationRequests(): void {
   requested.clear();
@@ -107,6 +124,7 @@ export function resetDerivationRequests(): void {
 }
 
 async function pump(): Promise<void> {
+  if (holds > 0) return;
   if (budget === 0) {
     queue.length = 0;
     return;

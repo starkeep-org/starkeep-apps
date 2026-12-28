@@ -39,7 +39,7 @@ import type {
   PutOptions,
   PutStreamOptions,
 } from "@starkeep/storage-adapter";
-import { verifyingStream } from "@starkeep/storage-adapter";
+import { ChecksumMismatchError, verifyingStream } from "@starkeep/storage-adapter";
 
 /**
  * The slice of expo-file-system this needs, declared structurally.
@@ -125,14 +125,22 @@ export interface ExpoObjectStorageOptions {
   readonly fs: ExpoFileSystem;
   /** Root directory for object storage, e.g. `documentDirectory + "objects"`. */
   readonly basePath: string;
+  /**
+   * The SHA-256 of a file, computed off the JavaScript thread. Omitted, a
+   * streamed write hashes its bytes in JavaScript, which holds that thread for
+   * seconds per photo on a phone (`sha256Bytes` in `platform.ts`).
+   */
+  readonly hashUri?: (uri: string) => Promise<{ readonly hex: string }>;
 }
 
 export class ExpoObjectStorageAdapter implements ObjectStorageAdapter {
   private readonly fs: ExpoFileSystem;
   private readonly basePath: string;
+  private readonly hashUri: ExpoObjectStorageOptions["hashUri"];
 
   constructor(options: ExpoObjectStorageOptions) {
     this.fs = options.fs;
+    this.hashUri = options.hashUri;
     this.basePath = options.basePath.replace(/\/$/, "");
   }
 
@@ -219,12 +227,16 @@ export class ExpoObjectStorageAdapter implements ObjectStorageAdapter {
     const temp = this.fs.file(tempPath);
     temp.create({ intermediates: true, overwrite: true });
 
-    const verified = options?.expectedSha256Hex
-      ? verifyingStream(body, { key, expectedSha256Hex: options.expectedSha256Hex })
-      : body;
+    const expected = options?.expectedSha256Hex;
+    const { hashUri } = this;
+    const verified = expected && !hashUri ? verifyingStream(body, { key, expectedSha256Hex: expected }) : body;
 
     try {
       await verified.pipeTo(temp.writableStream());
+      if (expected && hashUri) {
+        const { hex } = await hashUri(temp.uri);
+        if (hex !== expected) throw new ChecksumMismatchError(key, expected, hex);
+      }
     } catch (err) {
       try {
         temp.delete();

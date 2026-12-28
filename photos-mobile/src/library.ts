@@ -17,23 +17,22 @@
  *
  * ## What a tile paints, and what it will not
  *
- * **A rendition, or the ThumbHash. Never the original.** A tile with no resident
- * rung paints its ~25-byte placeholder and waits.
+ * **A rendition, or the ThumbHash. Never an original from the camera roll.** A
+ * tile with no resident rung paints its ~25-byte placeholder and waits. An
+ * original that this phone downloaded is the exception, until a rung is here:
+ * this phone derives no rung from it, so its tile could wait forever. A GIF or
+ * AVIF original keeps its placeholder all the same (`DECODED_AT_FULL_SIZE`).
  *
- * The list used to fall back to the record's own bytes, on the argument that the
- * original is already on the device so there is no download to avoid — only a
- * decode. The argument was sound about *cost of access* and wrong about *cost*:
+ * An original in the camera roll needs no download, but it needs a decode, and
  * the decode is the whole expense on this surface. A justified row is thirty
  * boxes a couple of hundred points wide, and filling one from a 12-megapixel
  * camera-roll JPEG is the work the entire ladder exists to make unnecessary. A
- * grid doing it thirty times a screen, again on every scroll, is the app's
- * largest self-inflicted cost, and it was invisible precisely because it looked
- * correct — every tile painted a picture.
+ * grid would do it thirty times a screen, again on every scroll.
  *
- * It also hid the real defect. A record with no rungs is a record nothing has
- * derived, and painting the original made that state indistinguishable from a
- * derived library. The placeholder makes it visible, and
- * `deriveForRecord` is what answers it — see `photos/derive-ladder.ts`.
+ * Painting the original would also hide a missing rung. A record with no rungs
+ * is a record nothing has derived, and the placeholder makes that state
+ * visible. `deriveForRecord` is what answers it — see
+ * `photos/derive-ladder.ts`.
  *
  * **The viewer keeps the fallback**, and the asymmetry is deliberate rather than
  * an omission: there is one of it, somebody is looking at it, and it is the one
@@ -56,6 +55,7 @@ import { loadStandInsForPage } from "@starkeep/storage-adapter";
 import type { DatabaseAdapter, ObjectStorageAdapter, Query, SortField } from "@starkeep/storage-adapter";
 import type { MediaAliasStore } from "./media/media-alias";
 import type { MotionIndexStore } from "./media/motion-index";
+import type { WaitingPhoto } from "./waiting-photos";
 import {
   dimensionsFromMetadata,
   resolveLibraryRenditions,
@@ -105,9 +105,10 @@ export interface LibraryItem {
   /**
    * A URI an `<Image>` can render, or null when no rendition's bytes are here.
    *
-   * **On the list this names a rendition and nothing else**, so null is the
-   * ordinary state of a record nothing has derived yet, as well as of one whose
-   * rungs are elided or still owed. A grid that treated it as a failure would
+   * **On the list this names a rendition, or an original that this phone
+   * downloaded and has no rendition of**, so null is the ordinary state of a
+   * record nothing has derived yet, as well as of one whose rungs are elided or
+   * still owed. A grid that treated it as a failure would
    * report the working case of a phone that has just imported its camera roll as
    * broken; what it actually calls for is the ThumbHash and a derivation. See
    * this file's header.
@@ -216,7 +217,7 @@ export interface LibraryItem {
 export interface LibraryPage {
   readonly items: readonly LibraryItem[];
   /** Records of this page that wait for a file, which a grid leaves out. See {@link hasShowableFile}. */
-  readonly waiting: number;
+  readonly waiting: readonly WaitingPhoto[];
   readonly nextCursor: string | null;
   readonly hasMore: boolean;
 }
@@ -288,6 +289,19 @@ export const LIBRARY_ORDER: SortField[] = [
 ];
 
 /**
+ * The types that `expo-image` decodes at the photo's full size on Android,
+ * whatever the tile's size. Its animation library
+ * (`com.github.penfeizhou.android.animation`) takes every GIF and AVIF, also a
+ * still one (`ByteBufferAnimationDecoder.handles`), and keeps buffers of the full
+ * size for each. A few photos of camera size fill the app's memory, and Photos
+ * closes.
+ *
+ * Previews are AVIF files too, and are small enough. Animated WebP and PNG take
+ * the same path, but a record's type does not tell them from still ones.
+ */
+export const DECODED_AT_FULL_SIZE: ReadonlySet<string> = new Set(["image/gif", "image/avif"]);
+
+/**
  * One page of the library, in {@link LIBRARY_ORDER}.
  *
  * ## What each item comes back with
@@ -315,9 +329,16 @@ export async function listLibrary(
   });
 
   const items = await resolveLibraryItems(deps, result.records, query.grid ?? null);
+  const shown = new Set(items.map((item) => item.record.id));
+  const waiting: WaitingPhoto[] = [];
+  let after: StarkeepId | null = null;
+  for (const record of result.records) {
+    if (shown.has(record.id)) after = record.id;
+    else waiting.push({ record, after });
+  }
   return {
     items,
-    waiting: result.records.length - items.length,
+    waiting,
     nextCursor: result.nextCursor,
     hasMore: result.hasMore,
   };
@@ -326,11 +347,10 @@ export async function listLibrary(
 /**
  * The records of one page, turned into what a grid draws.
  *
- * Split out of {@link listLibrary} so that re-deriving *one* record goes through
- * exactly this code — see {@link refreshLibraryItem}. The alternative was the
- * one this replaced: a rendition arriving re-listed and re-resolved the whole
- * loaded library to change a single tile, which on a Pixel 5 cost 5.8 s with the
- * JavaScript thread held, and did it once per arriving rendition.
+ * Separate from {@link listLibrary} so that re-deriving *one* record goes through
+ * exactly this code — see {@link refreshLibraryItem}. Resolving the whole loaded
+ * library again to change a single tile would hold the JavaScript thread for
+ * seconds, once per arriving rendition.
  *
  * Every query it issues is per call and never per record, which is what makes
  * the page affordable and the single-record case cheap for the same reason.
@@ -412,6 +432,9 @@ export async function resolveLibraryItems(
     .map((record) => record.objectStorageKey as string);
   const withMotion = deps.motionIndex?.withMotion(motionKeys) ?? null;
 
+  /** The phone's own photo, whose rungs this phone makes. */
+  const isInCameraRoll = (record: DataRecord) => (deps.aliases?.get(record.objectStorageKey) ?? null) !== null;
+
   const shown = new Set<string>();
   const items = records.map((record): LibraryItem => {
     const resolved = renditions?.get(record.id) ?? null;
@@ -425,13 +448,11 @@ export async function resolveLibraryItems(
       ? (deps.objectStorage.localFileUriFor?.(resolved.paint.objectStorageKey) ?? null)
       : null;
     const ownUri = uriFor(deps.objectStorage, record);
-    // A video is treated exactly like a still here, which since the list
-    // stopped painting originals means it paints a rung or a placeholder.
+    // A video paints a rung or a placeholder, also when its own file is here.
     //
     // **This is a real loss and it is taken knowingly.** `expo-image` does paint
-    // a video's first frame — settled on a handset 2026-09-02 in the
-    // camera-roll grid this app used to have — so a clip whose bytes
-    // are here *could* show a picture. It is not free: under Android that frame
+    // a video's first frame, so a clip whose bytes are here *could* show a
+    // picture. It is not free: under Android that frame
     // comes out of `MediaMetadataRetriever`, which is a decode of the original
     // and the most expensive one on the surface. And unlike a still, nothing on
     // this device will ever replace it, because the poster rungs are a `sharp`
@@ -446,15 +467,12 @@ export async function resolveLibraryItems(
     const thumbHash = row?.["thumb_hash"];
     return {
       record,
-      // **The rungs, or nothing.** The rule is the plan's, unextended: the ideal
-      // rung, else the largest resident rung below it, else the ThumbHash.
+      // **The rungs, or a downloaded original, or nothing.** The ideal rung, else
+      // the largest resident rung below it, else the ThumbHash.
       //
-      // This used to end `?? ownUri`, painting the camera-roll original when no
-      // rung was resident. That is the decode the ladder exists to remove, and
-      // on a grid it is paid per tile per scroll — see this file's header. A
-      // record with no resident rung now paints its placeholder, which is both
-      // cheaper and more honest: it says the rungs are not here yet, which is a
-      // state something can act on.
+      // Never the camera-roll original: that is the decode the ladder exists to
+      // remove, and on a grid it is paid per tile per scroll — see this file's
+      // header. Such a record paints its placeholder until its rungs are here.
       //
       // `ownUri` is still computed, because {@link LibraryItem.bytesHere} and
       // {@link LibraryItem.playbackUri} are different questions with different
@@ -465,7 +483,9 @@ export async function resolveLibraryItems(
         renditionUri ??
         (isVideo
           ? (residentUri(posters?.get(record.id)?.thumb) ?? residentUri(posters?.get(record.id)?.large))
-          : null),
+          : grid && ownUri && !isInCameraRoll(record) && !DECODED_AT_FULL_SIZE.has(record.type)
+            ? ownUri
+            : null),
       bytesHere: ownUri !== null,
       // The record's own bytes, never the rendition's: a poster is a still and
       // a player handed one plays nothing. `localFileUriFor` already covers

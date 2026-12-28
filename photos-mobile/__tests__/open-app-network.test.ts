@@ -83,8 +83,8 @@ function slowUploads(): { lost: boolean } {
   return connection;
 }
 
-/** Photo `n` from the computer, `longEdge` pixels long, in the cloud with its original and no preview. */
-async function addFromComputer(n: number, longEdge = 1_000): Promise<DataRecord> {
+/** Photo `n` from the computer, in the cloud with its original and no preview. */
+async function addFromComputer(n: number): Promise<DataRecord> {
   const original = createDataRecord(
     {
       type: "image/jpeg",
@@ -94,7 +94,7 @@ async function addFromComputer(n: number, longEdge = 1_000): Promise<DataRecord>
       mimeType: "image/jpeg",
       sizeBytes: photoBytes(n).length,
       originalFilename: `IMG_${n}.jpg`,
-      fidelity: longEdge,
+      fidelity: 1_000,
     },
     computerClock,
   );
@@ -235,9 +235,9 @@ describe("a phone that joins Wi-Fi with Photos open", () => {
   it("starts to upload the waiting files (PHOTOS-MOB-431)", () => joinsWifi("reports it"));
   it("starts to upload them when Android reports no network change", () => joinsWifi("stays silent"));
 
-  /** A photo from the computer whose previews never reached the cloud, `longEdge` pixels long. */
-  async function showsThePhoto(android: "reports it" | "stays silent", longEdge = 1_000): Promise<void> {
-    const original = await addFromComputer(1, longEdge);
+  /** A photo from the computer whose previews never reached the cloud. */
+  async function showsThePhoto(android: "reports it" | "stays silent"): Promise<void> {
+    const original = await addFromComputer(1);
     keepOpen(MOBILE_DATA);
     for (let minute = 0; minute < 5; minute += 1) {
       await pass(60);
@@ -254,9 +254,5 @@ describe("a phone that joins Wi-Fi with Photos open", () => {
   it("shows a photo that has no preview in the cloud, and not before (PHOTOS-MOBSYNC-041)", () =>
     showsThePhoto("reports it"));
   it("shows it when Android reports no network change", () => showsThePhoto("stays silent"));
-  // STA-439: the phone never downloads the original of a photo larger than the
-  // previews it keeps, even while the cloud holds no preview of it, so a
-  // camera's photo stays off the grid on Wi-Fi too.
-  it.fails("shows a photo of a camera's size that has no preview in the cloud (PHOTOS-MOBSYNC-041)", () =>
-    showsThePhoto("reports it", 4_032));
+  // The grid itself asks for a photo of a camera's size: `__ui_tests__/full-photos.test.tsx`.
 });

@@ -28,7 +28,8 @@ import { AppNotAllowedError } from "../auth/app-refusal";
 import { CloudUnansweredError } from "../work/version-gate";
 import type { UpdateNeeded } from "./UpdateBanner";
 import type { UploaderStats } from "@starkeep/sync-engine";
-import { readRealConditions, registerBackgroundWork } from "../work/background-task";
+import { registerBackgroundWork } from "../work/background-task";
+import { readRealConditions } from "../work/phone-conditions";
 import type { SyncChannel } from "../node";
 import type { LibraryState, NodeState, StorageState } from "./use-library";
 
@@ -297,7 +298,7 @@ export function useForegroundWork(
   useEffect(() => {
     exchangeRef.current = exchange;
   }, [exchange]);
-  const { retryMissingFiles } = library;
+  const { retryMissingFiles, noteMemberHere } = library;
 
   useEffect(() => {
     if (node.status !== "ready" || node.node.engine === null) return;
@@ -686,17 +687,19 @@ export function useForegroundWork(
     const sync = openAppSync.current;
     if (!sync) return;
     setTapped(true);
+    noteMemberHere();
     void sync.request("button").finally(() => setTapped(false));
-  }, []);
+  }, [noteMemberHere]);
   const signOut = useCallback(async (run: () => Promise<unknown>) => {
     const sync = openAppSync.current;
     if (sync) await sync.signOut(run);
     else await run();
   }, []);
   const catchUpNow = useCallback(() => {
+    noteMemberHere();
     void openAppSync.current?.request("open");
     return runCatchUp({ force: true });
-  }, [runCatchUp]);
+  }, [noteMemberHere, runCatchUp]);
 
   return {
     syncing: syncing || tapped || draining,

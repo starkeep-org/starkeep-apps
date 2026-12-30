@@ -27,8 +27,17 @@ export interface SignedIn {
   setCookie?: string;
 }
 
-interface TaskRow extends Task {
-  created_by: string;
+type TaskRow = Omit<Task, "parent_id"> & { created_by: string };
+/** A task that is a part of another one. An own table, because the test cloud adds no column to a table that exists. */
+interface PartRow {
+  task_id: string;
+  parent_id: string;
+  project_id: string;
+}
+interface StatusesRow {
+  project_id: string;
+  /** JSON of the project's statuses. A project with the default ones has no entry. */
+  statuses: string;
 }
 interface CommentRow extends Comment {
   project_id: string;
@@ -97,14 +106,14 @@ export function createApp(options: {
       const project = await requireAccess(store, me, param(c, "id"), "owner");
       const next = sentStatuses(await sent(c));
       const kept = new Set(next.list.map((status) => status.id));
-      const removed = statusesOf(project).list.filter((status) => !kept.has(status.id));
+      const removed = (await statusesOf(store, project)).list.filter((status) => !kept.has(status.id));
       const users =
         removed.length > 0
           ? await store.list<TaskRow>("tasks", { project_id: project.id, status: { in: removed.map((s) => s.id) } })
           : [];
       const inUse = removed.find((status) => users.some((task) => task.status === status.id));
       if (inUse) throw new Refusal(400, `Tasks still have the status "${inUse.name}"`);
-      await store.change("projects", { id: project.id }, { statuses: JSON.stringify(next) });
+      await store.put("project_statuses", { project_id: project.id, statuses: JSON.stringify(next) });
     }),
   );
   app.delete(
@@ -113,11 +122,15 @@ export function createApp(options: {
       const project = await requireAccess(store, me, param(c, "id"), "owner");
       // The project goes first: a run that stops halfway leaves entries that nobody can reach.
       await store.remove("projects", { id: project.id });
+      await store.remove("project_statuses", { project_id: project.id });
       for (const member of await membersOf(store, project)) {
         await store.remove("members", { project_id: project.id, person_id: member.person_id });
       }
       for (const task of await store.list<TaskRow>("tasks", { project_id: project.id })) {
         await removeTask(store, task);
+      }
+      for (const part of await store.list<PartRow>("parts", { project_id: project.id })) {
+        await store.remove("parts", { task_id: part.task_id });
       }
       for (const side of ["a_project", "b_project"]) {
         for (const { a, b } of await store.list<RelationRow>("relations", { [side]: project.id })) {
@@ -161,12 +174,14 @@ export function createApp(options: {
         project_id: project.id,
         title: text(body.title, "title"),
         notes: null,
-        status: statusesOf(project).start,
+        status: "",
         assignee: null,
-        parent_id: null,
         created_at: new Date().toISOString(),
       };
-      await store.add("tasks", { ...row, ...(await taskChange(store, project, row.id, body)) });
+      const { fields, parent } = await taskChange(store, project, row.id, body);
+      const status = fields.status ?? (await statusesOf(store, project)).start;
+      await store.add("tasks", { ...row, ...fields, status });
+      if (parent) await store.put("parts", { task_id: row.id, parent_id: parent, project_id: project.id });
     }),
   );
   app.patch(
@@ -174,8 +189,10 @@ export function createApp(options: {
     route(async ({ store, me, c }) => {
       const task = await taskOf(store, param(c, "id"));
       const project = await requireAccess(store, me, task.project_id, "write");
-      const patch = await taskChange(store, project, task.id, await sent(c));
-      if (Object.keys(patch).length > 0) await store.change("tasks", { id: task.id }, patch);
+      const { fields, parent } = await taskChange(store, project, task.id, await sent(c));
+      if (Object.keys(fields).length > 0) await store.change("tasks", { id: task.id }, fields);
+      if (parent) await store.put("parts", { task_id: task.id, parent_id: parent, project_id: project.id });
+      if (parent === null) await store.remove("parts", { task_id: task.id });
     }),
   );
   app.delete(
@@ -184,8 +201,10 @@ export function createApp(options: {
       const task = await taskOf(store, param(c, "id"));
       await requireAccess(store, me, task.project_id, "write");
       await removeTask(store, task);
-      for (const part of await store.list<TaskRow>("tasks", { parent_id: task.id })) {
-        await store.change("tasks", { id: part.id }, { parent_id: null });
+      for (const side of ["task_id", "parent_id"]) {
+        for (const part of await store.list<PartRow>("parts", { [side]: task.id })) {
+          await store.remove("parts", { task_id: part.task_id });
+        }
       }
       for (const side of ["a", "b"]) {
         for (const { a, b } of await store.list<RelationRow>("relations", { [side]: task.id })) {
@@ -265,6 +284,12 @@ async function everything(store: Store, me: string): Promise<Everything> {
     store.listIn<CommentRow>("comments", "project_id", byId.keys()),
     store.people(),
   ]);
+  const [ownStatuses, parts] = await Promise.all([
+    store.listIn<StatusesRow>("project_statuses", "project_id", byId.keys()),
+    store.listIn<PartRow>("parts", "project_id", byId.keys()),
+  ]);
+  const statusesById = new Map(ownStatuses.map((row) => [row.project_id, row]));
+  const parentById = new Map(parts.map((part) => [part.task_id, part.parent_id]));
   const projects: Project[] = readable.map(({ project, access }) => ({
     id: project.id,
     name: project.name,
@@ -273,7 +298,7 @@ async function everything(store: Store, me: string): Promise<Everything> {
     members: members
       .filter((m) => m.project_id === project.id)
       .map((m) => ({ person: m.person_id, canWrite: m.can_write })),
-    statuses: statusesOf(project),
+    statuses: parsed(statusesById.get(project.id)),
   }));
 
   const known = new Set(users.map((user) => user.id));
@@ -292,8 +317,8 @@ async function everything(store: Store, me: string): Promise<Everything> {
     names: Object.fromEntries([...users, ...former].map(({ id, name }) => [id, name ?? "No name"])),
     projects: projects.sort((a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id)),
     tasks: tasks
-      .map(({ id, project_id, title, notes, status, assignee, parent_id, created_at }) => ({
-        id, project_id, title, notes, status, assignee, parent_id: parent_id ?? null, created_at,
+      .map(({ id, project_id, title, notes, status, assignee, created_at }) => ({
+        id, project_id, title, notes, status, assignee, parent_id: parentById.get(id) ?? null, created_at,
       }))
       .sort((a, b) => a.created_at.localeCompare(b.created_at) || a.id.localeCompare(b.id)),
     relations: relations.filter(({ a, b }) => taskIds.has(a) && taskIds.has(b)).map(({ a, b }) => ({ a, b })),
@@ -327,18 +352,21 @@ async function removeTask(store: Store, task: TaskRow): Promise<void> {
   }
 }
 
-/** The fields of a task that the body names, checked. Other fields of the body count for nothing. */
+/**
+ * The fields of a task that the body names, checked. Other fields of the body count for nothing.
+ * `parent` is undefined when the body does not name it.
+ */
 async function taskChange(
   store: Store,
   project: ProjectRow,
   taskId: string,
   body: Record<string, unknown>,
-): Promise<TaskChange> {
-  const change: TaskChange = {};
+): Promise<{ fields: Omit<TaskChange, "parent_id">; parent?: string | null }> {
+  const change: Omit<TaskChange, "parent_id"> = {};
   if ("title" in body) change.title = text(body.title, "title");
   if ("notes" in body) change.notes = body.notes === null ? null : text(body.notes, "notes");
   if ("status" in body) {
-    const status = statusesOf(project).list.find((s) => s.id === body.status);
+    const status = (await statusesOf(store, project)).list.find((s) => s.id === body.status);
     if (!status) throw new Refusal(400, "Unknown status");
     change.status = status.id;
   }
@@ -352,24 +380,28 @@ async function taskChange(
     }
     change.assignee = assignee as string | null;
   }
-  if ("parent_id" in body) {
-    const parent = body.parent_id;
-    if (parent !== null) {
-      const tasks = new Map((await store.list<TaskRow>("tasks", { project_id: project.id })).map((t) => [t.id, t]));
-      if (typeof parent !== "string" || !tasks.has(parent)) throw new Refusal(400, "The parent is not in this project");
-      const seen = new Set<string>();
-      for (let above: string | null = parent; above && !seen.has(above); above = tasks.get(above)?.parent_id ?? null) {
-        if (above === taskId) throw new Refusal(400, "A task cannot be a part of itself");
-        seen.add(above);
-      }
-    }
-    change.parent_id = parent as string | null;
+  if (!("parent_id" in body)) return { fields: change };
+  const parent = body.parent_id;
+  if (parent === null) return { fields: change, parent };
+  const [found, parts] = await Promise.all([
+    typeof parent === "string" ? store.list<TaskRow>("tasks", { id: parent, project_id: project.id }) : [],
+    store.list<PartRow>("parts", { project_id: project.id }),
+  ]);
+  if (typeof parent !== "string" || found.length === 0) throw new Refusal(400, "The parent is not in this project");
+  const parentOf = new Map(parts.map((part) => [part.task_id, part.parent_id]));
+  const seen = new Set<string>();
+  for (let above: string | undefined = parent; above && !seen.has(above); above = parentOf.get(above)) {
+    if (above === taskId) throw new Refusal(400, "A task cannot be a part of itself");
+    seen.add(above);
   }
-  return change;
+  return { fields: change, parent };
 }
 
-const statusesOf = (project: ProjectRow): Statuses =>
-  project.statuses ? (JSON.parse(project.statuses) as Statuses) : DEFAULT_STATUSES;
+const parsed = (row: StatusesRow | undefined): Statuses =>
+  row ? (JSON.parse(row.statuses) as Statuses) : DEFAULT_STATUSES;
+
+const statusesOf = async (store: Store, project: ProjectRow): Promise<Statuses> =>
+  parsed((await store.list<StatusesRow>("project_statuses", { project_id: project.id }))[0]);
 
 function sentStatuses(body: Record<string, unknown>): Statuses {
   const sentList = Array.isArray(body.list) ? body.list : [];

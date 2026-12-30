@@ -15,7 +15,7 @@ import manifest from "../../starkeep.manifest.json" with { type: "json" };
 
 export const APP_ID = manifest.id;
 
-type Table = "projects" | "members" | "tasks" | "relations" | "comments";
+type Table = "projects" | "project_statuses" | "members" | "tasks" | "parts" | "relations" | "comments";
 type Row = Readonly<Record<string, unknown>>;
 
 export class Refusal extends Error {
@@ -83,8 +83,12 @@ export function storeFor(caller: SharedDataCaller) {
     put: async (table: Table, row: Row) => valueWhenFree(() => putSharedEntry(APP_ID, table, row, caller)),
     change: async (table: Table, key: Row, patch: Row) =>
       valueWhenFree(() => changeSharedEntry(APP_ID, table, key, patch, caller)),
-    remove: async (table: Table, key: Row) =>
-      valueWhenFree(() => deleteSharedEntry(APP_ID, table, key, caller)),
+    /** An entry that is already gone counts as removed. The cloud refuses that in a table with the rule "author". */
+    remove: async (table: Table, key: Row): Promise<void> => {
+      await valueWhenFree(() => deleteSharedEntry(APP_ID, table, key, caller)).catch((err: unknown) => {
+        if (!(err instanceof Refusal && err.status === 404)) throw err;
+      });
+    },
     people: async (ids?: readonly string[]): Promise<Person[]> =>
       valueWhenFree(() => listPeople(APP_ID, caller, ids ? { ids } : {})),
   };

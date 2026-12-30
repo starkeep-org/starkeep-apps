@@ -144,7 +144,7 @@ await expect(200, "Alex", "PATCH", `tasks/${task}`, { status: "todo" });
 
 // A deleted project leaves nothing behind.
 await expect(200, "Sam", "DELETE", `projects/${project}`);
-for (const table of ["projects", "members", "tasks", "comments"] as const) {
+for (const table of ["projects", "project_statuses", "members", "tasks", "parts", "comments"] as const) {
   const left = await storeFor(callerOf("Sam")).list<{ id?: string; project_id?: string }>(table, {});
   assert.deepEqual(left.filter((row) => (row.project_id ?? row.id) === project), [], table);
 }

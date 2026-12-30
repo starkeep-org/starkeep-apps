@@ -1,7 +1,7 @@
 {
   "id": "todo",
   "name": "Todo",
-  "version": "0.0.4",
+  "version": "0.0.5",
   "description": "Projects and tasks that people work on together.",
   "tier": "official",
   "protocolMinVersion": "1.4.0",
@@ -14,7 +14,8 @@
           "changeBy": "author",
           "columns": [
             { "name": "id", "type": "text", "primaryKey": true, "notNull": true },
-            { "name": "name", "type": "text", "notNull": true }
+            { "name": "name", "type": "text", "notNull": true },
+            { "name": "statuses", "type": "text" }
           ]
         },
         {
@@ -37,9 +38,21 @@
             { "name": "notes", "type": "text" },
             { "name": "status", "type": "text", "notNull": true },
             { "name": "assignee", "type": "text" },
+            { "name": "parent_id", "type": "text" },
             { "name": "created_at", "type": "timestamp", "notNull": true }
           ],
           "indexes": [{ "columns": ["project_id"] }]
+        },
+        {
+          "name": "relations",
+          "changeBy": "everyone",
+          "columns": [
+            { "name": "a", "type": "text", "primaryKey": true, "notNull": true },
+            { "name": "b", "type": "text", "primaryKey": true, "notNull": true },
+            { "name": "a_project", "type": "text", "notNull": true },
+            { "name": "b_project", "type": "text", "notNull": true }
+          ],
+          "indexes": [{ "columns": ["b"] }, { "columns": ["a_project"] }, { "columns": ["b_project"] }]
         },
         {
           "name": "comments",

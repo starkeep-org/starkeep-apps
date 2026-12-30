@@ -1,8 +1,9 @@
-import type { Everything, Task } from "./shared";
+import { statusOf, type Everything, type Task } from "./shared";
 
 export interface Hit {
   task: Task;
   project: string;
+  done: boolean;
   /** The text around the match, when the title does not hold every word. */
   excerpt: string | null;
 }
@@ -13,7 +14,7 @@ const EXCERPT_LENGTH = 90;
 export function search(all: Everything, query: string): Hit[] {
   const words = query.toLocaleLowerCase().split(/\s+/).filter(Boolean);
   if (words.length === 0) return [];
-  const projects = new Map(all.projects.map((project) => [project.id, project.name]));
+  const projects = new Map(all.projects.map((project) => [project.id, project]));
   const hits = all.tasks.flatMap((task) => {
     const comments = all.comments.filter((comment) => comment.task_id === task.id);
     const texts = [
@@ -25,10 +26,12 @@ export function search(all: Everything, query: string): Hit[] {
     if (!words.every((word) => whole.includes(word))) return [];
     const missing = words.find((word) => !title.includes(word));
     const excerpt = missing === undefined ? null : excerptOf(texts, missing);
-    return [{ task, project: projects.get(task.project_id) ?? "", excerpt }];
+    const project = projects.get(task.project_id);
+    if (!project) return [];
+    return [{ task, project: project.name, done: statusOf(project.statuses, task.status).done, excerpt }];
   });
   // A match in the title comes first, and an open task before a finished one.
-  const rank = (hit: Hit) => (hit.excerpt === null ? 0 : 1) + (hit.task.status === "done" ? 2 : 0);
+  const rank = (hit: Hit) => (hit.excerpt === null ? 0 : 1) + (hit.done ? 2 : 0);
   return hits.sort((a, b) => rank(a) - rank(b));
 }
 

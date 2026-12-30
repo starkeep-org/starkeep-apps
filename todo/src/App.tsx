@@ -1,9 +1,17 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { api, Refused, signInUrl, signOut } from "./api";
 import { search } from "./search";
-import { STATUSES, type Everything, type Project, type Status, type Task, type TaskChange } from "./shared";
-
-const STATUS_NAMES: Record<Status, string> = { todo: "To do", doing: "In progress", done: "Done" };
+import {
+  DEFAULT_STATUSES,
+  MAX_STATUSES,
+  relationOf,
+  statusOf,
+  type Everything,
+  type Project,
+  type Statuses,
+  type Task,
+  type TaskChange,
+} from "./shared";
 
 /** Sends a change. `now` shows it on the page before the cloud answers. */
 type Write = (work: () => Promise<unknown>, now?: (all: Everything) => Everything) => Promise<boolean>;
@@ -105,6 +113,36 @@ const changeTask = (write: Write, task: Task, change: TaskChange) =>
     (shown) => ({ ...shown, tasks: shown.tasks.map((t) => (t.id === task.id ? { ...t, ...change } : t)) }),
   );
 
+/** The status that a click on a task's circle gives: "Done", and not another finished status such as "Canceled". */
+function toggled(project: Project, task: Task): string {
+  const { list, start } = project.statuses;
+  if (statusOf(project.statuses, task.status).done) return start;
+  const finished = list.filter((status) => status.done);
+  return (finished.find((status) => status.id === "done") ?? finished[0])?.id ?? start;
+}
+
+const addTask = (write: Write, project: Project, title: string, parent: string | null) => {
+  const task = { id: crypto.randomUUID(), title, ...(parent ? { parent_id: parent } : {}) };
+  return write(
+    () => api.addTask(project.id, task),
+    (shown) => ({
+      ...shown,
+      tasks: [
+        ...shown.tasks,
+        {
+          ...task,
+          project_id: project.id,
+          notes: null,
+          status: project.statuses.start,
+          assignee: null,
+          parent_id: parent,
+          created_at: new Date().toISOString(),
+        },
+      ],
+    }),
+  );
+};
+
 export function App() {
   const { all, problem, clearProblem, write } = useEverything();
   const [projectId, setProjectId] = useState<string | null>(null);
@@ -148,7 +186,7 @@ export function App() {
             () => api.addProject({ id, name }),
             (shown) => ({
               ...shown,
-              projects: [...shown.projects, { id, name, owner: shown.me, access: "owner", members: [] }],
+              projects: [...shown.projects, { id, name, owner: shown.me, access: "owner", members: [], statuses: DEFAULT_STATUSES }],
             }),
           );
           show(id);
@@ -181,6 +219,7 @@ export function App() {
           task={task}
           project={taskProject}
           write={write}
+          onOpen={setTaskId}
           onClose={() => setTaskId(null)}
         />
       )}
@@ -279,7 +318,9 @@ function ProjectView(props: {
   write: Write;
 }) {
   const { all, project, write } = props;
-  const [showDone, setShowDone] = useState(false);
+  /** The groups that the person opened or closed. The others show their tasks unless these are finished. */
+  const [folds, setFolds] = useState<Record<string, boolean>>({});
+  const [showStatuses, setShowStatuses] = useState(false);
   const [showPeople, setShowPeople] = useState(false);
   const canWrite = project.access !== "read";
   const tasks = all.tasks.filter((task) => task.project_id === project.id);
@@ -292,43 +333,37 @@ function ProjectView(props: {
         <button className="plain" aria-expanded={showPeople} onClick={() => setShowPeople(!showPeople)}>
           People <span className="dim">{project.members.length + 1}</span>
         </button>
+        {project.access === "owner" && (
+          <button className="plain" aria-expanded={showStatuses} onClick={() => setShowStatuses(!showStatuses)}>
+            Statuses
+          </button>
+        )}
       </header>
       {showPeople && <People all={all} project={project} write={write} />}
+      {showStatuses && <StatusSettings tasks={tasks} project={project} write={write} />}
       {canWrite && (
         <AddForm
           label="New task"
-          onAdd={(title) => {
-            const task = { id: crypto.randomUUID(), title };
-            return write(
-              () => api.addTask(project.id, task),
-              (shown) => ({
-                ...shown,
-                tasks: [
-                  ...shown.tasks,
-                  { ...task, project_id: project.id, notes: null, status: "todo", assignee: null, created_at: new Date().toISOString() },
-                ],
-              }),
-            );
-          }}
+          onAdd={(title) => addTask(write, project, title, null)}
         />
       )}
       {tasks.length === 0 && <p className="dim">No tasks</p>}
-      {(["doing", "todo", "done"] as const).map((status) => {
-        const group = tasks.filter((task) => task.status === status);
+      {project.statuses.list.map((status) => {
+        const group = tasks.filter((task) => statusOf(project.statuses, task.status) === status);
         if (group.length === 0) return null;
-        const count = <span className="dim">{group.length}</span>;
+        const shown = folds[status.id] ?? !status.done;
         return (
-          <section key={status}>
+          <section key={status.id}>
             <h2>
-              {status === "done" ? (
-                <button className="fold" aria-expanded={showDone} onClick={() => setShowDone(!showDone)}>
-                  {STATUS_NAMES.done} {count}
-                </button>
-              ) : (
-                <>{STATUS_NAMES[status]} {count}</>
-              )}
+              <button
+                className="fold"
+                aria-expanded={shown}
+                onClick={() => setFolds({ ...folds, [status.id]: !shown })}
+              >
+                <bdi>{status.name}</bdi> <span className="dim">{group.length}</span>
+              </button>
             </h2>
-            {(status !== "done" || showDone) && (
+            {shown && (
               <ul className="tasks">
                 {group.map((task) => (
                   <TaskRow
@@ -339,7 +374,7 @@ function ProjectView(props: {
                     onOpen={() => props.onOpen(task.id)}
                     onToggle={
                       canWrite
-                        ? () => void changeTask(write, task, { status: task.status === "done" ? "todo" : "done" })
+                        ? () => void changeTask(write, task, { status: toggled(project, task) })
                         : undefined
                     }
                   />
@@ -353,6 +388,25 @@ function ProjectView(props: {
   );
 }
 
+function isDone(all: Everything, task: Task): boolean {
+  const project = all.projects.find((p) => p.id === task.project_id);
+  return project !== undefined && statusOf(project.statuses, task.status).done;
+}
+
+function Circle({ all, task, onToggle }: { all: Everything; task: Task; onToggle?: (() => void) | undefined }) {
+  const done = isDone(all, task);
+  return (
+    <button
+      className={`circle${done ? " done" : ""}`}
+      role="checkbox"
+      aria-checked={done}
+      aria-label={`${task.title}: done`}
+      disabled={!onToggle}
+      onClick={onToggle}
+    />
+  );
+}
+
 function TaskRow(props: {
   all: Everything;
   task: Task;
@@ -363,21 +417,22 @@ function TaskRow(props: {
 }) {
   const { all, task } = props;
   const comments = all.comments.filter((comment) => comment.task_id === task.id).length;
+  const parts = all.tasks.filter((other) => other.parent_id === task.id);
+  const parent = all.tasks.find((other) => other.id === task.parent_id);
+  const detail = props.detail ?? (parent && `Part of ${parent.title}`);
   return (
-    <li className={`${task.status}${props.open ? " open" : ""}`}>
-      <button
-        className={`circle ${task.status}`}
-        role="checkbox"
-        aria-checked={task.status === "done"}
-        aria-label={`${task.title}: done`}
-        disabled={!props.onToggle}
-        onClick={props.onToggle}
-      />
+    <li className={`${isDone(all, task) ? "done" : ""}${props.open ? " open" : ""}`}>
+      <Circle all={all} task={task} onToggle={props.onToggle} />
       <button className="title" onClick={props.onOpen}>
         <span className="text">
           <bdi>{task.title}</bdi>
-          {props.detail && <span className="excerpt dim">{props.detail}</span>}
+          {detail && <span className="excerpt dim">{detail}</span>}
         </span>
+        {parts.length > 0 && (
+          <span className="dim">
+            {parts.filter((part) => isDone(all, part)).length}/{parts.length} subtasks
+          </span>
+        )}
         {comments > 0 && <span className="dim">{comments === 1 ? "1 comment" : `${comments} comments`}</span>}
         {task.assignee && <bdi className="assignee">{all.names[task.assignee] ?? "No name"}</bdi>}
       </button>
@@ -490,6 +545,103 @@ function People({ all, project, write }: { all: Everything; project: Project; wr
   );
 }
 
+/** The names, the order and the meaning of a project's statuses, for its owner. */
+function StatusSettings({ tasks, project, write }: { tasks: Task[]; project: Project; write: Write }) {
+  const { list, start } = project.statuses;
+  const save = (change: Partial<Statuses>) => {
+    const next = { ...project.statuses, ...change };
+    return write(
+      () => api.setStatuses(project.id, next),
+      (shown) => ({
+        ...shown,
+        projects: shown.projects.map((p) => (p.id === project.id ? { ...p, statuses: next } : p)),
+      }),
+    );
+  };
+  const move = (from: number, to: number) => {
+    const next = [...list];
+    next.splice(to, 0, ...next.splice(from, 1));
+    void save({ list: next });
+  };
+  return (
+    <section className="people statuses" aria-label="Statuses">
+      <ul>
+        {list.map((status, i) => {
+          const count = tasks.filter((task) => statusOf(project.statuses, task.status) === status).length;
+          const onlyDone = status.done && list.filter((s) => s.done).length === 1;
+          const needed = status.id === start || onlyDone;
+          return (
+            <li key={status.id}>
+              <button className="plain" aria-label={`Move ${status.name} up`} disabled={i === 0} onClick={() => move(i, i - 1)}>
+                ↑
+              </button>
+              <button
+                className="plain"
+                aria-label={`Move ${status.name} down`}
+                disabled={i === list.length - 1}
+                onClick={() => move(i, i + 1)}
+              >
+                ↓
+              </button>
+              <Draft
+                label="Status name"
+                value={status.name}
+                onSave={(name) =>
+                  name.trim()
+                    ? save({ list: list.map((s) => (s.id === status.id ? { ...s, name: name.trim() } : s)) })
+                    : Promise.resolve()
+                }
+              />
+              <label>
+                <input
+                  type="checkbox"
+                  checked={status.done}
+                  disabled={needed}
+                  onChange={() => void save({ list: list.map((s) => (s === status ? { ...s, done: !s.done } : s)) })}
+                />{" "}
+                Finished
+              </label>
+              {count > 0 ? (
+                <span className="dim">{count === 1 ? "1 task" : `${count} tasks`}</span>
+              ) : (
+                <button
+                  className="plain"
+                  aria-label={`Remove ${status.name}`}
+                  disabled={needed}
+                  onClick={() => void save({ list: list.filter((s) => s !== status) })}
+                >
+                  Remove
+                </button>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+      {list.length < MAX_STATUSES && (
+        <AddForm
+          label="New status"
+          onAdd={(name) => {
+            const at = list.findIndex((status) => status.done);
+            return save({ list: list.toSpliced(at, 0, { id: crypto.randomUUID(), name, done: false }) });
+          }}
+        />
+      )}
+      <label className="field">
+        <span>New tasks start in</span>
+        <select value={start} onChange={(e) => void save({ start: e.target.value })}>
+          {list
+            .filter((status) => !status.done)
+            .map((status) => (
+              <option key={status.id} value={status.id}>
+                {status.name}
+              </option>
+            ))}
+        </select>
+      </label>
+    </section>
+  );
+}
+
 function OwnerActions({ project, write }: { project: Project; write: Write }) {
   const [asking, setAsking] = useState(false);
   return (
@@ -523,12 +675,20 @@ function Detail(props: {
   task: Task;
   project: Project;
   write: Write;
+  onOpen: (task: string) => void;
   onClose: () => void;
 }) {
   const { all, task, project, write } = props;
   const canWrite = project.access !== "read";
   const change = (patch: TaskChange) => changeTask(write, task, patch);
   const readers = [project.owner, ...project.members.map((m) => m.person)];
+  const parent = all.tasks.find((t) => t.id === task.parent_id) ?? null;
+  const parts = all.tasks.filter((t) => t.parent_id === task.id);
+  const related = all.relations.flatMap(({ a, b }) => {
+    const other = a === task.id ? b : b === task.id ? a : null;
+    return all.tasks.filter((t) => t.id === other);
+  });
+  const below = partsBelow(all.tasks, task.id);
   const comments = all.comments.filter((comment) => comment.task_id === task.id);
   return (
     <aside aria-label="Task">
@@ -543,7 +703,12 @@ function Detail(props: {
               props.onClose();
               void write(
                 () => api.deleteTask(task.id),
-                (shown) => ({ ...shown, tasks: shown.tasks.filter((t) => t.id !== task.id) }),
+                (shown) => ({
+                  ...shown,
+                  tasks: shown.tasks
+                    .filter((t) => t.id !== task.id)
+                    .map((t) => (t.parent_id === task.id ? { ...t, parent_id: null } : t)),
+                }),
               );
             }}
           >
@@ -558,19 +723,20 @@ function Detail(props: {
         readOnly={!canWrite}
         onSave={(title) => (title.trim() ? change({ title }) : Promise.resolve())}
       />
-      <div className="field" role="radiogroup" aria-label="Status">
-        {STATUSES.map((status) => (
-          <button
-            key={status}
-            role="radio"
-            aria-checked={task.status === status}
-            disabled={!canWrite}
-            onClick={() => void change({ status })}
-          >
-            {STATUS_NAMES[status]}
-          </button>
-        ))}
-      </div>
+      <label className="field">
+        <span>Status</span>
+        <select
+          value={statusOf(project.statuses, task.status).id}
+          disabled={!canWrite}
+          onChange={(e) => void change({ status: e.target.value })}
+        >
+          {project.statuses.list.map((status) => (
+            <option key={status.id} value={status.id}>
+              {status.name}
+            </option>
+          ))}
+        </select>
+      </label>
       <label className="field">
         <span>Assignee</span>
         <select
@@ -593,6 +759,76 @@ function Detail(props: {
           value={task.notes ?? ""}
           readOnly={!canWrite}
           onSave={(notes) => change({ notes: notes.trim() ? notes : null })}
+        />
+      )}
+      {(canWrite || parent) && <h2>Parent task</h2>}
+      {parent ? (
+        <ul className="tasks">
+          <TaskLink
+            all={all}
+            task={parent}
+            onOpen={props.onOpen}
+            onRemove={canWrite ? () => void change({ parent_id: null }) : undefined}
+          />
+        </ul>
+      ) : (
+        canWrite && (
+          <TaskPicker
+            all={all}
+            label="Find a parent task"
+            tasks={all.tasks.filter((t) => t.project_id === project.id && !below.has(t.id))}
+            onPick={(id) => void change({ parent_id: id })}
+          />
+        )
+      )}
+      {(canWrite || parts.length > 0) && <h2>Subtasks</h2>}
+      <ul className="tasks">
+        {parts.map((part) => (
+          <TaskLink
+            key={part.id}
+            all={all}
+            task={part}
+            onOpen={props.onOpen}
+            onToggle={canWrite ? () => void changeTask(write, part, { status: toggled(project, part) }) : undefined}
+            onRemove={canWrite ? () => void changeTask(write, part, { parent_id: null }) : undefined}
+          />
+        ))}
+      </ul>
+      {canWrite && <AddForm label="New subtask" onAdd={(title) => addTask(write, project, title, task.id)} />}
+      {(canWrite || related.length > 0) && <h2>Related tasks</h2>}
+      <ul className="tasks">
+        {related.map((other) => (
+          <TaskLink
+            key={other.id}
+            all={all}
+            task={other}
+            onOpen={props.onOpen}
+            onRemove={
+              canWrite
+                ? () =>
+                    void write(
+                      () => api.unrelate(task.id, other.id),
+                      (shown) => {
+                        const { a, b } = relationOf(task.id, other.id);
+                        return { ...shown, relations: shown.relations.filter((r) => r.a !== a || r.b !== b) };
+                      },
+                    )
+                : undefined
+            }
+          />
+        ))}
+      </ul>
+      {canWrite && (
+        <TaskPicker
+          all={all}
+          label="Find a related task"
+          tasks={all.tasks.filter((t) => t.id !== task.id && !related.includes(t))}
+          onPick={(id) =>
+            void write(
+              () => api.relate(task.id, id),
+              (shown) => ({ ...shown, relations: [...shown.relations, relationOf(task.id, id)] }),
+            )
+          }
         />
       )}
       {(canWrite || comments.length > 0) && <h2>Comments</h2>}
@@ -648,6 +884,79 @@ function Detail(props: {
         />
       )}
     </aside>
+  );
+}
+
+/** The task and everything below it, which cannot become its parent. */
+function partsBelow(tasks: Task[], id: string): Set<string> {
+  const found = new Set([id]);
+  for (const above of found) for (const task of tasks) if (task.parent_id === above) found.add(task.id);
+  return found;
+}
+
+/** Another task in the open task: a click opens it. */
+function TaskLink(props: {
+  all: Everything;
+  task: Task;
+  onOpen: (task: string) => void;
+  onToggle?: (() => void) | undefined;
+  onRemove?: (() => void) | undefined;
+}) {
+  const { all, task } = props;
+  const project = all.projects.find((p) => p.id === task.project_id);
+  return (
+    <li className={isDone(all, task) ? "done" : ""}>
+      {props.onToggle && <Circle all={all} task={task} onToggle={props.onToggle} />}
+      <button className="title" onClick={() => props.onOpen(task.id)}>
+        <span className="text">
+          <bdi>{task.title}</bdi>
+        </span>
+        {project && <bdi className="dim">{statusOf(project.statuses, task.status).name}</bdi>}
+      </button>
+      {props.onRemove && (
+        <button className="plain" aria-label={`Remove ${task.title}`} onClick={props.onRemove}>
+          Remove
+        </button>
+      )}
+    </li>
+  );
+}
+
+const PICKER_LENGTH = 8;
+
+/** A field that offers the tasks whose title holds every typed word. */
+function TaskPicker(props: { all: Everything; label: string; tasks: Task[]; onPick: (task: string) => void }) {
+  const [text, setText] = useState("");
+  const words = text.toLocaleLowerCase().split(/\s+/).filter(Boolean);
+  const hits = props.tasks.filter((task) => words.every((word) => task.title.toLocaleLowerCase().includes(word)));
+  return (
+    <div className="picker">
+      <input
+        type="search"
+        aria-label={props.label}
+        placeholder={props.label}
+        value={text}
+        onChange={(e) => setText(e.target.value)}
+      />
+      {words.length > 0 && hits.length === 0 && <p className="dim">No tasks found</p>}
+      {words.length > 0 && (
+        <ul>
+          {hits.slice(0, PICKER_LENGTH).map((task) => (
+            <li key={task.id}>
+              <button
+                onClick={() => {
+                  setText("");
+                  props.onPick(task.id);
+                }}
+              >
+                <bdi>{task.title}</bdi>{" "}
+                <bdi className="dim">{props.all.projects.find((p) => p.id === task.project_id)?.name}</bdi>
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
   );
 }
 

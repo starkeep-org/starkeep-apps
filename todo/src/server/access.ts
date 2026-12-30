@@ -9,6 +9,8 @@ export type Access = "owner" | "write" | "read";
 export interface ProjectRow {
   id: string;
   name: string;
+  /** JSON of the project's own statuses, or null while the project keeps the default ones. */
+  statuses: string | null;
   created_by: string;
 }
 

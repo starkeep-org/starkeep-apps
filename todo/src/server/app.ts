@@ -5,10 +5,15 @@ import { createSessionRoutes, createSignInPage } from "@starkeep/app-client/auth
 import { honoOriginGate } from "@starkeep/app-client/hono";
 import manifest from "../../starkeep.manifest.json" with { type: "json" };
 import {
-  STATUSES,
+  DEFAULT_STATUSES,
+  MAX_STATUSES,
+  relationOf,
   type Comment,
   type Everything,
   type Project,
+  type Relation,
+  type Status,
+  type Statuses,
   type Task,
   type TaskChange,
 } from "../shared";
@@ -27,6 +32,10 @@ interface TaskRow extends Task {
 }
 interface CommentRow extends Comment {
   project_id: string;
+}
+interface RelationRow extends Relation {
+  a_project: string;
+  b_project: string;
 }
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
@@ -82,6 +91,22 @@ export function createApp(options: {
       await store.change("projects", { id: project.id }, { name: text((await sent(c)).name, "name") });
     }),
   );
+  app.put(
+    "/api/projects/:id/statuses",
+    route(async ({ store, me, c }) => {
+      const project = await requireAccess(store, me, param(c, "id"), "owner");
+      const next = sentStatuses(await sent(c));
+      const kept = new Set(next.list.map((status) => status.id));
+      const removed = statusesOf(project).list.filter((status) => !kept.has(status.id));
+      const users =
+        removed.length > 0
+          ? await store.list<TaskRow>("tasks", { project_id: project.id, status: { in: removed.map((s) => s.id) } })
+          : [];
+      const inUse = removed.find((status) => users.some((task) => task.status === status.id));
+      if (inUse) throw new Refusal(400, `Tasks still have the status "${inUse.name}"`);
+      await store.change("projects", { id: project.id }, { statuses: JSON.stringify(next) });
+    }),
+  );
   app.delete(
     "/api/projects/:id",
     route(async ({ store, me, c }) => {
@@ -93,6 +118,11 @@ export function createApp(options: {
       }
       for (const task of await store.list<TaskRow>("tasks", { project_id: project.id })) {
         await removeTask(store, task);
+      }
+      for (const side of ["a_project", "b_project"]) {
+        for (const { a, b } of await store.list<RelationRow>("relations", { [side]: project.id })) {
+          await store.remove("relations", { a, b });
+        }
       }
     }),
   );
@@ -131,11 +161,12 @@ export function createApp(options: {
         project_id: project.id,
         title: text(body.title, "title"),
         notes: null,
-        status: "todo",
+        status: statusesOf(project).start,
         assignee: null,
+        parent_id: null,
         created_at: new Date().toISOString(),
       };
-      await store.add("tasks", { ...row, ...(await taskChange(store, project, body)) });
+      await store.add("tasks", { ...row, ...(await taskChange(store, project, row.id, body)) });
     }),
   );
   app.patch(
@@ -143,7 +174,7 @@ export function createApp(options: {
     route(async ({ store, me, c }) => {
       const task = await taskOf(store, param(c, "id"));
       const project = await requireAccess(store, me, task.project_id, "write");
-      const patch = await taskChange(store, project, await sent(c));
+      const patch = await taskChange(store, project, task.id, await sent(c));
       if (Object.keys(patch).length > 0) await store.change("tasks", { id: task.id }, patch);
     }),
   );
@@ -153,6 +184,32 @@ export function createApp(options: {
       const task = await taskOf(store, param(c, "id"));
       await requireAccess(store, me, task.project_id, "write");
       await removeTask(store, task);
+      for (const part of await store.list<TaskRow>("tasks", { parent_id: task.id })) {
+        await store.change("tasks", { id: part.id }, { parent_id: null });
+      }
+      for (const side of ["a", "b"]) {
+        for (const { a, b } of await store.list<RelationRow>("relations", { [side]: task.id })) {
+          await store.remove("relations", { a, b });
+        }
+      }
+    }),
+  );
+
+  // A relation belongs to both tasks. Who can write one of them and read the other changes it.
+  app.put(
+    "/api/tasks/:id/relations/:other",
+    route(async ({ store, me, c }) => {
+      const { task, other } = await relatedPair(store, me, c);
+      const pair = relationOf(task.id, other.id);
+      const [a, b] = pair.a === task.id ? [task, other] : [other, task];
+      await store.put("relations", { ...pair, a_project: a.project_id, b_project: b.project_id });
+    }),
+  );
+  app.delete(
+    "/api/tasks/:id/relations/:other",
+    route(async ({ store, me, c }) => {
+      const { task, other } = await relatedPair(store, me, c);
+      await store.remove("relations", { ...relationOf(task.id, other.id) });
     }),
   );
 
@@ -216,6 +273,7 @@ async function everything(store: Store, me: string): Promise<Everything> {
     members: members
       .filter((m) => m.project_id === project.id)
       .map((m) => ({ person: m.person_id, canWrite: m.can_write })),
+    statuses: statusesOf(project),
   }));
 
   const known = new Set(users.map((user) => user.id));
@@ -223,7 +281,10 @@ async function everything(store: Store, me: string): Promise<Everything> {
     ...projects.flatMap((p) => [p.owner, ...p.members.map((m) => m.person)]),
     ...comments.map((comment) => comment.created_by),
   ].filter((id) => !known.has(id));
-  const former = others.length > 0 ? await store.people([...new Set(others)]) : [];
+  const [former, relations] = await Promise.all([
+    others.length > 0 ? store.people([...new Set(others)]) : [],
+    store.listIn<RelationRow>("relations", "a_project", byId.keys()),
+  ]);
   const taskIds = new Set(tasks.map((task) => task.id));
   return {
     me,
@@ -231,10 +292,11 @@ async function everything(store: Store, me: string): Promise<Everything> {
     names: Object.fromEntries([...users, ...former].map(({ id, name }) => [id, name ?? "No name"])),
     projects: projects.sort((a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id)),
     tasks: tasks
-      .map(({ id, project_id, title, notes, status, assignee, created_at }) => ({
-        id, project_id, title, notes, status, assignee, created_at,
+      .map(({ id, project_id, title, notes, status, assignee, parent_id, created_at }) => ({
+        id, project_id, title, notes, status, assignee, parent_id: parent_id ?? null, created_at,
       }))
       .sort((a, b) => a.created_at.localeCompare(b.created_at) || a.id.localeCompare(b.id)),
+    relations: relations.filter(({ a, b }) => taskIds.has(a) && taskIds.has(b)).map(({ a, b }) => ({ a, b })),
     comments: comments
       .filter((comment) => taskIds.has(comment.task_id))
       .map(({ id, task_id, text, created_at, created_by }) => ({ id, task_id, text, created_at, created_by }))
@@ -248,6 +310,16 @@ async function taskOf(store: Store, id: string): Promise<TaskRow> {
   return task;
 }
 
+/** The two tasks of the address. The answer for a task that this person cannot read is "Not found". */
+async function relatedPair(store: Store, me: string, c: Context): Promise<{ task: TaskRow; other: TaskRow }> {
+  const task = await taskOf(store, param(c, "id"));
+  await requireAccess(store, me, task.project_id, "write");
+  const other = await taskOf(store, param(c, "other"));
+  if (other.id === task.id) throw new Refusal(400, "A task cannot relate to itself");
+  if (other.project_id !== task.project_id) await requireAccess(store, me, other.project_id, "read");
+  return { task, other };
+}
+
 async function removeTask(store: Store, task: TaskRow): Promise<void> {
   await store.remove("tasks", { id: task.id });
   for (const comment of await store.list<CommentRow>("comments", { task_id: task.id })) {
@@ -256,14 +328,19 @@ async function removeTask(store: Store, task: TaskRow): Promise<void> {
 }
 
 /** The fields of a task that the body names, checked. Other fields of the body count for nothing. */
-async function taskChange(store: Store, project: ProjectRow, body: Record<string, unknown>): Promise<TaskChange> {
+async function taskChange(
+  store: Store,
+  project: ProjectRow,
+  taskId: string,
+  body: Record<string, unknown>,
+): Promise<TaskChange> {
   const change: TaskChange = {};
   if ("title" in body) change.title = text(body.title, "title");
   if ("notes" in body) change.notes = body.notes === null ? null : text(body.notes, "notes");
   if ("status" in body) {
-    const status = STATUSES.find((s) => s === body.status);
+    const status = statusesOf(project).list.find((s) => s.id === body.status);
     if (!status) throw new Refusal(400, "Unknown status");
-    change.status = status;
+    change.status = status.id;
   }
   if ("assignee" in body) {
     const { assignee } = body;
@@ -275,7 +352,38 @@ async function taskChange(store: Store, project: ProjectRow, body: Record<string
     }
     change.assignee = assignee as string | null;
   }
+  if ("parent_id" in body) {
+    const parent = body.parent_id;
+    if (parent !== null) {
+      const tasks = new Map((await store.list<TaskRow>("tasks", { project_id: project.id })).map((t) => [t.id, t]));
+      if (typeof parent !== "string" || !tasks.has(parent)) throw new Refusal(400, "The parent is not in this project");
+      const seen = new Set<string>();
+      for (let above: string | null = parent; above && !seen.has(above); above = tasks.get(above)?.parent_id ?? null) {
+        if (above === taskId) throw new Refusal(400, "A task cannot be a part of itself");
+        seen.add(above);
+      }
+    }
+    change.parent_id = parent as string | null;
+  }
   return change;
+}
+
+const statusesOf = (project: ProjectRow): Statuses =>
+  project.statuses ? (JSON.parse(project.statuses) as Statuses) : DEFAULT_STATUSES;
+
+function sentStatuses(body: Record<string, unknown>): Statuses {
+  const sentList = Array.isArray(body.list) ? body.list : [];
+  if (sentList.length > MAX_STATUSES) throw new Refusal(400, `A project has at most ${MAX_STATUSES} statuses`);
+  const list = sentList.map((entry: unknown): Status => {
+    const { id, name, done } = (typeof entry === "object" && entry !== null ? entry : {}) as Record<string, unknown>;
+    if (typeof id !== "string" || !/^[a-z0-9-]{1,40}$/.test(id)) throw new Refusal(400, "The ID is not valid");
+    return { id, name: text(name, "name").slice(0, 60), done: done === true };
+  });
+  if (new Set(list.map((status) => status.id)).size < list.length) throw new Refusal(400, "The ID is not valid");
+  if (!list.some((status) => status.done)) throw new Refusal(400, "One status has to count as done");
+  const start = list.find((status) => status.id === body.start && !status.done);
+  if (!start) throw new Refusal(400, "New tasks need a status that does not count as done");
+  return { list, start: start.id };
 }
 
 const param = (c: Context, name: string): string => c.req.param(name) ?? "";

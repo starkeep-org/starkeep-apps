@@ -1,4 +1,4 @@
-import type { Everything, TaskChange } from "./shared";
+import type { Everything, Statuses, TaskChange } from "./shared";
 
 const base = import.meta.env.BASE_URL.replace(/\/+$/, "");
 
@@ -64,15 +64,18 @@ export const api = {
   all: () => send<Everything>("GET", "all"),
   addProject: (project: { id: string; name: string }) => send("POST", "projects", project),
   renameProject: (project: string, name: string) => send("PATCH", `projects/${id(project)}`, { name }),
+  setStatuses: (project: string, statuses: Statuses) => send("PUT", `projects/${id(project)}/statuses`, statuses),
   deleteProject: (project: string) => send("DELETE", `projects/${id(project)}`),
   setMember: (project: string, person: string, canWrite: boolean) =>
     send("PUT", `projects/${id(project)}/members/${id(person)}`, { canWrite }),
   removeMember: (project: string, person: string) =>
     send("DELETE", `projects/${id(project)}/members/${id(person)}`),
-  addTask: (project: string, task: { id: string; title: string }) =>
+  addTask: (project: string, task: { id: string; title: string; parent_id?: string }) =>
     send("POST", `projects/${id(project)}/tasks`, task),
   changeTask: (task: string, change: TaskChange) => send("PATCH", `tasks/${id(task)}`, change),
   deleteTask: (task: string) => send("DELETE", `tasks/${id(task)}`),
+  relate: (task: string, other: string) => send("PUT", `tasks/${id(task)}/relations/${id(other)}`),
+  unrelate: (task: string, other: string) => send("DELETE", `tasks/${id(task)}/relations/${id(other)}`),
   addComment: (task: string, comment: { id: string; text: string }) =>
     send("POST", `tasks/${id(task)}/comments`, comment),
   deleteComment: (comment: string) => send("DELETE", `comments/${id(comment)}`),

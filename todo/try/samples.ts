@@ -21,11 +21,16 @@ export async function addSamples(appOf: (name: Name) => Hono): Promise<void> {
     }
     return id;
   };
-  await task({ title: "Book the train", status: "doing", assignee: idOf("Sam") }, [
+  const train = await task({ title: "Book the train", status: "doing", assignee: idOf("Sam") }, [
     ["Sam", "The 9:40 train has a quiet car."],
     ["Kim", "Good, take that one."],
   ]);
-  await task({ title: "Reserve a hotel", notes: "Three rooms, close to the harbor.", assignee: idOf("Alex") });
-  await task({ title: "Pack rain jackets" });
+  const hotel = await task({ title: "Reserve a hotel", status: "review", notes: "Three rooms, close to the harbor.", assignee: idOf("Alex") });
+  const pack = await task({ title: "Pack the bags" });
+  await task({ title: "Pack rain jackets", parent_id: pack, status: "done" });
+  await task({ title: "Pack the camera", parent_id: pack });
+  await task({ title: "Buy museum tickets", status: "blocked" });
+  await task({ title: "Look for a boat tour", status: "backlog" });
+  await send("Kim", "PUT", `tasks/${train}/relations/${hotel}`, {});
   await task({ title: "Ask the neighbors to water the plants", status: "done", assignee: idOf("Kim") });
 }

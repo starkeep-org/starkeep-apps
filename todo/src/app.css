@@ -62,10 +62,20 @@ nav .add button { padding: 0 10px; }
 .owner-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; border-top: 1px solid var(--line); margin-top: 10px; padding-top: 10px; }
 .owner-actions p { margin: 0; }
 
+.statuses li input:not([type]) { flex: 1; }
+.statuses li label { white-space: nowrap; }
+.statuses li .plain:disabled { opacity: 0.4; }
+.statuses .add, .statuses .field { margin-top: 10px; }
+.picker input { width: 100%; }
+.picker li button { width: 100%; text-align: left; padding: 7px 11px; overflow-wrap: anywhere; }
+.picker li button:hover { background: var(--line); }
+.picker p { margin: 6px 11px; }
+
 .fold { padding: 0; font-weight: 600; }
 .fold::before { content: "▸ " / ""; }
 .fold[aria-expanded="true"]::before { content: "▾ " / ""; }
 .tasks li { display: flex; align-items: center; border-bottom: 1px solid var(--line); }
+.tasks li > .plain { margin-left: 8px; }
 .tasks li.open { background: var(--side); }
 .title { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; text-align: left; padding: 11px 4px; }
 .text { flex: 1; min-width: 0; overflow-wrap: anywhere; }
@@ -74,7 +84,6 @@ nav .add button { padding: 0 10px; }
 .title > .dim, .assignee { white-space: nowrap; }
 .assignee { font-size: 13px; border: 1px solid var(--line); border-radius: 10px; padding: 1px 8px; }
 .circle { flex: none; width: 20px; height: 20px; margin: 0 8px 0 4px; padding: 0; border: 2px solid var(--dim); border-radius: 50%; }
-.circle.doing { border-color: var(--accent); background: linear-gradient(90deg, var(--accent) 50%, transparent 50%); }
 .circle.done { border-color: var(--accent); background: var(--accent); }
 .circle:disabled { opacity: 0.5; }
 
@@ -83,8 +92,6 @@ aside { background: var(--side); border-left: 1px solid var(--line); padding: 14
 .title-field { font-size: 17px; font-weight: 600; }
 .field { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
 .field > span { color: var(--dim); margin-right: 6px; }
-.field [role="radio"] { padding: 6px 10px; border: 1px solid var(--line); border-radius: 8px; }
-.field [aria-checked="true"] { border-color: var(--accent); color: var(--accent); font-weight: 600; }
 aside h2 { margin: 6px 0 0; }
 .me { margin-top: auto; display: flex; align-items: baseline; justify-content: space-between; gap: 8px; padding: 0 10px; }
 .me bdi { min-width: 0; overflow-wrap: anywhere; }

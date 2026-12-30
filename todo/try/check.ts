@@ -81,6 +81,59 @@ await expect(200, "Sam", "PATCH", `tasks/${task}`, { assignee: idOf("Alex") });
 await expect(200, "Kim", "PATCH", `tasks/${task}`, { project_id: `first-${idOf("Kim")}` });
 assert.equal((await all("Sam")).tasks[0]?.project_id, project);
 
+// A project starts with six statuses, and its owner alone changes them.
+const statuses = (await all("Kim")).projects.find((p) => p.id === project)!.statuses;
+assert.deepEqual(statuses.list.map((s) => s.name), ["Backlog", "Blocked", "Todo", "In Progress", "In Review", "Done"]);
+const own = { ...statuses, list: [{ id: "waiting", name: "Waiting", done: false }, ...statuses.list] };
+await expect(400, "Kim", "PATCH", `tasks/${task}`, { status: "waiting" });
+await expect(403, "Kim", "PUT", `projects/${project}/statuses`, own);
+await expect(404, "Robin", "PUT", `projects/${project}/statuses`, own);
+await expect(200, "Sam", "PUT", `projects/${project}/statuses`, own);
+await expect(200, "Kim", "PATCH", `tasks/${task}`, { status: "waiting" });
+await expect(400, "Sam", "PUT", `projects/${project}/statuses`, statuses);
+await expect(400, "Sam", "PUT", `projects/${project}/statuses`, { ...own, start: "done" });
+await expect(400, "Sam", "PUT", `projects/${project}/statuses`, { ...own, list: own.list.filter((s) => !s.done) });
+await expect(200, "Kim", "PATCH", `tasks/${task}`, { status: "done" });
+await expect(200, "Sam", "PUT", `projects/${project}/statuses`, statuses);
+
+// A task is a part of one other task of the same project, and never of itself.
+const [part, partOfPart, elsewhere] = [randomUUID(), randomUUID(), randomUUID()];
+await expect(200, "Kim", "POST", `projects/${project}/tasks`, { id: part, title: "Buy paint", parent_id: task });
+await expect(200, "Kim", "POST", `projects/${project}/tasks`, { id: partOfPart, title: "Pick a color", parent_id: part });
+await expect(400, "Kim", "PATCH", `tasks/${task}`, { parent_id: task });
+await expect(400, "Kim", "PATCH", `tasks/${task}`, { parent_id: partOfPart });
+await expect(200, "Kim", "POST", `projects/first-${idOf("Kim")}/tasks`, { id: elsewhere, title: "Kim's own" });
+await expect(400, "Kim", "PATCH", `tasks/${part}`, { parent_id: elsewhere });
+await expect(403, "Alex", "PATCH", `tasks/${part}`, { parent_id: null });
+await expect(404, "Robin", "PATCH", `tasks/${part}`, { parent_id: null });
+
+// Related tasks may belong to two projects, and only people who read both see the relation.
+const relate = (one: string, other: string) => `tasks/${one}/relations/${other}`;
+await expect(200, "Kim", "PUT", relate(task, partOfPart));
+await expect(200, "Kim", "PUT", relate(partOfPart, task));
+await expect(200, "Kim", "PUT", relate(elsewhere, task));
+await expect(400, "Kim", "PUT", relate(task, task));
+await expect(403, "Alex", "PUT", relate(task, part));
+await expect(404, "Robin", "PUT", relate(task, part));
+await expect(404, "Sam", "PUT", relate(task, elsewhere));
+await expect(404, "Sam", "DELETE", relate(task, elsewhere));
+assert.equal((await all("Kim")).relations.length, 2);
+for (const name of ["Sam", "Alex"] as const) {
+  const seen = await all(name);
+  assert.equal(seen.relations.length, 1);
+  assert.ok(!JSON.stringify(seen).includes(elsewhere));
+}
+await expect(200, "Sam", "DELETE", relate(task, partOfPart));
+assert.equal((await all("Sam")).relations.length, 0);
+
+// A deleted task keeps its parts and loses its relations.
+await expect(200, "Kim", "PUT", relate(part, elsewhere));
+await expect(200, "Kim", "DELETE", `tasks/${part}`);
+const afterDelete = await all("Kim");
+assert.equal(afterDelete.tasks.find((t) => t.id === partOfPart)?.parent_id, null);
+assert.equal(afterDelete.relations.length, 1);
+await expect(200, "Kim", "DELETE", `tasks/${partOfPart}`);
+
 // Who loses the access loses the project and the assignment, and can come back.
 await expect(200, "Sam", "DELETE", member("Alex"));
 assert.equal((await all("Sam")).tasks[0]?.assignee, null);
@@ -95,6 +148,7 @@ for (const table of ["projects", "members", "tasks", "comments"] as const) {
   const left = await storeFor(callerOf("Sam")).list<{ id?: string; project_id?: string }>(table, {});
   assert.deepEqual(left.filter((row) => (row.project_id ?? row.id) === project), [], table);
 }
+assert.deepEqual(await storeFor(callerOf("Sam")).list("relations", {}), []);
 for (const name of ["Sam", "Kim", "Alex"] as const) {
   assert.ok(!(await all(name)).projects.some((p) => p.id === project));
   await expect(404, name, "PATCH", `tasks/${task}`, { status: "todo" });

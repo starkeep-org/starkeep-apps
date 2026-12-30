@@ -15,7 +15,7 @@ import manifest from "../../starkeep.manifest.json" with { type: "json" };
 
 export const APP_ID = manifest.id;
 
-type Table = "projects" | "project_statuses" | "members" | "tasks" | "parts" | "relations" | "comments";
+type Table = "projects" | "project_statuses" | "project_codes" | "members" | "tasks" | "numbers" | "parts" | "relations" | "comments";
 type Row = Readonly<Record<string, unknown>>;
 
 export class Refusal extends Error {

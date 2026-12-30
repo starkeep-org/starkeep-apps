@@ -1,7 +1,7 @@
 {
   "id": "todo",
   "name": "Todo",
-  "version": "0.0.6",
+  "version": "0.0.7",
   "description": "Projects and tasks that people work on together.",
   "tier": "official",
   "protocolMinVersion": "1.4.0",
@@ -23,6 +23,14 @@
           "columns": [
             { "name": "project_id", "type": "text", "primaryKey": true, "notNull": true },
             { "name": "statuses", "type": "text", "notNull": true }
+          ]
+        },
+        {
+          "name": "project_codes",
+          "changeBy": "author",
+          "columns": [
+            { "name": "project_id", "type": "text", "primaryKey": true, "notNull": true },
+            { "name": "code", "type": "text", "notNull": true }
           ]
         },
         {
@@ -48,6 +56,15 @@
             { "name": "created_at", "type": "timestamp", "notNull": true }
           ],
           "indexes": [{ "columns": ["project_id"] }]
+        },
+        {
+          "name": "numbers",
+          "changeBy": "everyone",
+          "columns": [
+            { "name": "project_id", "type": "text", "primaryKey": true, "notNull": true },
+            { "name": "number", "type": "integer", "primaryKey": true, "notNull": true },
+            { "name": "task_id", "type": "text", "notNull": true }
+          ]
         },
         {
           "name": "parts",

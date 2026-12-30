@@ -81,6 +81,8 @@ nav .add button { padding: 0 10px; }
 .text { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .done .text > bdi { color: var(--dim); text-decoration: line-through; }
 .excerpt { display: block; }
+.task-id { font-size: 13px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.code { width: 90px; text-transform: uppercase; }
 .title > .dim, .assignee { white-space: nowrap; }
 .assignee { font-size: 13px; border: 1px solid var(--line); border-radius: 10px; padding: 1px 8px; }
 .circle { flex: none; width: 20px; height: 20px; margin: 0 8px 0 4px; padding: 0; border: 2px solid var(--dim); border-radius: 50%; }

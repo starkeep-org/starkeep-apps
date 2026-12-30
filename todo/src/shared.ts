@@ -36,6 +36,8 @@ export function statusOf(statuses: Statuses, id: string): Status {
 export interface Project {
   id: string;
   name: string;
+  /** The start of the IDs of its tasks, such as "MOVE" in "MOVE-12". */
+  code: string;
   owner: string;
   access: "owner" | "write" | "read";
   /** Everybody with access besides the owner. */
@@ -45,6 +47,8 @@ export interface Project {
 
 export interface Task {
   id: string;
+  /** Counts up in the project. The cloud alone gives it, so a task that has not reached the cloud has none. */
+  number: number | null;
   project_id: string;
   title: string;
   notes: string | null;
@@ -55,6 +59,21 @@ export interface Task {
   parent_id: string | null;
   created_at: string;
 }
+
+export const CODE = /^\p{L}[\p{L}\p{N}]{0,5}$/u;
+
+/** The code of a project until its owner picks another one: the first letters of its words, or of its only word. */
+export function codeFrom(name: string): string {
+  const words = name.toLocaleUpperCase("en").match(/\p{L}[\p{L}\p{N}]*/gu) ?? [];
+  const code = words.length > 1 ? words.map((word) => [...word][0]).slice(0, 4).join("") : [...(words[0] ?? "")].slice(0, 3).join("");
+  return CODE.test(code) ? code : "TASK";
+}
+
+/** The last characters of the task's long ID, which stand in for the number while the task has none. */
+export const shortIdOf = (task: Task): string => task.id.slice(-6);
+
+export const labelOf = (project: Project | undefined, task: Task): string =>
+  project && task.number !== null ? `${project.code}-${task.number}` : shortIdOf(task);
 
 /** Two related tasks, with the lower ID first. The two may belong to different projects. */
 export interface Relation {

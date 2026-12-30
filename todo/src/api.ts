@@ -64,6 +64,7 @@ export const api = {
   all: () => send<Everything>("GET", "all"),
   addProject: (project: { id: string; name: string }) => send("POST", "projects", project),
   renameProject: (project: string, name: string) => send("PATCH", `projects/${id(project)}`, { name }),
+  setCode: (project: string, code: string) => send("PUT", `projects/${id(project)}/code`, { code }),
   setStatuses: (project: string, statuses: Statuses) => send("PUT", `projects/${id(project)}/statuses`, statuses),
   deleteProject: (project: string) => send("DELETE", `projects/${id(project)}`),
   setMember: (project: string, person: string, canWrite: boolean) =>

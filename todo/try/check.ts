@@ -134,6 +134,48 @@ assert.equal(afterDelete.tasks.find((t) => t.id === partOfPart)?.parent_id, null
 assert.equal(afterDelete.relations.length, 1);
 await expect(200, "Kim", "DELETE", `tasks/${partOfPart}`);
 
+// The cloud numbers the tasks of a project from 1. Two people who add at once never get one number twice.
+const seenBy = async (name: Name) => {
+  const seen = await all(name);
+  return { code: seen.projects.find((p) => p.id === project)!.code, tasks: seen.tasks.filter((t) => t.project_id === project) };
+};
+const numbersOf = async (name: Name) => (await seenBy(name)).tasks.map((t) => t.number);
+assert.equal((await seenBy("Sam")).code, "KIT");
+assert.deepEqual(await numbersOf("Sam"), [1]);
+const together = Array.from({ length: 8 }, () => randomUUID());
+await Promise.all(together.map((id, i) =>
+  expect(200, i % 2 ? "Sam" : "Kim", "POST", `projects/${project}/tasks`, { id, title: `At once ${i}` })));
+const numbers = await numbersOf("Kim");
+assert.equal(new Set(numbers).size, 9);
+assert.ok(numbers.every((n) => typeof n === "number"));
+assert.deepEqual(await numbersOf("Alex"), numbers);
+// A task that arrives without the server, as from a computer that was offline, gets its number at the next
+// load. Two people who load at once see the same number.
+const late = randomUUID();
+await storeFor(callerOf("Kim")).add("tasks", { id: late, project_id: project, title: "Late", notes: null, status: "todo", assignee: null, created_at: new Date().toISOString() });
+const lateFor = await Promise.all((["Sam", "Kim", "Alex"] as const).map(async (name) => (await seenBy(name)).tasks.find((t) => t.id === late)?.number));
+const top = Math.max(...(numbers as number[]));
+assert.deepEqual(lateFor, [top + 1, top + 1, top + 1]);
+// A number does not come back after its task is gone.
+await expect(200, "Kim", "DELETE", `tasks/${late}`);
+const next = randomUUID();
+await expect(200, "Kim", "POST", `projects/${project}/tasks`, { id: next, title: "Next" });
+assert.equal((await seenBy("Kim")).tasks.find((t) => t.id === next)?.number, top + 2);
+for (const id of [...together, next]) await expect(200, "Kim", "DELETE", `tasks/${id}`);
+// Only the owner changes the code, and a new name of the project keeps it.
+await expect(403, "Kim", "PUT", `projects/${project}/code`, { code: "NO" });
+await expect(404, "Robin", "PUT", `projects/${project}/code`, { code: "NO" });
+for (const code of ["", "A-B", "1A", "TOOLONG"]) await expect(400, "Sam", "PUT", `projects/${project}/code`, { code });
+// Two projects of one owner never have the same code.
+const second = randomUUID();
+await expect(200, "Sam", "POST", "projects", { id: second, name: "Kitten" });
+assert.equal((await all("Sam")).projects.find((p) => p.id === second)?.code, "KIT2");
+await expect(400, "Sam", "PUT", `projects/${second}/code`, { code: "kit" });
+await expect(200, "Sam", "DELETE", `projects/${second}`);
+await expect(200, "Sam", "PUT", `projects/${project}/code`, { code: "cook" });
+await expect(200, "Sam", "PATCH", `projects/${project}`, { name: "Kitchen and hall" });
+assert.equal((await seenBy("Alex")).code, "COOK");
+
 // Who loses the access loses the project and the assignment, and can come back.
 await expect(200, "Sam", "DELETE", member("Alex"));
 assert.equal((await all("Sam")).tasks[0]?.assignee, null);
@@ -144,7 +186,7 @@ await expect(200, "Alex", "PATCH", `tasks/${task}`, { status: "todo" });
 
 // A deleted project leaves nothing behind.
 await expect(200, "Sam", "DELETE", `projects/${project}`);
-for (const table of ["projects", "project_statuses", "members", "tasks", "parts", "comments"] as const) {
+for (const table of ["projects", "project_statuses", "project_codes", "members", "tasks", "numbers", "parts", "comments"] as const) {
   const left = await storeFor(callerOf("Sam")).list<{ id?: string; project_id?: string }>(table, {});
   assert.deepEqual(left.filter((row) => (row.project_id ?? row.id) === project), [], table);
 }

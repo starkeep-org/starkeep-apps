@@ -1,4 +1,4 @@
-import { statusOf, type Everything, type Task } from "./shared";
+import { labelOf, shortIdOf, statusOf, type Everything, type Project, type Task } from "./shared";
 
 export interface Hit {
   task: Task;
@@ -16,24 +16,31 @@ export function search(all: Everything, query: string): Hit[] {
   if (words.length === 0) return [];
   const projects = new Map(all.projects.map((project) => [project.id, project]));
   const hits = all.tasks.flatMap((task) => {
+    const project = projects.get(task.project_id);
+    if (!project) return [];
     const comments = all.comments.filter((comment) => comment.task_id === task.id);
     const texts = [
       task.notes ?? "",
       ...comments.map((comment) => comment.text),
     ];
-    const title = task.title.toLocaleLowerCase();
+    const title = headOf(project, task);
     const whole = [title, ...texts.map((text) => text.toLocaleLowerCase())].join("\n");
     if (!words.every((word) => whole.includes(word))) return [];
     const missing = words.find((word) => !title.includes(word));
     const excerpt = missing === undefined ? null : excerptOf(texts, missing);
-    const project = projects.get(task.project_id);
-    if (!project) return [];
     return [{ task, project: project.name, done: statusOf(project.statuses, task.status).done, excerpt }];
   });
-  // A match in the title comes first, and an open task before a finished one.
-  const rank = (hit: Hit) => (hit.excerpt === null ? 0 : 1) + (hit.done ? 2 : 0);
+  // The task with this very ID comes first, then a match in the title, and an open task before a finished one.
+  const rank = (hit: Hit) =>
+    labelOf(projects.get(hit.task.project_id), hit.task).toLocaleLowerCase() === words.join(" ")
+      ? -1
+      : (hit.excerpt === null ? 0 : 1) + (hit.done ? 2 : 0);
   return hits.sort((a, b) => rank(a) - rank(b));
 }
+
+/** The ID and the title in lower case. The short ID stays, so a person who noted it still finds the task. */
+export const headOf = (project: Project | undefined, task: Task): string =>
+  `${labelOf(project, task)} ${shortIdOf(task)} ${task.title}`.toLocaleLowerCase();
 
 function excerptOf(texts: string[], word: string): string | null {
   for (const text of texts) {

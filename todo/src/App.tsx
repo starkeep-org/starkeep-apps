@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { api, Refused, signInUrl, signOut } from "./api";
-import { search } from "./search";
+import { headOf, search } from "./search";
 import {
+  codeFrom,
   DEFAULT_STATUSES,
+  labelOf,
   MAX_STATUSES,
   relationOf,
   statusOf,
@@ -131,6 +133,7 @@ const addTask = (write: Write, project: Project, title: string, parent: string |
         ...shown.tasks,
         {
           ...task,
+          number: null,
           project_id: project.id,
           notes: null,
           status: project.statuses.start,
@@ -186,7 +189,7 @@ export function App() {
             () => api.addProject({ id, name }),
             (shown) => ({
               ...shown,
-              projects: [...shown.projects, { id, name, owner: shown.me, access: "owner", members: [], statuses: DEFAULT_STATUSES }],
+              projects: [...shown.projects, { id, name, code: codeFrom(name), owner: shown.me, access: "owner", members: [], statuses: DEFAULT_STATUSES }],
             }),
           );
           show(id);
@@ -393,6 +396,10 @@ function isDone(all: Everything, task: Task): boolean {
   return project !== undefined && statusOf(project.statuses, task.status).done;
 }
 
+function TaskId({ all, task }: { all: Everything; task: Task }) {
+  return <bdi className="dim task-id">{labelOf(all.projects.find((p) => p.id === task.project_id), task)}</bdi>;
+}
+
 function Circle({ all, task, onToggle }: { all: Everything; task: Task; onToggle?: (() => void) | undefined }) {
   const done = isDone(all, task);
   return (
@@ -424,6 +431,7 @@ function TaskRow(props: {
     <li className={`${isDone(all, task) ? "done" : ""}${props.open ? " open" : ""}`}>
       <Circle all={all} task={task} onToggle={props.onToggle} />
       <button className="title" onClick={props.onOpen}>
+        <TaskId all={all} task={task} />
         <span className="text">
           <bdi>{task.title}</bdi>
           {detail && <span className="excerpt dim">{detail}</span>}
@@ -651,6 +659,15 @@ function OwnerActions({ project, write }: { project: Project; write: Write }) {
         value={project.name}
         onSave={(name) => (name.trim() ? write(() => api.renameProject(project.id, name)) : Promise.resolve())}
       />
+      <label className="field">
+        <span>Task IDs start with</span>
+        <Draft
+          label="Project code"
+          className="code"
+          value={project.code}
+          onSave={(code) => (code.trim() ? write(() => api.setCode(project.id, code)) : Promise.resolve())}
+        />
+      </label>
       {asking ? (
         <p>
           Delete this project and its tasks for everyone?{" "}
@@ -696,6 +713,7 @@ function Detail(props: {
         <button className="plain" onClick={props.onClose}>
           Close
         </button>
+        <TaskId all={all} task={task} />
         {canWrite && (
           <button
             className="delete"
@@ -908,6 +926,7 @@ function TaskLink(props: {
     <li className={isDone(all, task) ? "done" : ""}>
       {props.onToggle && <Circle all={all} task={task} onToggle={props.onToggle} />}
       <button className="title" onClick={() => props.onOpen(task.id)}>
+        <TaskId all={all} task={task} />
         <span className="text">
           <bdi>{task.title}</bdi>
         </span>
@@ -924,11 +943,12 @@ function TaskLink(props: {
 
 const PICKER_LENGTH = 8;
 
-/** A field that offers the tasks whose title holds every typed word. */
+/** A field that offers the tasks whose ID or title holds every typed word. */
 function TaskPicker(props: { all: Everything; label: string; tasks: Task[]; onPick: (task: string) => void }) {
   const [text, setText] = useState("");
   const words = text.toLocaleLowerCase().split(/\s+/).filter(Boolean);
-  const hits = props.tasks.filter((task) => words.every((word) => task.title.toLocaleLowerCase().includes(word)));
+  const projectOf = (task: Task) => props.all.projects.find((p) => p.id === task.project_id);
+  const hits = props.tasks.filter((task) => words.every((word) => headOf(projectOf(task), task).includes(word)));
   return (
     <div className="picker">
       <input
@@ -949,8 +969,8 @@ function TaskPicker(props: { all: Everything; label: string; tasks: Task[]; onPi
                   props.onPick(task.id);
                 }}
               >
-                <bdi>{task.title}</bdi>{" "}
-                <bdi className="dim">{props.all.projects.find((p) => p.id === task.project_id)?.name}</bdi>
+                <TaskId all={props.all} task={task} /> <bdi>{task.title}</bdi>{" "}
+                <bdi className="dim">{projectOf(task)?.name}</bdi>
               </button>
             </li>
           ))}

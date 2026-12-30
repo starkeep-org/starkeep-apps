@@ -5,6 +5,8 @@ import { createSessionRoutes, createSignInPage } from "@starkeep/app-client/auth
 import { honoOriginGate } from "@starkeep/app-client/hono";
 import manifest from "../../starkeep.manifest.json" with { type: "json" };
 import {
+  CODE,
+  codeFrom,
   DEFAULT_STATUSES,
   MAX_STATUSES,
   relationOf,
@@ -27,7 +29,7 @@ export interface SignedIn {
   setCookie?: string;
 }
 
-type TaskRow = Omit<Task, "parent_id"> & { created_by: string };
+type TaskRow = Omit<Task, "parent_id" | "number"> & { created_by: string };
 /** A task that is a part of another one. An own table, because the test cloud adds no column to a table that exists. */
 interface PartRow {
   task_id: string;
@@ -38,6 +40,16 @@ interface StatusesRow {
   project_id: string;
   /** JSON of the project's statuses. A project with the default ones has no entry. */
   statuses: string;
+}
+interface CodeRow {
+  project_id: string;
+  code: string;
+}
+/** The project and the number are the key, so the cloud gives each number once. */
+interface NumberRow {
+  project_id: string;
+  number: number;
+  task_id: string;
 }
 interface CommentRow extends Comment {
   project_id: string;
@@ -101,6 +113,19 @@ export function createApp(options: {
     }),
   );
   app.put(
+    "/api/projects/:id/code",
+    route(async ({ store, me, c }) => {
+      const project = await requireAccess(store, me, param(c, "id"), "owner");
+      const code = text((await sent(c)).code, "code").toLocaleUpperCase("en");
+      if (!CODE.test(code)) throw new Refusal(400, "A code has 1 to 6 letters and digits, and starts with a letter");
+      const taken = await store.list<CodeRow>("project_codes", { created_by: me, code });
+      if (taken.some((row) => row.project_id !== project.id)) {
+        throw new Refusal(400, `Another project of yours has the code ${code}`);
+      }
+      await store.put("project_codes", { project_id: project.id, code });
+    }),
+  );
+  app.put(
     "/api/projects/:id/statuses",
     route(async ({ store, me, c }) => {
       const project = await requireAccess(store, me, param(c, "id"), "owner");
@@ -123,11 +148,15 @@ export function createApp(options: {
       // The project goes first: a run that stops halfway leaves entries that nobody can reach.
       await store.remove("projects", { id: project.id });
       await store.remove("project_statuses", { project_id: project.id });
+      await store.remove("project_codes", { project_id: project.id });
       for (const member of await membersOf(store, project)) {
         await store.remove("members", { project_id: project.id, person_id: member.person_id });
       }
       for (const task of await store.list<TaskRow>("tasks", { project_id: project.id })) {
         await removeTask(store, task);
+      }
+      for (const { number } of await store.list<NumberRow>("numbers", { project_id: project.id })) {
+        await store.remove("numbers", { project_id: project.id, number });
       }
       for (const part of await store.list<PartRow>("parts", { project_id: project.id })) {
         await store.remove("parts", { task_id: part.task_id });
@@ -182,6 +211,10 @@ export function createApp(options: {
       const status = fields.status ?? (await statusesOf(store, project)).start;
       await store.add("tasks", { ...row, ...fields, status });
       if (parent) await store.put("parts", { task_id: row.id, parent_id: parent, project_id: project.id });
+      // The task is stored. Without a number, it gets one when somebody next loads the project.
+      await numberTasks(store, project.id, [row.id]).catch((err: unknown) => {
+        if (!(err instanceof Refusal)) throw err;
+      });
     }),
   );
   app.patch(
@@ -284,6 +317,27 @@ async function everything(store: Store, me: string): Promise<Everything> {
     store.listIn<CommentRow>("comments", "project_id", byId.keys()),
     store.people(),
   ]);
+  const [codes, numbers] = await Promise.all([
+    store.listIn<CodeRow>("project_codes", "project_id", byId.keys()),
+    store.listIn<NumberRow>("numbers", "project_id", byId.keys()),
+  ]);
+  const codeById = new Map(codes.map((row) => [row.project_id, row.code]));
+  for (const { project, access } of readable) {
+    if (access !== "owner" || codeById.has(project.id)) continue;
+    const used = new Set(readable.filter((r) => r.access === "owner").map((r) => codeById.get(r.project.id)));
+    const code = freeCode(project.name, used);
+    await store.add("project_codes", { project_id: project.id, code });
+    codeById.set(project.id, code);
+  }
+  const numberById = new Map(numbers.map((row) => [row.task_id, row.number]));
+  const unnumbered = tasks
+    .filter((task) => !numberById.has(task.id))
+    .sort((a, b) => a.created_at.localeCompare(b.created_at) || a.id.localeCompare(b.id))
+    .slice(0, NUMBERS_PER_LOAD);
+  for (const projectId of new Set(unnumbered.map((task) => task.project_id))) {
+    const ids = unnumbered.filter((task) => task.project_id === projectId).map((task) => task.id);
+    for (const [id, number] of await numberTasks(store, projectId, ids)) numberById.set(id, number);
+  }
   const [ownStatuses, parts] = await Promise.all([
     store.listIn<StatusesRow>("project_statuses", "project_id", byId.keys()),
     store.listIn<PartRow>("parts", "project_id", byId.keys()),
@@ -293,6 +347,7 @@ async function everything(store: Store, me: string): Promise<Everything> {
   const projects: Project[] = readable.map(({ project, access }) => ({
     id: project.id,
     name: project.name,
+    code: codeById.get(project.id) ?? codeFrom(project.name),
     owner: project.created_by,
     access,
     members: members
@@ -318,7 +373,9 @@ async function everything(store: Store, me: string): Promise<Everything> {
     projects: projects.sort((a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id)),
     tasks: tasks
       .map(({ id, project_id, title, notes, status, assignee, created_at }) => ({
-        id, project_id, title, notes, status, assignee, parent_id: parentById.get(id) ?? null, created_at,
+        id, project_id, title, notes, status, assignee, created_at,
+        number: numberById.get(id) ?? null,
+        parent_id: parentById.get(id) ?? null,
       }))
       .sort((a, b) => a.created_at.localeCompare(b.created_at) || a.id.localeCompare(b.id)),
     relations: relations.filter(({ a, b }) => taskIds.has(a) && taskIds.has(b)).map(({ a, b }) => ({ a, b })),
@@ -327,6 +384,44 @@ async function everything(store: Store, me: string): Promise<Everything> {
       .map(({ id, task_id, text, created_at, created_by }) => ({ id, task_id, text, created_at, created_by }))
       .sort((a, b) => a.created_at.localeCompare(b.created_at) || a.id.localeCompare(b.id)),
   };
+}
+
+/** A load numbers at most this many tasks, so it answers in time. The next load goes on. */
+const NUMBERS_PER_LOAD = 50;
+const NUMBER_ATTEMPTS = 30;
+
+/**
+ * Gives each of these tasks the next number of the project. Two people can ask for
+ * the same number at once, and the cloud then adds one entry and answers the
+ * other person that the number is taken. The entry stays when its task goes, so
+ * no number comes back.
+ */
+async function numberTasks(store: Store, projectId: string, taskIds: string[]): Promise<Map<string, number>> {
+  const given = new Map<string, number>();
+  let rows = await store.list<NumberRow>("numbers", { project_id: projectId });
+  let highest = 0;
+  for (const id of taskIds) {
+    for (let attempt = 0; attempt < NUMBER_ATTEMPTS; attempt++) {
+      const own = rows.find((row) => row.task_id === id);
+      if (own) {
+        given.set(id, own.number);
+        break;
+      }
+      highest = rows.reduce((max, row) => Math.max(max, row.number), highest) + 1;
+      const row = { project_id: projectId, number: highest, task_id: id };
+      if ((await store.add("numbers", row)).added) rows.push(row);
+      else rows = await store.list<NumberRow>("numbers", { project_id: projectId });
+    }
+  }
+  return given;
+}
+
+function freeCode(name: string, used: ReadonlySet<string | undefined>): string {
+  const code = codeFrom(name);
+  for (let n = 1; ; n++) {
+    const next = n === 1 ? code : `${code}${n}`;
+    if (!used.has(next)) return next;
+  }
 }
 
 async function taskOf(store: Store, id: string): Promise<TaskRow> {

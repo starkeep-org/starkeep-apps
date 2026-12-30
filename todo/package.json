@@ -1,6 +1,6 @@
 {
   "name": "todo-web",
-  "version": "0.0.7",
+  "version": "0.0.8",
   "type": "module",
   "private": true,
   "scripts": {
@@ -13,7 +13,9 @@
     "@starkeep/app-client": "^0.18.0",
     "hono": "^4.13.26",
     "react": "^19.0.0",
-    "react-dom": "^19.0.0"
+    "react-dom": "^19.0.0",
+    "react-markdown": "^10.1.0",
+    "remark-gfm": "^4.0.1"
   },
   "devDependencies": {
     "@types/node": "^24.19.2",

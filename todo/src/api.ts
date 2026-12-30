@@ -1,4 +1,4 @@
-import type { Everything, Statuses, TaskChange } from "./shared";
+import { ATTACHMENT_TYPES, MARKDOWN, type Everything, type Statuses, type TaskChange } from "./shared";
 
 const base = import.meta.env.BASE_URL.replace(/\/+$/, "");
 
@@ -79,5 +79,23 @@ export const api = {
   unrelate: (task: string, other: string) => send("DELETE", `tasks/${id(task)}/relations/${id(other)}`),
   addComment: (task: string, comment: { id: string; text: string }) =>
     send("POST", `tasks/${id(task)}/comments`, comment),
+  filesOf: (task: string) => send<{ links: Record<string, string> }>("GET", `tasks/${id(task)}/files`),
+  /** The page sends the bytes to Starkeep, and then tells the server about them. */
+  addAttachment: async (task: string, file: File) => {
+    const type = /\.(md|markdown)$/i.test(file.name) ? MARKDOWN : file.type;
+    if (!ATTACHMENT_TYPES.includes(type)) throw new Refused(400, "Only images and Markdown files.");
+    const digest = await crypto.subtle.digest("SHA-256", await file.arrayBuffer());
+    const hash = [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, "0")).join("");
+    const started = await send<{ id: string; upload: { url: string; headers: Record<string, string> } }>(
+      "POST",
+      `tasks/${id(task)}/uploads`,
+      { type, size: file.size, hash },
+    );
+    const { url, headers } = started.upload;
+    const res = await fetch(url, { method: "PUT", headers, body: file });
+    if (!res.ok) throw new Refused(res.status, "The upload failed. Try again.");
+    await send("POST", `tasks/${id(task)}/attachments`, { id: started.id, name: file.name });
+  },
+  deleteAttachment: (attachment: string) => send("DELETE", `attachments/${id(attachment)}`),
   deleteComment: (comment: string) => send("DELETE", `comments/${id(comment)}`),
 };

@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import type { Everything } from "../src/shared";
 import { storeFor } from "../src/server/store";
-import { ask, callerOf, idOf, startPeople, type Name } from "./people";
+import { ask, attach, callerOf, idOf, PNG, startPeople, type Name } from "./people";
 
 const appOf = startPeople(() => "");
 const call = (name: Name, method: string, path: string, body?: unknown) => ask(appOf(name), method, path, body);
@@ -176,6 +176,51 @@ await expect(200, "Sam", "PUT", `projects/${project}/code`, { code: "cook" });
 await expect(200, "Sam", "PATCH", `projects/${project}`, { name: "Kitchen and hall" });
 assert.equal((await seenBy("Alex")).code, "COOK");
 
+// Files: a writer adds and removes them, a reader opens them, and nobody else learns of them.
+const linksFor = async (name: Name, id: string) => (await call(name, "GET", `tasks/${id}/files`)).body as { links: Record<string, string> };
+const note = Buffer.from("# Colors\n\nGreen");
+const plan = await attach(appOf("Kim"), task, "colors.md", "text/markdown", note);
+const photo = await attach(appOf("Sam"), task, "wall.png", "image/png", PNG);
+assert.deepEqual([plan.status, photo.status], [200, 200]);
+for (const name of ["Sam", "Kim", "Alex"] as const) {
+  assert.deepEqual((await all(name)).attachments.map((a) => [a.name, a.type, a.size]), [["colors.md", "text/markdown", note.length], ["wall.png", "image/png", PNG.length]]);
+  const { links } = await linksFor(name, task);
+  assert.equal(await (await fetch(links[plan.id]!)).text(), note.toString());
+  assert.equal((await fetch(links[photo.id]!)).headers.get("content-type"), "image/png");
+}
+const hash = "0".repeat(64);
+assert.equal((await attach(appOf("Alex"), task, "no.png", "image/png", PNG)).status, 403);
+assert.equal((await attach(appOf("Robin"), task, "no.png", "image/png", PNG)).status, 404);
+assert.equal((await attach(appOf("Kim"), task, "no.svg", "image/svg+xml", PNG)).status, 400);
+await expect(400, "Kim", "POST", `tasks/${task}/uploads`, { type: "image/png", size: 26 * 1024 * 1024, hash });
+await expect(400, "Kim", "POST", `tasks/${task}/uploads`, { type: "image/png", size: 0, hash });
+await expect(404, "Robin", "GET", `tasks/${task}/files`);
+await expect(403, "Alex", "DELETE", `attachments/${plan.id}`);
+await expect(404, "Robin", "DELETE", `attachments/${plan.id}`);
+assert.equal((await all("Robin")).attachments.length, 0);
+// A file whose bytes never arrived, or that another person uploaded, gets no entry.
+const { body: unsent } = await call("Kim", "POST", `tasks/${task}/uploads`, { type: "image/png", size: 5, hash });
+await expect(409, "Kim", "POST", `tasks/${task}/attachments`, { id: (unsent as { id: string }).id, name: "never-sent.png" });
+// On a computer, the client reads "no such file" as "no shared files here" and answers 501. The cloud answers 404.
+await expect(501, "Sam", "POST", `tasks/${task}/attachments`, { id: plan.id, name: "taken.md" });
+// Kim sends the ID of a file again for a task of another project. The file stays with its first task alone.
+await expect(400, "Kim", "POST", `tasks/${elsewhere}/attachments`, { id: plan.id, name: "twice.md" });
+await expect(200, "Kim", "POST", `tasks/${task}/attachments`, { id: plan.id, name: "colors.md" });
+assert.equal((await all("Kim")).attachments.length, 2);
+// A removed file is gone, also for an open link.
+const opened = (await linksFor("Alex", task)).links[plan.id]!;
+await expect(200, "Sam", "DELETE", `attachments/${plan.id}`);
+assert.equal((await fetch(opened)).status, 404);
+assert.deepEqual(Object.keys((await linksFor("Alex", task)).links), [photo.id]);
+// A deleted task takes its files along.
+const withFile = randomUUID();
+await expect(200, "Kim", "POST", `projects/${project}/tasks`, { id: withFile, title: "With a file" });
+const loose = await attach(appOf("Kim"), withFile, "loose.png", "image/png", PNG);
+const looseLink = (await linksFor("Kim", withFile)).links[loose.id]!;
+const photoLink = (await linksFor("Kim", task)).links[photo.id]!;
+await expect(200, "Kim", "DELETE", `tasks/${withFile}`);
+assert.equal((await fetch(looseLink)).status, 404);
+
 // Who loses the access loses the project and the assignment, and can come back.
 await expect(200, "Sam", "DELETE", member("Alex"));
 assert.equal((await all("Sam")).tasks[0]?.assignee, null);
@@ -186,7 +231,7 @@ await expect(200, "Alex", "PATCH", `tasks/${task}`, { status: "todo" });
 
 // A deleted project leaves nothing behind.
 await expect(200, "Sam", "DELETE", `projects/${project}`);
-for (const table of ["projects", "project_statuses", "project_codes", "members", "tasks", "numbers", "parts", "comments"] as const) {
+for (const table of ["projects", "project_statuses", "project_codes", "members", "tasks", "numbers", "parts", "comments", "attachments"] as const) {
   const left = await storeFor(callerOf("Sam")).list<{ id?: string; project_id?: string }>(table, {});
   assert.deepEqual(left.filter((row) => (row.project_id ?? row.id) === project), [], table);
 }
@@ -195,4 +240,5 @@ for (const name of ["Sam", "Kim", "Alex"] as const) {
   assert.ok(!(await all(name)).projects.some((p) => p.id === project));
   await expect(404, name, "PATCH", `tasks/${task}`, { status: "todo" });
 }
+assert.equal((await fetch(photoLink)).status, 404, "a deleted project takes its files along");
 console.log("Access checks passed");

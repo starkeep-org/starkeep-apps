@@ -1,13 +1,14 @@
 {
   "id": "todo",
   "name": "Todo",
-  "version": "0.0.7",
+  "version": "0.0.8",
   "description": "Projects and tasks that people work on together.",
   "tier": "official",
-  "protocolMinVersion": "1.4.0",
+  "protocolMinVersion": "1.6.0",
   "targets": ["cloud"],
   "infraRequirements": {
     "appSharedData": {
+      "files": "everyone",
       "tables": [
         {
           "name": "projects",
@@ -95,6 +96,20 @@
             { "name": "project_id", "type": "text", "notNull": true },
             { "name": "task_id", "type": "text", "notNull": true },
             { "name": "text", "type": "text", "notNull": true },
+            { "name": "created_at", "type": "timestamp", "notNull": true }
+          ],
+          "indexes": [{ "columns": ["project_id"] }]
+        },
+        {
+          "name": "attachments",
+          "changeBy": "everyone",
+          "columns": [
+            { "name": "id", "type": "text", "primaryKey": true, "notNull": true },
+            { "name": "project_id", "type": "text", "notNull": true },
+            { "name": "task_id", "type": "text", "notNull": true },
+            { "name": "name", "type": "text", "notNull": true },
+            { "name": "type", "type": "text", "notNull": true },
+            { "name": "size", "type": "integer", "notNull": true },
             { "name": "created_at", "type": "timestamp", "notNull": true }
           ],
           "indexes": [{ "columns": ["project_id"] }]

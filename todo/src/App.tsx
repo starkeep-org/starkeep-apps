@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { api, Refused, signInUrl, signOut } from "./api";
+import { Files } from "./Files";
 import { headOf, search } from "./search";
 import {
   codeFrom,
@@ -423,7 +424,11 @@ function TaskRow(props: {
   onToggle?: (() => void) | undefined;
 }) {
   const { all, task } = props;
-  const comments = all.comments.filter((comment) => comment.task_id === task.id).length;
+  const of = (entries: { task_id: string }[], one: string, many: string) => {
+    const count = entries.filter((entry) => entry.task_id === task.id).length;
+    return count === 0 ? [] : [count === 1 ? `1 ${one}` : `${count} ${many}`];
+  };
+  const extras = [...of(all.attachments, "file", "files"), ...of(all.comments, "comment", "comments")];
   const parts = all.tasks.filter((other) => other.parent_id === task.id);
   const parent = all.tasks.find((other) => other.id === task.parent_id);
   const detail = props.detail ?? (parent && `Part of ${parent.title}`);
@@ -441,7 +446,7 @@ function TaskRow(props: {
             {parts.filter((part) => isDone(all, part)).length}/{parts.length} subtasks
           </span>
         )}
-        {comments > 0 && <span className="dim">{comments === 1 ? "1 comment" : `${comments} comments`}</span>}
+        {extras.length > 0 && <span className="dim">{extras.join(" · ")}</span>}
         {task.assignee && <bdi className="assignee">{all.names[task.assignee] ?? "No name"}</bdi>}
       </button>
     </li>
@@ -779,6 +784,13 @@ function Detail(props: {
           onSave={(notes) => change({ notes: notes.trim() ? notes : null })}
         />
       )}
+      <Files
+        key={task.id}
+        task={task.id}
+        files={all.attachments.filter((attachment) => attachment.task_id === task.id)}
+        canWrite={canWrite}
+        write={write}
+      />
       {(canWrite || parent) && <h2>Parent task</h2>}
       {parent ? (
         <ul className="tasks">

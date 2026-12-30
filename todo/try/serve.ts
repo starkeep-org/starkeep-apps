@@ -8,7 +8,7 @@ import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { serveLocal } from "@starkeep/app-client/local";
 import { buildPage } from "../build-page";
-import { PEOPLE, startPeople } from "./people";
+import { PEOPLE, serveFiles, startPeople } from "./people";
 import { addSamples } from "./samples";
 
 const TRY_PORT = Number(process.env["TODO_TRY_PORT"] ?? 4580);
@@ -18,6 +18,7 @@ const dist = new URL(`../dist/${TRY_PORT}/`, import.meta.url);
 await buildPage(fileURLToPath(dist));
 const html = readFileSync(new URL("index.html", dist), "utf8");
 const appOf = startPeople(() => html);
+await serveFiles();
 await addSamples(appOf);
 
 const windows = PEOPLE.map(({ name }, i) => ({ name, url: `http://127.0.0.1:${TRY_PORT + 1 + i}/` }));

@@ -5,11 +5,14 @@ import { createSessionRoutes, createSignInPage } from "@starkeep/app-client/auth
 import { honoOriginGate } from "@starkeep/app-client/hono";
 import manifest from "../../starkeep.manifest.json" with { type: "json" };
 import {
+  ATTACHMENT_TYPES,
   CODE,
   codeFrom,
   DEFAULT_STATUSES,
+  MAX_ATTACHMENT_MB,
   MAX_STATUSES,
   relationOf,
+  type Attachment,
   type Comment,
   type Everything,
   type Project,
@@ -52,6 +55,9 @@ interface NumberRow {
   task_id: string;
 }
 interface CommentRow extends Comment {
+  project_id: string;
+}
+interface AttachmentRow extends Attachment {
   project_id: string;
 }
 interface RelationRow extends Relation {
@@ -293,6 +299,61 @@ export function createApp(options: {
     }),
   );
 
+  // The page sends the bytes to Starkeep over a link, and never through this server.
+  app.post(
+    "/api/tasks/:id/uploads",
+    route(async ({ store, me, c }) => {
+      const task = await taskOf(store, param(c, "id"));
+      await requireAccess(store, me, task.project_id, "write");
+      const { type, size, hash } = await sent(c);
+      if (typeof type !== "string" || !ATTACHMENT_TYPES.includes(type)) {
+        throw new Refusal(400, "Only images and Markdown files");
+      }
+      if (typeof size !== "number" || !(size > 0 && size <= MAX_ATTACHMENT_MB * 1024 * 1024)) {
+        throw new Refusal(400, `A file can have up to ${MAX_ATTACHMENT_MB} MB`);
+      }
+      if (typeof hash !== "string" || !/^[0-9a-f]{64}$/.test(hash)) throw new Refusal(400, "The file is not valid");
+      return store.startFile({ mimeType: type, sizeBytes: size, contentHash: hash });
+    }),
+  );
+  app.post(
+    "/api/tasks/:id/attachments",
+    route(async ({ store, me, c }) => {
+      const task = await taskOf(store, param(c, "id"));
+      await requireAccess(store, me, task.project_id, "write");
+      const body = await sent(c);
+      const name = text(body.name, "name");
+      // Starkeep confirms a file only for the person who uploaded it.
+      const file = await store.keepFile(newId(body.id));
+      const [place, created_at] = [{ project_id: task.project_id, task_id: task.id }, new Date().toISOString()];
+      const row = { id: file.id, ...place, name, type: file.mimeType, size: file.sizeBytes, created_at };
+      const added = await store.add("attachments", row).catch(async (err: unknown) => {
+        // Nothing names the file now, and Starkeep never removes a confirmed file by itself.
+        await store.removeFile(file.id);
+        throw err;
+      });
+      if (!added.added && (await attachmentOf(store, file.id)).task_id !== task.id) {
+        throw new Refusal(400, "The file belongs to another task");
+      }
+    }),
+  );
+  app.get(
+    "/api/tasks/:id/files",
+    route(async ({ store, me, c }) => {
+      const task = await taskOf(store, param(c, "id"));
+      await requireAccess(store, me, task.project_id, "read");
+      return { links: await store.linksOf(await store.list<AttachmentRow>("attachments", { task_id: task.id })) };
+    }),
+  );
+  app.delete(
+    "/api/attachments/:id",
+    route(async ({ store, me, c }) => {
+      const attachment = await attachmentOf(store, param(c, "id"));
+      await requireAccess(store, me, attachment.project_id, "write");
+      await removeAttachment(store, attachment);
+    }),
+  );
+
   app.get("/", (c) => c.html(options.page(), 200, { "Cache-Control": "no-store" }));
   app.notFound((c) => c.json({ error: "Not found" }, 404));
   return app;
@@ -361,9 +422,10 @@ async function everything(store: Store, me: string): Promise<Everything> {
     ...projects.flatMap((p) => [p.owner, ...p.members.map((m) => m.person)]),
     ...comments.map((comment) => comment.created_by),
   ].filter((id) => !known.has(id));
-  const [former, relations] = await Promise.all([
+  const [former, relations, attachments] = await Promise.all([
     others.length > 0 ? store.people([...new Set(others)]) : [],
     store.listIn<RelationRow>("relations", "a_project", byId.keys()),
+    store.listIn<AttachmentRow>("attachments", "project_id", byId.keys()),
   ]);
   const taskIds = new Set(tasks.map((task) => task.id));
   return {
@@ -382,6 +444,10 @@ async function everything(store: Store, me: string): Promise<Everything> {
     comments: comments
       .filter((comment) => taskIds.has(comment.task_id))
       .map(({ id, task_id, text, created_at, created_by }) => ({ id, task_id, text, created_at, created_by }))
+      .sort((a, b) => a.created_at.localeCompare(b.created_at) || a.id.localeCompare(b.id)),
+    attachments: attachments
+      .filter((attachment) => taskIds.has(attachment.task_id))
+      .map(({ id, task_id, name, type, size, created_at }) => ({ id, task_id, name, type, size, created_at }))
       .sort((a, b) => a.created_at.localeCompare(b.created_at) || a.id.localeCompare(b.id)),
   };
 }
@@ -440,8 +506,23 @@ async function relatedPair(store: Store, me: string, c: Context): Promise<{ task
   return { task, other };
 }
 
+async function attachmentOf(store: Store, id: string): Promise<AttachmentRow> {
+  const [attachment] = await store.list<AttachmentRow>("attachments", { id });
+  if (!attachment) throw new Refusal(404, "Not found");
+  return attachment;
+}
+
+/** The entry goes first, so no entry names a file that is gone. */
+async function removeAttachment(store: Store, attachment: AttachmentRow): Promise<void> {
+  await store.remove("attachments", { id: attachment.id });
+  await store.removeFile(attachment.id);
+}
+
 async function removeTask(store: Store, task: TaskRow): Promise<void> {
   await store.remove("tasks", { id: task.id });
+  for (const attachment of await store.list<AttachmentRow>("attachments", { task_id: task.id })) {
+    await removeAttachment(store, attachment);
+  }
   for (const comment of await store.list<CommentRow>("comments", { task_id: task.id })) {
     await store.remove("comments", { id: comment.id });
   }

@@ -91,6 +91,21 @@ export interface Comment {
   created_by: string;
 }
 
+export interface Attachment {
+  /** The ID that Starkeep gave the file, so one file never belongs to two tasks. */
+  id: string;
+  task_id: string;
+  name: string;
+  type: string;
+  size: number;
+  created_at: string;
+}
+
+export const MARKDOWN = "text/markdown";
+/** No SVG, because an SVG file can hold a script. */
+export const ATTACHMENT_TYPES: readonly string[] = [MARKDOWN, "image/png", "image/jpeg", "image/gif", "image/webp"];
+export const MAX_ATTACHMENT_MB = 25;
+
 export interface Everything {
   me: string;
   /** The people who use the app, whom an owner can pick. */
@@ -101,6 +116,7 @@ export interface Everything {
   /** Only the pairs whose two tasks this person can read. */
   relations: Relation[];
   comments: Comment[];
+  attachments: Attachment[];
 }
 
 export type TaskChange = Partial<Pick<Task, "title" | "notes" | "status" | "assignee" | "parent_id">>;

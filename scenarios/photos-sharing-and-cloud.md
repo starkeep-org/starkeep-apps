@@ -973,6 +973,20 @@ Scenario: [PHOTOS-SHARE-051] A visitor whose next photos of an album fail to loa
 
 ```gherkin
 @cloud
+Scenario: [PHOTOS-SHARE-1121] A visitor who scrolls through a large album while the cloud is busy sees the next photos later and no error
+  # Intent: unclear
+  # Test: photos/__tests__/public-album-page.test.tsx › "an album while the cloud turns requests away > opens later and shows no error meanwhile (PHOTOS-SHARE-1121)"
+  # Test: photos/__tests__/public-album-page.test.tsx › "an album while the cloud turns requests away > brings the next photos later, and asks once at a time (PHOTOS-SHARE-1121)"
+  # Note: The cloud takes a limited number of requests a second for all public links together. The page tries for about twelve seconds, and then says that the photos could not be loaded.
+  Given a visitor has the page of a 120-photo album open, reading "60+ items"
+  And the cloud turns requests away for a few seconds, because many visitors open links at once
+  When the visitor scrolls to the end of the shown photos
+  Then the other 60 photos appear within seconds after the cloud answers again
+  And the page shows no error meanwhile
+```
+
+```gherkin
+@cloud
 Scenario: [PHOTOS-SHARE-052] A visitor who keeps an album page open past an hour still sees its photos load
   # Intent: unclear
   # Test: photos/__tests__/public-album-page.test.tsx › "an album page open for more than an hour > still loads every photo the visitor reaches by scrolling or by opening it large (PHOTOS-SHARE-052)"
@@ -1082,16 +1096,202 @@ Scenario: [PHOTOS-SHARE-059] A visitor whose link page cannot load right now get
 
 ```gherkin
 @cloud
-Scenario: [PHOTOS-SHARE-061] A member who pastes an album link into a chat sees the album's title in the link preview
-  # Intent: unclear
-  # Test: photos/e2e-aws/photos-journey.test.ts › "tier-3 cloud journey: photos, on a real AWS account > a link preview of an album's public link names its title and shows one of its photos (PHOTOS-SHARE-061)"
-  # Coverage: partial. No test checks the preview a chat app draws, nor that the preview's image is one of the album's photos rather than any image.
-  # Note: A chat app keeps its own copy of the preview image, which outlives "Stop sharing".
-  # Note: The test asserts this scenario as written. The open question that names this scenario recommends instead that the preview names the album and shows no photo; an answer that picks it rewrites this scenario and its test in one commit.
+Scenario: [PHOTOS-SHARE-061] A member who pastes an album link into a chat sees the album's title and one of its photos in the link preview
+  # Intent: confirmed
+  # Test: photos/__tests__/link-pictures.test.tsx › "a new link > carries the newest photo of an album without a cover, or whose cover left the album (PHOTOS-SHARE-061)"
+  # Test: photos/e2e-aws/photos-journey.test.ts › "tier-3 cloud journey: photos, on a real AWS account > an album's public link names its title and has a picture of one of its photos, until the link stops (PHOTOS-SHARE-061, PHOTOS-SHARE-1082)"
+  # Coverage: partial. No test checks the preview a chat app draws.
+  # Note: The platform writes the title and the picture's address into the page that the link opens (SHARED-1118 in starkeep-core's common-data.md (https://github.com/starkeep-org/starkeep-core/blob/main/scenarios/common-data.md)).
+  # Note: A chat app keeps its own copy of the preview image, which outlives "Stop sharing". The chat app decides whether and how it draws a preview.
   Given the member made a public link titled "Beach" to an album
   When the member pastes the link's address into a chat app that shows link previews
   Then the preview names "Beach"
   And the preview shows one of the album's photos
+```
+
+```gherkin
+@cloud
+Scenario: [PHOTOS-SHARE-1080] A member who chose an album's cover sees that photo in the preview of the album's link
+  # Intent: unclear
+  # Test: photos/__tests__/link-pictures.test.tsx › "a new link > carries the album's chosen cover (PHOTOS-SHARE-1080)"
+  # Coverage: partial. No test checks the preview a chat app draws.
+  # Note: An album without a chosen cover shows its most recently taken photo from the time when the member made the link. Photos added later change the preview only when that photo leaves the album.
+  Given the member chose "sunset.jpg" as the cover of the album "Beach", which also holds newer photos
+  And the member made a public link to "Beach"
+  When the member pastes the link's address into a chat app that shows link previews
+  Then the preview shows "sunset.jpg"
+```
+
+```gherkin
+@cloud
+Scenario Outline: [PHOTOS-SHARE-1081] A member who pastes a link to one photo or video into a chat sees its title and its picture in the link preview
+  # Intent: confirmed
+  # Test: photos/__tests__/link-pictures.test.tsx › "a new link > to one photo carries that photo (PHOTOS-SHARE-1081)"
+  # Test: photos/e2e/photos-public-links.spec.ts › "a new link goes out with a picture of its photo (PHOTOS-SHARE-1081)"
+  # Test: photos/__tests__/link-picture.test.ts › "the photo that the picture is made from > is the largest poster frame of a video, and never the video (PHOTOS-SHARE-1081)"
+  # Coverage: partial. No test checks the preview a chat app draws.
+  # Note: The title is the one under "Title visitors see", which starts out as the file's name (PHOTOS-SHARE-028).
+  Given the member made a public link titled "Sunset" to one <item>
+  When the member pastes the link's address into a chat app that shows link previews
+  Then the preview names "Sunset"
+  And the preview shows <picture>
+
+  Examples:
+    | item  | picture                  |
+    | photo | that photo               |
+    | video | the video's poster frame |
+```
+
+```gherkin
+@cloud
+Scenario Outline: [PHOTOS-SHARE-1082] A visitor who pastes a link that no longer opens into a chat sees no title and no photo of the album in the link preview
+  # Intent: confirmed
+  # Test: photos/e2e-aws/photos-journey.test.ts › "tier-3 cloud journey: photos, on a real AWS account > an album's public link names its title and has a picture of one of its photos, until the link stops (PHOTOS-SHARE-061, PHOTOS-SHARE-1082)"
+  # Coverage: partial. No test checks the preview a chat app draws.
+  # Note: The preview reads "Photos" for each of these links, so it never tells whether a link existed. A chat that showed the preview before can keep its own copy.
+  # Note: A copy at the cloud's edge can answer with the picture for up to a minute after the link stops.
+  Given a visitor holds <link>
+  When the visitor pastes the address into a chat app that never showed the link before
+  Then the preview names neither the album's title nor the photo's title
+  And the preview shows no photo
+
+  Examples:
+    | link                                                                        |
+    | a link to the album "Beach" that the member stopped more than a minute ago  |
+    | a link to the album "Beach" that the member replaced more than a minute ago |
+    | a link to the album "Beach" past its expiry                                 |
+    | a well-formed address that no link ever had                                 |
+    | a link address whose code lost its last characters                          |
+```
+
+```gherkin
+@cloud
+Scenario: [PHOTOS-SHARE-1083] A member whose album title holds quotation marks and HTML sees the title as typed in the link preview
+  # Intent: confirmed
+  # Note: The platform writes the title into the page, and SHARED-1119 in starkeep-core's common-data.md (https://github.com/starkeep-org/starkeep-core/blob/main/scenarios/common-data.md) covers it there. No test here pastes a link into a chat app.
+  Given the member made a public link titled `Mum & Dad's "best" <b>day</b>` to an album
+  When the member pastes the link's address into a chat app that shows link previews
+  Then the preview names the album `Mum & Dad's "best" <b>day</b>`
+  And the link's page shows the same title to a visitor
+```
+
+```gherkin
+@cloud
+Scenario: [PHOTOS-SHARE-1084] A member who pastes a link while the album's photos still upload sees the title and a photo in the link preview
+  # Intent: unclear
+  # Test: photos/__tests__/link-picture.test.ts › "the photo that the picture is made from > is a larger preview, and then the original, when the best one is missing (PHOTOS-SHARE-1084)"
+  # Test: photos/__tests__/link-pictures.test.tsx › "a new link > goes out with its picture while a file of the album still uploads (PHOTOS-SHARE-1084)"
+  # Test: photos/e2e/photos-public-links.spec.ts › "a new link goes out with its picture while the photo still uploads (PHOTOS-SHARE-1084)"
+  # Coverage: partial. No test checks the preview a chat app draws.
+  Given the member made a public link titled "Beach" on a computer to an album whose files have not reached the cloud yet
+  When the member pastes the link's address into a chat app that shows link previews
+  Then the preview names "Beach" and shows one of the album's photos
+```
+
+```gherkin
+@cloud
+Scenario: [PHOTOS-SHARE-1089] A member who pastes a link while nobody has used the cloud for a while sees the title and the photo in the link preview
+  # Intent: confirmed
+  # Note: The first request to an idle cloud starts it, which takes some seconds. No test measures how long a chat app waits for the page.
+  Given the member made a public link titled "Beach" to an album that holds "sunset.jpg"
+  And nobody has used the member's cloud for an hour
+  When the member pastes the link's address into a chat app that shows link previews
+  Then the preview names "Beach" and shows "sunset.jpg"
+```
+
+```gherkin
+@local @cloud
+Scenario: [PHOTOS-SHARE-1085] A member who stops sharing reads that chats keep the preview picture
+  # Intent: unclear
+  # Note: The phone says the same in its link screen (PHOTOS-MOB-128).
+  Given the member's album "Beach" has a public link that the member sent in a chat
+  When the member opens the link dialog and presses "Stop sharing"
+  Then the confirmation says "Stop sharing? Anyone holding the link loses access. Chats keep the preview picture."
+```
+
+```gherkin
+@cloud
+Scenario: [PHOTOS-SHARE-1110] A member who picks another cover sees the new cover in chats that read the link afterwards
+  # Intent: unclear
+  # Test: photos/__tests__/link-pictures.test.tsx › "a change by the member > of the cover sends the new cover (PHOTOS-SHARE-1110)"
+  # Coverage: partial. No test checks the preview a chat app draws.
+  Given the album "Beach" has a public link whose preview shows "sunset.jpg"
+  When the member sets "pier.jpg" as the album's cover
+  And two minutes later the member pastes the link into a chat that never showed it
+  Then the preview shows "pier.jpg"
+```
+
+```gherkin
+@cloud
+Scenario: [PHOTOS-SHARE-1111] A member who takes the previewed photo out of the album no longer shows it to new chats
+  # Intent: unclear
+  # Test: photos/__tests__/link-pictures.test.tsx › "a change by the member > that takes the shown photo out of the album sends another one (PHOTOS-SHARE-1111)"
+  # Coverage: partial. No test checks the preview a chat app draws.
+  # Note: Holds without any open Photos, because the cloud checks the photo at each read. A chat that showed the photo before can keep its copy.
+  Given the album "Beach" has a public link whose preview shows "sunset.jpg"
+  When the member removes "sunset.jpg" from the album
+  And two minutes later someone pastes the link into a chat that never showed it
+  Then the preview does not show "sunset.jpg"
+```
+
+```gherkin
+@cloud
+Scenario: [PHOTOS-SHARE-1122] A member who edits a shared photo's file in a watched folder still sees the photo that the album holds in the link preview
+  # Intent: unclear
+  # Test: photos/__tests__/integration/link-picture-edited-file.test.ts › "never shows the edited content as the photo that the album holds"
+  # Test: photos/__tests__/integration/link-picture-edited-file.test.ts › "shows the album's photo from its stored preview after an edit"
+  # Coverage: partial. No test checks the preview a chat app draws. The tests link the files as a watched folder does, without the platform's own watcher.
+  # Note: The edited file becomes a new photo in the library, and the album keeps the earlier one. A link that the member makes after the edit shows its title alone when Photos holds no stored preview of at least 1200 pixels, as for a small photo.
+  Given a computer watches the folder that holds "beach.jpg", and the album "Beach" holds that photo
+  And the album "Beach" has a public link whose preview shows "beach.jpg"
+  When the member edits "beach.jpg" in the folder
+  And two minutes later the member pastes the link into a chat that never showed it
+  Then the preview shows "beach.jpg" as it was before the edit
+```
+
+```gherkin
+@cloud
+Scenario: [PHOTOS-SHARE-1112] A member who shares a picture with a transparent ground sees it without a white box in the link preview
+  # Intent: confirmed
+  # Test: photos/__tests__/link-picture.test.ts › "the picture > keeps a transparent ground (PHOTOS-SHARE-1112)"
+  # Coverage: partial. No test checks the preview a chat app draws.
+  # Note: The chat app chooses the ground behind the picture.
+  Given the member made a public link to "logo.png", which has a transparent ground
+  When the member pastes the link's address into a chat app that shows link previews
+  Then the preview shows the logo with its transparent ground
+```
+
+```gherkin
+@cloud
+Scenario Outline: [PHOTOS-SHARE-1123] A member who creates a public link gets the link without an error when <case>
+  # Intent: unclear
+  # Test: photos/__tests__/link-pictures.test.tsx › "a new link > goes out after five seconds without its picture, which follows (PHOTOS-SHARE-1123)"
+  # Test: photos/__tests__/link-pictures.test.tsx › "a new link > goes out when the picture cannot be made (PHOTOS-SHARE-1123)"
+  # Test: photos/__tests__/link-pictures.test.tsx › "a new link > goes out without a picture from a paused computer, which may miss a newer cover (PHOTOS-SHARE-1123)"
+  # Test: photos/e2e/photos-public-links.spec.ts › "a new link goes out without a picture when the picture fails, and the member sees no error (PHOTOS-SHARE-1123)"
+  # Note: Photos waits at most five seconds for the picture, the sync before it included. It then checks the link once more, and again after each change to the album and at each opening. A paused computer sends no picture, because the cloud may hold a newer cover.
+  Given the member opens the link dialog of a photo
+  When the member presses "Create link" and <case>
+  Then the dialog shows the new link and no error
+  And until a picture arrives, a chat that reads the link shows its title without a picture
+
+  Examples:
+    | case                                      |
+    | the picture is not ready in five seconds  |
+    | Photos cannot make the picture            |
+    | the computer's sync is paused             |
+```
+
+```gherkin
+@cloud
+Scenario: [PHOTOS-SHARE-1113] A member's older link gets a picture once an updated Photos opens
+  # Intent: unclear
+  # Test: photos/__tests__/link-pictures.test.tsx › "an opening of Photos > sends one picture for each older link, one after another (PHOTOS-SHARE-1113)"
+  # Coverage: partial. No test checks the preview a chat app draws.
+  Given the member made a public link to the album "Beach" before the update
+  When the member opens the updated Photos on a computer that reaches the cloud
+  And the member then pastes the link into a chat that never showed it
+  Then the preview shows one of the album's photos
 ```
 
 ## Cloud-served Photos

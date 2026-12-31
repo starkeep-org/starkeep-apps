@@ -121,6 +121,19 @@ the photos nor the models locally. The engine is loaded only by the scan worker,
 by absolute path, so `onnxruntime-node` never enters the Lambda bundle —
 `__tests__/worker-bundle-isolation.test.ts` fails if that stops being true.
 
+## Previews of public links
+
+A chat app draws a preview of a link from the page at the link's address, and runs no JavaScript. The platform therefore answers `/p/<code>` in the cloud: it writes the link's title and the address of its picture into the built page, which the manifest names under `publicLinkPage`. The page may hold no inline script and no script from another address, because the installer refuses such a page. The manifest lists `/p/*` as a static page too. Photos' own server answers it on a computer, and in a cloud that has no stored page.
+
+A member's device makes the picture of the preview and sends it to the platform with the link, so no visitor starts a conversion. `src/lib/link-pictures.ts` decides which photo a link shows and when the page sends it. `src/photos-lib/image-processing/link-picture.ts` draws it: a JPEG, or a PNG for a transparent photo, of at most 1200 pixels and 600,000 bytes, without a place, a camera or a colour profile. On a computer, Photos' own server draws it. In the cloud, the `api` function does, which only signed-in members reach.
+
+- A photo whose file was edited in a watched folder gets its picture from a stored preview or not at all, because its original then reads the new content.
+- "Create link" waits at most five seconds for the picture, the sync before it included. The link then goes out alone, and the picture follows.
+- One rule covers every change by the member to an album, its photos or a link. Photos reads the links, syncs, compares each link with the photo that it should show, and sends what differs. The read comes first, so the cloud refuses to replace a picture that another device sent meanwhile. The check starts half a second after the last change, so a burst of changes gets one check. Whatever stops a check, such as a busy cloud or another device, it begins again, twice at most. Without a link, the check ends after the one read.
+- Each opening of Photos compares the links with their photos, and starts the same check only when a picture is outdated.
+- The sync exchanges the rows and waits for no file. A computer whose sync fails, is paused or waits for an update sends no picture.
+- A change from elsewhere, such as Drive, a watched folder or the phone, waits for the next opening of Photos.
+
 ## Architecture
 
 Photos-web is a thin client. The app's server half — a Hono app, run by `src/serve.ts` locally and by `src/static-handler.ts` in a Lambda — makes authenticated requests to the data-server (running on port 9820 locally) for all data operations — listing records, fetching files, and uploading new photos. The data-server applies access control and returns results.

@@ -7,7 +7,8 @@
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { currentLinkChannel } from "../platform";
+import { sendLinkPreviews } from "../photos/link-previews";
+import { currentLinkChannel, deriveRecordFor } from "../platform";
 import {
   changeLanded,
   changeLink,
@@ -61,6 +62,12 @@ export function useLinks(node: NodeState): LinksState {
             channel: currentLinkChannel,
             // The link needs the photo's row in the cloud, and no file here.
             syncOnce: () => ready.node.sync({ trigger: "link", downloadFiles: false }),
+            sendPreviews: (source, signal) =>
+              sendLinkPreviews(
+                { node: ready.node, makePreviews: (photo) => deriveRecordFor(ready.node, ready.clock, photo) },
+                source,
+                signal,
+              ),
           })
         : null,
     [ready],

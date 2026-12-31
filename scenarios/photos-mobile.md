@@ -1666,6 +1666,46 @@ Scenario: [PHOTOS-MOB-124] A member makes a link to a photo taken a minute ago
 
 ```gherkin
 @mobile @cloud
+Scenario: [PHOTOS-MOB-1086] A member who shares a photo taken a minute ago on mobile data sees the photo in the chat's link preview
+  # Intent: unclear
+  # Test: photos-mobile/__tests__/link-previews.test.ts › "a link made on mobile data > has the photo's small previews in the cloud when its address appears, and not the original (PHOTOS-MOB-1086)"
+  # Note: The test shows that the photo's previews of up to 1280 pixels are in the cloud when the address appears. No test pastes a link from a phone into a chat app; PHOTOS-SHARE-1081 covers what cloud Photos gives the chat.
+  # Note: The previews of one photo take a few hundred kilobytes at most. The original waits for Wi-Fi, as every other file does.
+  Given the phone is on mobile data
+  And the member took "IMG_0099.jpg" on the phone a minute ago
+  When the member makes a link to the photo and sends it to a chat app that shows link previews
+  Then the preview in the chat shows the photo
+```
+
+```gherkin
+@mobile @cloud
+Scenario: [PHOTOS-MOB-1087] A member on a connection too slow for the photo's previews still gets the link
+  # Intent: unclear
+  # Test: photos-mobile/__tests__/link-previews.test.ts › "a link whose previews do not get through (PHOTOS-MOB-1087) > appears once the previews fail"
+  # Test: photos-mobile/__tests__/link-previews.test.ts › "a link whose previews do not get through (PHOTOS-MOB-1087) > appears after ten seconds while the previews still send, and they arrive afterwards"
+  # Note: A chat that fetches the preview before the photo's previews arrive shows the title without the photo.
+  Given the member took "IMG_0099.jpg" on the phone a minute ago
+  And the phone's connection needs a minute to send the photo's previews
+  When the member presses "Create link" on the photo's link screen
+  Then the link screen shows "Creating…" for about ten seconds
+  And the link screen then shows the link's address
+```
+
+```gherkin
+@mobile @cloud
+Scenario: [PHOTOS-MOB-1088] A member who shares an album on mobile data spends data on one photo's previews only
+  # Intent: unclear
+  # Test: photos-mobile/__tests__/link-previews.test.ts › "a link made on mobile data > sends only the newest photo's previews for an album (PHOTOS-MOB-1088)"
+  # Note: The chat's link preview shows the album's most recently taken photo (PHOTOS-SHARE-061).
+  Given the phone is on mobile data
+  And the member added 40 photos taken today to the album "Beach"
+  When the member makes a link to "Beach"
+  Then the previews of the most recently taken photo reach the cloud
+  And the files of the other 39 photos wait for Wi-Fi
+```
+
+```gherkin
+@mobile @cloud
 Scenario: [PHOTOS-MOB-125] A member whose photo cannot reach the cloud yet is told so, and can try again
   # Intent: confirmed
   # Note: Coverage: Unit (`test`): `photos-mobile/__tests__/public-links.test.ts` against a fake of the platform's routes, and `photos-mobile/__ui_tests__/link-sheet.test.tsx` for the screen; no test reaches a real cloud.

@@ -35,6 +35,7 @@ function client(fetchImpl: (url: string, init: RequestInit) => Promise<Response>
     links: createLinkClient({
       channel: () => ({ baseUrl: BASE, fetch: fetchSpy as unknown as typeof fetch }),
       syncOnce,
+      sendPreviews: async () => undefined,
     }),
   };
 }
@@ -66,7 +67,7 @@ describe("listing links", () => {
   });
 
   it("says a signed-out phone needs to sign in, without asking anyone", async () => {
-    const links = createLinkClient({ channel: () => null, syncOnce: async () => undefined });
+    const links = createLinkClient({ channel: () => null, syncOnce: async () => undefined, sendPreviews: async () => undefined });
     expect(await links.list()).toEqual({ ok: false, problem: { kind: "signed-out" } });
   });
 

@@ -126,6 +126,13 @@ export const LINK_CHANGE_MS = 35_000;
  */
 export const BUSY_RETRY_MS = [500, 1_500];
 
+/**
+ * How long a new link waits for the picture of its preview. The previews of a
+ * photo are a few hundred kilobytes at most, and the member watches "Creating…"
+ * meanwhile. The link follows in any case, and what still sends goes on.
+ */
+export const LINK_PREVIEW_MS = 10_000;
+
 export function createLinkClient(options: {
   /**
    * Photos' channel on the cloud the phone signed in to, with the fetch that
@@ -134,6 +141,11 @@ export function createLinkClient(options: {
   readonly channel: (() => { readonly baseUrl: string; readonly fetch: typeof fetch } | null);
   /** Send this phone's changes to the cloud once, for a photo not there yet. */
   readonly syncOnce: () => Promise<unknown>;
+  /**
+   * Bring the picture of the link's preview to the cloud. The signal aborts
+   * once the link stops waiting for it.
+   */
+  readonly sendPreviews: (source: LinkSource, signal: AbortSignal) => Promise<unknown>;
   readonly timers?: Timers;
 }): LinkClient {
   const timers = options.timers ?? REAL_TIMERS;
@@ -208,6 +220,16 @@ export function createLinkClient(options: {
     return { ok: true, value: read(body) };
   }
 
+  /** Give the preview's picture its head start. Never rejects. */
+  async function previewsFirst(source: LinkSource): Promise<void> {
+    if (!options.channel()) return;
+    const abort = new AbortController();
+    const sending = options.sendPreviews(source, abort.signal).catch((err: unknown) => {
+      console.warn(`[links] could not send the preview of a link first: ${String(err)}`);
+    });
+    if ((await raceDeadline(sending, { ms: LINK_PREVIEW_MS, timers })) === EXPIRED) abort.abort();
+  }
+
   const one = (body: unknown) => linkView((body as { publicShare: PlatformShare }).publicShare);
 
   async function create(source: PlatformShare["source"], title: string, lifetime: LinkLifetime) {
@@ -221,12 +243,14 @@ export function createLinkClient(options: {
         return { mayPublish: mayPublish === true, links: publicShares.filter(isPhotosLink).map(linkView) };
       }),
 
-    createForAlbum(albumId, title, lifetime) {
-      if (!isAlbumId(albumId)) return Promise.resolve({ ok: false, problem: { kind: "refused", message: "Not an album" } });
+    async createForAlbum(albumId, title, lifetime) {
+      if (!isAlbumId(albumId)) return { ok: false, problem: { kind: "refused", message: "Not an album" } };
+      await previewsFirst({ kind: "album", albumId });
       return create({ kind: "label", key: ALBUM_LABEL_KEY, value: albumId }, title, lifetime);
     },
 
     async createForPhoto(photoId, title, lifetime) {
+      await previewsFirst({ kind: "photo", photoId });
       const source = { kind: "record", recordId: photoId } as const;
       const first = await create(source, title, lifetime);
       if (first.ok || first.problem.kind !== "not-in-cloud") return first;

@@ -26,7 +26,7 @@
  * node only decides when it runs. See {@link MobileNode.uploads}.
  */
 
-import { createHLCClock } from "@starkeep/protocol-primitives";
+import { createHLCClock, type StarkeepId } from "@starkeep/protocol-primitives";
 import {
   boundUserId,
   libraryUserSegment,
@@ -47,9 +47,13 @@ import {
   createSqliteSyncStateStore,
   createSqliteUploadQueueStore,
   createResidencyManager,
+  createUploadTarget,
+  NO_CLOUD_LABEL_KEY,
   residencyHooks,
   runAcquisition,
   scanForAcquirable,
+  STARKEEP_LABEL_APP_ID,
+  uploadTierOf,
   type AcquisitionOutcome,
   type BlobCandidate,
   type LibrarySettings,
@@ -64,6 +68,7 @@ import {
   type VerifyResult,
   type SyncTransport,
   type UploaderStats,
+  type UploadItem,
 } from "@starkeep/sync-engine";
 import type { ConfiguredCeilings, DataRecord, SyncDownCeilings } from "@starkeep/protocol-primitives";
 import type { DatabaseAdapter, ObjectStorageAdapter } from "@starkeep/storage-adapter";
@@ -595,6 +600,18 @@ export interface MobileUploads {
   onChange(listener: (stats: UploaderStats) => void): () => void;
   /** New files may exist, or the network came back. */
   nudge(): void;
+  /**
+   * Send the files of these records now, on any network, one after another in
+   * this order. For the few small files that somebody waits for: the uploads
+   * above keep every other file to their own conditions.
+   *
+   * Answers how many files went up. A file that the cloud holds is not sent
+   * again, and neither is one that this phone lacks, or that the member keeps
+   * out of the cloud. The queue keeps its entries, and drops each once the cloud
+   * says that it holds the file. The first file that does not get through ends
+   * the sending. Rejects when the cloud cannot be asked.
+   */
+  sendNow(recordIds: readonly StarkeepId[]): Promise<number>;
 }
 
 export interface StorageReport {
@@ -1119,6 +1136,8 @@ async function assembleNode(
     },
   });
 
+  const uploadTarget = cloud ? createUploadTarget(cloud.remoteObjectStorage) : null;
+
   /** Counts the stops, so a start that still waits for the cloud's answer knows of one. */
   let uploadStops = 0;
   const uploads: MobileUploads | null = engine
@@ -1152,8 +1171,77 @@ async function assembleNode(
         stats: () => engine.uploader.stats(),
         onChange: (listener) => engine.uploader.onChange(listener),
         nudge: () => engine.uploader.nudge(),
+        async sendNow(recordIds) {
+          const sent = await whileVersionsMatch(async () => {
+            // Before the records are read: binding rewrites their keys.
+            await ensureBound();
+            return sendFiles(await sendable(recordIds));
+          });
+          return sent ?? 0;
+        },
       }
     : null;
+
+  /** What the cloud needs to know of each of these records' files that may go up from here. */
+  async function sendable(recordIds: readonly StarkeepId[]): Promise<UploadItem[]> {
+    const labels = await databaseAdapter.getLabelsByRecordIds([...recordIds]);
+    const items: UploadItem[] = [];
+    for (const id of recordIds) {
+      const keptHere = (labels.get(id) ?? []).some(
+        (l) => l.appId === STARKEEP_LABEL_APP_ID && l.key === NO_CLOUD_LABEL_KEY && !l.deletedAt,
+      );
+      const record = keptHere ? null : await databaseAdapter.get(id);
+      if (!record || record.deletedAt || !record.objectStorageKey) continue;
+      if (!(await localObjectStorage.has(record.objectStorageKey))) continue;
+      const file = {
+        key: record.objectStorageKey,
+        hlc: record.updatedAt,
+        recordId: record.id,
+        itemId: record.id,
+        sizeBytes: record.sizeBytes,
+        fileHash: record.contentHash || record.objectStorageKey,
+        mimeType: record.mimeType ?? null,
+        tier: uploadTierOf(record.parentId, record.sizeBytes),
+      };
+      items.push({
+        file,
+        expectedSha256Hex: record.contentHash || null,
+        parts: uploadTarget!.usesParts(file, localObjectStorage),
+      });
+    }
+    return items;
+  }
+
+  async function sendFiles(items: readonly UploadItem[]): Promise<number> {
+    if (items.length === 0) return 0;
+    const { queued, blocked, state } = engine!.uploader.stats();
+    // The cloud logs the report. The uploader's own next one counts its files.
+    const answers = await uploadTarget!.prepare(items, {
+      sinceMs: null,
+      succeeded: { fast: { count: 0, bytes: 0 }, full: { count: 0, bytes: 0 } },
+      failures: [],
+      failureCount: 0,
+      blockedNotHeld: 0,
+      queue: { fast: queued.fast.count, full: queued.full.count, blocked: blocked.count },
+      state: state === "stopped" ? "paused" : state,
+    });
+    let sent = 0;
+    for (const [i, item] of items.entries()) {
+      const answer = answers[i]!;
+      if (answer.status === "present") continue;
+      try {
+        if (answer.status !== "signed" && answer.status !== "absent") {
+          throw new Error(answer.status === "refused" ? answer.reason : answer.error);
+        }
+        await uploadTarget!.send(item, answer, localObjectStorage);
+      } catch (err) {
+        console.warn(`[upload] could not send ${item.file.key} now: ${String(err)}`);
+        break;
+      }
+      sent += 1;
+    }
+    return sent;
+  }
 
   // What waits stays in the queue, and the open app starts the uploads again
   // with its next pass once the versions match.

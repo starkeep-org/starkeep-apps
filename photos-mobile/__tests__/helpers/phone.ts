@@ -11,7 +11,7 @@ import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { createHLCClock, SYNC_PROTOCOL_VERSION } from "@starkeep/protocol-primitives";
+import { createHLCClock, SYNC_PROTOCOL_VERSION, type DataRecord } from "@starkeep/protocol-primitives";
 import { MockDatabaseAdapter, MockObjectStorageAdapter } from "@starkeep/storage-adapter";
 import {
   initializeLocalSchema,
@@ -31,7 +31,7 @@ import {
   type ExpoFileSystem,
 } from "../../src/storage/expo-object-storage";
 import { importDeviceMedia } from "../../src/media/import";
-import { deriveRenditions } from "../../src/photos/derive-ladder";
+import { deriveForRecord, deriveRenditions } from "../../src/photos/derive-ladder";
 import type { AssetMetadataLike, MediaQuery } from "../../src/media/device-library";
 import { cloudHealth, type HealthAnswer } from "./cloud-health";
 import { fakeExpoFs } from "./fake-expo-fs";
@@ -293,29 +293,33 @@ export function openPhone(options: {
 
 const sha256 = async (bytes: Uint8Array) => createHash("sha256").update(bytes).digest("hex");
 
-/** Make the previews that the phone makes while Photos is closed, of made-up bytes. */
+/** What the phone makes previews with, except that their bytes are made up. */
+const previewDeps = (node: MobileNode, nodeId: string) => ({
+  aliases: node.mediaAliases!,
+  database: node.databaseAdapter,
+  objectStorage: node.objectStorage,
+  clock: createHLCClock({ nodeId }),
+  hash: sha256,
+  userId: () => node.userId(),
+  noteDerived: (record: DataRecord) => node.noteDerived(record),
+  encode: async (uri: string) => ({
+    encode: async (longEdge: number) => ({
+      bytes: new TextEncoder().encode(`${uri}@${longEdge}`),
+      width: longEdge,
+      height: Math.round((longEdge * 3) / 4),
+    }),
+    release: () => undefined,
+  }),
+});
+
+/** Make the previews that the phone makes while Photos is closed. */
 export function makePreviews(node: MobileNode, nodeId = PHONE_NODE_ID) {
-  return deriveRenditions(
-    {
-      aliases: node.mediaAliases!,
-      database: node.databaseAdapter,
-      objectStorage: node.objectStorage,
-      clock: createHLCClock({ nodeId }),
-      cursor: node.derivationCursor!,
-      hash: sha256,
-      userId: () => node.userId(),
-      noteDerived: (record) => node.noteDerived(record),
-      encode: async (uri) => ({
-        encode: async (longEdge) => ({
-          bytes: new TextEncoder().encode(`${uri}@${longEdge}`),
-          width: longEdge,
-          height: Math.round((longEdge * 3) / 4),
-        }),
-        release: () => undefined,
-      }),
-    },
-    {},
-  );
+  return deriveRenditions({ ...previewDeps(node, nodeId), cursor: node.derivationCursor! }, {});
+}
+
+/** Make the small previews that one photo lacks, as the phone does for a photo on screen. */
+export function makePreviewsOf(node: MobileNode, photo: DataRecord, nodeId = PHONE_NODE_ID) {
+  return deriveForRecord(previewDeps(node, nodeId), photo);
 }
 
 /** Take in what the camera roll holds and the library does not. */

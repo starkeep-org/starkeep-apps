@@ -142,7 +142,8 @@ export function useAlbums(onMembership: (ids: readonly string[], albumId: string
    */
   const known = useRef<{ readonly at: number; readonly links: readonly PublicLink[] }>({ at: 0, links: [] });
 
-  const readLinks = useCallback(async (): Promise<PublicLinksState> => {
+  /** `quiet` is for a read that the member did not ask for: when it fails, the page keeps the links it shows. */
+  const readLinks = useCallback(async ({ quiet } = { quiet: false }): Promise<PublicLinksState> => {
     const mine = ++reads.current;
     const limit = new AbortController();
     const timer = setTimeout(() => limit.abort(new Error(CLOUD_BUSY)), LINK_READ_MS);
@@ -155,7 +156,7 @@ export function useAlbums(onMembership: (ids: readonly string[], albumId: string
     clearTimeout(timer);
     if (state.available && mine > known.current.at) known.current = { at: mine, links: state.links };
     // Once a newer read has answered, it counts: this one may predate a change.
-    if (mine > shown.current) {
+    if (mine > shown.current && (state.available || !quiet)) {
       shown.current = mine;
       setLinks(state);
     }
@@ -246,7 +247,7 @@ export function useAlbums(onMembership: (ids: readonly string[], albumId: string
 
   /** The links of a member who may publish, or none. Null when the cloud gives no list. */
   const publishedLinks = useCallback(async (): Promise<readonly PublicLink[] | null> => {
-    const state = await readLinks();
+    const state = await readLinks({ quiet: true });
     if (!state.available) return null;
     return state.mayPublish ? state.links : [];
   }, [readLinks]);

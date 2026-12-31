@@ -412,6 +412,16 @@ describe("a change by the member", () => {
     expect(plane.shares[0]!.preview?.recordId).toBe("sunset");
   });
 
+  it("leaves the shown link in place when a busy cloud answers the check alone", async () => {
+    const albums = await linked("sunset");
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    plane.cloud = "busy";
+    await act(() => albums.current.setCover(beach(albums), "pier"));
+    await everyTry();
+    expect(albums.current.linkedAlbumIds.has(BEACH)).toBe(true);
+    expect(albums.current.linkOf(BEACH)).not.toBeNull();
+  });
+
   it("keeps the old picture while the new photo has none", async () => {
     const albums = await linked("sunset");
     plane.undrawable.add("pier");

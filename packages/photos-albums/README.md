@@ -18,6 +18,7 @@ The rules do not, so both import them from here.
 - `albumIdsOf`, which reads an original's albums off Photos' `album` labels.
 - `albumsFromRows`, which reads the live albums out of Photos' `albums` table.
 - `coverOf`, the chosen cover while it is still a member, else the newest member.
+- `linkPhotoOf`, the photo that chats show for an album's public link.
 - `ALBUMS_PER_PHOTO_MAX`, the platform's cap on one key's values on one record.
 - `sortAlbums` and `searchAlbums`, for the phone's album picker.
 - `mainAddress`, the check of the address that the cloud names for its public links.

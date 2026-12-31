@@ -678,6 +678,7 @@ export function PhotosAppInner() {
             onDelete={async () => {
               await deletePhoto(selectedImage.id);
               pages.change({ type: "OPTIMISTIC_DELETE", id: selectedImage.id });
+              albums.photoDeleted(selectedImage.id);
               close();
             }}
           />

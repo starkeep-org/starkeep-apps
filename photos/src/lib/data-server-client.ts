@@ -6,6 +6,7 @@ import { extractExif } from "../photos-lib/metadata/exif-reader";
 import { exifColumnFacts } from "../photos-lib/metadata/exif-generator";
 import type { RenditionChoice } from "../photos-lib/rendition-resolution";
 import type { RenditionPolicies } from "../photos-lib/rendition-policy";
+import { chunk } from "@starkeep/photos-albums";
 
 export interface PhotoRecord {
   id: string;
@@ -394,14 +395,27 @@ export interface PhotoPage {
   newestChange?: string | null;
 }
 
-/** One page of the photos that are in any album. A photo comes once per album. */
-export async function listAlbumPhotos(cursor?: string): Promise<PhotoPage> {
-  return readPage(`albums=only${cursor === undefined ? "" : `&cursor=${encodeURIComponent(cursor)}`}`);
+/** One page of the photos that are in any album, or in `albumId`. A photo comes once per album. */
+export async function listAlbumPhotos(cursor?: string, albumId?: string): Promise<PhotoPage> {
+  const album = albumId === undefined ? "" : `&album=${encodeURIComponent(albumId)}`;
+  return readPage(`albums=only${album}${cursor === undefined ? "" : `&cursor=${encodeURIComponent(cursor)}`}`);
 }
 
 /** One photo with everything a page would say about it, or null when the library does not hold it. */
 export async function findPhoto(id: string): Promise<PhotoRecord | null> {
   return (await readPage(`id=${encodeURIComponent(id)}`)).records[0] ?? null;
+}
+
+/** The most ids in one request, so that its address stays short enough. */
+const IDS_PER_REQUEST = 100;
+
+/** The photos with these ids that the library holds. Asks nothing for no ids. */
+export async function findPhotos(ids: readonly string[]): Promise<PhotoRecord[]> {
+  const found: PhotoRecord[] = [];
+  for (const some of chunk(ids, IDS_PER_REQUEST)) {
+    found.push(...(await readPage(some.map((id) => `id=${encodeURIComponent(id)}`).join("&"))).records);
+  }
+  return found;
 }
 
 async function readPage(query: string): Promise<PhotoPage> {

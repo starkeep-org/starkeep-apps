@@ -12,8 +12,8 @@ import { CLOUD_BUSY } from "@/lib/cloud-busy";
  * `album` label; a photo's link is a record share of the photo's record.
  *
  *   GET    /api/public-links                    this person's links, by album or photo
- *   POST   /api/public-links  { albumId | photoId, title, lifetime }
- *   PATCH  /api/public-links/:id  { title?, lifetime?, rotateLink? }
+ *   POST   /api/public-links  { albumId | photoId, title, lifetime, preview? }
+ *   PATCH  /api/public-links/:id  { title?, lifetime?, rotateLink?, preview?, seenPreviewVersion? }
  *   DELETE /api/public-links/:id                stop sharing
  *
  * The same calls in both modes. Shares live in the cloud alone: cloud Photos
@@ -26,6 +26,9 @@ import { CLOUD_BUSY } from "@/lib/cloud-busy";
  * visitor sees, the lifetimes — and checks them on each call. What this adds
  * is the album or the photo: the browser names one of them, never a label or
  * a source. Every Photos link serves stand-ins, which the platform enforces.
+ *
+ * `preview` is the picture that chats show for a link, from `link-picture.ts`.
+ * It passes through here unread, because the platform checks it.
  */
 
 const CLOUD = () => process.env.STARKEEP_APP_CLIENT_MODE === "cloud";
@@ -71,6 +74,8 @@ interface PlatformShare {
   title: string;
   createdAtMs: number;
   expiresAtMs: number | null;
+  /** Absent on a cloud that keeps no pictures. */
+  preview?: { recordId: string; version: string } | null;
 }
 
 /** Whether a share is one of Photos' own kinds: an album's or a photo's. */
@@ -88,6 +93,7 @@ function linkView(share: PlatformShare) {
     title: share.title,
     createdAtMs: share.createdAtMs,
     expiresAtMs: share.expiresAtMs,
+    preview: share.preview,
   };
 }
 
@@ -147,6 +153,7 @@ export async function POST(req: Request): Promise<Response> {
     photoId?: unknown;
     title?: unknown;
     lifetime?: unknown;
+    preview?: unknown;
   } | null;
   let source: PlatformShare["source"];
   if (isAlbumId(body?.albumId)) {
@@ -162,12 +169,12 @@ export async function POST(req: Request): Promise<Response> {
   const res = await authorized.fetch("/data/public-shares", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ source, title, lifetime: body?.lifetime }),
+    body: JSON.stringify({ source, title, lifetime: body?.lifetime, preview: body?.preview }),
   });
   if (!res.ok) return passError(res);
-  const { publicShare } = (await res.json()) as { publicShare: PlatformShare };
+  const { publicShare, previewError } = (await res.json()) as { publicShare: PlatformShare; previewError?: string };
   return withRefreshedSession(
-    Response.json({ link: linkView(publicShare) }, { status: 201 }),
+    Response.json({ link: linkView(publicShare), previewError }, { status: 201 }),
     authorized.refreshedCookie,
   );
 }
@@ -184,6 +191,10 @@ export async function PATCH(req: Request, id: string): Promise<Response> {
   if (body.title !== undefined) change.title = body.title;
   if (body.lifetime !== undefined) change.lifetime = body.lifetime;
   if (body.rotateLink === true) change.rotateLink = true;
+  if (body.preview !== undefined) {
+    change.preview = body.preview;
+    change.seenPreviewVersion = body.seenPreviewVersion;
+  }
   const res = await authorized.fetch(`/data/public-shares/${id}`, {
     method: "PATCH",
     headers: { "Content-Type": "application/json" },

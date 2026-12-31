@@ -58,10 +58,12 @@ export async function GET(req: Request): Promise<Response> {
   // honored, so a misspelled value reads the live library rather than mixing
   // the two. A tombstone needs no metadata or labels, so none are hydrated.
   const deletedOnly = url.searchParams.get("deleted") === "only";
-  // Every photo in an album, whichever album that is, and one photo by its id:
-  // the two reads a page needs for photos it has not scrolled to.
+  // Every photo in an album, whichever album that is or in the one that `album`
+  // names, and photos by their ids: the reads a page needs for photos it has not
+  // scrolled to.
   const albumsOnly = url.searchParams.get("albums") === "only";
-  const id = url.searchParams.get("id");
+  const album = url.searchParams.get("album");
+  const ids = url.searchParams.getAll("id");
   const params = [
     `limit=${clampLimit(url.searchParams.get("limit"))}`,
     ...(deletedOnly ? ["deleted=only"] : ["include=metadata,labels"]),
@@ -99,8 +101,9 @@ export async function GET(req: Request): Promise<Response> {
     // id. A photo in two albums comes twice, and the client sorts and drops the
     // double.
     params.push(`label=${encodeURIComponent(`photos/${PHOTOS_LABEL_KEYS.album}`)}`);
-  } else if (id) {
-    params.push(`where=${encodeURIComponent(JSON.stringify({ id }))}`);
+    if (album) params.push(`labelValue=${encodeURIComponent(album)}`);
+  } else if (ids.length > 0) {
+    params.push(`where=${encodeURIComponent(JSON.stringify({ id: ids.length === 1 ? ids[0] : { in: ids } }))}`);
   } else {
     // Capture order, which is what makes a page of this library a *slice* of it
     // rather than an arbitrary sample. Without it the data server answers

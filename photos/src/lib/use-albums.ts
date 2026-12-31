@@ -29,6 +29,7 @@ import {
   type PublicLink,
   type PublicLinksState,
 } from "./albums-client";
+import { checkLinkPictures, pictureForNewLink, picturesAreCurrent } from "./link-pictures";
 
 export interface AlbumsState {
   albums: readonly Album[];
@@ -61,6 +62,8 @@ export interface AlbumsState {
   changeLinkLifetime(link: PublicLink, lifetime: LinkLifetime): Promise<void>;
   replaceLink(link: PublicLink): Promise<void>;
   stopLink(link: PublicLink): Promise<void>;
+  /** The member deleted a photo, which a link may show. */
+  photoDeleted(id: string): void;
 }
 
 /** How long "Delete album" waits for the links before it asks its question. */
@@ -75,6 +78,9 @@ const BUSY_RETRY_MS = [300, 900];
  * counts as busy, as on the phone.
  */
 const LINK_READ_MS = 20_000;
+
+/** How long the member makes no further change before Photos checks the pictures of links. A burst of changes gets one check. */
+const CHANGES_END_MS = 500;
 
 /** The links, or why there are none. Never throws. */
 async function listLinks(signal: AbortSignal): Promise<PublicLinksState> {
@@ -229,17 +235,93 @@ export function useAlbums(onMembership: (ids: readonly string[], albumId: string
   /** Albums this page deleted. A new or replaced link asked for during the deletion waits its turn, and comes too late. */
   const gone = useRef(new Set<string | null>());
 
+  /**
+   * The work on the pictures of links, one piece after another. Two pieces at
+   * once would read the same picture, and the cloud would refuse the later one.
+   */
+  const pictures = useRef<Promise<void>>(Promise.resolve());
+  const workOnPictures = useCallback((work: () => Promise<void>): void => {
+    pictures.current = pictures.current.then(work);
+  }, []);
+
+  /** The links of a member who may publish, or none. Null when the cloud gives no list. */
+  const publishedLinks = useCallback(async (): Promise<readonly PublicLink[] | null> => {
+    const state = await readLinks();
+    if (!state.available) return null;
+    return state.mayPublish ? state.links : [];
+  }, [readLinks]);
+
+  /** Which links the changes since the last check concern. */
+  const changed = useRef<Array<(link: PublicLink) => boolean>>([]);
+  const changesEnd = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  useEffect(() => () => clearTimeout(changesEnd.current), []);
+
+  /**
+   * After any change by the member that can alter what a link shows. The change
+   * itself never waits for this, and never fails with it.
+   */
+  function checkPictures(concerned: (link: PublicLink) => boolean): void {
+    changed.current.push(concerned);
+    clearTimeout(changesEnd.current);
+    changesEnd.current = setTimeout(() => {
+      workOnPictures(async () => {
+        const since = changed.current.splice(0);
+        if (since.length === 0) return;
+        // A link that is still on its way can carry the photo from before the change.
+        await Promise.allSettled(running.current.values());
+        await checkLinkPictures(async () => (await publishedLinks())?.filter((link) => since.some((of) => of(link))) ?? null);
+      });
+    }, CHANGES_END_MS);
+  }
+  const checkPicturesOf = (source: LinkSource) => checkPictures((link) => linksTo([link], source).length > 0);
+
+  /** A change to an album or its photos. One that fails can still have reached the data server. */
+  async function changeAlbum(albumId: string, change: () => Promise<unknown>): Promise<void> {
+    try {
+      await change();
+    } finally {
+      checkPicturesOf({ albumId, photoId: null });
+    }
+  }
+
+  // Once for each opening of Photos: links from before Photos sent pictures, and
+  // links whose photo changed while no Photos was open.
+  const checked = useRef(false);
+  useEffect(() => {
+    if (checked.current || loading || error !== null || !links?.available || !links.mayPublish) return;
+    checked.current = true;
+    workOnPictures(async () => {
+      if (!(await picturesAreCurrent(links.links, albums))) await checkLinkPictures(publishedLinks);
+    });
+  }, [loading, error, links, albums, publishedLinks, workOnPictures]);
+
+  /** Albums and photos whose last "Create link" failed. The next one goes without a picture, so that a slow connection never stops a link. */
+  const failed = useRef(new Set<string | null>());
+
   async function makeLink(source: LinkSource, input: { title: string; lifetime: LinkLifetime }): Promise<void> {
     const { albumId, photoId } = source;
-    await changeLinks(source, async (links) => {
+    const key = albumId ?? photoId;
+    const picture = failed.current.has(key) ? null : pictureForNewLink(source);
+    let made: Awaited<ReturnType<typeof createPublicLink>> | undefined;
+    const creation = changeLinks(source, async (links) => {
       // Another device may have made one since the page read the links.
       if (links.length > 0 || gone.current.has(albumId)) return;
-      const link = await createPublicLink(
-        albumId !== null ? { albumId, ...input } : { photoId: photoId as string, ...input },
+      const preview = (await picture) ?? undefined;
+      failed.current.add(key);
+      made = await createPublicLink(
+        albumId !== null ? { albumId, ...input, preview } : { photoId: photoId as string, ...input, preview },
       );
+      failed.current.delete(key);
       // The read that follows can fail. Reads that started earlier miss this link.
-      known.current = { at: reads.current, links: [...known.current.links, link] };
+      known.current = { at: reads.current, links: [...known.current.links, made.link] };
     });
+    try {
+      await creation;
+    } finally {
+      if (made?.previewError !== undefined) {
+        console.warn(`[link-pictures] the cloud refused the picture: ${made.previewError}`);
+      } else if (!made?.link.preview) checkPicturesOf(source);
+    }
   }
 
   /**
@@ -325,7 +407,7 @@ export function useAlbums(onMembership: (ids: readonly string[], albumId: string
       changeAlbums((list) => list.map((a) => (a.id === album.id ? { ...a, title } : a)));
     },
     async setCover(album, recordId) {
-      await updateAlbum(album.id, { coverRecordId: recordId });
+      await changeAlbum(album.id, () => updateAlbum(album.id, { coverRecordId: recordId }));
       changeAlbums((list) => list.map((a) => (a.id === album.id ? { ...a, coverRecordId: recordId } : a)));
     },
     async remove(album, { anyway } = { anyway: false }) {
@@ -354,11 +436,11 @@ export function useAlbums(onMembership: (ids: readonly string[], albumId: string
       return inTurn(source, async () => ((await stopBeforeDeletion(source)) ? deleteIt() : "link-may-stay"));
     },
     async addMembers(album, ids) {
-      await changeAlbumMembers(album.id, { add: ids });
+      await changeAlbum(album.id, () => changeAlbumMembers(album.id, { add: ids }));
       onMembership(ids, album.id, true);
     },
     async removeMembers(album, ids) {
-      await changeAlbumMembers(album.id, { remove: ids });
+      await changeAlbum(album.id, () => changeAlbumMembers(album.id, { remove: ids }));
       onMembership(ids, album.id, false);
     },
     createLink: (album, input) => makeLink({ albumId: album.id, photoId: null }, input),
@@ -366,13 +448,14 @@ export function useAlbums(onMembership: (ids: readonly string[], albumId: string
     changeLinkLifetime: (link, lifetime) =>
       changeLinks(link, async (links) => {
         for (const { id } of links) await updatePublicLink(id, { lifetime });
-      }),
+      }).finally(() => checkPicturesOf(link)),
     replaceLink: (link) =>
       changeLinks(link, async (links) => {
         await stopLinks(links.filter((l) => l.id !== link.id));
         if (gone.current.has(link.albumId)) return;
         await updatePublicLink(link.id, { rotateLink: true });
-      }),
+      }).finally(() => checkPicturesOf(link)),
     stopLink: (link) => changeLinks(link, stopLinks),
+    photoDeleted: (id) => checkPictures((link) => link.albumId !== null || link.photoId === id),
   };
 }

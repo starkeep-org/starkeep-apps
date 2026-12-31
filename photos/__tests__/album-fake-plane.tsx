@@ -32,6 +32,9 @@
  *   device's changes can therefore reach the plane below the newest change.
  *   `updated_after` skips them. `POST /data/records/changes` answers by writer
  *   and brings them. An older data server knows only the first question.
+ * - A cloud that keeps pictures names each link's picture, or null. It changes
+ *   a picture only for a device that names the version it holds, and answers
+ *   409 otherwise. An older cloud names none and ignores one with a new link.
  */
 import { createHash } from "node:crypto";
 import React from "react";
@@ -71,6 +74,18 @@ export interface FakeShare {
   title: string;
   createdAtMs: number;
   expiresAtMs: number | null;
+  /** Absent on an older cloud. */
+  preview?: { recordId: string; version: string } | null;
+}
+
+/** What "Sync now" does on the fake computer. */
+export interface FakeSync {
+  /** Brings the changes of other devices. */
+  bring?: () => void;
+  /** The channels whose rows stay behind the cloud's: after a failure, in a pause, during an update. */
+  behind?: readonly string[];
+  /** A file still uploads. A sync that does not ask for rows alone waits ten seconds for it. */
+  uploads?: boolean;
 }
 
 /** Whether this computer reaches the cloud: Photos in the cloud always does. A busy one turns requests away. */
@@ -133,6 +148,21 @@ export class FakePlane {
   pageSize = 500;
   cloud: CloudState = "online";
   mayPublish = true;
+  /** Whether the cloud keeps a picture with each link. */
+  keepsPictures = false;
+  /** Why the cloud refuses every picture, or null. */
+  pictureError: string | null = null;
+  /** The pictures that reached the cloud, in order: with a new link, or as a change. Null removes one. */
+  readonly pictures: Array<{ by: "creation" | "change"; photoId: string | null }> = [];
+  /** The photos that Photos' server made a picture of, in order. */
+  readonly drawn: string[] = [];
+  /** Runs before the server answers with a picture, to hold it back or to fail. */
+  drawing: (photoId: string) => Promise<void> | void = () => {};
+  /** The photos that the server has no picture for. */
+  readonly undrawable = new Set<string>();
+  sync: FakeSync = {};
+  /** How often the page asked the computer to sync. */
+  synced = 0;
 
   addRecord(id: string, albums: readonly string[] = [], fileName = `${id}.jpg`): FakeRecord {
     const record: FakeRecord = {
@@ -195,6 +225,25 @@ export class FakePlane {
     return this.shares.find((s) => s.source.kind === "label" && s.source.value === albumId);
   }
 
+  /** Photos' own route that makes the picture of a photo for a link. */
+  private async picture(photoId: string): Promise<Response> {
+    this.drawn.push(photoId);
+    try {
+      await this.drawing(photoId);
+    } catch {
+      return Response.json({ error: "The picture couldn't be made." }, { status: 502 });
+    }
+    const record = this.records.get(photoId);
+    if (!record || this.undrawable.has(photoId)) return Response.json({ picture: null });
+    return Response.json({ picture: { recordId: photoId, bytes: "AAAA" } });
+  }
+
+  /** What the cloud keeps of a picture that a device sent. */
+  private keep(by: "creation" | "change", sent: Record<string, string> | null): FakeShare["preview"] {
+    this.pictures.push({ by, photoId: sent?.recordId ?? null });
+    return sent && { recordId: sent.recordId!, version: `v${++shareSeq}` };
+  }
+
   /** A record as the data server renders it on a list with `include=metadata,labels`. */
   private render(record: FakeRecord, withLabels: boolean) {
     return {
@@ -237,10 +286,11 @@ export class FakePlane {
       const gone = [...this.tombstones].filter(([, { at }]) => after === null || at > after);
       return cut(gone.map(([id, { at }]) => ({ key: [at, id], row: { id, updated_at: at } })));
     }
-    const { id } = JSON.parse(q.get("where") ?? "{}") as { id?: string };
+    const { id } = JSON.parse(q.get("where") ?? "{}") as { id?: string | { in: string[] } };
+    const wanted = typeof id === "object" ? id.in : id === undefined ? null : [id];
     const labels = q.get("include")?.split(",").includes("labels") ?? false;
     const live = [...this.records.values()].filter(
-      (r) => (id === undefined || r.id === id) && (after === null || r.updatedAt > after),
+      (r) => (wanted === null || wanted.includes(r.id)) && (after === null || r.updatedAt > after),
     );
     if (q.get("label") === "photos/album") {
       const value = q.get("labelValue");
@@ -364,8 +414,11 @@ export class FakePlane {
           createdAtMs: Date.now(),
           expiresAtMs: null,
         };
+        const sent = body!.preview as Record<string, string> | undefined;
+        if (this.keepsPictures) share.preview = sent && !this.pictureError ? this.keep("creation", sent) : null;
         this.shares.push(share);
-        return Response.json({ publicShare: share }, { status: 201 });
+        const previewError = sent && this.keepsPictures ? (this.pictureError ?? undefined) : undefined;
+        return Response.json({ publicShare: share, previewError }, { status: 201 });
       }
       const index = this.shares.findIndex((s) => s.id === id);
       if (index < 0) return Response.json({ error: "Not found" }, { status: 404 });
@@ -377,6 +430,17 @@ export class FakePlane {
       if (method === "PATCH") {
         const share = this.shares[index]!;
         if (typeof body?.title === "string") share.title = body.title;
+        if (body?.lifetime !== undefined) {
+          share.expiresAtMs = body.lifetime === "never" ? null : Date.now() + 30 * 86_400_000;
+        }
+        if (body?.preview !== undefined) {
+          if (!this.keepsPictures) return Response.json({ error: "Nothing to change" }, { status: 400 });
+          if (body.seenPreviewVersion !== (share.preview?.version ?? null)) {
+            const error = "Another device changed the preview picture first";
+            return Response.json({ error, code: "PREVIEW_CHANGED", publicShare: share }, { status: 409 });
+          }
+          share.preview = this.keep("change", body.preview as Record<string, string> | null);
+        }
         if (body?.rotateLink === true) share.linkToken = `rot${++shareSeq}`.padEnd(22, "x");
         return Response.json({ publicShare: share });
       }
@@ -386,8 +450,19 @@ export class FakePlane {
   }
 
   /** The browser's own data-plane calls through `/api/local-data`, which the proxy passes on. */
-  private browserData(path: string, init?: RequestInit): Response {
+  private async browserData(path: string, query: URLSearchParams, init?: RequestInit): Promise<Response> {
     const method = init?.method ?? "GET";
+    if (path.endsWith("/sync/now") && method === "POST") {
+      this.synced += 1;
+      this.sync.bring?.();
+      const { behind = [], uploads = false } = this.sync;
+      if (query.get("rows_only") !== "1") {
+        if (uploads) await new Promise((resolve) => setTimeout(resolve, 10_000));
+        return Response.json({ applied: 0, shipped: 0, complete: behind.length === 0 && !uploads });
+      }
+      const perApp = ["starkeep-drive", "photos", "other"].map((appId) => ({ appId, rowsComplete: !behind.includes(appId) }));
+      return Response.json({ applied: 0, shipped: 0, perApp });
+    }
     if (path.endsWith("/files/presign")) return Response.json({ url: "https://storage.invalid/put" });
     if (path.endsWith("/data/records") && method === "POST") {
       const body = JSON.parse(String(init!.body)) as { contentHash: string; fileName: string };
@@ -431,7 +506,10 @@ export class FakePlane {
       if (raw.startsWith("https://storage.invalid/")) return new Response(null, { status: 200 });
       const turnedAway = options.gateway?.(method, path);
       if (turnedAway) return turnedAway;
-      if (path.startsWith("/api/local-data/")) return this.browserData(path, init);
+      if (path.startsWith("/api/local-data/")) return this.browserData(path, url.searchParams, init);
+      if (path === "/api/link-picture") {
+        return this.picture((JSON.parse(String(init!.body)) as { photoId: string }).photoId);
+      }
       if (path === "/api/photos/renditions") return Response.json(renditionsAnswer(String(init?.body)));
       const req = new Request(new URL(path + url.search, url), {
         method,

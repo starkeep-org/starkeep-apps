@@ -662,6 +662,9 @@ Scenario: [PHOTOS-SHARE-034] A member who makes a link on a computer gets an add
 @local @cloud
 Scenario Outline: [PHOTOS-SHARE-1074] A member who uses Photos through the cloudfront.net address copies a link at the cloud's custom domain
   # Intent: confirmed
+  # Test: photos/__tests__/album-routes.test.ts › "the address of public links (PHOTOS-SHARE-1074) > is the custom domain in cloud Photos opened at the cloudfront.net address"
+  # Test: photos/__tests__/album-routes.test.ts › "the address of public links (PHOTOS-SHARE-1074) > is the custom domain on a computer that joined at the cloudfront.net address"
+  # Coverage: partial. The tests check the address that the link dialog builds a link from. No test presses "Copy".
   # Note: The phone does the same (PHOTOS-MOB-1070). Without a custom domain that answers, the link names the cloudfront.net address.
   Given the cloud of the member answers at the custom domain "photos.example.com"
   And <the member's Photos>

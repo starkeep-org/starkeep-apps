@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { starkeepDir } from "@starkeep/app-client";
 import { authorizePhotosRoute, withRefreshedSession } from "@/lib/photos-route-server";
-import { isAlbumId, normalizeAlbumTitle } from "@/photos-lib/albums";
+import { isAlbumId, mainAddress, normalizeAlbumTitle } from "@/photos-lib/albums";
 import { PHOTOS_LABEL_KEYS } from "@/photos-lib/labels";
 import { CLOUD_BUSY } from "@/lib/cloud-busy";
 
@@ -52,11 +52,15 @@ export function cloudPhotosUrl(read: (path: string) => string = (p) => readFileS
 }
 
 /**
- * Where a visitor opens a link: cloud Photos' address on the desktop, whose
- * own origin is this computer. Null in the cloud, where the page's origin is
- * already cloud Photos.
+ * Where a visitor opens a link: cloud Photos under the main address that the
+ * cloud names with its links. This computer or the open page may know the
+ * cloud by another of its addresses. For a cloud that names none, cloud Photos'
+ * address on the desktop, whose own origin is this computer, and null in the
+ * cloud, where the page's origin is already cloud Photos.
  */
-function viewerBaseUrl(): string | null {
+function viewerBaseUrl(mainBaseUrl: unknown): string | null {
+  const main = mainAddress(mainBaseUrl);
+  if (main) return `${main}/apps/photos/`;
   return CLOUD() ? null : cloudPhotosUrl();
 }
 
@@ -123,12 +127,12 @@ export async function GET(req: Request): Promise<Response> {
       authorized.refreshedCookie,
     );
   }
-  const body = (await res.json()) as { publicShares: PlatformShare[]; mayPublish: boolean };
+  const body = (await res.json()) as { publicShares: PlatformShare[]; mayPublish: boolean; mainBaseUrl?: unknown };
   return withRefreshedSession(
     Response.json({
       available: true,
       mayPublish: body.mayPublish,
-      viewerBaseUrl: viewerBaseUrl(),
+      viewerBaseUrl: viewerBaseUrl(body.mainBaseUrl),
       links: body.publicShares.filter(isPhotosLink).map(linkView),
     }),
     authorized.refreshedCookie,

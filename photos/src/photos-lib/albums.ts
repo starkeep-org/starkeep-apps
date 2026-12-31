@@ -13,6 +13,7 @@ export {
   coverOf,
   isAlbumId,
   isDeletedAlbumRow,
+  mainAddress,
   MEMBERS_PER_REQUEST,
   newAlbumId,
   normalizeAlbumTitle,

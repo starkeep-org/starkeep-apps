@@ -349,6 +349,15 @@ export async function checkAccess(appOf: (name: Name) => Server, callerOf: (name
   }
   assert.equal((await fetch(photoLink)).status, 404, "a deleted project takes its files along");
 
+  // A project whose creation stopped halfway shows under a placeholder, and its owner can name it.
+  const half = newProjectId();
+  await storeFor(callerOf("Robin")).createProject(half);
+  const named = async () => (await all("Robin")).projects.find((p) => p.id === half)?.name;
+  assert.equal(await named(), "New project");
+  await expect(200, "Robin", "PATCH", `projects/${half}`, { name: "Shed" });
+  assert.equal(await named(), "Shed");
+  await expect(200, "Robin", "DELETE", `projects/${half}`);
+
   // Who deletes the first project does not get it back.
   await expect(200, "Robin", "DELETE", `projects/${starts[0].projects[0]!.id}`);
   assert.deepEqual((await all("Robin")).projects, []);

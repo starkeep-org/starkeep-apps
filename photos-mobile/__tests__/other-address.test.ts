@@ -1,8 +1,8 @@
 /**
  * A member who signs out and signs in at another address of the same cloud,
  * such as its custom domain in place of its cloudfront.net address. The real
- * sign-in, the real session store and the real node run over one cloud that
- * answers at both addresses.
+ * sign-in, the real session store and the real node run over one cloud. Only
+ * the sign-in uses the address here: the node syncs with an in-process peer.
  */
 import { createHash, randomBytes } from "node:crypto";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -208,6 +208,8 @@ describe("signing out, and in again at another address of the same cloud", () =>
 
     expect(await shownPhotos(phone)).toEqual(photoHashes([1, 2, 3, 5]));
     expect(await phone.captions.get((await recordOf(phone, 1)).id)).toBe("New caption");
+    expect((await phone.albums.list()).map((a) => a.title)).toEqual(["Beach"]);
+    expect((await phone.albums.members(album.id)).map((r) => r.contentHash).sort()).toEqual(photoHashes([1, 3]));
     expect(await photosOnComputer(cloud)).toEqual(photoHashes([1, 2, 3, 5]));
     const other = await onAnotherDevice();
     expect(other.captions).toEqual(["New caption", "Of a new photo"]);

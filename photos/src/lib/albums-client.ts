@@ -87,7 +87,8 @@ export const DEFAULT_LINK_LIFETIME: LinkLifetime = "30d";
 /**
  * This person's links, or why there are none to show: a computer that is
  * signed out or offline cannot reach the cloud, where links live.
- * `viewerBaseUrl` is cloud Photos' address when this page is not cloud Photos.
+ * `viewerBaseUrl` is cloud Photos' main address, or null in cloud Photos on a
+ * cloud that names none.
  */
 export type PublicLinksState =
   /**
@@ -142,8 +143,8 @@ export async function deletePublicLink(id: string, signal?: AbortSignal): Promis
 }
 
 /**
- * The URL a visitor opens: cloud Photos' `p/<token>`. On the desktop that is
- * `viewerBaseUrl`; in the cloud it is this page's origin and Photos' mount.
+ * The URL a visitor opens: `p/<token>` under `viewerBaseUrl`, or under this
+ * page's origin and Photos' mount when there is none.
  */
 export function publicLinkUrl(
   linkToken: string,

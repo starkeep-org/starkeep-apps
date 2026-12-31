@@ -9,6 +9,9 @@
  * - A public link names the album by label, through the same platform routes
  *   in both modes; on the desktop the local data server forwards them.
  */
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const signedFetch = vi.fn();
@@ -306,6 +309,46 @@ describe("public links", () => {
     expect((await publicLinks.DELETE(cloudRequest("DELETE"), "../x")).status).toBe(404);
     expect(calls).toHaveLength(2);
   });
+});
+
+describe("the address of public links (PHOTOS-SHARE-1074)", () => {
+  const CUSTOM = "https://photos.example.com";
+  let dir: string;
+
+  beforeEach(() => {
+    dir = mkdtempSync(join(tmpdir(), "photos-links-"));
+    vi.stubEnv("STARKEEP_DIR", dir);
+    writeFileSync(join(dir, "config.json"), JSON.stringify({ publicBaseUrl: "https://d1.cloudfront.net" }));
+  });
+  afterEach(() => rmSync(dir, { recursive: true, force: true }));
+
+  /** What the page builds links from, when the cloud's answer carries `named`. */
+  async function linkBase(named: { mainBaseUrl?: unknown }): Promise<unknown> {
+    answers.push(() => ({ mayPublish: true, publicShares: [], ...named }));
+    const res =
+      process.env.STARKEEP_APP_CLIENT_MODE === "cloud"
+        ? await publicLinks.GET(cloudRequest("GET"))
+        : await send("GET", "/api/public-links");
+    return ((await res.json()) as { viewerBaseUrl: unknown }).viewerBaseUrl;
+  }
+
+  it("is the custom domain on a computer that joined at the cloudfront.net address", async () => {
+    expect(await linkBase({ mainBaseUrl: CUSTOM })).toBe(`${CUSTOM}/apps/photos/`);
+  });
+
+  it("is the custom domain in cloud Photos opened at the cloudfront.net address", async () => {
+    vi.stubEnv("STARKEEP_APP_CLIENT_MODE", "cloud");
+    expect(await linkBase({ mainBaseUrl: CUSTOM })).toBe(`${CUSTOM}/apps/photos/`);
+  });
+
+  it.each([{}, { mainBaseUrl: "http://photos.example.com" }, { mainBaseUrl: `${CUSTOM}/apps` }])(
+    "stays as it was when the cloud names no plain https address: %j",
+    async (named) => {
+      expect(await linkBase(named)).toBe("https://d1.cloudfront.net/apps/photos/");
+      vi.stubEnv("STARKEEP_APP_CLIENT_MODE", "cloud");
+      expect(await linkBase(named)).toBeNull();
+    },
+  );
 });
 
 describe("cloudPhotosUrl", () => {

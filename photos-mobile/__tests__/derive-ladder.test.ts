@@ -36,6 +36,7 @@ import {
   MockObjectStorageAdapter,
   type RawDatabase,
 } from "@starkeep/storage-adapter";
+import { deleteLibraryRecord } from "../src/photos/delete-record";
 import { createSqliteMediaAliasStore, type MediaAliasStore } from "../src/media/media-alias";
 import {
   createSqliteScanCursorStore,
@@ -714,6 +715,33 @@ describe("deriving one record on demand", () => {
       "image-thumb",
       "image-xsmall",
     ]);
+  });
+
+  it("leaves no preview of a photo that the member deletes meanwhile", async () => {
+    const parent = await importOriginal();
+    const encoder = fakeEncoder();
+    const deletingAtTheSecond: ImageEncoder = async (uri, ceiling) => {
+      const source = (await encoder.encode(uri, ceiling))!;
+      return {
+        ...source,
+        async encode(maxLongEdge, quality) {
+          if (maxLongEdge === 640) {
+            await deleteLibraryRecord(
+              { database, clock, aliases, assetExists: () => false, onDelete: () => undefined },
+              parent.id,
+            );
+          }
+          return source.encode(maxLongEdge, quality);
+        },
+      };
+    };
+
+    const written = await deriveForRecord(deps(deletingAtTheSecond), parent);
+
+    expect(written).toBe(1);
+    expect((await current(parent)).deletedAt).not.toBeNull();
+    const { records } = await database.query({ limit: 100 });
+    expect(records.filter((r) => r.deletedAt === null)).toEqual([]);
   });
 
   it("decodes nothing for a record whose rungs already exist", async () => {

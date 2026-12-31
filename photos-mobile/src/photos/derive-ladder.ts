@@ -733,7 +733,7 @@ async function deriveOne(
 
 /**
  * Write one rung as a stand-in: the bytes, then the record. Returns false when
- * another node's stand-in already holds the slot.
+ * another node's stand-in already holds the slot, or the original is gone.
  *
  * ## The order is the whole of this function
  *
@@ -781,6 +781,10 @@ async function publishStandIn(
   }
 
   const contentHash = await deps.hash(encoded.bytes);
+  // The encode takes time, and the member may have deleted the photo meanwhile.
+  // The deletion has marked every stand-in it found, so a later one would stay.
+  const original = await deps.database.get(parent.id);
+  if (!original || original.deletedAt) return false;
   const objectStorageKey = dataRecordObjectKey(deps.userId(), RENDITION_TYPE, contentHash);
   await deps.objectStorage.put(objectStorageKey, encoded.bytes, {
     contentType: RENDITION_TYPE,

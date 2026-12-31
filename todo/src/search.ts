@@ -1,4 +1,4 @@
-import { labelOf, shortIdOf, statusOf, type Everything, type Project, type Task } from "./shared";
+import { labelOf, shortIdOf, statusOf, type Everything, type Found, type Project, type Task } from "./shared";
 
 export interface Hit {
   task: Task;
@@ -10,26 +10,23 @@ export interface Hit {
 
 const EXCERPT_LENGTH = 90;
 
+export const wordsOf = (query: string): string[] => query.toLocaleLowerCase().split(/\s+/).filter(Boolean);
+
 /** The tasks whose title, notes, comments and file names together hold every word of the query. */
-export function search(all: Everything, query: string): Hit[] {
-  const words = query.toLocaleLowerCase().split(/\s+/).filter(Boolean);
+export function search(all: Everything, query: string, found: Found): Hit[] {
+  const words = wordsOf(query);
   if (words.length === 0) return [];
   const projects = new Map(all.projects.map((project) => [project.id, project]));
+  const filesOf = Map.groupBy(all.attachments, (file) => file.task_id);
   const hits = all.tasks.flatMap((task) => {
     const project = projects.get(task.project_id);
     if (!project) return [];
-    const comments = all.comments.filter((comment) => comment.task_id === task.id);
-    const files = all.attachments.filter((attachment) => attachment.task_id === task.id);
-    const texts = [
-      task.notes ?? "",
-      ...comments.map((comment) => comment.text),
-      ...files.map((file) => file.name),
-    ];
     const title = headOf(project, task);
-    const whole = [title, ...texts.map((text) => text.toLocaleLowerCase())].join("\n");
-    if (!words.every((word) => whole.includes(word))) return [];
+    const files = (filesOf.get(task.id) ?? []).map((file) => file.name);
+    const around = (word: string) => found[task.id]?.[word] ?? excerptOf(files, word);
+    if (!words.every((word) => title.includes(word) || around(word) !== null)) return [];
     const missing = words.find((word) => !title.includes(word));
-    const excerpt = missing === undefined ? null : excerptOf(texts, missing);
+    const excerpt = missing === undefined ? null : around(missing);
     return [{ task, project: project.name, done: statusOf(project.statuses, task.status).done, excerpt }];
   });
   // The task with this very ID comes first, then a match in the title, and an open task before a finished one.
@@ -44,7 +41,7 @@ export function search(all: Everything, query: string): Hit[] {
 export const headOf = (project: Project | undefined, task: Task): string =>
   `${labelOf(project, task)} ${shortIdOf(task)} ${task.title}`.toLocaleLowerCase();
 
-function excerptOf(texts: string[], word: string): string | null {
+export function excerptOf(texts: string[], word: string): string | null {
   for (const text of texts) {
     const at = text.toLocaleLowerCase().indexOf(word);
     if (at < 0) continue;

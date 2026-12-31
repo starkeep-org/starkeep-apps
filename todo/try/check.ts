@@ -1,7 +1,7 @@
 /** Checks who can read and change what, through the servers of the four people. */
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
-import type { Everything } from "../src/shared";
+import { PERSON_HEADER, type Everything, type Texts } from "../src/shared";
 import { storeFor } from "../src/server/store";
 import { ask, attach, callerOf, idOf, PNG, startPeople, type Name } from "./people";
 
@@ -12,6 +12,7 @@ const all = async (name: Name): Promise<Everything> => {
   assert.equal(status, 200, JSON.stringify(body));
   return body as Everything;
 };
+const textsOf = async (name: Name, id: string) => (await call(name, "GET", `tasks/${id}/texts`)).body as Texts;
 async function expect(status: number, name: Name, method: string, path: string, body?: unknown) {
   const answer = await call(name, method, path, body);
   assert.equal(answer.status, status, `${name}: ${method} ${path} → ${answer.status} ${JSON.stringify(answer.body)}`);
@@ -37,7 +38,50 @@ for (const name of ["Sam", "Kim", "Alex"] as const) {
   const found = seen.tasks.find((t) => t.id === task);
   assert.equal(found?.status, "done");
   assert.equal(found?.assignee, idOf("Kim"));
-  assert.deepEqual(seen.comments.map((c) => [c.text, c.created_by]), [["Green?", idOf("Kim")]]);
+  assert.deepEqual(seen.comments.map((c) => [c.id, c.created_by]), [[comment, idOf("Kim")]]);
+  assert.deepEqual((await textsOf(name, task)).comments, { [comment]: "Green?" });
+}
+
+// Notes and comments' texts stay out of the load of all tasks, and only readers of the project find them.
+await expect(200, "Kim", "PATCH", `tasks/${task}`, { notes: "Two coats of paint" });
+assert.ok(!JSON.stringify(await all("Sam")).includes("coats"));
+for (const name of ["Sam", "Kim", "Alex"] as const) {
+  assert.equal((await textsOf(name, task)).notes, "Two coats of paint");
+  assert.deepEqual((await call(name, "GET", "find?q=COATS%20green%20zebra")).body, {
+    [task]: { coats: "Two coats of paint", green: "Green?" },
+  });
+}
+assert.deepEqual((await call("Robin", "GET", "find?q=coats")).body, {});
+await expect(404, "Robin", "GET", `tasks/${task}/texts`);
+await expect(403, "Alex", "PATCH", `tasks/${task}`, { notes: "No" });
+await expect(200, "Kim", "PATCH", `tasks/${task}`, { notes: null });
+assert.equal((await textsOf("Sam", task)).notes, null);
+
+// Texts from before the table `texts` move at the next load, and a newer text stays.
+{
+  const store = storeFor(callerOf("Kim"));
+  const [old, oldComment, newer] = [randomUUID(), randomUUID(), randomUUID()];
+  const row = { project_id: project, status: "todo", assignee: null, created_at: new Date().toISOString() };
+  await store.add("tasks", { ...row, id: old, title: "Old", notes: "Old notes" });
+  await store.add("tasks", { ...row, id: newer, title: "Newer", notes: "Older notes" });
+  await store.add("texts", { id: newer, project_id: project, task_id: newer, text: "Newer notes" });
+  await store.add("comments", { id: oldComment, project_id: project, task_id: old, text: "Old comment", created_at: row.created_at });
+  const before = await textsOf("Alex", old);
+  await all("Alex");
+  assert.deepEqual(before, { notes: "Old notes", comments: { [oldComment]: "Old comment" } });
+  assert.deepEqual(await textsOf("Alex", old), before);
+  assert.equal((await textsOf("Alex", newer)).notes, "Newer notes");
+  assert.equal((await store.list<{ notes: string | null }>("tasks", { id: old }))[0]!.notes, null);
+  await expect(200, "Kim", "DELETE", `tasks/${old}`);
+  await expect(200, "Kim", "DELETE", `tasks/${newer}`);
+  assert.deepEqual(await store.list("texts", { task_id: old }), []);
+}
+
+// A page that shows Sam's tasks saves nothing once Kim signed in.
+for (const [shown, status] of [["Sam", 409], ["Kim", 200]] as const) {
+  const headers = { "content-type": "application/json", origin: "http://localhost", host: "localhost", [PERSON_HEADER]: idOf(shown) };
+  const res = await appOf("Kim").request(`http://localhost/api/tasks/${task}`, { method: "PATCH", headers, body: '{"title":"Paint"}' });
+  assert.equal(res.status, status);
 }
 
 // A reader changes nothing.
@@ -231,7 +275,7 @@ await expect(200, "Alex", "PATCH", `tasks/${task}`, { status: "todo" });
 
 // A deleted project leaves nothing behind.
 await expect(200, "Sam", "DELETE", `projects/${project}`);
-for (const table of ["projects", "project_statuses", "project_codes", "members", "tasks", "numbers", "parts", "comments", "attachments"] as const) {
+for (const table of ["projects", "project_statuses", "project_codes", "members", "tasks", "numbers", "parts", "comments", "texts", "attachments"] as const) {
   const left = await storeFor(callerOf("Sam")).list<{ id?: string; project_id?: string }>(table, {});
   assert.deepEqual(left.filter((row) => (row.project_id ?? row.id) === project), [], table);
 }

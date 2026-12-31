@@ -1,7 +1,7 @@
 {
   "id": "todo",
   "name": "Todo",
-  "version": "0.0.8",
+  "version": "0.0.9",
   "description": "Projects and tasks that people work on together.",
   "tier": "official",
   "protocolMinVersion": "1.6.0",
@@ -99,6 +99,17 @@
             { "name": "created_at", "type": "timestamp", "notNull": true }
           ],
           "indexes": [{ "columns": ["project_id"] }]
+        },
+        {
+          "name": "texts",
+          "changeBy": "everyone",
+          "columns": [
+            { "name": "id", "type": "text", "primaryKey": true, "notNull": true },
+            { "name": "project_id", "type": "text", "notNull": true },
+            { "name": "task_id", "type": "text", "notNull": true },
+            { "name": "text", "type": "text", "notNull": true }
+          ],
+          "indexes": [{ "columns": ["project_id"] }, { "columns": ["task_id"] }]
         },
         {
           "name": "attachments",

@@ -1,12 +1,13 @@
 {
   "name": "todo-web",
-  "version": "0.0.8",
+  "version": "0.0.9",
   "type": "module",
   "private": true,
   "scripts": {
     "try": "tsx try/serve.ts",
     "bundle": "tsx bundle.ts",
     "check": "tsx try/check.ts",
+    "measure": "tsx try/many.ts",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {

@@ -51,7 +51,6 @@ export interface Task {
   number: number | null;
   project_id: string;
   title: string;
-  notes: string | null;
   /** The ID of one of the project's statuses. */
   status: string;
   assignee: string | null;
@@ -86,10 +85,22 @@ export const relationOf = (one: string, other: string): Relation =>
 export interface Comment {
   id: string;
   task_id: string;
-  text: string;
   created_at: string;
   created_by: string;
 }
+
+/** The long texts of one task. The page loads them with the open task, so a load of all tasks stays small. */
+export interface Texts {
+  notes: string | null;
+  /** The text of each comment, by the comment's ID. */
+  comments: Record<string, string>;
+}
+
+/** For each task whose notes or comments hold a word of the query: the word, and the text around it. */
+export type Found = Record<string, Record<string, string>>;
+
+/** The header that names the person whose tasks the page shows. */
+export const PERSON_HEADER = "x-todo-person";
 
 export interface Attachment {
   /** The ID that Starkeep gave the file, so one file never belongs to two tasks. */
@@ -119,4 +130,4 @@ export interface Everything {
   attachments: Attachment[];
 }
 
-export type TaskChange = Partial<Pick<Task, "title" | "notes" | "status" | "assignee" | "parent_id">>;
+export type TaskChange = Partial<Pick<Task, "title" | "status" | "assignee" | "parent_id">> & { notes?: string | null };

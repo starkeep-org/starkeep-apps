@@ -1,4 +1,4 @@
-import { ATTACHMENT_TYPES, MARKDOWN, type Everything, type Statuses, type TaskChange } from "./shared";
+import { ATTACHMENT_TYPES, MARKDOWN, PERSON_HEADER, type Everything, type Found, type Statuses, type TaskChange, type Texts } from "./shared";
 
 const base = import.meta.env.BASE_URL.replace(/\/+$/, "");
 
@@ -11,6 +11,10 @@ export class Refused extends Error {
     super(message);
   }
 }
+
+/** The person whose tasks the page shows. Another person can sign in in another tab. */
+let shownPerson: string | null = null;
+export const showPerson = (person: string): void => void (shownPerson = person);
 
 const WAITS_MS = [500, 1500, 3000];
 let refreshing: Promise<boolean> | null = null;
@@ -28,9 +32,11 @@ async function send<T>(method: string, path: string, body?: unknown): Promise<T>
   for (let attempt = 0; ; ) {
     const res = await fetch(`${base}/api/${path}`, {
       method,
-      ...(body === undefined
-        ? {}
-        : { headers: { "content-type": "application/json" }, body: JSON.stringify(body) }),
+      headers: {
+        ...(body === undefined ? {} : { "content-type": "application/json" }),
+        ...(shownPerson && method !== "GET" ? { [PERSON_HEADER]: shownPerson } : {}),
+      },
+      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
     });
     const answer = (await res.json().catch(() => null)) as (T & { error?: string }) | null;
     if (res.ok && answer !== null) return answer;
@@ -62,6 +68,8 @@ const id = encodeURIComponent;
 
 export const api = {
   all: () => send<Everything>("GET", "all"),
+  textsOf: (task: string) => send<Texts>("GET", `tasks/${id(task)}/texts`),
+  find: (query: string) => send<Found>("GET", `find?q=${id(query)}`),
   addProject: (project: { id: string; name: string }) => send("POST", "projects", project),
   renameProject: (project: string, name: string) => send("PATCH", `projects/${id(project)}`, { name }),
   setCode: (project: string, code: string) => send("PUT", `projects/${id(project)}/code`, { code }),

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
-import { api, Refused, signInUrl, signOut } from "./api";
+import { api, Refused, showPerson, signInUrl, signOut } from "./api";
 import { Files } from "./Files";
-import { headOf, search } from "./search";
+import { headOf, search, wordsOf } from "./search";
 import {
   codeFrom,
   DEFAULT_STATUSES,
@@ -10,10 +10,12 @@ import {
   relationOf,
   statusOf,
   type Everything,
+  type Found,
   type Project,
   type Statuses,
   type Task,
   type TaskChange,
+  type Texts,
 } from "./shared";
 
 /** Sends a change. `now` shows it on the page before the cloud answers. */
@@ -51,6 +53,9 @@ function useEverything() {
       throw e;
     }
     if (mine !== latest.current) return;
+    // Another person signed in in another tab, so nothing on this page may be saved any more.
+    if (stored.current && stored.current.me !== next.me) return location.reload();
+    showPerson(next.me);
     stored.current = next;
     setAll(next);
   }, []);
@@ -110,11 +115,42 @@ function useEverything() {
   return { all, problem, clearProblem: () => setProblem(null), write };
 }
 
-const changeTask = (write: Write, task: Task, change: TaskChange) =>
+const changeTask = (write: Write, task: Task, { notes, ...change }: TaskChange) =>
   write(
-    () => api.changeTask(task.id, change),
+    () => api.changeTask(task.id, { ...change, ...(notes === undefined ? {} : { notes }) }),
     (shown) => ({ ...shown, tasks: shown.tasks.map((t) => (t.id === task.id ? { ...t, ...change } : t)) }),
   );
+
+/** The project that this person opened last in this browser. */
+const lastProjectKey = (me: string) => `todo:project:${me}`;
+
+/** The notes and the comments' texts of the open task. They load again with each new answer of the server. */
+function useTexts(all: Everything, task: string) {
+  const [texts, setTexts] = useState<Texts | null>(null);
+  const [failed, setFailed] = useState(false);
+  const comments = all.comments.filter((comment) => comment.task_id === task).map((comment) => comment.id).join(" ");
+  const latest = useRef(0);
+  const load = useCallback(async () => {
+    const mine = ++latest.current;
+    const next = await api.textsOf(task).catch(() => null);
+    // Notes that were saved in the meantime are newer than this answer.
+    if (mine !== latest.current) return;
+    setFailed(next === null);
+    // A comment of this page that has not reached the server keeps its text.
+    if (next) setTexts((shown) => ({ notes: next.notes, comments: { ...shown?.comments, ...next.comments } }));
+  }, [task]);
+  useEffect(() => void load(), [load, comments]);
+  useEffect(() => {
+    const back = () => void load();
+    window.addEventListener("focus", back);
+    return () => window.removeEventListener("focus", back);
+  }, [load]);
+  const change = (next: (shown: Texts) => Texts) => {
+    latest.current++;
+    setTexts((shown) => shown && next(shown));
+  };
+  return { texts, changeTexts: change, failed, load };
+}
 
 /** The status that a click on a task's circle gives: "Done", and not another finished status such as "Canceled". */
 function toggled(project: Project, task: Task): string {
@@ -136,7 +172,6 @@ const addTask = (write: Write, project: Project, title: string, parent: string |
           ...task,
           number: null,
           project_id: project.id,
-          notes: null,
           status: project.statuses.start,
           assignee: null,
           parent_id: parent,
@@ -162,10 +197,12 @@ export function App() {
     );
   }
 
-  const project = all.projects.find((p) => p.id === projectId) ?? all.projects[0] ?? null;
+  const wanted = projectId ?? localStorage.getItem(lastProjectKey(all.me));
+  const project = all.projects.find((p) => p.id === wanted) ?? all.projects[0] ?? null;
   const task = all.tasks.find((t) => t.id === taskId) ?? null;
   const taskProject = task && all.projects.find((p) => p.id === task.project_id);
   const show = (id: string) => {
+    localStorage.setItem(lastProjectKey(all.me), id);
     setProjectId(id);
     setTaskId(null);
     setQuery("");
@@ -459,7 +496,18 @@ function Results(props: {
   openId: string | null;
   onOpen: (task: string) => void;
 }) {
-  const hits = search(props.all, props.query);
+  const [found, setFound] = useState<Found>({});
+  const words = wordsOf(props.query).join(" ");
+  // Titles and file names answer at once, and the server finds the words in notes and comments.
+  useEffect(() => {
+    let current = true;
+    const timer = setTimeout(() => void api.find(words).then((next) => current && setFound(next), () => {}), 300);
+    return () => {
+      current = false;
+      clearTimeout(timer);
+    };
+  }, [words]);
+  const hits = search(props.all, props.query, found);
   return (
     <>
       <header>
@@ -702,6 +750,7 @@ function Detail(props: {
 }) {
   const { all, task, project, write } = props;
   const canWrite = project.access !== "read";
+  const { texts, changeTexts, failed, load } = useTexts(all, task.id);
   const change = (patch: TaskChange) => changeTask(write, task, patch);
   const readers = [project.owner, ...project.members.map((m) => m.person)];
   const parent = all.tasks.find((t) => t.id === task.parent_id) ?? null;
@@ -775,13 +824,26 @@ function Detail(props: {
           ))}
         </select>
       </label>
-      {(canWrite || task.notes) && (
+      {failed && !texts && (
+        <p className="error" role="alert">
+          The notes did not load.{" "}
+          <button className="plain" onClick={() => void load()}>
+            Try again
+          </button>
+        </p>
+      )}
+      {texts && (canWrite || texts.notes) && (
         <Draft
           label="Notes"
           multiline
-          value={task.notes ?? ""}
+          value={texts.notes ?? ""}
           readOnly={!canWrite}
-          onSave={(notes) => change({ notes: notes.trim() ? notes : null })}
+          onSave={async (typed) => {
+            const notes = typed.trim() ? typed : null;
+            const saved = await change({ notes });
+            if (saved) changeTexts((shown) => ({ ...shown, notes }));
+            return saved;
+          }}
         />
       )}
       <Files
@@ -890,23 +952,24 @@ function Detail(props: {
                 </button>
               )}
             </div>
-            <p dir="auto">{comment.text}</p>
+            <p dir="auto">{texts?.comments[comment.id]}</p>
           </li>
         ))}
       </ul>
-      {canWrite && (
+      {canWrite && texts && (
         <AddForm
           label="New comment"
           multiline
           onAdd={(text) => {
             const comment = { id: crypto.randomUUID(), text };
+            changeTexts((shown) => ({ ...shown, comments: { ...shown.comments, [comment.id]: text } }));
             return write(
               () => api.addComment(task.id, comment),
               (shown) => ({
                 ...shown,
                 comments: [
                   ...shown.comments,
-                  { ...comment, task_id: task.id, created_at: new Date().toISOString(), created_by: shown.me },
+                  { id: comment.id, task_id: task.id, created_at: new Date().toISOString(), created_by: shown.me },
                 ],
               }),
             );

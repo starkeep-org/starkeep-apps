@@ -11,17 +11,21 @@ import {
   DEFAULT_STATUSES,
   MAX_ATTACHMENT_MB,
   MAX_STATUSES,
+  PERSON_HEADER,
   relationOf,
   type Attachment,
   type Comment,
   type Everything,
+  type Found,
   type Project,
   type Relation,
   type Status,
   type Statuses,
   type Task,
   type TaskChange,
+  type Texts,
 } from "../shared";
+import { excerptOf, wordsOf } from "../search";
 import { membersOf, readableProjects, requireAccess, type MemberRow, type ProjectRow } from "./access";
 import { APP_ID, Refusal, storeFor, type Store } from "./store";
 
@@ -32,7 +36,8 @@ export interface SignedIn {
   setCookie?: string;
 }
 
-type TaskRow = Omit<Task, "parent_id" | "number"> & { created_by: string };
+/** `notes` holds a text from before the table `texts`, until a load moves it. */
+type TaskRow = Omit<Task, "parent_id" | "number"> & { created_by: string; notes: string | null };
 /** A task that is a part of another one. An own table, because the test cloud adds no column to a table that exists. */
 interface PartRow {
   task_id: string;
@@ -56,6 +61,15 @@ interface NumberRow {
 }
 interface CommentRow extends Comment {
   project_id: string;
+  /** Empty, or a text from before the table `texts`. */
+  text: string;
+}
+/** The notes of a task, under the task's ID, or the text of a comment, under the comment's ID. */
+interface TextRow {
+  id: string;
+  project_id: string;
+  task_id: string;
+  text: string;
 }
 interface AttachmentRow extends Attachment {
   project_id: string;
@@ -90,6 +104,10 @@ export function createApp(options: {
     async (c: Context) => {
       const person = await options.signedIn(c.req.raw);
       if (!person) return Response.json({ error: "Not signed in" }, { status: 401 });
+      const shown = c.req.header(PERSON_HEADER);
+      if (shown && shown !== person.id) {
+        return Response.json({ error: "Another person signed in. Reload the page." }, { status: 409 });
+      }
       const answer = await run({ store: storeFor(person.caller), me: person.id, c }).then(
         (body) => Response.json(body ?? {}),
         (err: unknown) => {
@@ -103,6 +121,38 @@ export function createApp(options: {
     };
 
   app.get("/api/all", route(({ store, me }) => everything(store, me)));
+  app.get(
+    "/api/find",
+    route(async ({ store, me, c }): Promise<Found> => {
+      const words = wordsOf(c.req.query("q") ?? "").slice(0, 10);
+      if (words.length === 0) return {};
+      const ids = (await readableProjects(store, me)).map(({ project }) => project.id);
+      const found: Found = {};
+      for (const { task_id, text } of await store.listIn<TextRow>("texts", "project_id", ids)) {
+        for (const word of words) {
+          const excerpt = excerptOf([text], word);
+          if (excerpt !== null) (found[task_id] ??= {})[word] ??= excerpt;
+        }
+      }
+      return found;
+    }),
+  );
+  app.get(
+    "/api/tasks/:id/texts",
+    route(async ({ store, me, c }): Promise<Texts> => {
+      const task = await taskOf(store, param(c, "id"));
+      await requireAccess(store, me, task.project_id, "read");
+      const [texts, comments] = await Promise.all([
+        store.list<TextRow>("texts", { task_id: task.id }),
+        store.list<CommentRow>("comments", { project_id: task.project_id, task_id: task.id }),
+      ]);
+      const byId = new Map(texts.map(({ id, text }) => [id, text]));
+      return {
+        notes: (byId.get(task.id) ?? task.notes) || null,
+        comments: Object.fromEntries(comments.map(({ id, text }) => [id, byId.get(id) ?? text])),
+      };
+    }),
+  );
 
   app.post(
     "/api/projects",
@@ -161,6 +211,9 @@ export function createApp(options: {
       for (const task of await store.list<TaskRow>("tasks", { project_id: project.id })) {
         await removeTask(store, task);
       }
+      for (const { id } of await store.list<TextRow>("texts", { project_id: project.id })) {
+        await store.remove("texts", { id });
+      }
       for (const { number } of await store.list<NumberRow>("numbers", { project_id: project.id })) {
         await store.remove("numbers", { project_id: project.id, number });
       }
@@ -213,8 +266,9 @@ export function createApp(options: {
         assignee: null,
         created_at: new Date().toISOString(),
       };
-      const { fields, parent } = await taskChange(store, project, row.id, body);
+      const { fields, notes, parent } = await taskChange(store, project, row.id, body);
       const status = fields.status ?? (await statusesOf(store, project)).start;
+      if (notes) await putNotes(store, row, notes);
       await store.add("tasks", { ...row, ...fields, status });
       if (parent) await store.put("parts", { task_id: row.id, parent_id: parent, project_id: project.id });
       // The task is stored. Without a number, it gets one when somebody next loads the project.
@@ -228,7 +282,8 @@ export function createApp(options: {
     route(async ({ store, me, c }) => {
       const task = await taskOf(store, param(c, "id"));
       const project = await requireAccess(store, me, task.project_id, "write");
-      const { fields, parent } = await taskChange(store, project, task.id, await sent(c));
+      const { fields, notes, parent } = await taskChange(store, project, task.id, await sent(c));
+      if (notes !== undefined) await putNotes(store, task, notes);
       if (Object.keys(fields).length > 0) await store.change("tasks", { id: task.id }, fields);
       if (parent) await store.put("parts", { task_id: task.id, parent_id: parent, project_id: project.id });
       if (parent === null) await store.remove("parts", { task_id: task.id });
@@ -277,13 +332,10 @@ export function createApp(options: {
       const task = await taskOf(store, param(c, "id"));
       await requireAccess(store, me, task.project_id, "write");
       const body = await sent(c);
-      await store.add("comments", {
-        id: newId(body.id),
-        project_id: task.project_id,
-        task_id: task.id,
-        text: text(body.text, "text"),
-        created_at: new Date().toISOString(),
-      });
+      const place = { id: newId(body.id), project_id: task.project_id, task_id: task.id };
+      // The text goes first, so nobody sees a comment without its text.
+      await store.add("texts", { ...place, text: text(body.text, "text") });
+      await store.add("comments", { ...place, text: "", created_at: new Date().toISOString() });
     }),
   );
   app.delete(
@@ -296,6 +348,7 @@ export function createApp(options: {
         throw new Refusal(403, "Only the author or the project's owner can delete this");
       }
       await store.remove("comments", { id: comment.id });
+      await store.remove("texts", { id: comment.id });
     }),
   );
 
@@ -378,6 +431,7 @@ async function everything(store: Store, me: string): Promise<Everything> {
     store.listIn<CommentRow>("comments", "project_id", byId.keys()),
     store.people(),
   ]);
+  await moveTexts(store, tasks, comments);
   const [codes, numbers] = await Promise.all([
     store.listIn<CodeRow>("project_codes", "project_id", byId.keys()),
     store.listIn<NumberRow>("numbers", "project_id", byId.keys()),
@@ -434,8 +488,8 @@ async function everything(store: Store, me: string): Promise<Everything> {
     names: Object.fromEntries([...users, ...former].map(({ id, name }) => [id, name ?? "No name"])),
     projects: projects.sort((a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id)),
     tasks: tasks
-      .map(({ id, project_id, title, notes, status, assignee, created_at }) => ({
-        id, project_id, title, notes, status, assignee, created_at,
+      .map(({ id, project_id, title, status, assignee, created_at }) => ({
+        id, project_id, title, status, assignee, created_at,
         number: numberById.get(id) ?? null,
         parent_id: parentById.get(id) ?? null,
       }))
@@ -443,13 +497,34 @@ async function everything(store: Store, me: string): Promise<Everything> {
     relations: relations.filter(({ a, b }) => taskIds.has(a) && taskIds.has(b)).map(({ a, b }) => ({ a, b })),
     comments: comments
       .filter((comment) => taskIds.has(comment.task_id))
-      .map(({ id, task_id, text, created_at, created_by }) => ({ id, task_id, text, created_at, created_by }))
+      .map(({ id, task_id, created_at, created_by }) => ({ id, task_id, created_at, created_by }))
       .sort((a, b) => a.created_at.localeCompare(b.created_at) || a.id.localeCompare(b.id)),
     attachments: attachments
       .filter((attachment) => taskIds.has(attachment.task_id))
       .map(({ id, task_id, name, type, size, created_at }) => ({ id, task_id, name, type, size, created_at }))
       .sort((a, b) => a.created_at.localeCompare(b.created_at) || a.id.localeCompare(b.id)),
   };
+}
+
+/** A load moves at most this many texts from before the table `texts`, so it answers in time. */
+const MOVES_PER_LOAD = 50;
+
+async function moveTexts(store: Store, tasks: TaskRow[], comments: CommentRow[]): Promise<void> {
+  const old = [
+    ...tasks.filter((task) => task.notes).map((task) => ({ table: "tasks" as const, row: task, task: task.id, text: task.notes!, moved: { notes: null } })),
+    ...comments.filter((comment) => comment.text).map((comment) => ({ table: "comments" as const, row: comment, task: comment.task_id, text: comment.text, moved: { text: "" } })),
+  ].slice(0, MOVES_PER_LOAD);
+  for (const { table, row, task, text, moved } of old) {
+    // `add` leaves a newer text alone that somebody saved in the meantime.
+    await store.add("texts", { id: row.id, project_id: row.project_id, task_id: task, text });
+    await store.change(table, { id: row.id }, moved);
+  }
+}
+
+/** Empty notes keep an entry, because a load would otherwise bring an older text back. */
+async function putNotes(store: Store, task: { id: string; project_id: string; notes: string | null }, notes: string | null) {
+  await store.put("texts", { id: task.id, project_id: task.project_id, task_id: task.id, text: notes ?? "" });
+  if (task.notes) await store.change("tasks", { id: task.id }, { notes: null });
 }
 
 /** A load numbers at most this many tasks, so it answers in time. The next load goes on. */
@@ -526,6 +601,7 @@ async function removeTask(store: Store, task: TaskRow): Promise<void> {
   for (const comment of await store.list<CommentRow>("comments", { task_id: task.id })) {
     await store.remove("comments", { id: comment.id });
   }
+  for (const { id } of await store.list<TextRow>("texts", { task_id: task.id })) await store.remove("texts", { id });
 }
 
 /**
@@ -537,10 +613,10 @@ async function taskChange(
   project: ProjectRow,
   taskId: string,
   body: Record<string, unknown>,
-): Promise<{ fields: Omit<TaskChange, "parent_id">; parent?: string | null }> {
-  const change: Omit<TaskChange, "parent_id"> = {};
+): Promise<{ fields: Omit<TaskChange, "parent_id" | "notes">; notes?: string | null; parent?: string | null }> {
+  const change: Omit<TaskChange, "parent_id" | "notes"> = {};
+  const long = "notes" in body ? { notes: body.notes === null ? null : text(body.notes, "notes") } : {};
   if ("title" in body) change.title = text(body.title, "title");
-  if ("notes" in body) change.notes = body.notes === null ? null : text(body.notes, "notes");
   if ("status" in body) {
     const status = (await statusesOf(store, project)).list.find((s) => s.id === body.status);
     if (!status) throw new Refusal(400, "Unknown status");
@@ -556,9 +632,9 @@ async function taskChange(
     }
     change.assignee = assignee as string | null;
   }
-  if (!("parent_id" in body)) return { fields: change };
+  if (!("parent_id" in body)) return { fields: change, ...long };
   const parent = body.parent_id;
-  if (parent === null) return { fields: change, parent };
+  if (parent === null) return { fields: change, ...long, parent };
   const [found, parts] = await Promise.all([
     typeof parent === "string" ? store.list<TaskRow>("tasks", { id: parent, project_id: project.id }) : [],
     store.list<PartRow>("parts", { project_id: project.id }),
@@ -570,7 +646,7 @@ async function taskChange(
     if (above === taskId) throw new Refusal(400, "A task cannot be a part of itself");
     seen.add(above);
   }
-  return { fields: change, parent };
+  return { fields: change, ...long, parent };
 }
 
 const parsed = (row: StatusesRow | undefined): Statuses =>

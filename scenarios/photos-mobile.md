@@ -925,6 +925,18 @@ Scenario: [PHOTOS-MOB-066] A member who taps "Sign out" while a sync runs signs 
 
 ```gherkin
 @mobile @cloud
+Scenario: [PHOTOS-MOB-1073] A member who signs out and signs in at the cloud's other address keeps every photo and every change that still waits
+  # Intent: confirmed
+  # Note: Both addresses lead to the same cloud and the same account. Another account is refused on the phone's library.
+  Given the member signed in on the phone at the cloud's cloudfront.net address
+  And the phone holds a new photo and a new caption that have not reached the cloud yet
+  When the member signs out and signs in with the same account at the cloud's custom domain
+  Then the grid shows every photo that it showed before
+  And the new photo and the new caption appear on the member's computer after the next sync
+```
+
+```gherkin
+@mobile @cloud
 Scenario: [PHOTOS-MOB-067] A member whose sign-in a cloud operator ended reads in plain words why syncing stopped
   # Intent: unclear
   # Test: photos-mobile/__ui_tests__/account-messages.test.tsx › "a phone whose sign-in a cloud operator ended › says in Settings that the sign-in ended and that signing in again resumes syncing, with no error text from the sign-in service (PHOTOS-MOB-067)"
@@ -1645,11 +1657,51 @@ Scenario: [PHOTOS-MOB-122] A member makes a link to an album from the album
 Scenario: [PHOTOS-MOB-123] A member creates a link and sends its address to another app
   # Intent: confirmed
   # Note: Coverage: Unit (`test`): `photos-mobile/__tests__/public-links.test.ts` against a fake of the platform's routes, and `photos-mobile/__ui_tests__/link-sheet.test.tsx` for the screen; no test reaches a real cloud.
-  # Note: "Copy" puts the address on the clipboard instead. The address is cloud Photos' own address followed by "/p/" and the link's code, and it opens the album in any browser (PHOTOS-SHARE-047).
+  # Note: "Copy" puts the address on the clipboard instead. The address is the cloud's main address followed by "/apps/photos/p/" and the link's code (PHOTOS-MOB-1070), and it opens the album in any browser (PHOTOS-SHARE-047).
   Given the member has the link screen of the album "Beach" open, with "Link expires after" at "30 days"
   When the member presses "Create link" and then "Send link"
   Then Android's share sheet opens with the link's address as text
   And the link screen shows "Expires" with the date 30 days from today
+```
+
+```gherkin
+@mobile @cloud
+Scenario: [PHOTOS-MOB-1070] A member who signed in at the cloudfront.net address sends a link at the cloud's custom domain
+  # Intent: confirmed
+  # Note: The cloud names its main address each time the link screen opens. The member's sign-in and sync stay on the address that the member typed.
+  Given the cloud of the member answers at the custom domain "photos.example.com"
+  And the member typed the cloud's cloudfront.net address when signing in on the phone
+  When the member creates a link to the album "Beach" on the phone and presses "Send link"
+  Then the address in Android's share sheet starts with "https://photos.example.com/apps/photos/p/"
+```
+
+```gherkin
+@mobile @cloud
+Scenario: [PHOTOS-MOB-1071] A member finds an older link at the custom domain that the cloud got later, without signing in again
+  # Intent: confirmed
+  # Note: The copy of the address that the member sent earlier keeps working on the cloudfront.net address (CLOUD-SETUP-145 in starkeep-core's cloud-setup.md (https://github.com/starkeep-org/starkeep-core/blob/main/scenarios/cloud-setup.md)).
+  Given the member made a link to the album "Beach" on the phone, and its address named cloudfront.net
+  And the cloud operator set up the custom domain "photos.example.com" since then, and the domain answers
+  When the member opens the link screen for "Beach" on the phone
+  Then the link's address starts with "https://photos.example.com/apps/photos/p/" and ends with the same code as before
+```
+
+```gherkin
+@mobile @cloud
+Scenario Outline: [PHOTOS-MOB-1072] A member gets a link at the cloudfront.net address while the cloud has no custom domain that answers
+  # Intent: confirmed
+  # Note: The phone keeps the address of the sign-in when the cloud names no main address, as a cloud without the update does.
+  Given the member typed the cloud's cloudfront.net address when signing in on the phone
+  And <the cloud's domain>
+  When the member creates a link on the phone
+  Then the link's address starts with the cloud's cloudfront.net address
+  And the address opens the photos in a browser
+
+  Examples:
+    | the cloud's domain                                                                   |
+    | the cloud never had a custom domain                                                  |
+    | the cloud operator entered a custom domain whose DNS does not point at the cloud yet |
+    | the cloud operator removed the cloud's custom domain                                 |
 ```
 
 ```gherkin

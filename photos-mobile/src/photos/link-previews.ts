@@ -17,7 +17,7 @@ import type { LinkSource } from "./public-links";
 import { loadVideoPosters } from "./video-playback";
 
 export interface LinkPreviewDeps {
-  readonly node: Pick<MobileNode, "albums" | "databaseAdapter" | "owesChange" | "sync" | "uploads">;
+  readonly node: Pick<MobileNode, "albums" | "databaseAdapter" | "owesChange" | "syncDrive" | "uploads">;
   /** Make the small previews that a photo lacks. */
   readonly makePreviews: (record: DataRecord) => Promise<unknown>;
 }
@@ -34,6 +34,7 @@ export async function sendLinkPreviews(
 ): Promise<void> {
   const { databaseAdapter, uploads } = node;
   if (!uploads) return;
+  const sendRows = () => node.syncDrive({ trigger: "link", downloadFiles: false });
   for (const photo of await photosOf(node, source)) {
     if (signal.aborted) return;
     try {
@@ -43,11 +44,13 @@ export async function sendLinkPreviews(
     }
     const previews = await smallPreviews(databaseAdapter, photo);
     if (previews.length === 0) continue;
-    const sent = await uploads.sendNow(previews);
-    // Visitors see a preview once its row is in the cloud as well.
-    if (sent > 0 || node.owesChange("starkeep-drive")) {
-      await node.sync({ trigger: "link", downloadFiles: false });
-    }
+    // Visitors see a preview once both its row and its file are in the cloud. The
+    // rows go beside the files, so on a slow connection the link shows the
+    // previews that arrived, although a larger one still sends.
+    const owesRows = node.owesChange("starkeep-drive");
+    const [sent] = await Promise.all([uploads.sendNow(previews), owesRows ? sendRows() : null]);
+    // An earlier run of Photos can have left rows unsent.
+    if (sent > 0 && !owesRows) await sendRows();
     return;
   }
 }

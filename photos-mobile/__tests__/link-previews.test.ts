@@ -186,6 +186,20 @@ describe("a link whose previews do not get through (PHOTOS-MOB-1087)", () => {
     expect(heldAtLink).toEqual([[]]);
   });
 
+  it("has the previews that arrived within the ten seconds, of a photo that the cloud knew before", async () => {
+    const photo = await take(1);
+    await pass(60);
+    const putStream = cloud.storage.putStream.bind(cloud.storage);
+    cloud.storage.putStream = async (...args) => {
+      await new Promise((resolve) => setTimeout(resolve, 6_000));
+      return putStream(...args);
+    };
+    const made = links.createForPhoto(photo.id, "IMG_0001.jpg", "30d");
+    await pass(LINK_PREVIEW_MS / 1_000 + 1);
+    expect((await made).ok).toBe(true);
+    expect(heldAtLink).toEqual([["IMG_0001.jpg@320"]]);
+  });
+
   it("appears after ten seconds while the previews still send, and they arrive afterwards", async () => {
     const putStream = cloud.storage.putStream.bind(cloud.storage);
     cloud.storage.putStream = async (...args) => {

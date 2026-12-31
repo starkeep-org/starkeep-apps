@@ -13,6 +13,7 @@ import {
   chunk,
   coverOf,
   isAlbumId,
+  linkPhotoOf,
   mainAddress,
   newAlbumId,
   normalizeAlbumTitle,
@@ -91,6 +92,14 @@ describe("titles, covers and batches", () => {
     expect(coverOf(album, [{ id: "a" }, { id: "b" }])?.id).toBe("b");
     expect(coverOf(album, [{ id: "a" }])?.id).toBe("a");
     expect(coverOf(album, [])).toBeNull();
+  });
+
+  it("show in chats the chosen cover, else the photo shown already, else the newest", () => {
+    const members = [{ id: "newest" }, { id: "older" }, { id: "oldest" }];
+    expect(linkPhotoOf("oldest", "older", members)?.id).toBe("oldest");
+    expect(linkPhotoOf("gone", "older", members)?.id).toBe("older");
+    expect(linkPhotoOf(null, "gone", members)?.id).toBe("newest");
+    expect(linkPhotoOf(null, null, [])).toBeNull();
   });
 
   it("splits membership changes into requests", () => {

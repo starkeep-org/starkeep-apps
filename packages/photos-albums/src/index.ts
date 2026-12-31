@@ -141,6 +141,20 @@ export function coverOf<T extends { id: string }>(album: Album, members: readonl
   return members[0] ?? null;
 }
 
+/**
+ * The photo that chats show for an album's public link: the chosen cover, else
+ * the photo that the link shows already, else the newest one, each only while it
+ * is a member. The photo shown already stays when newer photos arrive, so a
+ * growing album does not send a new picture for each of them.
+ */
+export function linkPhotoOf<T extends { id: string }>(
+  coverId: string | null,
+  shownId: string | null,
+  members: readonly T[],
+): T | null {
+  return members.find((m) => m.id === coverId) ?? members.find((m) => m.id === shownId) ?? members[0] ?? null;
+}
+
 /** How an album list is ordered. */
 export type AlbumSort = "last-modified" | "title";
 

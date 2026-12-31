@@ -7,9 +7,11 @@
  */
 
 import type { Album } from "@/photos-lib/client";
+import type { LinkPicture } from "@/photos-lib/image-processing/link-picture";
 import { withBasePath } from "./base-path";
 import { CLOUD_BUSY } from "./cloud-busy";
 import { fetchWithSession } from "./data-client";
+import { RequestFailedError } from "./data-server-client";
 
 async function call<T>(path: string, init?: RequestInit): Promise<T> {
   const res = await fetchWithSession(withBasePath(path), {
@@ -19,7 +21,7 @@ async function call<T>(path: string, init?: RequestInit): Promise<T> {
   const body = (await res.json().catch(() => null)) as (T & { error?: string }) | null;
   if (!res.ok) {
     const busy = res.status === 429 || res.status >= 500;
-    throw new Error(body?.error ?? (busy ? CLOUD_BUSY : `${path} failed: ${res.status}`));
+    throw new RequestFailedError(res.status, body?.error ?? (busy ? CLOUD_BUSY : `${path} failed: ${res.status}`));
   }
   return body as T;
 }
@@ -69,6 +71,8 @@ export interface PublicLink {
   readonly title: string;
   readonly createdAtMs: number;
   readonly expiresAtMs: number | null;
+  /** The picture that chats show for the link, or null without one. Absent on an older cloud, which keeps none. */
+  readonly preview?: { readonly recordId: string; readonly version: string } | null;
 }
 
 /** The lifetimes a person may choose, in the platform's spelling. */
@@ -110,20 +114,27 @@ export async function listPublicLinks(signal: AbortSignal): Promise<PublicLinksS
   return state;
 }
 
+/** `previewError` says why the cloud took the link and refused its picture. */
 export async function createPublicLink(
-  input: ({ albumId: string } | { photoId: string }) & { title: string; lifetime: LinkLifetime },
-): Promise<PublicLink> {
-  return (
-    await call<{ link: PublicLink }>("/api/public-links", {
-      method: "POST",
-      body: JSON.stringify(input),
-    })
-  ).link;
+  input: ({ albumId: string } | { photoId: string }) & {
+    title: string;
+    lifetime: LinkLifetime;
+    preview?: LinkPicture;
+  },
+): Promise<{ link: PublicLink; previewError?: string }> {
+  return call("/api/public-links", { method: "POST", body: JSON.stringify(input) });
 }
 
 export async function updatePublicLink(
   id: string,
-  change: { title?: string; lifetime?: LinkLifetime; rotateLink?: true },
+  change: {
+    title?: string;
+    lifetime?: LinkLifetime;
+    rotateLink?: true;
+    /** A new picture, or null to remove it, with the version that this device saw. The cloud refuses it when another device came first. */
+    preview?: LinkPicture | null;
+    seenPreviewVersion?: string | null;
+  },
 ): Promise<PublicLink> {
   return (
     await call<{ link: PublicLink }>(`/api/public-links/${id}`, {

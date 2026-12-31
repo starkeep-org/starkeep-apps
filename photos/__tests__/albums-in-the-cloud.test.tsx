@@ -105,6 +105,19 @@ function messages(): string {
     .join("\n");
 }
 
+describe("the pictures of public links in cloud Photos", () => {
+  it("go out at an opening without a wait for a sync, which a browser has none of", async () => {
+    plane.keepsPictures = true;
+    plane.addAlbum(BEACH, "Beach");
+    plane.addPhoto("pier", "2026-06-03T12:00:00.000Z", { albums: [BEACH] });
+    plane.addAlbumLink(BEACH, "Beach").preview = null;
+    await openPhotos();
+    await settle();
+    expect(plane.pictures).toEqual([{ by: "change", photoId: "pier" }]);
+    expect(plane.synced).toBe(0);
+  });
+});
+
 describe("albums when cloud Photos is too busy to answer", () => {
   // Expected to fail until STA-262 is fixed: the form keeps the name but says
   // nothing, so the member cannot tell that no album was made.

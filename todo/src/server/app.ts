@@ -203,6 +203,7 @@ export function createApp(options: {
     route(async ({ store, me, c }) => {
       const project = await requireAccess(store, me, param(c, "id"), "owner");
       // The project goes first: a run that stops halfway leaves entries that nobody can reach.
+      const until = Date.now() + DELETION_MS;
       await store.remove("projects", { id: project.id });
       await store.remove("project_statuses", { project_id: project.id });
       await store.remove("project_codes", { project_id: project.id });
@@ -210,12 +211,14 @@ export function createApp(options: {
         await store.remove("members", { project_id: project.id, person_id: member.person_id });
       }
       for (const task of await store.list<TaskRow>("tasks", { project_id: project.id })) {
+        if (Date.now() > until) return;
         await removeTask(store, task);
       }
       for (const { id } of await store.list<TextRow>("texts", { project_id: project.id })) {
         await store.remove("texts", { id });
       }
       for (const { number } of await store.list<NumberRow>("numbers", { project_id: project.id })) {
+        if (Date.now() > until) return;
         await store.remove("numbers", { project_id: project.id, number });
       }
       for (const part of await store.list<PartRow>("parts", { project_id: project.id })) {
@@ -506,6 +509,9 @@ async function everything(store: Store, me: string): Promise<Everything> {
       .sort((a, b) => a.created_at.localeCompare(b.created_at) || a.id.localeCompare(b.id)),
   };
 }
+
+/** The cloud ends a request after 29 seconds. A large project leaves entries that nobody can reach. */
+const DELETION_MS = 15_000;
 
 /** A load moves at most this many texts from before the table `texts`, so it answers in time. */
 const MOVES_PER_LOAD = 50;

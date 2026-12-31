@@ -622,7 +622,7 @@ Scenario: [PHOTOS-SHARE-031] A member who presses Escape in a photo's link dialo
 @local @cloud
 Scenario: [PHOTOS-SHARE-032] A member creates a link and copies its address
   # Intent: confirmed
-  # Note: In cloud Photos the address is cloud Photos' own address followed by "/p/" and the link's code. The dialog's "Done" button closes it. Opening the address shows the album to anyone (PHOTOS-SHARE-047).
+  # Note: The address is the cloud's main address followed by "/apps/photos/p/" and the link's code (PHOTOS-SHARE-1074). The dialog's "Done" button closes it. Opening the address shows the album to anyone (PHOTOS-SHARE-047).
   Given the member has the link dialog of the album "Beach" open, with "Link expires after" at "30 days"
   When the member presses "Create link" and then "Copy"
   Then the dialog shows the link's address and "Expires" with the date 30 days from today, in the member's own time zone
@@ -656,6 +656,22 @@ Scenario: [PHOTOS-SHARE-034] A member who makes a link on a computer gets an add
   When the member creates a link to the album "Beach" in Photos on the computer
   Then the dialog's address starts with the cloud's public address followed by "/apps/photos/p/"
   And the address shows the album in a browser on any other device
+```
+
+```gherkin
+@local @cloud
+Scenario Outline: [PHOTOS-SHARE-1074] A member who uses Photos through the cloudfront.net address copies a link at the cloud's custom domain
+  # Intent: confirmed
+  # Note: The phone does the same (PHOTOS-MOB-1070). Without a custom domain that answers, the link names the cloudfront.net address.
+  Given the cloud of the member answers at the custom domain "photos.example.com"
+  And <the member's Photos>
+  When the member creates a link to the album "Beach" and presses "Copy"
+  Then the copied address starts with "https://photos.example.com/apps/photos/p/"
+
+  Examples:
+    | the member's Photos                                                                      |
+    | the member opened cloud Photos at the cloud's cloudfront.net address                     |
+    | the member uses Photos on a computer that joined the cloud at its cloudfront.net address |
 ```
 
 ```gherkin

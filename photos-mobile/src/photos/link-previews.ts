@@ -49,10 +49,18 @@ export async function sendLinkPreviews(
     // Visitors see a preview once both its row and its file are in the cloud. The
     // rows go beside the files, so on a slow connection the link shows the
     // previews that arrived, although a larger one still sends.
-    const owesRows = node.owesChange("starkeep-drive");
-    const [sent] = await Promise.all([sendFiles(previews), owesRows ? sendRows() : null]);
-    // An earlier run of Photos can have left rows unsent.
-    if (sent > 0 && !owesRows) await sendRows();
+    const rows = node.owesChange("starkeep-drive")
+      ? sendRows().then(
+          () => true,
+          (err: unknown) => {
+            console.warn(`[links] could not send the rows of the previews yet: ${String(err)}`);
+            return false;
+          },
+        )
+      : false;
+    const [sent, rowsSent] = await Promise.all([sendFiles(previews), rows]);
+    // Once more after a failure. An earlier run of Photos can have left rows unsent, too.
+    if (sent > 0 && !rowsSent) await sendRows();
     return;
   }
 }

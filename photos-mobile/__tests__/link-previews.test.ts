@@ -109,6 +109,36 @@ function uploads(): string[] {
   return keys;
 }
 
+/** From now on, each file takes `ms` to go up. */
+function eachFileTakes(ms: number): void {
+  const putStream = cloud.storage.putStream.bind(cloud.storage);
+  cloud.storage.putStream = async (...args) => {
+    await new Promise((resolve) => setTimeout(resolve, ms));
+    return putStream(...args);
+  };
+}
+
+/** The cloud turns this many of the next requests away. Answers how many are left. */
+function cloudTooBusy(left: { files: number; rows: number }): { files: number; rows: number } {
+  const { sendNow } = phone.uploads!;
+  vi.spyOn(phone.uploads!, "sendNow").mockImplementation(async (ids) => {
+    if (left.files > 0) {
+      left.files -= 1;
+      throw new Error("presign batch of 3 failed: 429 Too Many Requests");
+    }
+    return sendNow(ids);
+  });
+  const { sync } = phone.engine!;
+  vi.spyOn(phone.engine!, "sync").mockImplementation(async (options) => {
+    if (left.rows > 0) {
+      left.rows -= 1;
+      throw new Error("/sync/exchange failed: 429 Too Many Requests");
+    }
+    return sync(options);
+  });
+  return left;
+}
+
 describe("a link made on mobile data", () => {
   it("has the photo's small previews in the cloud when its address appears, and not the original (PHOTOS-MOB-1086)", async () => {
     const photo = await take(1);
@@ -151,26 +181,23 @@ describe("a link made on mobile data", () => {
 
   it("asks a busy cloud again, for the files and for their rows", async () => {
     const photo = await take(1);
-    const refused: string[] = [];
-    const busyOnce = (what: string) => {
-      if (refused.includes(what)) return;
-      refused.push(what);
-      throw new Error(`${what} failed: 429 Too Many Requests`);
-    };
-    const { sendNow } = phone.uploads!;
-    vi.spyOn(phone.uploads!, "sendNow").mockImplementation(async (ids) => {
-      busyOnce("presign batch of 3");
-      return sendNow(ids);
-    });
-    const { sync } = phone.engine!;
-    vi.spyOn(phone.engine!, "sync").mockImplementation(async (options) => {
-      busyOnce("/sync/exchange");
-      return sync(options);
-    });
+    const left = cloudTooBusy({ files: 1, rows: 1 });
     const made = links.createForPhoto(photo.id, "IMG_0001.jpg", "30d");
     await pass(5);
     expect((await made).ok).toBe(true);
-    expect(refused).toHaveLength(2);
+    expect(left).toEqual({ files: 0, rows: 0 });
+    expect(heldAtLink).toEqual([previewsOf("IMG_0001.jpg")]);
+  });
+
+  it("waits for the files although the cloud is too busy for their rows, and then sends the rows once more", async () => {
+    const photo = await take(1);
+    await pass(60);
+    eachFileTakes(2_000);
+    const left = cloudTooBusy({ files: 0, rows: 3 });
+    const made = links.createForPhoto(photo.id, "IMG_0001.jpg", "30d");
+    await pass(LINK_PREVIEW_MS / 1_000);
+    expect((await made).ok).toBe(true);
+    expect(left.rows).toBe(0);
     expect(heldAtLink).toEqual([previewsOf("IMG_0001.jpg")]);
   });
 
@@ -214,11 +241,18 @@ describe("a link whose previews do not get through (PHOTOS-MOB-1087)", () => {
   it("has the previews that arrived within the ten seconds, of a photo that the cloud knew before", async () => {
     const photo = await take(1);
     await pass(60);
-    const putStream = cloud.storage.putStream.bind(cloud.storage);
-    cloud.storage.putStream = async (...args) => {
-      await new Promise((resolve) => setTimeout(resolve, 6_000));
-      return putStream(...args);
-    };
+    eachFileTakes(6_000);
+    const made = links.createForPhoto(photo.id, "IMG_0001.jpg", "30d");
+    await pass(LINK_PREVIEW_MS / 1_000 + 1);
+    expect((await made).ok).toBe(true);
+    expect(heldAtLink).toEqual([["IMG_0001.jpg@320"]]);
+  });
+
+  it("has the previews that arrived within the ten seconds, of a photo that the cloud knew before, from a cloud that was busy first", async () => {
+    const photo = await take(1);
+    await pass(60);
+    eachFileTakes(6_000);
+    cloudTooBusy({ files: 2, rows: 2 });
     const made = links.createForPhoto(photo.id, "IMG_0001.jpg", "30d");
     await pass(LINK_PREVIEW_MS / 1_000 + 1);
     expect((await made).ok).toBe(true);
@@ -226,11 +260,7 @@ describe("a link whose previews do not get through (PHOTOS-MOB-1087)", () => {
   });
 
   it("appears after ten seconds while the previews still send, and they arrive afterwards", async () => {
-    const putStream = cloud.storage.putStream.bind(cloud.storage);
-    cloud.storage.putStream = async (...args) => {
-      await new Promise((resolve) => setTimeout(resolve, 6_000));
-      return putStream(...args);
-    };
+    eachFileTakes(6_000);
     const photo = await take(1);
     let shownAfter: number | null = null;
     const start = Date.now();

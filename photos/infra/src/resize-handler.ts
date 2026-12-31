@@ -1,6 +1,8 @@
 /**
  * Photos cloud resize Lambda — derives renditions for an original the cloud
- * holds, on demand, for a viewer looking at it.
+ * holds, on demand, for a viewer looking at it. It also makes the picture that
+ * a member's public link shows in a chat, because both decode a photo and need
+ * more memory than the function that serves the page.
  *
  * The derivation itself is `photos-lib`'s `deriveAndPublish`, the same code the
  * Next `/api/resize` route and the local worker run. This file is the HTTP
@@ -16,6 +18,7 @@
 
 import { loadAppCredentials, signedFetch, USER_TOKEN_HEADER } from "@starkeep/app-client";
 import { deriveAndPublish } from "../../src/photos-lib/image-processing/derive-and-publish.js";
+import { makeLinkPicture } from "../../src/photos-lib/image-processing/link-picture.js";
 import { CHEAP_TARGET_LONG_EDGE } from "../../src/photos-lib/ladder.js";
 import { precheckThumbnail } from "../../src/photos-lib/labels.js";
 import { ok, clientErr, type APIGatewayEvent } from "./handler-utils.js";
@@ -46,24 +49,29 @@ export async function handler(event: APIGatewayEvent) {
     }
 
     // API Gateway routes are mounted under /apps/photos/...; the lambda
-    // sees the prefixed path. POST /api/resize is the only path this handler
-    // serves.
-    if (!(method === "POST" && path.endsWith("/api/resize"))) {
+    // sees the prefixed path. This handler serves the two paths that decode a
+    // photo.
+    const forLink = path.endsWith("/api/link-picture");
+    if (!(method === "POST" && (forLink || path.endsWith("/api/resize")))) {
       return clientErr("Not found", 404);
     }
 
     const rawBody = event.isBase64Encoded && event.body
       ? Buffer.from(event.body, "base64").toString("utf8")
       : (event.body ?? "{}");
-    const body = JSON.parse(rawBody) as { targetId?: string; targetLongEdge?: number };
-    if (!body.targetId) return clientErr("targetId is required", 400);
-    const targetId = body.targetId;
+    const body = JSON.parse(rawBody) as {
+      targetId?: string;
+      targetLongEdge?: number;
+      photoId?: string;
+    };
+    const targetId = forLink ? body.photoId : body.targetId;
+    if (!targetId) return clientErr(`${forLink ? "photoId" : "targetId"} is required`, 400);
     // The pixel size the viewer needs. A caller that names none gets the cheap
     // tier rather than the whole ladder, which this handler cannot afford — see
     // the note by the call below.
     const requestedLongEdge =
       typeof body.targetLongEdge === "number" ? body.targetLongEdge : CHEAP_TARGET_LONG_EDGE;
-    console.log(`[resize] start targetId=${targetId}`);
+    console.log(`[${forLink ? "link-picture" : "resize"}] start targetId=${targetId}`);
 
     const creds = await loadAppCredentials("photos");
     if (!creds) {
@@ -87,6 +95,12 @@ export async function handler(event: APIGatewayEvent) {
         ...init,
         headers: { ...(init?.headers ?? {}), [USER_TOKEN_HEADER]: userToken },
       });
+
+    // The picture that a chat shows for a public link. The page sends it on
+    // with the link (`src/routes/link-picture.ts` says what the answer holds).
+    if (forLink) {
+      return ok({ picture: await makeLinkPicture({ signedFetch: call, photoId: targetId, cloud: true }) });
+    }
 
     // Fetch the source record.
     const recordRes = await call(`/data/records/${targetId}`);

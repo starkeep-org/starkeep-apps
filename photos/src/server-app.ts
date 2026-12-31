@@ -6,7 +6,7 @@
  * `.ts` before `.tsx`. The browser bundle would then pull in the signing proxy,
  * sharp, `onnxruntime-node` and every Node builtin behind them.
  *
- * Thirty-one handlers and one gate. Everything else a browser asks for is the
+ * The app's handlers and one gate. Everything else a browser asks for is the
  * client half: `index.html` and the content-hashed bundle beside it, served
  * from disk by `createWebAppHandler` in the cloud and by `src/serve.ts`
  * locally.
@@ -33,6 +33,7 @@ import { proxy } from "./routes/local-data";
 import { routes as sessionRoutes } from "./routes/session";
 import { GET as runtimeConfig } from "./routes/runtime-config";
 import { POST as resize } from "./routes/resize";
+import { POST as linkPicture } from "./routes/link-picture";
 import * as albums from "./routes/albums";
 import * as publicLinks from "./routes/public-links";
 import * as photoById from "./routes/photos/by-id";
@@ -164,6 +165,7 @@ app.patch("/api/photos/:id", (c) => photoById.PATCH(c.req.raw, c.req.param("id")
 app.delete("/api/photos/:id", (c) => photoById.DELETE(c.req.raw, c.req.param("id")));
 
 app.post("/api/resize", (c) => resize(c.req.raw));
+app.post("/api/link-picture", (c) => linkPicture(c.req.raw));
 
 // Albums and their public links. `/api/albums/:id/members` is the one
 // two-segment path under the prefix, so it is registered first.

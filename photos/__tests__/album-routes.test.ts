@@ -341,8 +341,8 @@ describe("the address of public links (PHOTOS-SHARE-1074)", () => {
     expect(await linkBase({ mainBaseUrl: CUSTOM })).toBe(`${CUSTOM}/apps/photos/`);
   });
 
-  it.each([{}, { mainBaseUrl: "http://photos.example.com" }, { mainBaseUrl: `${CUSTOM}/apps` }])(
-    "stays as it was when the cloud names no plain https address: %j",
+  it.each([{}, { mainBaseUrl: "http://photos.example.com" }])(
+    "stays as it was when the cloud names no https address: %j",
     async (named) => {
       expect(await linkBase(named)).toBe("https://d1.cloudfront.net/apps/photos/");
       vi.stubEnv("STARKEEP_APP_CLIENT_MODE", "cloud");

@@ -197,8 +197,8 @@ describe("the address of a link", () => {
     expect(links.addressOf(beach)).toBe(at(BASE));
   });
 
-  it("is the address of the sign-in when the cloud names something that is no plain https address", async () => {
-    const links = phoneOn({ mainBaseUrl: `${CUSTOM}/apps` });
+  it("is the address of the sign-in when the cloud names something that is no https address", async () => {
+    const links = phoneOn({ mainBaseUrl: "http://photos.example.com" });
     await links.list();
     expect(links.addressOf(beach)).toBe(at(BASE));
   });

@@ -41,7 +41,7 @@ export interface PublicPage {
 
 export type PublicPageResult =
   | { readonly ok: true; readonly page: PublicPage }
-  | { readonly ok: false; readonly reason: "expired" | "gone" | "failed" };
+  | { readonly ok: false; readonly reason: "expired" | "gone" | "busy" | "failed" };
 
 /** The link token a visitor's path names, or null. */
 export function linkTokenOf(appRelativePath: string): string | null {
@@ -52,6 +52,28 @@ export function linkTokenOf(appRelativePath: string): string | null {
 export function itemsUrl(linkToken: string, cursor: string | null): string {
   const base = `/public-shares/${encodeURIComponent(linkToken)}/items`;
   return cursor ? `${base}?cursor=${encodeURIComponent(cursor)}` : base;
+}
+
+/**
+ * The pauses before a page that a busy cloud turned away is asked for again.
+ * The cloud takes few requests a second for all public links together, so the
+ * pauses grow.
+ */
+const BUSY_RETRY_MS = [1_000, 3_000, 8_000];
+
+/**
+ * {@link fetchPublicPage}, asked again while the cloud is too busy, so that the
+ * visitor sees the photos later and no error. The pauses differ from one visitor
+ * to the next, because visitors who were turned away together would otherwise
+ * return together.
+ */
+export async function fetchPublicPagePatiently(linkToken: string, cursor: string | null): Promise<PublicPageResult> {
+  for (const pause of BUSY_RETRY_MS) {
+    const result = await fetchPublicPage(linkToken, cursor);
+    if (result.ok || result.reason !== "busy") return result;
+    await new Promise((resolve) => setTimeout(resolve, pause * (0.75 + Math.random() / 2)));
+  }
+  return fetchPublicPage(linkToken, cursor);
 }
 
 export async function fetchPublicPage(
@@ -68,6 +90,7 @@ export async function fetchPublicPage(
   }
   if (res.status === 410) return { ok: false, reason: "expired" };
   if (res.status === 404) return { ok: false, reason: "gone" };
+  if (res.status === 429 || res.status === 503) return { ok: false, reason: "busy" };
   if (!res.ok) return { ok: false, reason: "failed" };
   return { ok: true, page: (await res.json()) as PublicPage };
 }

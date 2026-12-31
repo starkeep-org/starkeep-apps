@@ -70,10 +70,10 @@ function photo(id: string, now: number): PublicItem {
 /**
  * The link server. `pages[n]` holds the ids of page n; page n's cursor is
  * `String(n)`. `failNext` makes that many requests fail as a dropped
- * connection does.
+ * connection does, and `busyNext` turns that many away as a busy cloud does.
  */
 function linkServer(pages: string[][], options: { title?: string; pending?: number } = {}) {
-  const server = { requests: 0, failNext: 0 };
+  const server = { requests: 0, failNext: 0, busyNext: 0 };
   vi.stubGlobal(
     "fetch",
     vi.fn(async (input: string) => {
@@ -81,6 +81,10 @@ function linkServer(pages: string[][], options: { title?: string; pending?: numb
       if (server.failNext > 0) {
         server.failNext--;
         throw new TypeError("Failed to fetch");
+      }
+      if (server.busyNext > 0) {
+        server.busyNext--;
+        return Response.json({ message: "Too Many Requests" }, { status: 429 });
       }
       const url = new URL(input, "https://photos.test");
       expect(url.pathname).toBe(`/public-shares/${TOKEN}/items`);
@@ -143,6 +147,52 @@ describe("the next photos of an album when the connection drops", () => {
     },
     10_000,
   );
+});
+
+describe("an album while the cloud turns requests away", () => {
+  const header = () => screen.getByRole("heading", { name: "Summer" }).nextElementSibling?.textContent;
+  const wait = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+  });
+
+  it("opens later and shows no error meanwhile (PHOTOS-SHARE-1121)", async () => {
+    const server = linkServer([ids("a", 3)]);
+    server.busyNext = 3;
+    render(<PublicAlbumPage linkToken={TOKEN} />);
+    await wait(0);
+    expect(server.requests).toBe(1);
+    expect(document.body.textContent).toBe("Loading…");
+    await wait(16_000);
+    expect(server.requests).toBe(4);
+    expect(header()).toBe("3 items");
+  });
+
+  it("brings the next photos later, and asks once at a time (PHOTOS-SHARE-1121)", async () => {
+    const server = linkServer([ids("a", 60), ids("b", 60)]);
+    render(<PublicAlbumPage linkToken={TOKEN} />);
+    await wait(0);
+    expect(header()).toBe("60+ items");
+    server.busyNext = 2;
+    act(() => scrollToEnd());
+    act(() => scrollToEnd());
+    await wait(500);
+    expect(server.requests).toBe(2);
+    expect(header()).toBe("60+ items");
+    await wait(6_000);
+    expect(header()).toBe("120 items");
+    expect(server.requests).toBe(4);
+  });
+
+  it("gives up after a few tries and says so", async () => {
+    const server = linkServer([ids("a", 3)]);
+    server.busyNext = Infinity;
+    render(<PublicAlbumPage linkToken={TOKEN} />);
+    await wait(60_000);
+    expect(server.requests).toBe(4);
+    expect(document.body.textContent).toBe("This album could not be loaded. Try again in a moment.");
+  });
 });
 
 describe("an album page open for more than an hour", () => {

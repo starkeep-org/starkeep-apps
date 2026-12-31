@@ -35,7 +35,10 @@ describe("the public viewer's request", () => {
     expect(calls[0]).toMatchObject({ credentials: "omit", referrerPolicy: "no-referrer" });
     expect(await fetchPublicPage(TOKEN, null, answer(410))).toEqual({ ok: false, reason: "expired" });
     expect(await fetchPublicPage(TOKEN, null, answer(404))).toEqual({ ok: false, reason: "gone" });
-    expect(await fetchPublicPage(TOKEN, null, answer(503))).toEqual({ ok: false, reason: "failed" });
+    expect(await fetchPublicPage(TOKEN, null, answer(500))).toEqual({ ok: false, reason: "failed" });
+    for (const status of [429, 503]) {
+      expect(await fetchPublicPage(TOKEN, null, answer(status))).toEqual({ ok: false, reason: "busy" });
+    }
   });
 
   it("picks the smallest size that covers the box, or the largest there is", () => {

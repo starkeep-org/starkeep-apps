@@ -189,18 +189,15 @@ export function longestLasting<T extends { readonly createdAtMs: number; readonl
   }, null);
 }
 
-/** `https://` and a domain name, with nothing after it but one slash. */
-const PLAIN_HTTPS_ADDRESS = /^(https:\/\/(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+[a-z](?:[a-z0-9-]*[a-z0-9])?)\/?$/i;
-
 /**
  * The cloud's main address, which the cloud names as `mainBaseUrl` with its
- * public links: the custom domain once the cloud answers there. A link starts
- * with it, so it counts only as an https address of a domain name alone. Null
- * for anything else and for an older cloud, which names none. The caller then
- * keeps the address it knows.
+ * public links: the custom domain once the cloud answers there. Null for an
+ * older cloud, which names none, and for anything but an https address. The
+ * caller then keeps the address it knows. Nothing more is checked, because the
+ * answer comes from the member's own cloud.
  */
 export function mainAddress(named: unknown): string | null {
-  return typeof named === "string" ? (PLAIN_HTTPS_ADDRESS.exec(named)?.[1] ?? null) : null;
+  return typeof named === "string" && /^https:\/\//.test(named) ? named.replace(/\/+$/, "") : null;
 }
 
 /**

@@ -17,7 +17,7 @@ const dist = new URL(`../dist/${TRY_PORT}/`, import.meta.url);
 
 await buildPage(fileURLToPath(dist));
 const html = readFileSync(new URL("index.html", dist), "utf8");
-const appOf = startPeople(() => html);
+const appOf = await startPeople(() => html);
 await serveFiles();
 await addSamples(appOf);
 

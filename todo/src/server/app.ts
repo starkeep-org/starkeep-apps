@@ -1,4 +1,4 @@
-/** Todo's server: the page, and the routes that check access and keep the shared entries. */
+/** Todo's server: the page, and the routes that check values and keep the entries. Starkeep checks who may open a project. */
 import { Hono, type Context } from "hono";
 import type { SharedDataCaller } from "@starkeep/app-client";
 import { createSessionRoutes, createSignInPage } from "@starkeep/app-client/auth";
@@ -13,6 +13,7 @@ import {
   MAX_STATUSES,
   OTHER_PERSON,
   PERSON_HEADER,
+  PROJECT_ID,
   relationOf,
   type Attachment,
   type Comment,
@@ -27,8 +28,7 @@ import {
   type Texts,
 } from "../shared";
 import { excerptOf, wordsOf } from "../search";
-import { membersOf, readableProjects, requireAccess, type MemberRow, type ProjectRow } from "./access";
-import { APP_ID, Refusal, storeFor, type Store } from "./store";
+import { APP_ID, Refusal, storeFor, type InProject, type ProjectStore, type Store } from "./store";
 
 export interface SignedIn {
   id: string;
@@ -37,48 +37,36 @@ export interface SignedIn {
   setCookie?: string;
 }
 
-/** `notes` holds a text from before the table `texts`, until a load moves it. */
-type TaskRow = Omit<Task, "parent_id" | "number"> & { created_by: string; notes: string | null };
-/** A task that is a part of another one. An own table, because the test cloud adds no column to a table that exists. */
-interface PartRow {
-  task_id: string;
-  parent_id: string;
-  project_id: string;
-}
-interface StatusesRow {
-  project_id: string;
-  /** JSON of the project's statuses. A project with the default ones has no entry. */
-  statuses: string;
-}
-interface CodeRow {
-  project_id: string;
+/** What a project's owner sets. The entry has the ID {@link ABOUT} in each project. */
+interface AboutRow {
+  id: string;
+  name: string;
   code: string;
+  /** JSON of the project's statuses, or null for the default ones. */
+  statuses: string | null;
 }
-/** The project and the number are the key, so the cloud gives each number once. */
+type TaskRow = Omit<Task, "project_id" | "number">;
+/** The number is the key, so the cloud gives each number of a project once. */
 interface NumberRow {
-  project_id: string;
   number: number;
   task_id: string;
-}
-interface CommentRow extends Comment {
-  project_id: string;
-  /** Empty, or a text from before the table `texts`. */
-  text: string;
 }
 /** The notes of a task, under the task's ID, or the text of a comment, under the comment's ID. */
 interface TextRow {
   id: string;
-  project_id: string;
   task_id: string;
   text: string;
 }
-interface AttachmentRow extends Attachment {
-  project_id: string;
-}
+/** Stands in the project from whose task somebody added it. */
 interface RelationRow extends Relation {
   a_project: string;
   b_project: string;
 }
+
+const ABOUT = "about";
+const FIRST_PROJECT = "My tasks";
+/** The name of a project whose creation stopped before it got one. */
+const NO_NAME = "New project";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
@@ -121,247 +109,231 @@ export function createApp(options: {
       return answer;
     };
 
+  /** A route about one project. Starkeep checks the person's right in it at each call of `project`. */
+  const projectRoute = (
+    run: (args: { store: Store; project: ProjectStore; projectId: string; me: string; c: Context }) => Promise<unknown>,
+  ) =>
+    route(async ({ store, me, c }) => {
+      const projectId = param(c, "project");
+      return run({ store, project: store.in(projectId), projectId, me, c });
+    });
+
   app.get("/api/all", route(({ store, me }) => everything(store, me)));
   app.get(
     "/api/find",
-    route(async ({ store, me, c }): Promise<Found> => {
+    route(async ({ store, c }): Promise<Found> => {
       const words = wordsOf(c.req.query("q") ?? "").slice(0, 10);
       if (words.length === 0) return {};
-      const ids = (await readableProjects(store, me)).map(({ project }) => project.id);
       const found: Found = {};
-      for (const { task_id, text } of await store.listIn<TextRow>("texts", "project_id", ids)) {
+      for (const { group_id, task_id, text } of await store.listAll<TextRow>("texts")) {
         for (const word of words) {
           const excerpt = excerptOf([text], word);
-          if (excerpt !== null) (found[task_id] ??= {})[word] ??= excerpt;
+          if (excerpt !== null) ((found[group_id] ??= {})[task_id] ??= {})[word] ??= excerpt;
         }
       }
       return found;
     }),
   );
-  app.get(
-    "/api/tasks/:id/texts",
-    route(async ({ store, me, c }): Promise<Texts> => {
-      const task = await taskOf(store, param(c, "id"));
-      await requireAccess(store, me, task.project_id, "read");
-      const [texts, comments] = await Promise.all([
-        store.list<TextRow>("texts", { task_id: task.id }),
-        store.list<CommentRow>("comments", { project_id: task.project_id, task_id: task.id }),
-      ]);
-      const byId = new Map(texts.map(({ id, text }) => [id, text]));
-      return {
-        notes: (byId.get(task.id) ?? task.notes) || null,
-        comments: Object.fromEntries(comments.map(({ id, text }) => [id, byId.get(id) ?? text])),
-      };
-    }),
-  );
 
   app.post(
     "/api/projects",
-    route(async ({ store, c }) => {
+    route(async ({ store, me, c }) => {
       const body = await sent(c);
-      await store.add("projects", { id: newId(body.id), name: text(body.name, "name") });
+      const [id, name] = [newProjectId(body.id), text(body.name, "name")];
+      const own = await store.listAll<AboutRow>("projects", { created_by: me });
+      const used = new Set(own.filter((about) => about.group_id !== id).map((about) => about.code));
+      if (!(await store.createProject(id))) throw new Refusal(409, "The ID is taken");
+      // A load that saw the project without its entry may have added one with another name.
+      await store.in(id).put("projects", { id: ABOUT, name, code: freeCode(name, used), statuses: null });
     }),
   );
   app.patch(
-    "/api/projects/:id",
-    route(async ({ store, me, c }) => {
-      const project = await requireAccess(store, me, param(c, "id"), "owner");
-      await store.change("projects", { id: project.id }, { name: text((await sent(c)).name, "name") });
+    "/api/projects/:project",
+    projectRoute(async ({ project, c }) => {
+      await project.change("projects", { id: ABOUT }, { name: text((await sent(c)).name, "name") });
     }),
   );
   app.put(
-    "/api/projects/:id/code",
-    route(async ({ store, me, c }) => {
-      const project = await requireAccess(store, me, param(c, "id"), "owner");
+    "/api/projects/:project/code",
+    projectRoute(async ({ store, project, projectId, me, c }) => {
       const code = text((await sent(c)).code, "code").toLocaleUpperCase("en");
       if (!CODE.test(code)) throw new Refusal(400, "A code has 1 to 6 letters and digits, and starts with a letter");
-      const taken = await store.list<CodeRow>("project_codes", { created_by: me, code });
-      if (taken.some((row) => row.project_id !== project.id)) {
+      const taken = await store.listAll<AboutRow>("projects", { created_by: me, code });
+      if (taken.some((about) => about.group_id !== projectId)) {
         throw new Refusal(400, `Another project of yours has the code ${code}`);
       }
-      await store.put("project_codes", { project_id: project.id, code });
+      await project.change("projects", { id: ABOUT }, { code });
     }),
   );
   app.put(
-    "/api/projects/:id/statuses",
-    route(async ({ store, me, c }) => {
-      const project = await requireAccess(store, me, param(c, "id"), "owner");
+    "/api/projects/:project/statuses",
+    projectRoute(async ({ project, c }) => {
       const next = sentStatuses(await sent(c));
       const kept = new Set(next.list.map((status) => status.id));
-      const removed = (await statusesOf(store, project)).list.filter((status) => !kept.has(status.id));
+      const removed = (await statusesOf(project)).list.filter((status) => !kept.has(status.id));
       const users =
         removed.length > 0
-          ? await store.list<TaskRow>("tasks", { project_id: project.id, status: { in: removed.map((s) => s.id) } })
+          ? await project.list<TaskRow>("tasks", { status: { in: removed.map((status) => status.id) } })
           : [];
       const inUse = removed.find((status) => users.some((task) => task.status === status.id));
       if (inUse) throw new Refusal(400, `Tasks still have the status "${inUse.name}"`);
-      await store.put("project_statuses", { project_id: project.id, statuses: JSON.stringify(next) });
+      await project.change("projects", { id: ABOUT }, { statuses: JSON.stringify(next) });
     }),
   );
   app.delete(
-    "/api/projects/:id",
-    route(async ({ store, me, c }) => {
-      const project = await requireAccess(store, me, param(c, "id"), "owner");
-      // The project goes first: a run that stops halfway leaves entries that nobody can reach.
+    "/api/projects/:project",
+    projectRoute(async ({ store, project, projectId }) => {
+      // Starkeep refuses the deletion to everybody else, but the files go before it and know no owner.
+      if ((await placeIn(store, projectId)).can !== "owner") throw new Refusal(403, "Only the owner can change this");
       const until = Date.now() + DELETION_MS;
-      await store.remove("projects", { id: project.id });
-      await store.remove("project_statuses", { project_id: project.id });
-      await store.remove("project_codes", { project_id: project.id });
-      for (const member of await membersOf(store, project)) {
-        await store.remove("members", { project_id: project.id, person_id: member.person_id });
+      for (const { id } of await project.list<Attachment>("attachments")) {
+        if (Date.now() > until) break;
+        await store.removeFile(id);
       }
-      for (const task of await store.list<TaskRow>("tasks", { project_id: project.id })) {
-        if (Date.now() > until) return;
-        await removeTask(store, task);
-      }
-      for (const { id } of await store.list<TextRow>("texts", { project_id: project.id })) {
-        await store.remove("texts", { id });
-      }
-      for (const { number } of await store.list<NumberRow>("numbers", { project_id: project.id })) {
-        if (Date.now() > until) return;
-        await store.remove("numbers", { project_id: project.id, number });
-      }
-      for (const part of await store.list<PartRow>("parts", { project_id: project.id })) {
-        await store.remove("parts", { task_id: part.task_id });
-      }
-      for (const side of ["a_project", "b_project"]) {
-        for (const { a, b } of await store.list<RelationRow>("relations", { [side]: project.id })) {
-          await store.remove("relations", { a, b });
-        }
-      }
+      await project.deleteProject();
     }),
   );
 
   app.put(
-    "/api/projects/:id/members/:person",
-    route(async ({ store, me, c }) => {
-      const project = await requireAccess(store, me, param(c, "id"), "owner");
-      const person = param(c, "person");
-      const users = await store.people();
-      if (person === me || !users.some((user) => user.id === person)) {
-        throw new Refusal(400, "This person cannot be added");
-      }
-      const canWrite = (await sent(c)).canWrite === true;
-      await store.put("members", { project_id: project.id, person_id: person, can_write: canWrite });
-    }),
-  );
-  app.delete(
-    "/api/projects/:id/members/:person",
-    route(async ({ store, me, c }) => {
-      const project = await requireAccess(store, me, param(c, "id"), "owner");
-      const person = param(c, "person");
-      await store.remove("members", { project_id: project.id, person_id: person });
-      const theirs = await store.list<TaskRow>("tasks", { project_id: project.id, assignee: person });
-      for (const task of theirs) await store.change("tasks", { id: task.id }, { assignee: null });
-    }),
-  );
-
-  app.post(
-    "/api/projects/:id/tasks",
-    route(async ({ store, me, c }) => {
-      const project = await requireAccess(store, me, param(c, "id"), "write");
-      const body = await sent(c);
-      const row = {
-        id: newId(body.id),
-        project_id: project.id,
-        title: text(body.title, "title"),
-        notes: null,
-        status: "",
-        assignee: null,
-        created_at: new Date().toISOString(),
-      };
-      const { fields, notes, parent } = await taskChange(store, project, row.id, body);
-      const status = fields.status ?? (await statusesOf(store, project)).start;
-      if (notes) await putNotes(store, row, notes);
-      await store.add("tasks", { ...row, ...fields, status });
-      if (parent) await store.put("parts", { task_id: row.id, parent_id: parent, project_id: project.id });
-      // The task is stored. Without a number, it gets one when somebody next loads the project.
-      await numberTasks(store, project.id, [row.id]).catch((err: unknown) => {
-        if (!(err instanceof Refusal)) throw err;
+    "/api/projects/:project/members/:person",
+    projectRoute(async ({ project, c }) => {
+      const can = (await sent(c)).canWrite === true ? "write" : "read";
+      await project.setPerson(param(c, "person"), can).catch((err: unknown) => {
+        if (err instanceof Refusal && err.status === 400) throw new Refusal(400, "This person cannot be added");
+        throw err;
       });
     }),
   );
-  app.patch(
-    "/api/tasks/:id",
-    route(async ({ store, me, c }) => {
-      const task = await taskOf(store, param(c, "id"));
-      const project = await requireAccess(store, me, task.project_id, "write");
-      const { fields, notes, parent } = await taskChange(store, project, task.id, await sent(c));
-      if (notes !== undefined) await putNotes(store, task, notes);
-      if (Object.keys(fields).length > 0) await store.change("tasks", { id: task.id }, fields);
-      if (parent) await store.put("parts", { task_id: task.id, parent_id: parent, project_id: project.id });
-      if (parent === null) await store.remove("parts", { task_id: task.id });
-    }),
-  );
   app.delete(
-    "/api/tasks/:id",
-    route(async ({ store, me, c }) => {
-      const task = await taskOf(store, param(c, "id"));
-      await requireAccess(store, me, task.project_id, "write");
-      await removeTask(store, task);
-      for (const side of ["task_id", "parent_id"]) {
-        for (const part of await store.list<PartRow>("parts", { [side]: task.id })) {
-          await store.remove("parts", { task_id: part.task_id });
-        }
+    "/api/projects/:project/members/:person",
+    projectRoute(async ({ project, c }) => {
+      const person = param(c, "person");
+      await project.removePerson(person);
+      for (const { id } of await project.list<TaskRow>("tasks", { assignee: person })) {
+        await project.change("tasks", { id }, { assignee: null });
       }
-      for (const side of ["a", "b"]) {
-        for (const { a, b } of await store.list<RelationRow>("relations", { [side]: task.id })) {
-          await store.remove("relations", { a, b });
-        }
-      }
-    }),
-  );
-
-  // A relation belongs to both tasks. Who can write one of them and read the other changes it.
-  app.put(
-    "/api/tasks/:id/relations/:other",
-    route(async ({ store, me, c }) => {
-      const { task, other } = await relatedPair(store, me, c);
-      const pair = relationOf(task.id, other.id);
-      const [a, b] = pair.a === task.id ? [task, other] : [other, task];
-      await store.put("relations", { ...pair, a_project: a.project_id, b_project: b.project_id });
-    }),
-  );
-  app.delete(
-    "/api/tasks/:id/relations/:other",
-    route(async ({ store, me, c }) => {
-      const { task, other } = await relatedPair(store, me, c);
-      await store.remove("relations", { ...relationOf(task.id, other.id) });
     }),
   );
 
   app.post(
-    "/api/tasks/:id/comments",
-    route(async ({ store, me, c }) => {
-      const task = await taskOf(store, param(c, "id"));
-      await requireAccess(store, me, task.project_id, "write");
+    "/api/projects/:project/tasks",
+    projectRoute(async ({ store, project, projectId, c }) => {
       const body = await sent(c);
-      const place = { id: newId(body.id), project_id: task.project_id, task_id: task.id };
-      // The text goes first, so nobody sees a comment without its text.
-      await store.add("texts", { ...place, text: text(body.text, "text") });
-      await store.add("comments", { ...place, text: "", created_at: new Date().toISOString() });
+      const [id, title] = [newId(body.id), text(body.title, "title")];
+      const { fields, notes } = await taskChange(store, project, projectId, id, body);
+      const status = fields.status ?? (await statusesOf(project)).start;
+      if (notes) await putNotes(project, id, notes);
+      const created_at = new Date().toISOString();
+      await project.add("tasks", { id, title, assignee: null, parent_id: null, created_at, ...fields, status });
+      // The task is stored. Without a number, it gets one when a person who can write next loads the project.
+      await unlessRefused(numberTasks(project, [id]), null);
+    }),
+  );
+  app.patch(
+    "/api/projects/:project/tasks/:id",
+    projectRoute(async ({ store, project, projectId, c }) => {
+      const id = param(c, "id");
+      const { fields, notes } = await taskChange(store, project, projectId, id, await sent(c));
+      if (notes !== undefined) {
+        await taskIn(project, id);
+        await putNotes(project, id, notes);
+      }
+      if (Object.keys(fields).length > 0) await project.change("tasks", { id }, fields);
     }),
   );
   app.delete(
-    "/api/comments/:id",
-    route(async ({ store, me, c }) => {
-      const [comment] = await store.list<CommentRow>("comments", { id: param(c, "id") });
+    "/api/projects/:project/tasks/:id",
+    projectRoute(async ({ store, project, c }) => {
+      const id = param(c, "id");
+      await project.remove("tasks", { id });
+      for (const attachment of await project.list<Attachment>("attachments", { task_id: id })) {
+        await removeAttachment(store, project, attachment.id);
+      }
+      for (const table of ["comments", "texts"] as const) {
+        for (const entry of await project.list<{ id: string }>(table, { task_id: id })) {
+          await project.remove(table, { id: entry.id });
+        }
+      }
+      for (const part of await project.list<TaskRow>("tasks", { parent_id: id })) {
+        await project.change("tasks", { id: part.id }, { parent_id: null });
+      }
+      // A relation that another project holds stays there, and no page shows it without this task.
+      for (const side of ["a", "b"]) {
+        for (const { a, b } of await project.list<RelationRow>("relations", { [side]: id })) {
+          await project.remove("relations", { a, b });
+        }
+      }
+    }),
+  );
+  app.get(
+    "/api/projects/:project/tasks/:id/texts",
+    projectRoute(async ({ project, c }): Promise<Texts> => {
+      const { id } = await taskIn(project, param(c, "id"));
+      const texts = new Map((await project.list<TextRow>("texts", { task_id: id })).map((row) => [row.id, row.text]));
+      const notes = texts.get(id) || null;
+      texts.delete(id);
+      return { notes, comments: Object.fromEntries(texts) };
+    }),
+  );
+
+  // A relation belongs to both tasks, and stands in one of their projects. Who can write
+  // in the first project and read the other one adds it.
+  const relationPath = "/api/projects/:project/tasks/:id/relations/:otherProject/:other";
+  app.put(
+    relationPath,
+    projectRoute(async ({ store, project, projectId, c }) => {
+      const [id, otherId, otherProject] = [param(c, "id"), param(c, "other"), param(c, "otherProject")];
+      await Promise.all([taskIn(project, id), taskIn(store.in(otherProject), otherId)]);
+      if (id === otherId) throw new Refusal(400, "A task cannot relate to itself");
+      const pair = relationOf(id, otherId);
+      if ((await holdersOf(store, pair, [projectId, otherProject])).length > 0) return;
+      const [a_project, b_project] = pair.a === id ? [projectId, otherProject] : [otherProject, projectId];
+      await project.put("relations", { ...pair, a_project, b_project });
+    }),
+  );
+  app.delete(
+    relationPath,
+    projectRoute(async ({ store, projectId, c }) => {
+      const pair = relationOf(param(c, "id"), param(c, "other"));
+      for (const holder of await holdersOf(store, pair, [projectId, param(c, "otherProject")])) {
+        await store.in(holder).remove("relations", { ...pair }).catch((err: unknown) => {
+          if (!(err instanceof Refusal && err.reason === "read-only") || holder === projectId) throw err;
+          throw new Refusal(403, "You can only read the project that holds this relation");
+        });
+      }
+    }),
+  );
+
+  app.post(
+    "/api/projects/:project/tasks/:id/comments",
+    projectRoute(async ({ project, c }) => {
+      const task = await taskIn(project, param(c, "id"));
+      const body = await sent(c);
+      const place = { id: newId(body.id), task_id: task.id };
+      // The text goes first, so nobody sees a comment without its text.
+      await project.add("texts", { ...place, text: text(body.text, "text") });
+      await project.add("comments", { ...place, created_at: new Date().toISOString() });
+    }),
+  );
+  app.delete(
+    "/api/projects/:project/comments/:id",
+    projectRoute(async ({ store, project, projectId, me, c }) => {
+      const [comment] = await project.list<Comment>("comments", { id: param(c, "id") });
       if (!comment) throw new Refusal(404, "Not found");
-      const project = await requireAccess(store, me, comment.project_id, "write");
-      if (comment.created_by !== me && project.created_by !== me) {
+      if (comment.created_by !== me && (await placeIn(store, projectId)).can !== "owner") {
         throw new Refusal(403, "Only the author or the project's owner can delete this");
       }
-      await store.remove("comments", { id: comment.id });
-      await store.remove("texts", { id: comment.id });
+      await project.remove("comments", { id: comment.id });
+      await project.remove("texts", { id: comment.id });
     }),
   );
 
   // The page sends the bytes to Starkeep over a link, and never through this server.
   app.post(
-    "/api/tasks/:id/uploads",
-    route(async ({ store, me, c }) => {
-      const task = await taskOf(store, param(c, "id"));
-      await requireAccess(store, me, task.project_id, "write");
+    "/api/projects/:project/tasks/:id/uploads",
+    projectRoute(async ({ store, project, projectId, c }) => {
+      await requireWrite(store, projectId);
+      await taskIn(project, param(c, "id"));
       const { type, size, hash } = await sent(c);
       if (typeof type !== "string" || !ATTACHMENT_TYPES.includes(type)) {
         throw new Refusal(400, "Only images and Markdown files");
@@ -374,40 +346,39 @@ export function createApp(options: {
     }),
   );
   app.post(
-    "/api/tasks/:id/attachments",
-    route(async ({ store, me, c }) => {
-      const task = await taskOf(store, param(c, "id"));
-      await requireAccess(store, me, task.project_id, "write");
+    "/api/projects/:project/tasks/:id/attachments",
+    projectRoute(async ({ store, project, projectId, c }) => {
+      await requireWrite(store, projectId);
+      const task = await taskIn(project, param(c, "id"));
       const body = await sent(c);
-      const name = text(body.name, "name");
+      const [name, id] = [text(body.name, "name"), newId(body.id)];
+      // One file belongs to one task, because its removal takes the file from all.
+      const [held] = await store.listAll<Attachment>("attachments", { id });
+      if (held?.group_id === projectId && held.task_id === task.id) return;
+      if (held) throw new Refusal(400, "The file belongs to another task");
       // Starkeep confirms a file only for the person who uploaded it.
-      const file = await store.keepFile(newId(body.id));
-      const [place, created_at] = [{ project_id: task.project_id, task_id: task.id }, new Date().toISOString()];
-      const row = { id: file.id, ...place, name, type: file.mimeType, size: file.sizeBytes, created_at };
-      const added = await store.add("attachments", row).catch(async (err: unknown) => {
+      const file = await store.keepFile(id);
+      const created_at = new Date().toISOString();
+      const row = { id: file.id, task_id: task.id, name, type: file.mimeType, size: file.sizeBytes, created_at };
+      await project.add("attachments", row).catch(async (err: unknown) => {
         // Nothing names the file now, and Starkeep never removes a confirmed file by itself.
         await store.removeFile(file.id);
         throw err;
       });
-      if (!added.added && (await attachmentOf(store, file.id)).task_id !== task.id) {
-        throw new Refusal(400, "The file belongs to another task");
-      }
     }),
   );
   app.get(
-    "/api/tasks/:id/files",
-    route(async ({ store, me, c }) => {
-      const task = await taskOf(store, param(c, "id"));
-      await requireAccess(store, me, task.project_id, "read");
-      return { links: await store.linksOf(await store.list<AttachmentRow>("attachments", { task_id: task.id })) };
-    }),
+    "/api/projects/:project/tasks/:id/files",
+    projectRoute(async ({ store, project, c }) => ({
+      links: await store.linksOf(await project.list<Attachment>("attachments", { task_id: param(c, "id") })),
+    })),
   );
   app.delete(
-    "/api/attachments/:id",
-    route(async ({ store, me, c }) => {
-      const attachment = await attachmentOf(store, param(c, "id"));
-      await requireAccess(store, me, attachment.project_id, "write");
-      await removeAttachment(store, attachment);
+    "/api/projects/:project/attachments/:id",
+    projectRoute(async ({ store, project, c }) => {
+      const [attachment] = await project.list<Attachment>("attachments", { id: param(c, "id") });
+      if (!attachment) throw new Refusal(404, "Not found");
+      await removeAttachment(store, project, attachment.id);
     }),
   );
 
@@ -418,121 +389,129 @@ export function createApp(options: {
 
 /** Asks two questions at a time: a cloud runs few functions at once, and other people load too. */
 async function everything(store: Store, me: string): Promise<Everything> {
-  let readable = await readableProjects(store, me);
-  if (!readable.some(({ access }) => access === "owner")) {
-    // An ID that no request can choose, so nobody else can take it first. A person who
-    // deletes the project does not get it back.
-    const first = await store.add("projects", { id: `first-${me}`, name: "My tasks" });
-    if (first.added) readable = await readableProjects(store, me);
+  const [places, users] = await Promise.all([store.projects(), store.people()]);
+  const first = await store.firstProjectOf(me);
+  if (!places.some(({ can }) => can === "owner")) {
+    // Null for a person who deleted the first project. It does not come back.
+    const created = await store.createProject(first);
+    if (created) places.push(created);
   }
-  const byId = new Map<string, ProjectRow>(readable.map(({ project }) => [project.id, project]));
+  const [abouts, allTasks] = await Promise.all([
+    store.listAll<AboutRow>("projects"),
+    store.listAll<TaskRow>("tasks"),
+  ]);
+  const [comments, numbers] = await Promise.all([
+    store.listAll<Comment>("comments"),
+    store.listAll<NumberRow>("numbers"),
+  ]);
+  const [relations, attachments] = await Promise.all([
+    store.listAll<RelationRow>("relations"),
+    store.listAll<Attachment>("attachments"),
+  ]);
 
-  const [members, tasks] = await Promise.all([
-    store.listIn<MemberRow>("members", "project_id", byId.keys()),
-    store.listIn<TaskRow>("tasks", "project_id", byId.keys()),
-  ]);
-  const [comments, users] = await Promise.all([
-    store.listIn<CommentRow>("comments", "project_id", byId.keys()),
-    store.people(),
-  ]);
-  await moveTexts(store, tasks, comments);
-  const [codes, numbers] = await Promise.all([
-    store.listIn<CodeRow>("project_codes", "project_id", byId.keys()),
-    store.listIn<NumberRow>("numbers", "project_id", byId.keys()),
-  ]);
-  const codeById = new Map(codes.map((row) => [row.project_id, row.code]));
-  for (const { project, access } of readable) {
-    if (access !== "owner" || codeById.has(project.id)) continue;
-    const used = new Set(readable.filter((r) => r.access === "owner").map((r) => codeById.get(r.project.id)));
-    const code = freeCode(project.name, used);
-    await store.add("project_codes", { project_id: project.id, code });
-    codeById.set(project.id, code);
+  const aboutOf = new Map<string, AboutRow>(abouts.map((about) => [about.group_id, about]));
+  for (const { id, can } of places) {
+    if (can !== "owner" || aboutOf.has(id)) continue;
+    // The project is new, or its creation stopped halfway.
+    const name = id === first ? FIRST_PROJECT : NO_NAME;
+    const used = new Set(places.filter((p) => p.can === "owner").map((p) => aboutOf.get(p.id)?.code));
+    const about = { id: ABOUT, name, code: freeCode(name, used), statuses: null };
+    // A refusal says that somebody deleted the project since the first question.
+    if (await unlessRefused(store.in(id).add("projects", about), null)) aboutOf.set(id, about);
   }
-  const numberById = new Map(numbers.map((row) => [row.task_id, row.number]));
-  const unnumbered = tasks
-    .filter((task) => !numberById.has(task.id))
-    .sort((a, b) => a.created_at.localeCompare(b.created_at) || a.id.localeCompare(b.id))
-    .slice(0, NUMBERS_PER_LOAD);
-  for (const projectId of new Set(unnumbered.map((task) => task.project_id))) {
-    const ids = unnumbered.filter((task) => task.project_id === projectId).map((task) => task.id);
-    for (const [id, number] of await numberTasks(store, projectId, ids)) numberById.set(id, number);
-  }
-  const [ownStatuses, parts] = await Promise.all([
-    store.listIn<StatusesRow>("project_statuses", "project_id", byId.keys()),
-    store.listIn<PartRow>("parts", "project_id", byId.keys()),
-  ]);
-  const statusesById = new Map(ownStatuses.map((row) => [row.project_id, row]));
-  const parentById = new Map(parts.map((part) => [part.task_id, part.parent_id]));
-  const projects: Project[] = readable.map(({ project, access }) => ({
-    id: project.id,
-    name: project.name,
-    code: codeById.get(project.id) ?? codeFrom(project.name),
-    owner: project.created_by,
-    access,
-    members: members
-      .filter((m) => m.project_id === project.id)
-      .map((m) => ({ person: m.person_id, canWrite: m.can_write })),
-    statuses: parsed(statusesById.get(project.id)),
-  }));
+  const shown = places.filter(({ id, can }) => can !== "owner" || aboutOf.has(id));
+  const projects = shown.map(({ id, can, owner, people }): Project => {
+    const { name, code, statuses } = aboutOf.get(id) ?? { name: NO_NAME, code: codeFrom(NO_NAME), statuses: null };
+    const members = people.map((person) => ({ person: person.id, canWrite: person.can === "write" }));
+    return { id, name, code, owner, access: can, members, statuses: parsed(statuses) };
+  });
 
-  const known = new Set(users.map((user) => user.id));
-  const others = [
-    ...projects.flatMap((p) => [p.owner, ...p.members.map((m) => m.person)]),
-    ...comments.map((comment) => comment.created_by),
-  ].filter((id) => !known.has(id));
-  const [former, relations, attachments] = await Promise.all([
-    others.length > 0 ? store.people([...new Set(others)]) : [],
-    store.listIn<RelationRow>("relations", "a_project", byId.keys()),
-    store.listIn<AttachmentRow>("attachments", "project_id", byId.keys()),
-  ]);
-  const taskIds = new Set(tasks.map((task) => task.id));
+  const tasks = oneForEachId(allTasks, new Map(projects.map((project) => [project.id, project])));
+  const projectOf = new Map(tasks.map((task) => [task.id, task.group_id]));
+  /** Whether the page shows the task that this entry of a project names. */
+  const isShown = (entry: InProject<{ task_id: string }>) => projectOf.get(entry.task_id) === entry.group_id;
+
+  const numberOf = new Map(numbers.filter(isShown).map((row) => [row.task_id, row.number]));
+  const canWrite = new Set(projects.filter(({ access }) => access !== "read").map(({ id }) => id));
+  const unnumbered = tasks.filter((task) => !numberOf.has(task.id) && canWrite.has(task.group_id)).slice(0, NUMBERS_PER_LOAD);
+  for (const [project, theirs] of Map.groupBy(unnumbered, (task) => task.group_id)) {
+    const given = await unlessRefused(numberTasks(store.in(project), theirs.map((task) => task.id)), new Map<string, number>());
+    for (const [id, number] of given) numberOf.set(id, number);
+  }
+
+  const seenComments = comments.filter(isShown).sort(byAge);
+  const known = new Map(users.map(({ id, name }) => [id, name]));
+  for (const { id, name } of await otherPeople(store, projects, seenComments, new Set(known.keys()))) known.set(id, name);
   return {
     me,
     people: users.map((user) => user.id),
-    names: Object.fromEntries([...users, ...former].map(({ id, name }) => [id, name ?? "No name"])),
+    names: Object.fromEntries([...known].map(([id, name]) => [id, name ?? "No name"])),
     projects: projects.sort((a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id)),
-    tasks: tasks
-      .map(({ id, project_id, title, status, assignee, created_at }) => ({
-        id, project_id, title, status, assignee, created_at,
-        number: numberById.get(id) ?? null,
-        parent_id: parentById.get(id) ?? null,
-      }))
-      .sort((a, b) => a.created_at.localeCompare(b.created_at) || a.id.localeCompare(b.id)),
-    relations: relations.filter(({ a, b }) => taskIds.has(a) && taskIds.has(b)).map(({ a, b }) => ({ a, b })),
-    comments: comments
-      .filter((comment) => taskIds.has(comment.task_id))
-      .map(({ id, task_id, created_at, created_by }) => ({ id, task_id, created_at, created_by }))
-      .sort((a, b) => a.created_at.localeCompare(b.created_at) || a.id.localeCompare(b.id)),
+    tasks: tasks.map(({ id, group_id, title, status, assignee, parent_id, created_at }) => ({
+      id, project_id: group_id, title, status, assignee, parent_id, created_at, number: numberOf.get(id) ?? null,
+    })),
+    relations: [
+      ...new Map(
+        relations
+          .filter(({ a, b, a_project, b_project }) => projectOf.get(a) === a_project && projectOf.get(b) === b_project)
+          .map(({ a, b }) => [`${a} ${b}`, { a, b }]),
+      ).values(),
+    ],
+    comments: seenComments.map(({ id, task_id, created_at, created_by }) => ({ id, task_id, created_at, created_by })),
     attachments: attachments
-      .filter((attachment) => taskIds.has(attachment.task_id))
-      .map(({ id, task_id, name, type, size, created_at }) => ({ id, task_id, name, type, size, created_at }))
-      .sort((a, b) => a.created_at.localeCompare(b.created_at) || a.id.localeCompare(b.id)),
+      .filter(isShown)
+      .sort(byAge)
+      .map(({ id, task_id, name, type, size, created_at }) => ({ id, task_id, name, type, size, created_at })),
   };
 }
 
-/** The cloud ends a request after 29 seconds. A large project leaves entries that nobody can reach. */
+const byAge = (a: { id: string; created_at: string }, b: { id: string; created_at: string }): number =>
+  a.created_at.localeCompare(b.created_at) || a.id.localeCompare(b.id);
+
+/**
+ * The tasks of these projects, the oldest first. The page tells tasks apart by the ID
+ * alone, and a key is unique only inside its group, so a writer of one project can use
+ * the ID of a task in another one. The task in the person's own project then wins, and
+ * the older one otherwise.
+ */
+function oneForEachId(tasks: InProject<TaskRow>[], projects: ReadonlyMap<string, Project>): InProject<TaskRow>[] {
+  const isOwn = (task: InProject<TaskRow>) => projects.get(task.group_id)!.access === "owner";
+  const byId = new Map<string, InProject<TaskRow>>();
+  for (const task of tasks.filter((t) => projects.has(t.group_id)).sort(byAge)) {
+    const other = byId.get(task.id);
+    if (!other || (isOwn(task) && !isOwn(other))) byId.set(task.id, task);
+  }
+  return [...byId.values()].sort(byAge);
+}
+
+/**
+ * The people of the projects and the authors who are not among the known ones, such as
+ * people without a name. Starkeep names a person who lost the app only inside a project.
+ */
+async function otherPeople(store: Store, projects: Project[], comments: InProject<Comment>[], known: ReadonlySet<string>) {
+  const seenIn = new Map<string, string>();
+  for (const { id, owner, members } of projects) for (const person of [owner, ...members.map((m) => m.person)]) seenIn.set(person, id);
+  for (const { created_by, group_id } of comments) seenIn.set(created_by, group_id);
+  const unknown = [...seenIn].filter(([person]) => !known.has(person));
+  const found = [];
+  for (const [project, people] of Map.groupBy(unknown, ([, project]) => project)) {
+    found.push(...(await unlessRefused(store.in(project).names(people.map(([person]) => person)), [])));
+  }
+  return found;
+}
+
+/** The value, or `other` when Starkeep refuses the call. */
+const unlessRefused = <T, O>(value: Promise<T>, other: O): Promise<T | O> =>
+  value.catch((err: unknown) => {
+    if (!(err instanceof Refusal)) throw err;
+    return other;
+  });
+
+/** The cloud ends a request after 29 seconds. Files that are left then stay, and nobody can reach them. */
 const DELETION_MS = 15_000;
 
-/** A load moves at most this many texts from before the table `texts`, so it answers in time. */
-const MOVES_PER_LOAD = 50;
-
-async function moveTexts(store: Store, tasks: TaskRow[], comments: CommentRow[]): Promise<void> {
-  const old = [
-    ...tasks.filter((task) => task.notes).map((task) => ({ table: "tasks" as const, row: task, task: task.id, text: task.notes!, moved: { notes: null } })),
-    ...comments.filter((comment) => comment.text).map((comment) => ({ table: "comments" as const, row: comment, task: comment.task_id, text: comment.text, moved: { text: "" } })),
-  ].slice(0, MOVES_PER_LOAD);
-  for (const { table, row, task, text, moved } of old) {
-    // `add` leaves a newer text alone that somebody saved in the meantime.
-    await store.add("texts", { id: row.id, project_id: row.project_id, task_id: task, text });
-    await store.change(table, { id: row.id }, moved);
-  }
-}
-
-/** Empty notes keep an entry, because a load would otherwise bring an older text back. */
-async function putNotes(store: Store, task: { id: string; project_id: string; notes: string | null }, notes: string | null) {
-  await store.put("texts", { id: task.id, project_id: task.project_id, task_id: task.id, text: notes ?? "" });
-  if (task.notes) await store.change("tasks", { id: task.id }, { notes: null });
-}
+const putNotes = (project: ProjectStore, task: string, notes: string | null) =>
+  project.put("texts", { id: task, task_id: task, text: notes ?? "" });
 
 /** A load numbers at most this many tasks, so it answers in time. The next load goes on. */
 const NUMBERS_PER_LOAD = 50;
@@ -544,9 +523,9 @@ const NUMBER_ATTEMPTS = 30;
  * other person that the number is taken. The entry stays when its task goes, so
  * no number comes back.
  */
-async function numberTasks(store: Store, projectId: string, taskIds: string[]): Promise<Map<string, number>> {
+async function numberTasks(project: ProjectStore, taskIds: string[]): Promise<Map<string, number>> {
   const given = new Map<string, number>();
-  let rows = await store.list<NumberRow>("numbers", { project_id: projectId });
+  let rows = await project.list<NumberRow>("numbers");
   let highest = 0;
   for (const id of taskIds) {
     for (let attempt = 0; attempt < NUMBER_ATTEMPTS; attempt++) {
@@ -556,9 +535,9 @@ async function numberTasks(store: Store, projectId: string, taskIds: string[]): 
         break;
       }
       highest = rows.reduce((max, row) => Math.max(max, row.number), highest) + 1;
-      const row = { project_id: projectId, number: highest, task_id: id };
-      if ((await store.add("numbers", row)).added) rows.push(row);
-      else rows = await store.list<NumberRow>("numbers", { project_id: projectId });
+      const row = { number: highest, task_id: id };
+      if ((await project.add("numbers", row)).added) rows.push(row);
+      else rows = await project.list<NumberRow>("numbers");
     }
   }
   return given;
@@ -572,95 +551,88 @@ function freeCode(name: string, used: ReadonlySet<string | undefined>): string {
   }
 }
 
-async function taskOf(store: Store, id: string): Promise<TaskRow> {
-  const [task] = await store.list<TaskRow>("tasks", { id });
+async function taskIn(project: ProjectStore, id: string): Promise<TaskRow> {
+  const [task] = await project.list<TaskRow>("tasks", { id });
   if (!task) throw new Refusal(404, "Not found");
   return task;
 }
 
-/** The two tasks of the address. The answer for a task that this person cannot read is "Not found". */
-async function relatedPair(store: Store, me: string, c: Context): Promise<{ task: TaskRow; other: TaskRow }> {
-  const task = await taskOf(store, param(c, "id"));
-  await requireAccess(store, me, task.project_id, "write");
-  const other = await taskOf(store, param(c, "other"));
-  if (other.id === task.id) throw new Refusal(400, "A task cannot relate to itself");
-  if (other.project_id !== task.project_id) await requireAccess(store, me, other.project_id, "read");
-  return { task, other };
+/** The project with its people and the right of the person who asks. */
+async function placeIn(store: Store, projectId: string) {
+  const place = (await store.projects()).find(({ id }) => id === projectId);
+  if (!place) throw new Refusal(404, "Not found");
+  return place;
 }
 
-async function attachmentOf(store: Store, id: string): Promise<AttachmentRow> {
-  const [attachment] = await store.list<AttachmentRow>("attachments", { id });
-  if (!attachment) throw new Refusal(404, "Not found");
-  return attachment;
+/** For calls about files alone, because Starkeep checks every change of an entry itself. */
+async function requireWrite(store: Store, projectId: string): Promise<void> {
+  if ((await placeIn(store, projectId)).can === "read") throw new Refusal(403, "You can only read this project");
 }
 
-/** The entry goes first, so no entry names a file that is gone. */
-async function removeAttachment(store: Store, attachment: AttachmentRow): Promise<void> {
-  await store.remove("attachments", { id: attachment.id });
-  await store.removeFile(attachment.id);
+/** Which of these projects hold the relation. Both can, when two people add it at the same moment. */
+async function holdersOf(store: Store, pair: Relation, projects: string[]): Promise<string[]> {
+  const holds = async (id: string) => (await store.in(id).list("relations", { ...pair })).length > 0;
+  const each = await Promise.all([...new Set(projects)].map(async (id) => ((await holds(id)) ? [id] : [])));
+  return each.flat();
 }
 
-async function removeTask(store: Store, task: TaskRow): Promise<void> {
-  await store.remove("tasks", { id: task.id });
-  for (const attachment of await store.list<AttachmentRow>("attachments", { task_id: task.id })) {
-    await removeAttachment(store, attachment);
-  }
-  for (const comment of await store.list<CommentRow>("comments", { task_id: task.id })) {
-    await store.remove("comments", { id: comment.id });
-  }
-  for (const { id } of await store.list<TextRow>("texts", { task_id: task.id })) await store.remove("texts", { id });
+/** The entry goes first, so no entry names a file that is gone. Starkeep refuses that step to a reader. */
+async function removeAttachment(store: Store, project: ProjectStore, id: string): Promise<void> {
+  await project.remove("attachments", { id });
+  await store.removeFile(id);
 }
 
-/**
- * The fields of a task that the body names, checked. Other fields of the body count for nothing.
- * `parent` is undefined when the body does not name it.
- */
+/** The fields of a task that the body names, checked. Other fields of the body count for nothing. */
 async function taskChange(
   store: Store,
-  project: ProjectRow,
+  project: ProjectStore,
+  projectId: string,
   taskId: string,
   body: Record<string, unknown>,
-): Promise<{ fields: Omit<TaskChange, "parent_id" | "notes">; notes?: string | null; parent?: string | null }> {
-  const change: Omit<TaskChange, "parent_id" | "notes"> = {};
+): Promise<{ fields: Omit<TaskChange, "notes">; notes?: string | null }> {
+  const fields: Omit<TaskChange, "notes"> = {};
   const long = "notes" in body ? { notes: body.notes === null ? null : text(body.notes, "notes") } : {};
-  if ("title" in body) change.title = text(body.title, "title");
+  if ("title" in body) fields.title = text(body.title, "title");
   if ("status" in body) {
-    const status = (await statusesOf(store, project)).list.find((s) => s.id === body.status);
+    const status = (await statusesOf(project)).list.find((s) => s.id === body.status);
     if (!status) throw new Refusal(400, "Unknown status");
-    change.status = status.id;
+    fields.status = status.id;
   }
   if ("assignee" in body) {
     const { assignee } = body;
     if (assignee !== null) {
-      const readers = [project.created_by, ...(await membersOf(store, project)).map((m) => m.person_id)];
-      if (typeof assignee !== "string" || !readers.includes(assignee)) {
+      const { owner, people } = await placeIn(store, projectId);
+      if (typeof assignee !== "string" || ![owner, ...people.map(({ id }) => id)].includes(assignee)) {
         throw new Refusal(400, "This person cannot read the project");
       }
     }
-    change.assignee = assignee as string | null;
+    fields.assignee = assignee as string | null;
   }
-  if (!("parent_id" in body)) return { fields: change, ...long };
-  const parent = body.parent_id;
-  if (parent === null) return { fields: change, ...long, parent };
-  const [found, parts] = await Promise.all([
-    typeof parent === "string" ? store.list<TaskRow>("tasks", { id: parent, project_id: project.id }) : [],
-    store.list<PartRow>("parts", { project_id: project.id }),
-  ]);
-  if (typeof parent !== "string" || found.length === 0) throw new Refusal(400, "The parent is not in this project");
-  const parentOf = new Map(parts.map((part) => [part.task_id, part.parent_id]));
-  const seen = new Set<string>();
-  for (let above: string | undefined = parent; above && !seen.has(above); above = parentOf.get(above)) {
-    if (above === taskId) throw new Refusal(400, "A task cannot be a part of itself");
-    seen.add(above);
+  if ("parent_id" in body) {
+    const parent = body.parent_id;
+    if (parent !== null) await requireParent(project, taskId, parent);
+    fields.parent_id = parent as string | null;
   }
-  return { fields: change, ...long, parent };
+  return { fields, ...long };
 }
 
-const parsed = (row: StatusesRow | undefined): Statuses =>
-  row ? (JSON.parse(row.statuses) as Statuses) : DEFAULT_STATUSES;
+async function requireParent(project: ProjectStore, taskId: string, parent: unknown): Promise<void> {
+  const find = async (id: string) => (await project.list<TaskRow>("tasks", { id }))[0];
+  let above = typeof parent === "string" ? await find(parent) : undefined;
+  if (!above) throw new Refusal(400, "The parent is not in this project");
+  const seen = new Set<string>();
+  while (above && !seen.has(above.id)) {
+    if (above.id === taskId) throw new Refusal(400, "A task cannot be a part of itself");
+    seen.add(above.id);
+    above = above.parent_id ? await find(above.parent_id) : undefined;
+  }
+}
 
-const statusesOf = async (store: Store, project: ProjectRow): Promise<Statuses> =>
-  parsed((await store.list<StatusesRow>("project_statuses", { project_id: project.id }))[0]);
+const parsed = (statuses: string | null | undefined): Statuses =>
+  statuses ? (JSON.parse(statuses) as Statuses) : DEFAULT_STATUSES;
+
+const statusesOf = async (project: ProjectStore): Promise<Statuses> =>
+  parsed((await project.list<AboutRow>("projects", { id: ABOUT }))[0]?.statuses);
 
 function sentStatuses(body: Record<string, unknown>): Statuses {
   const sentList = Array.isArray(body.list) ? body.list : [];
@@ -691,5 +663,10 @@ function text(value: unknown, field: string): string {
 
 function newId(value: unknown): string {
   if (typeof value !== "string" || !UUID.test(value)) throw new Refusal(400, "The ID is not valid");
+  return value;
+}
+
+function newProjectId(value: unknown): string {
+  if (typeof value !== "string" || !PROJECT_ID.test(value)) throw new Refusal(400, "The ID is not valid");
   return value;
 }

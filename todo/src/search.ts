@@ -23,7 +23,7 @@ export function search(all: Everything, query: string, found: Found): Hit[] {
     if (!project) return [];
     const title = headOf(project, task);
     const files = (filesOf.get(task.id) ?? []).map((file) => file.name);
-    const around = (word: string) => found[task.id]?.[word] ?? excerptOf(files, word);
+    const around = (word: string) => found[task.project_id]?.[task.id]?.[word] ?? excerptOf(files, word);
     if (!words.every((word) => title.includes(word) || around(word) !== null)) return [];
     const missing = words.find((word) => !title.includes(word));
     const excerpt = missing === undefined ? null : around(missing);

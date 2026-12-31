@@ -13,7 +13,6 @@ export interface Statuses {
   start: string;
 }
 
-/** The IDs `todo`, `doing` and `done` belong to tasks from before projects had their own statuses. */
 export const DEFAULT_STATUSES: Statuses = {
   list: [
     { id: "backlog", name: "Backlog", done: false },
@@ -32,6 +31,10 @@ export function statusOf(statuses: Statuses, id: string): Status {
   const named = (wanted: string) => statuses.list.find((status) => status.id === wanted);
   return named(id) ?? named(statuses.start) ?? statuses.list[0]!;
 }
+
+/** A project is a group of Starkeep, and has the ID of its group. */
+export const PROJECT_ID = /^set-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+export const newProjectId = (): string => `set-${crypto.randomUUID()}`;
 
 export interface Project {
   id: string;
@@ -96,8 +99,8 @@ export interface Texts {
   comments: Record<string, string>;
 }
 
-/** For each task whose notes or comments hold a word of the query: the word, and the text around it. */
-export type Found = Record<string, Record<string, string>>;
+/** By project and task, for each word of the query in the notes or comments: the text around it. */
+export type Found = Record<string, Record<string, Record<string, string>>>;
 
 /** The header that names the person whose tasks the page shows. */
 export const PERSON_HEADER = "x-todo-person";

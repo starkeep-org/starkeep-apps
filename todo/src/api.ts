@@ -1,4 +1,4 @@
-import { ATTACHMENT_TYPES, MARKDOWN, PERSON_HEADER, type Everything, type Found, type Statuses, type TaskChange, type Texts } from "./shared";
+import { ATTACHMENT_TYPES, MARKDOWN, PERSON_HEADER, type Everything, type Found, type Statuses, type Task, type TaskChange, type Texts } from "./shared";
 
 const base = import.meta.env.BASE_URL.replace(/\/+$/, "");
 
@@ -66,9 +66,13 @@ export async function signOut(): Promise<void> {
 
 const id = encodeURIComponent;
 
+/** A task as its address names it. The server looks for the task in this project alone. */
+type TaskIn = Pick<Task, "id" | "project_id">;
+const at = (task: TaskIn) => `projects/${id(task.project_id)}/tasks/${id(task.id)}`;
+
 export const api = {
   all: () => send<Everything>("GET", "all"),
-  textsOf: (task: string) => send<Texts>("GET", `tasks/${id(task)}/texts`),
+  textsOf: (task: TaskIn) => send<Texts>("GET", `${at(task)}/texts`),
   find: (query: string) => send<Found>("GET", `find?q=${id(query)}`),
   addProject: (project: { id: string; name: string }) => send("POST", "projects", project),
   renameProject: (project: string, name: string) => send("PATCH", `projects/${id(project)}`, { name }),
@@ -81,29 +85,31 @@ export const api = {
     send("DELETE", `projects/${id(project)}/members/${id(person)}`),
   addTask: (project: string, task: { id: string; title: string; parent_id?: string }) =>
     send("POST", `projects/${id(project)}/tasks`, task),
-  changeTask: (task: string, change: TaskChange) => send("PATCH", `tasks/${id(task)}`, change),
-  deleteTask: (task: string) => send("DELETE", `tasks/${id(task)}`),
-  relate: (task: string, other: string) => send("PUT", `tasks/${id(task)}/relations/${id(other)}`),
-  unrelate: (task: string, other: string) => send("DELETE", `tasks/${id(task)}/relations/${id(other)}`),
-  addComment: (task: string, comment: { id: string; text: string }) =>
-    send("POST", `tasks/${id(task)}/comments`, comment),
-  filesOf: (task: string) => send<{ links: Record<string, string> }>("GET", `tasks/${id(task)}/files`),
+  changeTask: (task: TaskIn, change: TaskChange) => send("PATCH", at(task), change),
+  deleteTask: (task: TaskIn) => send("DELETE", at(task)),
+  relate: (task: TaskIn, other: TaskIn) => send("PUT", `${at(task)}/relations/${id(other.project_id)}/${id(other.id)}`),
+  unrelate: (task: TaskIn, other: TaskIn) =>
+    send("DELETE", `${at(task)}/relations/${id(other.project_id)}/${id(other.id)}`),
+  addComment: (task: TaskIn, comment: { id: string; text: string }) => send("POST", `${at(task)}/comments`, comment),
+  filesOf: (task: TaskIn) => send<{ links: Record<string, string> }>("GET", `${at(task)}/files`),
   /** The page sends the bytes to Starkeep, and then tells the server about them. */
-  addAttachment: async (task: string, file: File) => {
+  addAttachment: async (task: TaskIn, file: File) => {
     const type = /\.(md|markdown)$/i.test(file.name) ? MARKDOWN : file.type;
     if (!ATTACHMENT_TYPES.includes(type)) throw new Refused(400, "Only images and Markdown files.");
     const digest = await crypto.subtle.digest("SHA-256", await file.arrayBuffer());
     const hash = [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, "0")).join("");
     const started = await send<{ id: string; upload: { url: string; headers: Record<string, string> } }>(
       "POST",
-      `tasks/${id(task)}/uploads`,
+      `${at(task)}/uploads`,
       { type, size: file.size, hash },
     );
     const { url, headers } = started.upload;
     const res = await fetch(url, { method: "PUT", headers, body: file });
     if (!res.ok) throw new Refused(res.status, "The upload failed. Try again.");
-    await send("POST", `tasks/${id(task)}/attachments`, { id: started.id, name: file.name });
+    await send("POST", `${at(task)}/attachments`, { id: started.id, name: file.name });
   },
-  deleteAttachment: (attachment: string) => send("DELETE", `attachments/${id(attachment)}`),
-  deleteComment: (comment: string) => send("DELETE", `comments/${id(comment)}`),
+  deleteAttachment: (project: string, attachment: string) =>
+    send("DELETE", `projects/${id(project)}/attachments/${id(attachment)}`),
+  deleteComment: (project: string, comment: string) =>
+    send("DELETE", `projects/${id(project)}/comments/${id(comment)}`),
 };

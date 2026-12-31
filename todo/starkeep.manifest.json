@@ -1,10 +1,10 @@
 {
   "id": "todo",
   "name": "Todo",
-  "version": "0.0.9",
+  "version": "0.1.0",
   "description": "Projects and tasks that people work on together.",
   "tier": "official",
-  "protocolMinVersion": "1.6.0",
+  "protocolMinVersion": "1.9.0",
   "targets": ["cloud"],
   "infraRequirements": {
     "appSharedData": {
@@ -12,118 +12,83 @@
       "tables": [
         {
           "name": "projects",
+          "in": "groups",
           "changeBy": "author",
           "columns": [
             { "name": "id", "type": "text", "primaryKey": true, "notNull": true },
-            { "name": "name", "type": "text", "notNull": true }
+            { "name": "name", "type": "text", "notNull": true },
+            { "name": "code", "type": "text", "notNull": true },
+            { "name": "statuses", "type": "text" }
           ]
-        },
-        {
-          "name": "project_statuses",
-          "changeBy": "author",
-          "columns": [
-            { "name": "project_id", "type": "text", "primaryKey": true, "notNull": true },
-            { "name": "statuses", "type": "text", "notNull": true }
-          ]
-        },
-        {
-          "name": "project_codes",
-          "changeBy": "author",
-          "columns": [
-            { "name": "project_id", "type": "text", "primaryKey": true, "notNull": true },
-            { "name": "code", "type": "text", "notNull": true }
-          ]
-        },
-        {
-          "name": "members",
-          "changeBy": "author",
-          "columns": [
-            { "name": "project_id", "type": "text", "primaryKey": true, "notNull": true },
-            { "name": "person_id", "type": "text", "primaryKey": true, "notNull": true },
-            { "name": "can_write", "type": "boolean", "notNull": true }
-          ],
-          "indexes": [{ "columns": ["person_id"] }]
         },
         {
           "name": "tasks",
+          "in": "groups",
           "changeBy": "everyone",
           "columns": [
             { "name": "id", "type": "text", "primaryKey": true, "notNull": true },
-            { "name": "project_id", "type": "text", "notNull": true },
             { "name": "title", "type": "text", "notNull": true },
-            { "name": "notes", "type": "text" },
             { "name": "status", "type": "text", "notNull": true },
             { "name": "assignee", "type": "text" },
+            { "name": "parent_id", "type": "text" },
             { "name": "created_at", "type": "timestamp", "notNull": true }
-          ],
-          "indexes": [{ "columns": ["project_id"] }]
+          ]
         },
         {
           "name": "numbers",
+          "in": "groups",
           "changeBy": "everyone",
           "columns": [
-            { "name": "project_id", "type": "text", "primaryKey": true, "notNull": true },
             { "name": "number", "type": "integer", "primaryKey": true, "notNull": true },
             { "name": "task_id", "type": "text", "notNull": true }
           ]
         },
         {
-          "name": "parts",
-          "changeBy": "everyone",
-          "columns": [
-            { "name": "task_id", "type": "text", "primaryKey": true, "notNull": true },
-            { "name": "parent_id", "type": "text", "notNull": true },
-            { "name": "project_id", "type": "text", "notNull": true }
-          ],
-          "indexes": [{ "columns": ["parent_id"] }, { "columns": ["project_id"] }]
-        },
-        {
           "name": "relations",
+          "in": "groups",
           "changeBy": "everyone",
           "columns": [
             { "name": "a", "type": "text", "primaryKey": true, "notNull": true },
             { "name": "b", "type": "text", "primaryKey": true, "notNull": true },
             { "name": "a_project", "type": "text", "notNull": true },
             { "name": "b_project", "type": "text", "notNull": true }
-          ],
-          "indexes": [{ "columns": ["b"] }, { "columns": ["a_project"] }, { "columns": ["b_project"] }]
+          ]
         },
         {
           "name": "comments",
+          "in": "groups",
           "changeBy": "everyone",
           "columns": [
             { "name": "id", "type": "text", "primaryKey": true, "notNull": true },
-            { "name": "project_id", "type": "text", "notNull": true },
             { "name": "task_id", "type": "text", "notNull": true },
-            { "name": "text", "type": "text", "notNull": true },
             { "name": "created_at", "type": "timestamp", "notNull": true }
           ],
-          "indexes": [{ "columns": ["project_id"] }]
+          "indexes": [{ "columns": ["task_id"] }]
         },
         {
           "name": "texts",
+          "in": "groups",
           "changeBy": "everyone",
           "columns": [
             { "name": "id", "type": "text", "primaryKey": true, "notNull": true },
-            { "name": "project_id", "type": "text", "notNull": true },
             { "name": "task_id", "type": "text", "notNull": true },
             { "name": "text", "type": "text", "notNull": true }
           ],
-          "indexes": [{ "columns": ["project_id"] }, { "columns": ["task_id"] }]
+          "indexes": [{ "columns": ["task_id"] }]
         },
         {
           "name": "attachments",
+          "in": "groups",
           "changeBy": "everyone",
           "columns": [
             { "name": "id", "type": "text", "primaryKey": true, "notNull": true },
-            { "name": "project_id", "type": "text", "notNull": true },
             { "name": "task_id", "type": "text", "notNull": true },
             { "name": "name", "type": "text", "notNull": true },
             { "name": "type", "type": "text", "notNull": true },
             { "name": "size", "type": "integer", "notNull": true },
             { "name": "created_at", "type": "timestamp", "notNull": true }
           ],
-          "indexes": [{ "columns": ["project_id"] }]
+          "indexes": [{ "columns": ["task_id"] }]
         }
       ]
     },

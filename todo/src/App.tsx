@@ -7,6 +7,7 @@ import {
   DEFAULT_STATUSES,
   labelOf,
   MAX_STATUSES,
+  newProjectId,
   OTHER_PERSON,
   relationOf,
   statusOf,
@@ -118,7 +119,7 @@ function useEverything() {
 
 const changeTask = (write: Write, task: Task, { notes, ...change }: TaskChange) =>
   write(
-    () => api.changeTask(task.id, { ...change, ...(notes === undefined ? {} : { notes }) }),
+    () => api.changeTask(task, { ...change, ...(notes === undefined ? {} : { notes }) }),
     (shown) => ({ ...shown, tasks: shown.tasks.map((t) => (t.id === task.id ? { ...t, ...change } : t)) }),
   );
 
@@ -126,20 +127,20 @@ const changeTask = (write: Write, task: Task, { notes, ...change }: TaskChange) 
 const lastProjectKey = (me: string) => `todo:project:${me}`;
 
 /** The notes and the comments' texts of the open task. They load again with each new answer of the server. */
-function useTexts(all: Everything, task: string) {
+function useTexts(all: Everything, { id, project_id }: Task) {
   const [texts, setTexts] = useState<Texts | null>(null);
   const [failed, setFailed] = useState(false);
-  const comments = all.comments.filter((comment) => comment.task_id === task).map((comment) => comment.id).join(" ");
+  const comments = all.comments.filter((comment) => comment.task_id === id).map((comment) => comment.id).join(" ");
   const latest = useRef(0);
   const load = useCallback(async () => {
     const mine = ++latest.current;
-    const next = await api.textsOf(task).catch(() => null);
+    const next = await api.textsOf({ id, project_id }).catch(() => null);
     // Notes that were saved in the meantime are newer than this answer.
     if (mine !== latest.current) return;
     setFailed(next === null);
     // A comment of this page that has not reached the server keeps its text.
     if (next) setTexts((shown) => ({ notes: next.notes, comments: { ...shown?.comments, ...next.comments } }));
-  }, [task]);
+  }, [id, project_id]);
   useEffect(() => void load(), [load, comments]);
   useEffect(() => {
     const back = () => void load();
@@ -223,7 +224,7 @@ export function App() {
         }}
         onShow={show}
         onAdd={async (name) => {
-          const id = crypto.randomUUID();
+          const id = newProjectId();
           const saving = write(
             () => api.addProject({ id, name }),
             (shown) => ({
@@ -751,7 +752,7 @@ function Detail(props: {
 }) {
   const { all, task, project, write } = props;
   const canWrite = project.access !== "read";
-  const { texts, changeTexts, failed, load } = useTexts(all, task.id);
+  const { texts, changeTexts, failed, load } = useTexts(all, task);
   const change = (patch: TaskChange) => changeTask(write, task, patch);
   const readers = [project.owner, ...project.members.map((m) => m.person)];
   const parent = all.tasks.find((t) => t.id === task.parent_id) ?? null;
@@ -775,7 +776,7 @@ function Detail(props: {
             onClick={() => {
               props.onClose();
               void write(
-                () => api.deleteTask(task.id),
+                () => api.deleteTask(task),
                 (shown) => ({
                   ...shown,
                   tasks: shown.tasks
@@ -849,7 +850,7 @@ function Detail(props: {
       )}
       <Files
         key={task.id}
-        task={task.id}
+        task={task}
         files={all.attachments.filter((attachment) => attachment.task_id === task.id)}
         canWrite={canWrite}
         write={write}
@@ -870,7 +871,7 @@ function Detail(props: {
             all={all}
             label="Find a parent task"
             tasks={all.tasks.filter((t) => t.project_id === project.id && !below.has(t.id))}
-            onPick={(id) => void change({ parent_id: id })}
+            onPick={(parent) => void change({ parent_id: parent.id })}
           />
         )
       )}
@@ -900,7 +901,7 @@ function Detail(props: {
               canWrite
                 ? () =>
                     void write(
-                      () => api.unrelate(task.id, other.id),
+                      () => api.unrelate(task, other),
                       (shown) => {
                         const { a, b } = relationOf(task.id, other.id);
                         return { ...shown, relations: shown.relations.filter((r) => r.a !== a || r.b !== b) };
@@ -916,10 +917,10 @@ function Detail(props: {
           all={all}
           label="Find a related task"
           tasks={all.tasks.filter((t) => t.id !== task.id && !related.includes(t))}
-          onPick={(id) =>
+          onPick={(other) =>
             void write(
-              () => api.relate(task.id, id),
-              (shown) => ({ ...shown, relations: [...shown.relations, relationOf(task.id, id)] }),
+              () => api.relate(task, other),
+              (shown) => ({ ...shown, relations: [...shown.relations, relationOf(task.id, other.id)] }),
             )
           }
         />
@@ -944,7 +945,7 @@ function Detail(props: {
                   aria-label="Delete comment"
                   onClick={() =>
                     void write(
-                      () => api.deleteComment(comment.id),
+                      () => api.deleteComment(project.id, comment.id),
                       (shown) => ({ ...shown, comments: shown.comments.filter((c) => c.id !== comment.id) }),
                     )
                   }
@@ -965,7 +966,7 @@ function Detail(props: {
             const comment = { id: crypto.randomUUID(), text };
             changeTexts((shown) => ({ ...shown, comments: { ...shown.comments, [comment.id]: text } }));
             return write(
-              () => api.addComment(task.id, comment),
+              () => api.addComment(task, comment),
               (shown) => ({
                 ...shown,
                 comments: [
@@ -1020,7 +1021,7 @@ function TaskLink(props: {
 const PICKER_LENGTH = 8;
 
 /** A field that offers the tasks whose ID or title holds every typed word. */
-function TaskPicker(props: { all: Everything; label: string; tasks: Task[]; onPick: (task: string) => void }) {
+function TaskPicker(props: { all: Everything; label: string; tasks: Task[]; onPick: (task: Task) => void }) {
   const [text, setText] = useState("");
   const words = text.toLocaleLowerCase().split(/\s+/).filter(Boolean);
   const projectOf = (task: Task) => props.all.projects.find((p) => p.id === task.project_id);
@@ -1042,7 +1043,7 @@ function TaskPicker(props: { all: Everything; label: string; tasks: Task[]; onPi
               <button
                 onClick={() => {
                   setText("");
-                  props.onPick(task.id);
+                  props.onPick(task);
                 }}
               >
                 <TaskId all={props.all} task={task} /> <bdi>{task.title}</bdi>{" "}

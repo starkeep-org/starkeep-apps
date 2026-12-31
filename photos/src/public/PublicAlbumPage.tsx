@@ -3,7 +3,7 @@ import { justifiedRows } from "@starkeep/photos-ladder";
 import { useElementWidth } from "@/photos-ui/hooks/use-element-size";
 import { useNarrowViewport } from "@/lib/use-narrow-viewport";
 import {
-  fetchPublicPage,
+  fetchPublicPagePatiently,
   sizeFor,
   type PublicItem,
   type PublicPageResult,
@@ -22,7 +22,7 @@ type Load =
       nextCursor: string | null;
       truncated: boolean;
     }
-  | { kind: "failed"; reason: "expired" | "gone" | "failed" };
+  | { kind: "failed"; reason: "expired" | "gone" | "busy" | "failed" };
 
 /**
  * What a visitor of a public link sees: the album's title and its photos,
@@ -59,13 +59,13 @@ export function PublicAlbumPage({ linkToken }: { linkToken: string }) {
   }, []);
 
   useEffect(() => {
-    void fetchPublicPage(linkToken, null).then((r) => apply(r, false));
+    void fetchPublicPagePatiently(linkToken, null).then((r) => apply(r, false));
   }, [linkToken, apply]);
 
   const loadMore = useCallback(() => {
     if (load.kind !== "ready" || !load.nextCursor || loadingMore.current) return;
     loadingMore.current = true;
-    void fetchPublicPage(linkToken, load.nextCursor)
+    void fetchPublicPagePatiently(linkToken, load.nextCursor)
       .then((r) => apply(r, true))
       .finally(() => {
         loadingMore.current = false;

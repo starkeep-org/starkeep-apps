@@ -13,6 +13,7 @@ import {
   chunk,
   coverOf,
   isAlbumId,
+  mainAddress,
   newAlbumId,
   normalizeAlbumTitle,
   searchAlbums,
@@ -135,5 +136,44 @@ describe("the link Photos shows for an album with several", () => {
     expect(longestLasting([link(1, 50), forever, link(3, null), link(4, 90)])).toBe(forever);
     expect(longestLasting([link(1, 50), link(2, 90)])).toEqual(link(2, 90));
     expect(longestLasting([])).toBeNull();
+  });
+});
+
+describe("the cloud's main address", () => {
+  it.each([
+    ["https://photos.example.com", "https://photos.example.com"],
+    ["https://photos.example.com/", "https://photos.example.com"],
+    ["https://d1abc.cloudfront.net", "https://d1abc.cloudfront.net"],
+    ["https://fotos.example.xn--p1ai", "https://fotos.example.xn--p1ai"],
+  ])("is taken from %s", (named, address) => {
+    expect(mainAddress(named)).toBe(address);
+  });
+
+  it.each([
+    undefined,
+    null,
+    7,
+    { href: "https://photos.example.com" },
+    "",
+    "photos.example.com",
+    "http://photos.example.com",
+    "javascript:alert(1)",
+    "https://",
+    "https://photos",
+    "https://-photos.example.com",
+    "https://photos..example.com",
+    "https://10.0.0.7",
+    "https://photos.example.com:8443",
+    "https://photos.example.com/apps",
+    "https://photos.example.com//",
+    "https://photos.example.com?a=1",
+    "https://photos.example.com#top",
+    "https://sam@photos.example.com",
+    "https://photos.example.com@evil.example",
+    "https://photos.example.com\\@evil.example",
+    "https://photos.example.com\n",
+    " https://photos.example.com",
+  ])("is no plain https address in %j", (named) => {
+    expect(mainAddress(named)).toBeNull();
   });
 });

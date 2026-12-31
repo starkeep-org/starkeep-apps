@@ -927,6 +927,8 @@ Scenario: [PHOTOS-MOB-066] A member who taps "Sign out" while a sync runs signs 
 @mobile @cloud
 Scenario: [PHOTOS-MOB-1073] A member who signs out and signs in at the cloud's other address keeps every photo and every change that still waits
   # Intent: confirmed
+  # Test: photos-mobile/__tests__/other-address.test.ts › "signing out, and in again at another address of the same cloud > keeps every photo and every waiting change, from the cloudfront.net address to the custom domain (PHOTOS-MOB-1073)"
+  # Test: photos-mobile/__tests__/other-address.test.ts › "signing out, and in again at another address of the same cloud > sends a photo's file whose record alone had reached the cloud (PHOTOS-MOB-1073)"
   # Note: Both addresses lead to the same cloud and the same account. Another account is refused on the phone's library.
   Given the member signed in on the phone at the cloud's cloudfront.net address
   And the phone holds a new photo and a new caption that have not reached the cloud yet
@@ -1668,6 +1670,8 @@ Scenario: [PHOTOS-MOB-123] A member creates a link and sends its address to anot
 @mobile @cloud
 Scenario: [PHOTOS-MOB-1070] A member who signed in at the cloudfront.net address sends a link at the cloud's custom domain
   # Intent: confirmed
+  # Test: photos-mobile/__tests__/public-links.test.ts › "the address of a link > starts with the cloud's custom domain on a phone that signed in at the cloudfront.net address (PHOTOS-MOB-1070)"
+  # Test: photos-mobile/__ui_tests__/link-actions.test.tsx › "a cloud with a custom domain, on a phone that signed in at the cloudfront.net address > shows, sends and copies a new link at the custom domain (PHOTOS-MOB-1070)"
   # Note: The cloud names its main address each time the link screen opens. The member's sign-in and sync stay on the address that the member typed.
   Given the cloud of the member answers at the custom domain "photos.example.com"
   And the member typed the cloud's cloudfront.net address when signing in on the phone
@@ -1679,6 +1683,8 @@ Scenario: [PHOTOS-MOB-1070] A member who signed in at the cloudfront.net address
 @mobile @cloud
 Scenario: [PHOTOS-MOB-1071] A member finds an older link at the custom domain that the cloud got later, without signing in again
   # Intent: confirmed
+  # Test: photos-mobile/__tests__/public-links.test.ts › "the address of a link > follows a new, a changed and a removed domain without a new sign-in (PHOTOS-MOB-1071, PHOTOS-MOB-1072)"
+  # Test: photos-mobile/__ui_tests__/link-actions.test.tsx › "a cloud with a custom domain, on a phone that signed in at the cloudfront.net address > shows an older link at a domain that the cloud got since, with the same code (PHOTOS-MOB-1071)"
   # Note: The copy of the address that the member sent earlier keeps working on the cloudfront.net address (CLOUD-SETUP-145 in starkeep-core's cloud-setup.md (https://github.com/starkeep-org/starkeep-core/blob/main/scenarios/cloud-setup.md)).
   Given the member made a link to the album "Beach" on the phone, and its address named cloudfront.net
   And the cloud operator set up the custom domain "photos.example.com" since then, and the domain answers
@@ -1690,6 +1696,9 @@ Scenario: [PHOTOS-MOB-1071] A member finds an older link at the custom domain th
 @mobile @cloud
 Scenario Outline: [PHOTOS-MOB-1072] A member gets a link at the cloudfront.net address while the cloud has no custom domain that answers
   # Intent: confirmed
+  # Test: photos-mobile/__tests__/public-links.test.ts › "the address of a link > follows a new, a changed and a removed domain without a new sign-in (PHOTOS-MOB-1071, PHOTOS-MOB-1072)"
+  # Test: photos-mobile/__tests__/public-links.test.ts › "the address of a link > returns to the address of the sign-in when the cloud stops naming one (PHOTOS-MOB-1072)"
+  # Coverage: partial. The cloud decides whether its domain answers (SHARED-1075 in starkeep-core's common-data.md). No test opens the address in a browser.
   # Note: The phone keeps the address of the sign-in when the cloud names no main address, as a cloud without the update does.
   Given the member typed the cloud's cloudfront.net address when signing in on the phone
   And <the cloud's domain>

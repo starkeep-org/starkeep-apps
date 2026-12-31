@@ -26,9 +26,15 @@
  * (question F111). {@link changeLink} therefore reads the links before each
  * change and applies it to every link of the album or photo, so "Stop sharing"
  * leaves none open, and a change tried again never makes a second link.
+ *
+ * ## The address of a link
+ *
+ * A link starts with the main address that the cloud names in each answer with
+ * links, so it follows the cloud's custom domain without a new sign-in. The
+ * phone's requests stay on the address of the sign-in.
  */
 
-import { ALBUM_LABEL_KEY, isAlbumId, longestLasting } from "@starkeep/photos-albums";
+import { ALBUM_LABEL_KEY, isAlbumId, longestLasting, mainAddress } from "@starkeep/photos-albums";
 import { EXPIRED, raceDeadline, REAL_TIMERS, type Timers } from "../deadline";
 
 /** The lifetimes the platform accepts, as the link screen offers them. */
@@ -89,7 +95,10 @@ export interface LinkClient {
   ): Promise<LinkResult<PhotosLink>>;
   /** Stop sharing. The address stops working. */
   stop(id: string): Promise<LinkResult<null>>;
-  /** Where a visitor opens the link. */
+  /**
+   * Where a visitor opens the link: under the main address by the newest
+   * answer, or under the address of the sign-in when the cloud named none.
+   */
   addressOf(link: Pick<PhotosLink, "linkToken">): string;
 }
 
@@ -137,6 +146,8 @@ export function createLinkClient(options: {
   readonly timers?: Timers;
 }): LinkClient {
   const timers = options.timers ?? REAL_TIMERS;
+  /** The main address by the newest answer with links, and the address of the sign-in that asked. */
+  let newest: { readonly askedAt: string; readonly main: string | null } | null = null;
 
   async function call<T>(
     path: string,
@@ -162,7 +173,7 @@ export function createLinkClient(options: {
     const channel = options.channel();
     if (!channel) return { ok: false, problem: { kind: "signed-out" } };
     let res: Response;
-    let body: { error?: unknown } | null;
+    let body: { error?: unknown; mainBaseUrl?: unknown } | null;
     const abort = new AbortController();
     try {
       const answer = await raceDeadline(
@@ -174,7 +185,7 @@ export function createLinkClient(options: {
               ? { headers: { "Content-Type": "application/json" }, body: JSON.stringify(init.body) }
               : {}),
           });
-          return { res: answered, body: (await answered.json().catch(() => null)) as { error?: unknown } | null };
+          return { res: answered, body: (await answered.json().catch(() => null)) as typeof body };
         })(),
         { ms: init.method === "GET" ? LINK_READ_MS : LINK_CHANGE_MS, timers },
       );
@@ -205,6 +216,8 @@ export function createLinkClient(options: {
     // The cloud answered, and the answer broke off. Not "offline": a deletion
     // would then take the album although the cloud may hold a link to it.
     if (body === null) return { ok: false, problem: { kind: "busy" } };
+    // The answer to a stopped link carries no link, and no address either.
+    if (init.method !== "DELETE") newest = { askedAt: channel.baseUrl, main: mainAddress(body.mainBaseUrl) };
     return { ok: true, value: read(body) };
   }
 
@@ -251,8 +264,9 @@ export function createLinkClient(options: {
     },
 
     addressOf(link) {
-      const base = options.channel()?.baseUrl ?? "";
-      return `${base}/apps/photos/p/${link.linkToken}`;
+      const signedInAt = options.channel()?.baseUrl ?? "";
+      const main = newest?.askedAt === signedInAt ? newest.main : null;
+      return `${main ?? signedInAt}/apps/photos/p/${link.linkToken}`;
     },
   };
 }

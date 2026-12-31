@@ -40,6 +40,8 @@ class FakeLinkCloud {
   connection: "good" | "offline" | "busy" | "refused" | "lost" | "cut" = "good";
   /** The link that the cloud fails to stop, by its ID. It answers every other request. */
   refusesToStop: string | null = null;
+  /** The main address that the cloud names with its links. An older cloud names none. */
+  mainBaseUrl: string | undefined;
   /** Every request, as "GET", "POST", "PATCH" or "DELETE". */
   readonly requests: string[] = [];
   private gates: { method: string; gate: Promise<void> }[] = [];
@@ -49,6 +51,7 @@ class FakeLinkCloud {
     this.shares = [];
     this.connection = "good";
     this.refusesToStop = null;
+    this.mainBaseUrl = undefined;
     this.requests.length = 0;
     this.gates = [];
   }
@@ -101,14 +104,17 @@ class FakeLinkCloud {
 
   private handle(method: string, path: string, body: Record<string, unknown>): Response {
     const id = path.replace(/^\/apps\/photos\/data\/public-shares\/?/, "");
-    if (method === "GET") return answer(200, { publicShares: this.shares.map((s) => ({ ...s })), mayPublish: true });
+    const { mainBaseUrl } = this;
+    if (method === "GET") {
+      return answer(200, { publicShares: this.shares.map((s) => ({ ...s })), mayPublish: true, mainBaseUrl });
+    }
     const expiry = (lifetime: unknown) => {
       const ms = LIFETIMES[String(lifetime)]!;
       return ms === null ? null : Date.now() + ms;
     };
     if (method === "POST") {
       const share = this.add(body["source"] as Source, String(body["title"]), expiry(body["lifetime"]));
-      return answer(201, { publicShare: { ...share } });
+      return answer(201, { publicShare: { ...share }, mainBaseUrl });
     }
     const share = this.shares.find((s) => s.id === id);
     if (!share) return answer(404, { error: "Not found" });
@@ -119,7 +125,7 @@ class FakeLinkCloud {
     }
     if (body["lifetime"] !== undefined) share.expiresAtMs = expiry(body["lifetime"]);
     if (body["rotateLink"] === true) share.linkToken = `tok${(this.seq += 1)}`;
-    return answer(200, { publicShare: { ...share } });
+    return answer(200, { publicShare: { ...share }, mainBaseUrl });
   }
 }
 

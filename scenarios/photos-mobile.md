@@ -1670,6 +1670,7 @@ Scenario: [PHOTOS-MOB-1086] A member who shares a photo taken a minute ago on mo
   # Intent: unclear
   # Test: photos-mobile/__tests__/link-previews.test.ts › "a link made on mobile data > has the photo's small previews in the cloud when its address appears, and not the original (PHOTOS-MOB-1086)"
   # Test: photos-mobile/__tests__/link-previews.test.ts › "a link made on mobile data > asks a busy cloud again, for the files and for their rows"
+  # Test: photos-mobile/__tests__/link-previews.test.ts › "a link made on mobile data > waits for the files although the cloud is too busy for their rows, and then sends the rows once more"
   # Note: The test shows that the photo's previews of up to 1280 pixels are in the cloud when the address appears. No test pastes a link from a phone into a chat app; PHOTOS-SHARE-1081 covers what cloud Photos gives the chat.
   # Note: The previews of one photo take a few hundred kilobytes at most. The original waits for Wi-Fi, as every other file does.
   Given the phone is on mobile data
@@ -1684,12 +1685,14 @@ Scenario: [PHOTOS-MOB-1087] A member on a connection too slow for the photo's pr
   # Intent: unclear
   # Test: photos-mobile/__tests__/link-previews.test.ts › "a link whose previews do not get through (PHOTOS-MOB-1087) > appears once the previews fail"
   # Test: photos-mobile/__tests__/link-previews.test.ts › "a link whose previews do not get through (PHOTOS-MOB-1087) > has the previews that arrived within the ten seconds, of a photo that the cloud knew before"
+  # Test: photos-mobile/__tests__/link-previews.test.ts › "a link whose previews do not get through (PHOTOS-MOB-1087) > has the previews that arrived within the ten seconds, of a photo that the cloud knew before, from a cloud that was busy first"
   # Test: photos-mobile/__tests__/link-previews.test.ts › "a link whose previews do not get through (PHOTOS-MOB-1087) > appears after ten seconds while the previews still send, and they arrive afterwards"
   # Note: A chat that fetches the preview before the photo's previews arrive shows the title without the photo.
+  # Note: The ten seconds bound only the wait for the previews. Photos reads the links before that, and then asks for the new link and reads the links again. Each of these requests can take 20 to 35 seconds on a bad connection. A photo that the cloud does not know yet also waits for a sync that already runs, which has no time limit.
   Given the member took "IMG_0099.jpg" on the phone a minute ago
   And the phone's connection needs a minute to send the photo's previews
   When the member presses "Create link" on the photo's link screen
-  Then the link screen shows "Creating…" for about ten seconds
+  Then the link screen shows "Creating…" for about ten seconds longer than for a photo whose previews are in the cloud
   And the link screen then shows the link's address
 ```
 

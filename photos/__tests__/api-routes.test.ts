@@ -146,6 +146,7 @@ const ROUTES: ReadonlyArray<[string, string]> = [
   ["PATCH", "/api/photos/rec1"],
   ["DELETE", "/api/photos/rec1"],
   ["POST", "/api/resize"],
+  ["POST", "/api/link-picture"],
   ["GET", "/api/albums"],
   ["POST", "/api/albums"],
   ["PATCH", "/api/albums/rec1"],

@@ -161,7 +161,8 @@
           "memoryMb": 512,
           "timeoutSeconds": 30,
           "routes": [
-            "POST /api/resize"
+            "POST /api/resize",
+            "POST /api/link-picture"
           ]
         },
         {

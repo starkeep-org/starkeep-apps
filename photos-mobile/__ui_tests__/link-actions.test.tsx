@@ -9,11 +9,12 @@ import { act, fireEvent, render, screen } from "@testing-library/react-native";
 import { Alert, type AlertButton } from "react-native";
 import { LinkSheet, type LinkTarget } from "../src/ui/LinkSheet";
 import { useLinks } from "../src/ui/use-links";
+import { copyLinkAddress, shareLinkAddress } from "../src/ui/use-share";
 import type { NodeState } from "../src/ui/use-library";
 import { cloud } from "./fake-link-cloud";
 
 jest.mock("../src/platform", () => require("./fake-link-cloud").platform);
-// The share module itself is native. Nothing here sends an address.
+// The share module itself is native. The screen hands it the address.
 jest.mock("../src/ui/use-share", () => ({ copyLinkAddress: jest.fn(), shareLinkAddress: jest.fn() }));
 
 const ALBUM = "4de58a3c4d2a33014de58a3c4d2a3301";
@@ -63,6 +64,33 @@ beforeEach(() => {
   });
 });
 afterEach(() => jest.restoreAllMocks());
+
+describe("a cloud with a custom domain, on a phone that signed in at the cloudfront.net address", () => {
+  const CUSTOM = "https://photos.example.com";
+
+  it("shows, sends and copies a new link at the custom domain (PHOTOS-MOB-1070)", async () => {
+    cloud.mainBaseUrl = CUSTOM;
+    await open(BEACH);
+    await press("Create link");
+    const url = `${CUSTOM}/apps/photos/p/${cloud.linksTo(ALBUM)[0]!.linkToken}`;
+    expect(screen.getByText(url)).toBeTruthy();
+    await press("Send link");
+    expect(shareLinkAddress).toHaveBeenLastCalledWith(url, null);
+    await press("Copy");
+    expect(copyLinkAddress).toHaveBeenLastCalledWith(url);
+  });
+
+  it("shows an older link at a domain that the cloud got since, with the same code (PHOTOS-MOB-1071)", async () => {
+    const { linkToken } = cloud.addAlbumLink(ALBUM);
+    const phone = await open(BEACH);
+    expect(screen.getByText(address(linkToken))).toBeTruthy();
+    await phone.show(null);
+    cloud.mainBaseUrl = CUSTOM;
+    await phone.show(BEACH);
+    expect(screen.getByText(`${CUSTOM}/apps/photos/p/${linkToken}`)).toBeTruthy();
+    expect(screen.queryByText(address(linkToken))).toBeNull();
+  });
+});
 
 describe("trying a failed link change again", () => {
   it("stops the link, and makes no new one, after a failed stop (PHOTOS-MOB-134)", async () => {

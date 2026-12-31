@@ -150,6 +150,86 @@ describe("managing links", () => {
   });
 });
 
+describe("the address of a link", () => {
+  const CUSTOM = "https://photos.example.com";
+  const beach = share({ kind: "label", key: "album", value: ALBUM });
+  const at = (base: string) => `${base}/apps/photos/p/tok`;
+
+  /** A phone signed in at {@link BASE}, on a cloud whose main address a test changes. */
+  function phoneOn(cloud: { mainBaseUrl?: unknown }) {
+    return client(async (_url, init) =>
+      init.method === "GET"
+        ? json(200, { mayPublish: true, publicShares: [beach], ...cloud })
+        : json(200, { publicShare: beach, ...cloud }),
+    ).links;
+  }
+
+  it("starts with the cloud's custom domain on a phone that signed in at the cloudfront.net address (PHOTOS-MOB-1070)", async () => {
+    const listed = phoneOn({ mainBaseUrl: CUSTOM });
+    await listed.list();
+    expect(listed.addressOf(beach)).toBe(at(CUSTOM));
+    const made = phoneOn({ mainBaseUrl: CUSTOM });
+    await made.createForAlbum(ALBUM, "Beach", "30d");
+    expect(made.addressOf(beach)).toBe(at(CUSTOM));
+    const replaced = phoneOn({ mainBaseUrl: CUSTOM });
+    await replaced.update(SHARE_ID, { rotateLink: true });
+    expect(replaced.addressOf(beach)).toBe(at(CUSTOM));
+  });
+
+  it("follows a new, a changed and a removed domain without a new sign-in (PHOTOS-MOB-1071, PHOTOS-MOB-1072)", async () => {
+    const cloud: { mainBaseUrl?: unknown } = { mainBaseUrl: BASE };
+    const links = phoneOn(cloud);
+    const seen: string[] = [];
+    for (const main of [BASE, CUSTOM, "https://files.example.org", BASE]) {
+      cloud.mainBaseUrl = main;
+      await links.list();
+      seen.push(links.addressOf(beach));
+    }
+    expect(seen).toEqual([at(BASE), at(CUSTOM), at("https://files.example.org"), at(BASE)]);
+  });
+
+  it("returns to the address of the sign-in when the cloud stops naming one (PHOTOS-MOB-1072)", async () => {
+    const cloud: { mainBaseUrl?: unknown } = { mainBaseUrl: CUSTOM };
+    const links = phoneOn(cloud);
+    await links.list();
+    delete cloud.mainBaseUrl;
+    await links.list();
+    expect(links.addressOf(beach)).toBe(at(BASE));
+  });
+
+  it("is the address of the sign-in when the cloud names something that is no plain https address", async () => {
+    const links = phoneOn({ mainBaseUrl: `${CUSTOM}/apps` });
+    await links.list();
+    expect(links.addressOf(beach)).toBe(at(BASE));
+  });
+
+  it("keeps the last known address when a later read fails", async () => {
+    let offline = false;
+    const { links } = client(async () => {
+      if (offline) throw new TypeError("Network request failed");
+      return json(200, { mayPublish: true, publicShares: [beach], mainBaseUrl: CUSTOM });
+    });
+    await links.list();
+    offline = true;
+    await links.list();
+    expect(links.addressOf(beach)).toBe(at(CUSTOM));
+  });
+
+  it("never shows one cloud's address after a sign-in at another cloud", async () => {
+    let baseUrl = BASE;
+    const links = createLinkClient({
+      channel: () => ({
+        baseUrl,
+        fetch: (async () => json(200, { mayPublish: true, publicShares: [beach], mainBaseUrl: CUSTOM })) as typeof fetch,
+      }),
+      syncOnce: async () => undefined,
+    });
+    await links.list();
+    baseUrl = "https://d2.cloudfront.net";
+    expect(links.addressOf(beach)).toBe(at("https://d2.cloudfront.net"));
+  });
+});
+
 describe("what the screens show", () => {
   const link = (albumId: string | null, expiresAtMs: number | null): PhotosLink => ({
     id: "i",

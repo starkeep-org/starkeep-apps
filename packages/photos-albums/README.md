@@ -20,3 +20,4 @@ The rules do not, so both import them from here.
 - `coverOf`, the chosen cover while it is still a member, else the newest member.
 - `ALBUMS_PER_PHOTO_MAX`, the platform's cap on one key's values on one record.
 - `sortAlbums` and `searchAlbums`, for the phone's album picker.
+- `mainAddress`, the check of the address that the cloud names for its public links.

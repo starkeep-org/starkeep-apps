@@ -608,8 +608,9 @@ export interface MobileUploads {
    * Answers how many files went up. A file that the cloud holds is not sent
    * again, and neither is one that this phone lacks, or that the member keeps
    * out of the cloud. The queue keeps its entries, and drops each once the cloud
-   * says that it holds the file. The first file that does not get through ends
-   * the sending. Rejects when the cloud cannot be asked.
+   * says that it holds the file. While the uploads above run, both can send the
+   * same file. The first file that does not get through ends the sending.
+   * Rejects when the cloud cannot be asked.
    */
   sendNow(recordIds: readonly StarkeepId[]): Promise<number>;
 }

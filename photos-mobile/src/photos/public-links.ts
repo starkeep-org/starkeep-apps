@@ -15,17 +15,16 @@
  *
  * The platform refuses a record link until the record exists in the cloud.
  * A photo taken a minute ago may not have synced yet, so {@link
- * LinkClient.createForPhoto} syncs once and asks once more before it gives up
- * (decision 4 of the STA-92 plan). An album link needs no retry: the label
- * share exists without its members, and visitors see the photos as they
- * arrive.
+ * LinkClient.createForPhoto} syncs once and asks once more before it gives up.
+ * An album link needs no retry: the label share exists without its members,
+ * and visitors see the photos as they arrive.
  *
  * ## One link per album or photo
  *
- * The platform allows any number of links to one album, and Photos shows one
- * (question F111). {@link changeLink} therefore reads the links before each
- * change and applies it to every link of the album or photo, so "Stop sharing"
- * leaves none open, and a change tried again never makes a second link.
+ * The platform allows any number of links to one album, and Photos shows one.
+ * {@link changeLink} therefore reads the links before each change and applies
+ * it to every link of the album or photo, so "Stop sharing" leaves none open,
+ * and a change tried again never makes a second link.
  *
  * ## The address of a link
  *

@@ -101,6 +101,7 @@ export type Found = Record<string, Record<string, string>>;
 
 /** The header that names the person whose tasks the page shows. */
 export const PERSON_HEADER = "x-todo-person";
+export const OTHER_PERSON = "Another person signed in. Reload the page.";
 
 export interface Attachment {
   /** The ID that Starkeep gave the file, so one file never belongs to two tasks. */

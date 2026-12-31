@@ -11,6 +11,7 @@ import {
   DEFAULT_STATUSES,
   MAX_ATTACHMENT_MB,
   MAX_STATUSES,
+  OTHER_PERSON,
   PERSON_HEADER,
   relationOf,
   type Attachment,
@@ -106,7 +107,7 @@ export function createApp(options: {
       if (!person) return Response.json({ error: "Not signed in" }, { status: 401 });
       const shown = c.req.header(PERSON_HEADER);
       if (shown && shown !== person.id) {
-        return Response.json({ error: "Another person signed in. Reload the page." }, { status: 409 });
+        return Response.json({ error: OTHER_PERSON }, { status: 409 });
       }
       const answer = await run({ store: storeFor(person.caller), me: person.id, c }).then(
         (body) => Response.json(body ?? {}),

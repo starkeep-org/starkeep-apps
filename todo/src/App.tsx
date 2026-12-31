@@ -7,6 +7,7 @@ import {
   DEFAULT_STATUSES,
   labelOf,
   MAX_STATUSES,
+  OTHER_PERSON,
   relationOf,
   statusOf,
   type Everything,
@@ -53,8 +54,8 @@ function useEverything() {
       throw e;
     }
     if (mine !== latest.current) return;
-    // Another person signed in in another tab, so nothing on this page may be saved any more.
-    if (stored.current && stored.current.me !== next.me) return location.reload();
+    // The page stays, so a text that this person typed is not lost.
+    if (stored.current && stored.current.me !== next.me) throw new Refused(409, OTHER_PERSON);
     showPerson(next.me);
     stored.current = next;
     setAll(next);

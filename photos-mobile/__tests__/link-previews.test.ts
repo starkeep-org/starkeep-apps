@@ -149,6 +149,31 @@ describe("a link made on mobile data", () => {
     expect((await cloud.storage.list("")).keys ?? []).toEqual([]);
   });
 
+  it("asks a busy cloud again, for the files and for their rows", async () => {
+    const photo = await take(1);
+    const refused: string[] = [];
+    const busyOnce = (what: string) => {
+      if (refused.includes(what)) return;
+      refused.push(what);
+      throw new Error(`${what} failed: 429 Too Many Requests`);
+    };
+    const { sendNow } = phone.uploads!;
+    vi.spyOn(phone.uploads!, "sendNow").mockImplementation(async (ids) => {
+      busyOnce("presign batch of 3");
+      return sendNow(ids);
+    });
+    const { sync } = phone.engine!;
+    vi.spyOn(phone.engine!, "sync").mockImplementation(async (options) => {
+      busyOnce("/sync/exchange");
+      return sync(options);
+    });
+    const made = links.createForPhoto(photo.id, "IMG_0001.jpg", "30d");
+    await pass(5);
+    expect((await made).ok).toBe(true);
+    expect(refused).toHaveLength(2);
+    expect(heldAtLink).toEqual([previewsOf("IMG_0001.jpg")]);
+  });
+
   it("sends only the newest photo's previews for an album (PHOTOS-MOB-1088)", async () => {
     const older = await take(1);
     await pass(1);

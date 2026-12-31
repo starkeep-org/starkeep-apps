@@ -11,9 +11,10 @@
 
 import { typeCategory, type DataRecord, type StarkeepId } from "@starkeep/protocol-primitives";
 import { loadStandInsForPage, type DatabaseAdapter } from "@starkeep/storage-adapter";
+import { REAL_TIMERS } from "../deadline";
 import type { MobileNode } from "../node";
 import { MOBILE_DERIVE_CEILING_LONG_EDGE } from "./derive-ladder";
-import type { LinkSource } from "./public-links";
+import { BUSY_RETRY_MS, type LinkSource } from "./public-links";
 import { loadVideoPosters } from "./video-playback";
 
 export interface LinkPreviewDeps {
@@ -34,7 +35,8 @@ export async function sendLinkPreviews(
 ): Promise<void> {
   const { databaseAdapter, uploads } = node;
   if (!uploads) return;
-  const sendRows = () => node.syncDrive({ trigger: "link", downloadFiles: false });
+  const sendFiles = (ids: readonly StarkeepId[]) => againWhileBusy(() => uploads.sendNow(ids));
+  const sendRows = () => againWhileBusy(() => node.syncDrive({ trigger: "link", downloadFiles: false }));
   for (const photo of await photosOf(node, source)) {
     if (signal.aborted) return;
     try {
@@ -48,11 +50,28 @@ export async function sendLinkPreviews(
     // rows go beside the files, so on a slow connection the link shows the
     // previews that arrived, although a larger one still sends.
     const owesRows = node.owesChange("starkeep-drive");
-    const [sent] = await Promise.all([uploads.sendNow(previews), owesRows ? sendRows() : null]);
+    const [sent] = await Promise.all([sendFiles(previews), owesRows ? sendRows() : null]);
     // An earlier run of Photos can have left rows unsent.
     if (sent > 0 && !owesRows) await sendRows();
     return;
   }
+}
+
+/**
+ * `send`, again after a pause while the cloud is too busy to answer. A chat asks
+ * for the picture once, so the next regular sync would come too late. Both
+ * requests are safe to repeat.
+ */
+async function againWhileBusy<T>(send: () => Promise<T>): Promise<T> {
+  for (const pause of BUSY_RETRY_MS) {
+    try {
+      return await send();
+    } catch (err) {
+      if (!/failed: (429|503)\b/.test(String(err))) throw err;
+      await new Promise<void>((resolve) => REAL_TIMERS.setTimeout(resolve, pause));
+    }
+  }
+  return send();
 }
 
 async function photosOf(

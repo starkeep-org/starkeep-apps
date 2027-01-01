@@ -4,11 +4,11 @@
   "version": "0.1.0",
   "description": "Projects and tasks that people work on together.",
   "tier": "official",
-  "protocolMinVersion": "1.9.0",
+  "protocolMinVersion": "1.10.0",
   "targets": ["cloud"],
   "infraRequirements": {
     "appSharedData": {
-      "files": "everyone",
+      "files": "groups",
       "tables": [
         {
           "name": "projects",

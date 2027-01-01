@@ -1,9 +1,9 @@
 /** Who can read and change what, through the servers of the four people. The caller picks the cloud behind them. */
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
-import type { SharedDataCaller } from "@starkeep/app-client";
-import { newProjectId, PERSON_HEADER, type Everything, type Texts } from "../src/shared";
-import { storeFor } from "../src/server/store";
+import { newGroupId, type SharedDataCaller } from "@starkeep/app-client";
+import { PERSON_HEADER, type Everything, type Texts } from "../src/shared";
+import { Refusal, storeFor } from "../src/server/store";
 import { ask, attach, idOf, PNG, type Name, type Server } from "./people";
 
 export async function checkAccess(appOf: (name: Name) => Server, callerOf: (name: Name) => SharedDataCaller): Promise<void> {
@@ -19,7 +19,7 @@ export async function checkAccess(appOf: (name: Name) => Server, callerOf: (name
     assert.equal(answer.status, status, `${name}: ${method} ${path} → ${answer.status} ${JSON.stringify(answer.body)}`);
   }
 
-  const project = newProjectId();
+  const project = newGroupId();
   const task = randomUUID();
   const comment = randomUUID();
   /** Each task is in `project`, except the ones that this map names. */
@@ -201,7 +201,7 @@ export async function checkAccess(appOf: (name: Name) => Server, callerOf: (name
   await expect(404, "Robin", "PUT", `projects/${project}/code`, { code: "NO" });
   for (const code of ["", "A-B", "1A", "TOOLONG"]) await expect(400, "Sam", "PUT", `projects/${project}/code`, { code });
   // Two projects of one owner never have the same code.
-  const second = newProjectId();
+  const second = newGroupId();
   await expect(200, "Sam", "POST", "projects", { id: second, name: "Kitten" });
   assert.equal((await all("Sam")).projects.find((p) => p.id === second)?.code, "KIT2");
   await expect(400, "Sam", "PUT", `projects/${second}/code`, { code: "kit" });
@@ -238,8 +238,12 @@ export async function checkAccess(appOf: (name: Name) => Server, callerOf: (name
   // Sam cannot name a file that Kim has uploaded and not attached yet.
   const { body: kimsUpload } = await call("Kim", "POST", `${at(task)}/uploads`, { type: "image/png", size: 5, hash });
   await expect(404, "Sam", "POST", `${at(task)}/attachments`, { id: (kimsUpload as { id: string }).id, name: "taken.png" });
-  // Kim sends the ID of a file again for a task of another project. The file stays with its first task alone.
-  await expect(400, "Kim", "POST", `${at(elsewhere)}/attachments`, { id: plan.id, name: "twice.md" });
+  // Kim sends the ID of a file again. Another task of the project does not get it, and another project has no such file.
+  const beside = randomUUID();
+  await expect(200, "Kim", "POST", `projects/${project}/tasks`, { id: beside, title: "Beside" });
+  await expect(400, "Kim", "POST", `${at(beside)}/attachments`, { id: plan.id, name: "twice.md" });
+  await expect(200, "Kim", "DELETE", at(beside));
+  await expect(404, "Kim", "POST", `${at(elsewhere)}/attachments`, { id: plan.id, name: "twice.md" });
   await expect(200, "Kim", "POST", `${at(task)}/attachments`, { id: plan.id, name: "colors.md" });
   assert.equal((await all("Kim")).attachments.length, 2);
   // A removed file is gone, also for an open link.
@@ -286,7 +290,7 @@ export async function checkAccess(appOf: (name: Name) => Server, callerOf: (name
       ["write", "DELETE", `${root}/attachments/${photo.id}`],
     ];
   };
-  const sams = newProjectId();
+  const sams = newGroupId();
   await expect(200, "Sam", "POST", "projects", { id: sams, name: "Garden" });
   const unchanged = await all("Sam");
   for (const [right, ...address] of addressesOf(project)) {
@@ -320,6 +324,8 @@ export async function checkAccess(appOf: (name: Name) => Server, callerOf: (name
 
   // Who can only read the project that holds a relation cannot remove it, and learns why.
   await expect(200, "Kim", "PUT", relate(elsewhere, other));
+  const keeper = (await all("Sam")).relations.find(({ a, b }) => [a, b].includes(elsewhere))?.project;
+  assert.equal(keeper, kims, "the page learns which project keeps the relation");
   assert.equal((await all("Sam")).relations.length, unchanged.relations.length + 1);
   await expect(200, "Sam", "PUT", relate(other, elsewhere));
   assert.deepEqual(await call("Sam", "DELETE", relate(other, elsewhere)), {
@@ -350,7 +356,7 @@ export async function checkAccess(appOf: (name: Name) => Server, callerOf: (name
   assert.equal((await fetch(photoLink)).status, 404, "a deleted project takes its files along");
 
   // A project whose creation stopped halfway shows under a placeholder, and its owner can name it.
-  const half = newProjectId();
+  const half = newGroupId();
   await storeFor(callerOf("Robin")).createProject(half);
   const named = async () => (await all("Robin")).projects.find((p) => p.id === half)?.name;
   assert.equal(await named(), "New project");
@@ -361,4 +367,61 @@ export async function checkAccess(appOf: (name: Name) => Server, callerOf: (name
   // Who deletes the first project does not get it back.
   await expect(200, "Robin", "DELETE", `projects/${starts[0].projects[0]!.id}`);
   assert.deepEqual((await all("Robin")).projects, []);
+}
+
+/**
+ * Who reaches the files of a project, when Todo's server asks for them without a look at the entries. No check
+ * of Todo takes part, so a failure here is one of the cloud.
+ */
+export async function checkFiles(appOf: (name: Name) => Server, callerOf: (name: Name) => SharedDataCaller): Promise<void> {
+  const send = async (name: Name, method: string, path: string, body?: unknown) => {
+    const answer = await ask(appOf(name), method, path, body);
+    assert.equal(answer.status, 200, `${name}: ${method} ${path} → ${answer.status} ${JSON.stringify(answer.body)}`);
+  };
+  const [project, kims] = [newGroupId(), newGroupId()];
+  const [task, kimsTask] = [randomUUID(), randomUUID()];
+  await send("Sam", "POST", "projects", { id: project, name: "Plans" });
+  await send("Kim", "POST", "projects", { id: kims, name: "Kim's" });
+  await send("Sam", "POST", `projects/${project}/tasks`, { id: task, title: "Draw" });
+  await send("Kim", "POST", `projects/${kims}/tasks`, { id: kimsTask, title: "Draw" });
+  const person = (name: Name) => `projects/${project}/members/${idOf(name)}`;
+  await send("Sam", "PUT", person("Kim"), { canWrite: true });
+  await send("Sam", "PUT", person("Alex"), { canWrite: false });
+  const { id, status } = await attach(appOf("Kim"), project, task, "plan.png", "image/png", PNG);
+  assert.equal(status, 200);
+
+  const filesOf = (name: Name, place = project) => storeFor(callerOf(name)).in(place);
+  const linksOf = (name: Name, place?: string): Promise<Record<string, string>> => filesOf(name, place).linksOf([{ id, name: "plan.png" }]);
+  const isRefused = (wanted: number, work: Promise<unknown>) =>
+    assert.rejects(work, (err: unknown) => err instanceof Refusal && err.status === wanted);
+  const upload = { mimeType: "image/png", sizeBytes: 5, contentHash: "0".repeat(64) };
+  for (const name of ["Sam", "Kim", "Alex"] as const) {
+    assert.equal((await fetch((await linksOf(name))[id]!)).status, 200, name);
+  }
+  // A person who can only read opens the file, and adds and removes none.
+  await isRefused(403, filesOf("Alex").startFile(upload));
+  await isRefused(403, filesOf("Alex").keepFile(id));
+  await isRefused(403, filesOf("Alex").removeFile(id));
+  // A stranger learns nothing about it.
+  const strange = async (name: Name) => {
+    await isRefused(404, linksOf(name));
+    await isRefused(404, filesOf(name).startFile(upload));
+    await isRefused(404, filesOf(name).keepFile(id));
+    await isRefused(404, filesOf(name).removeFile(id));
+  };
+  await strange("Robin");
+  // Who loses the access loses the file, also an own one, and cannot reach it through another project.
+  await send("Sam", "DELETE", person("Kim"));
+  await strange("Kim");
+  assert.deepEqual(await linksOf("Kim", kims), {});
+  const again = await ask(appOf("Kim"), "POST", `projects/${kims}/tasks/${kimsTask}/attachments`, { id, name: "plan.png" });
+  assert.equal(again.status, 404);
+  await filesOf("Kim", kims).removeFile(id);
+  const link = (await linksOf("Sam"))[id]!;
+  assert.equal((await fetch(link)).status, 200);
+  // The files go with the project, and no link opens them any more.
+  await send("Sam", "DELETE", `projects/${project}`);
+  for (const name of ["Sam", "Alex"] as const) await strange(name);
+  assert.notEqual((await fetch(link)).status, 200);
+  await send("Kim", "DELETE", `projects/${kims}`);
 }

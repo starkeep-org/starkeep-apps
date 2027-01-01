@@ -10,6 +10,7 @@ export async function buildPage(outDir: string, base = "/"): Promise<void> {
     root: fileURLToPath(new URL(".", import.meta.url)),
     base,
     plugins: [react()],
+    resolve: { tsconfigPaths: true },
     build: { outDir, assetsDir: "_immutable", target: "es2022", emptyOutDir: true },
   });
 }

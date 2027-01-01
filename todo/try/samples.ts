@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { newProjectId } from "../src/shared";
+import { newGroupId } from "@starkeep/app-client";
 import { ask, attach, idOf, type Name, type Server } from "./people";
 
 /** Kim's project, which Sam can write and Alex can read. */
@@ -9,7 +9,7 @@ export async function addSamples(appOf: (name: Name) => Server): Promise<void> {
     if (status !== 200) throw new Error(`${method} ${path}: ${status} ${JSON.stringify(answer)}`);
     return answer;
   };
-  const project = newProjectId();
+  const project = newGroupId();
   await send("Kim", "POST", "projects", { id: project, name: "Trip to Boston" });
   await send("Kim", "PUT", `projects/${project}/members/${idOf("Sam")}`, { canWrite: true });
   await send("Kim", "PUT", `projects/${project}/members/${idOf("Alex")}`, { canWrite: false });

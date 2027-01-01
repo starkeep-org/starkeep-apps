@@ -1,6 +1,6 @@
 /** Todo's server: the page, and the routes that check values and keep the entries. Starkeep checks who may open a project. */
 import { Hono, type Context } from "hono";
-import type { SharedDataCaller } from "@starkeep/app-client";
+import { isGroupId, type SharedDataCaller } from "@starkeep/app-client";
 import { createSessionRoutes, createSignInPage } from "@starkeep/app-client/auth";
 import { honoOriginGate } from "@starkeep/app-client/hono";
 import manifest from "../../starkeep.manifest.json" with { type: "json" };
@@ -13,7 +13,6 @@ import {
   MAX_STATUSES,
   OTHER_PERSON,
   PERSON_HEADER,
-  PROJECT_ID,
   relationOf,
   type Attachment,
   type Comment,
@@ -182,16 +181,7 @@ export function createApp(options: {
   );
   app.delete(
     "/api/projects/:project",
-    projectRoute(async ({ store, project, projectId }) => {
-      // Starkeep refuses the deletion to everybody else, but the files go before it and know no owner.
-      if ((await placeIn(store, projectId)).can !== "owner") throw new Refusal(403, "Only the owner can change this");
-      const until = Date.now() + DELETION_MS;
-      for (const { id } of await project.list<Attachment>("attachments")) {
-        if (Date.now() > until) break;
-        await store.removeFile(id);
-      }
-      await project.deleteProject();
-    }),
+    projectRoute(({ project }) => project.deleteProject()),
   );
 
   app.put(
@@ -243,11 +233,11 @@ export function createApp(options: {
   );
   app.delete(
     "/api/projects/:project/tasks/:id",
-    projectRoute(async ({ store, project, c }) => {
+    projectRoute(async ({ project, c }) => {
       const id = param(c, "id");
       await project.remove("tasks", { id });
       for (const attachment of await project.list<Attachment>("attachments", { task_id: id })) {
-        await removeAttachment(store, project, attachment.id);
+        await removeAttachment(project, attachment.id);
       }
       for (const table of ["comments", "texts"] as const) {
         for (const entry of await project.list<{ id: string }>(table, { task_id: id })) {
@@ -331,8 +321,7 @@ export function createApp(options: {
   // The page sends the bytes to Starkeep over a link, and never through this server.
   app.post(
     "/api/projects/:project/tasks/:id/uploads",
-    projectRoute(async ({ store, project, projectId, c }) => {
-      await requireWrite(store, projectId);
+    projectRoute(async ({ project, c }) => {
       await taskIn(project, param(c, "id"));
       const { type, size, hash } = await sent(c);
       if (typeof type !== "string" || !ATTACHMENT_TYPES.includes(type)) {
@@ -342,43 +331,42 @@ export function createApp(options: {
         throw new Refusal(400, `A file can have up to ${MAX_ATTACHMENT_MB} MB`);
       }
       if (typeof hash !== "string" || !/^[0-9a-f]{64}$/.test(hash)) throw new Refusal(400, "The file is not valid");
-      return store.startFile({ mimeType: type, sizeBytes: size, contentHash: hash });
+      return project.startFile({ mimeType: type, sizeBytes: size, contentHash: hash });
     }),
   );
   app.post(
     "/api/projects/:project/tasks/:id/attachments",
-    projectRoute(async ({ store, project, projectId, c }) => {
-      await requireWrite(store, projectId);
+    projectRoute(async ({ project, c }) => {
       const task = await taskIn(project, param(c, "id"));
       const body = await sent(c);
       const [name, id] = [text(body.name, "name"), newId(body.id)];
       // One file belongs to one task, because its removal takes the file from all.
-      const [held] = await store.listAll<Attachment>("attachments", { id });
-      if (held?.group_id === projectId && held.task_id === task.id) return;
+      const [held] = await project.list<Attachment>("attachments", { id });
+      if (held?.task_id === task.id) return;
       if (held) throw new Refusal(400, "The file belongs to another task");
-      // Starkeep confirms a file only for the person who uploaded it.
-      const file = await store.keepFile(id);
+      // Starkeep confirms a file only for the person who uploaded it, and only in this project.
+      const file = await project.keepFile(id);
       const created_at = new Date().toISOString();
       const row = { id: file.id, task_id: task.id, name, type: file.mimeType, size: file.sizeBytes, created_at };
       await project.add("attachments", row).catch(async (err: unknown) => {
         // Nothing names the file now, and Starkeep never removes a confirmed file by itself.
-        await store.removeFile(file.id);
+        await unlessRefused(project.removeFile(file.id), null);
         throw err;
       });
     }),
   );
   app.get(
     "/api/projects/:project/tasks/:id/files",
-    projectRoute(async ({ store, project, c }) => ({
-      links: await store.linksOf(await project.list<Attachment>("attachments", { task_id: param(c, "id") })),
+    projectRoute(async ({ project, c }) => ({
+      links: await project.linksOf(await project.list<Attachment>("attachments", { task_id: param(c, "id") })),
     })),
   );
   app.delete(
     "/api/projects/:project/attachments/:id",
-    projectRoute(async ({ store, project, c }) => {
+    projectRoute(async ({ project, c }) => {
       const [attachment] = await project.list<Attachment>("attachments", { id: param(c, "id") });
       if (!attachment) throw new Refusal(404, "Not found");
-      await removeAttachment(store, project, attachment.id);
+      await removeAttachment(project, attachment.id);
     }),
   );
 
@@ -454,7 +442,9 @@ async function everything(store: Store, me: string): Promise<Everything> {
       ...new Map(
         relations
           .filter(({ a, b, a_project, b_project }) => projectOf.get(a) === a_project && projectOf.get(b) === b_project)
-          .map(({ a, b }) => [`${a} ${b}`, { a, b }]),
+          // Two projects can hold one relation. The one that the person can only read then counts, because it stops a removal.
+          .sort((one, other) => Number(canWrite.has(other.group_id)) - Number(canWrite.has(one.group_id)))
+          .map(({ a, b, group_id }) => [`${a} ${b}`, { a, b, project: group_id }]),
       ).values(),
     ],
     comments: seenComments.map(({ id, task_id, created_at, created_by }) => ({ id, task_id, created_at, created_by })),
@@ -506,9 +496,6 @@ const unlessRefused = <T, O>(value: Promise<T>, other: O): Promise<T | O> =>
     if (!(err instanceof Refusal)) throw err;
     return other;
   });
-
-/** The cloud ends a request after 29 seconds. Files that are left then stay, and nobody can reach them. */
-const DELETION_MS = 15_000;
 
 const putNotes = (project: ProjectStore, task: string, notes: string | null) =>
   project.put("texts", { id: task, task_id: task, text: notes ?? "" });
@@ -564,11 +551,6 @@ async function placeIn(store: Store, projectId: string) {
   return place;
 }
 
-/** For calls about files alone, because Starkeep checks every change of an entry itself. */
-async function requireWrite(store: Store, projectId: string): Promise<void> {
-  if ((await placeIn(store, projectId)).can === "read") throw new Refusal(403, "You can only read this project");
-}
-
 /** Which of these projects hold the relation. Both can, when two people add it at the same moment. */
 async function holdersOf(store: Store, pair: Relation, projects: string[]): Promise<string[]> {
   const holds = async (id: string) => (await store.in(id).list("relations", { ...pair })).length > 0;
@@ -576,10 +558,10 @@ async function holdersOf(store: Store, pair: Relation, projects: string[]): Prom
   return each.flat();
 }
 
-/** The entry goes first, so no entry names a file that is gone. Starkeep refuses that step to a reader. */
-async function removeAttachment(store: Store, project: ProjectStore, id: string): Promise<void> {
+/** The entry goes first, so no entry names a file that is gone. */
+async function removeAttachment(project: ProjectStore, id: string): Promise<void> {
   await project.remove("attachments", { id });
-  await store.removeFile(id);
+  await project.removeFile(id);
 }
 
 /** The fields of a task that the body names, checked. Other fields of the body count for nothing. */
@@ -667,6 +649,6 @@ function newId(value: unknown): string {
 }
 
 function newProjectId(value: unknown): string {
-  if (typeof value !== "string" || !PROJECT_ID.test(value)) throw new Refusal(400, "The ID is not valid");
+  if (!isGroupId(value)) throw new Refusal(400, "The ID is not valid");
   return value;
 }

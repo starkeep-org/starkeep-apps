@@ -29,7 +29,6 @@ import {
   type SharedFileResult,
 } from "@starkeep/app-client";
 import manifest from "../../starkeep.manifest.json" with { type: "json" };
-import { PROJECT_ID } from "../shared";
 
 export const APP_ID = manifest.id;
 
@@ -136,8 +135,6 @@ export function storeFor(caller: SharedDataCaller) {
       allPages((query) => listEntriesOfAllGroups(APP_ID, table, caller, query), where),
     /** One project. Starkeep checks the person's right in it at each call. */
     in(project: string) {
-      // Starkeep also has an address that stands for all projects, and one for all users.
-      if (!PROJECT_ID.test(project)) throw new Refusal(404, "Not found");
       const inProject = { ...caller, group: project };
       return {
         list: <T>(table: Table, where: Row = {}): Promise<T[]> =>
@@ -155,16 +152,16 @@ export function storeFor(caller: SharedDataCaller) {
           valueWhenFree(() => removeGroupMember(APP_ID, project, person, caller)),
         /** The names of people who are on the project's list or added an entry to it. */
         names: (ids: readonly string[]) => people(inProject, ids),
+        startFile: async (file: NewSharedFile) => valueWhenFree(() => startSharedFile(APP_ID, file, inProject)),
+        keepFile: async (id: string) => valueWhenFree(() => keepSharedFile(APP_ID, id, inProject)),
+        linksOf: async (files: readonly { id: string; name: string }[]) =>
+          files.length > 0 ? valueWhenFree(() => sharedFileLinks(APP_ID, files, inProject)) : {},
+        removeFile: async (id: string): Promise<void> => {
+          await valueWhenFree(() => removeSharedFile(APP_ID, id, inProject)).catch(unlessMissing);
+        },
+        /** The entries and the files of the project go with it. */
         deleteProject: async () => valueWhenFree(() => deleteGroup(APP_ID, project, caller)),
       };
-    },
-    // Starkeep does not know to which project a file belongs. Check the person's right first.
-    startFile: async (file: NewSharedFile) => valueWhenFree(() => startSharedFile(APP_ID, file, caller)),
-    keepFile: async (id: string) => valueWhenFree(() => keepSharedFile(APP_ID, id, caller)),
-    linksOf: async (files: readonly { id: string; name: string }[]) =>
-      files.length > 0 ? valueWhenFree(() => sharedFileLinks(APP_ID, files, caller)) : {},
-    removeFile: async (id: string): Promise<void> => {
-      await valueWhenFree(() => removeSharedFile(APP_ID, id, caller)).catch(unlessMissing);
     },
     /** The people with a name who use Todo, whom an owner can pick. */
     people: () => people(caller),

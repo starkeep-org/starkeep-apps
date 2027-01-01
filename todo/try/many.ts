@@ -1,7 +1,7 @@
 /** Measures a load with many tasks: the size of the answer, and the requests to the cloud. No server and no cloud take part. */
 import { randomUUID } from "node:crypto";
 import { storeFor } from "../src/server/store";
-import { newProjectId } from "../src/shared";
+import { newGroupId } from "@starkeep/app-client";
 import { ask, callerOf, startPeople } from "./people";
 
 const [TASKS, NOTES, COMMENTS, TEXT] = [1_000, 2_000, 2_000, 400];
@@ -25,7 +25,7 @@ const load = async (path = "all") => {
 };
 
 await load();
-const project = newProjectId();
+const project = newGroupId();
 const store = storeFor(callerOf("Sam")).in(project);
 await ask(appOf("Sam"), "POST", "projects", { id: project, name: "Starkeep" });
 const words = "sync cloud album photo member device change picture link install ".repeat(200);

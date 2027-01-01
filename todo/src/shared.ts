@@ -32,11 +32,8 @@ export function statusOf(statuses: Statuses, id: string): Status {
   return named(id) ?? named(statuses.start) ?? statuses.list[0]!;
 }
 
-/** A project is a group of Starkeep, and has the ID of its group. */
-export const PROJECT_ID = /^set-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
-export const newProjectId = (): string => `set-${crypto.randomUUID()}`;
-
 export interface Project {
+  /** The ID of a group of Starkeep, which the project is. */
   id: string;
   name: string;
   /** The start of the IDs of its tasks, such as "MOVE" in "MOVE-12". */
@@ -82,6 +79,8 @@ export interface Relation {
   a: string;
   b: string;
 }
+/** With the project that keeps the relation. Only people who can write there remove it. */
+export type KeptRelation = Relation & { project: string };
 export const relationOf = (one: string, other: string): Relation =>
   one < other ? { a: one, b: other } : { a: other, b: one };
 
@@ -129,7 +128,7 @@ export interface Everything {
   projects: Project[];
   tasks: Task[];
   /** Only the pairs whose two tasks this person can read. */
-  relations: Relation[];
+  relations: KeptRelation[];
   comments: Comment[];
   attachments: Attachment[];
 }

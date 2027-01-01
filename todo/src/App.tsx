@@ -1,3 +1,4 @@
+import { newGroupId } from "@starkeep/app-client/browser";
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { api, Refused, showPerson, signInUrl, signOut } from "./api";
 import { Files } from "./Files";
@@ -7,7 +8,6 @@ import {
   DEFAULT_STATUSES,
   labelOf,
   MAX_STATUSES,
-  newProjectId,
   OTHER_PERSON,
   relationOf,
   statusOf,
@@ -224,7 +224,7 @@ export function App() {
         }}
         onShow={show}
         onAdd={async (name) => {
-          const id = newProjectId();
+          const id = newGroupId();
           const saving = write(
             () => api.addProject({ id, name }),
             (shown) => ({
@@ -757,9 +757,11 @@ function Detail(props: {
   const readers = [project.owner, ...project.members.map((m) => m.person)];
   const parent = all.tasks.find((t) => t.id === task.parent_id) ?? null;
   const parts = all.tasks.filter((t) => t.parent_id === task.id);
-  const related = all.relations.flatMap(({ a, b }) => {
+  const related = all.relations.flatMap(({ a, b, project: keeper }) => {
     const other = a === task.id ? b : b === task.id ? a : null;
-    return all.tasks.filter((t) => t.id === other);
+    return all.tasks
+      .filter((t) => t.id === other)
+      .map((t) => ({ other: t, keeper: all.projects.find((p) => p.id === keeper) }));
   });
   const below = partsBelow(all.tasks, task.id);
   const comments = all.comments.filter((comment) => comment.task_id === task.id);
@@ -891,14 +893,15 @@ function Detail(props: {
       {canWrite && <AddForm label="New subtask" onAdd={(title) => addTask(write, project, title, task.id)} />}
       {(canWrite || related.length > 0) && <h2>Related tasks</h2>}
       <ul className="tasks">
-        {related.map((other) => (
+        {related.map(({ other, keeper }) => (
           <TaskLink
             key={other.id}
             all={all}
             task={other}
+            note={keeper && other.project_id !== task.project_id ? `Writers of ${keeper.name} can remove it` : undefined}
             onOpen={props.onOpen}
             onRemove={
-              canWrite
+              keeper && keeper.access !== "read"
                 ? () =>
                     void write(
                       () => api.unrelate(task, other),
@@ -916,11 +919,11 @@ function Detail(props: {
         <TaskPicker
           all={all}
           label="Find a related task"
-          tasks={all.tasks.filter((t) => t.id !== task.id && !related.includes(t))}
+          tasks={all.tasks.filter((t) => t.id !== task.id && !related.some(({ other }) => other.id === t.id))}
           onPick={(other) =>
             void write(
               () => api.relate(task, other),
-              (shown) => ({ ...shown, relations: [...shown.relations, relationOf(task.id, other.id)] }),
+              (shown) => ({ ...shown, relations: [...shown.relations, { ...relationOf(task.id, other.id), project: task.project_id }] }),
             )
           }
         />
@@ -993,6 +996,7 @@ function partsBelow(tasks: Task[], id: string): Set<string> {
 function TaskLink(props: {
   all: Everything;
   task: Task;
+  note?: string | undefined;
   onOpen: (task: string) => void;
   onToggle?: (() => void) | undefined;
   onRemove?: (() => void) | undefined;
@@ -1006,6 +1010,7 @@ function TaskLink(props: {
         <TaskId all={all} task={task} />
         <span className="text">
           <bdi>{task.title}</bdi>
+          {props.note && <span className="excerpt dim">{props.note}</span>}
         </span>
         {project && <bdi className="dim">{statusOf(project.statuses, task.status).name}</bdi>}
       </button>

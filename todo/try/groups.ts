@@ -1,9 +1,10 @@
 /**
  * A stand-in for Starkeep's groups, on top of the stand-in for shared data of
- * core's testkit, which knows no groups: one stand-in for each group, and one for
- * the people and the files. The lists of people and the checks of a right are
- * this file's own. It does not check the app's signature in a call about groups,
- * and it orders the entries of all groups by group.
+ * core's testkit, which knows no groups: one stand-in for each group with its
+ * entries and files, and one for the people. The lists of people and the checks of
+ * a right are this file's own. It does not check the app's signature in a call
+ * about groups, it orders the entries of all groups by group, and each group has
+ * room for 1 GB of its own.
  */
 import { USER_TOKEN_HEADER, signRequest } from "@starkeep/app-client";
 
@@ -26,6 +27,7 @@ export interface FakeSharedData {
   tokenOf(personId: string): string;
   fetch: typeof fetch;
   serveFiles(): Promise<void>;
+  close(): void;
 }
 interface Options {
   appId: string;
@@ -41,7 +43,10 @@ const notFound = () => refusal(404, "Not found");
 
 export function createFakeGroups(create: (options: Options) => FakeSharedData, options: Options): FakeSharedData {
   const { people } = options;
-  const everyone = create({ ...options, tables: [] });
+  const everyone = create({ ...options, tables: [], files: false });
+  let served = false;
+  /** The group of each link that the stand-in gave. */
+  const linked = new Map<string, Group>();
   const personOf = new Map(people.map(({ id }) => [everyone.tokenOf(id), id]));
   const groups = new Map<string, Group>();
   const rightIn = (group: Group | undefined, person: string) =>
@@ -54,11 +59,11 @@ export function createFakeGroups(create: (options: Options) => FakeSharedData, o
   });
   const groupsOf = (person: string) => [...groups].filter(([, group]) => rightIn(group, person)).sort(([a], [b]) => (a < b ? -1 : 1));
 
-  /** One request to the entries of one group. Its stand-in knows them as the entries of all users. */
-  function askGroup(group: Group, person: string, method: string, table: string, search: string, body?: string) {
+  /** One request to the entries or files of one group. Its stand-in knows them as those of all users. */
+  function askGroup(group: Group, person: string, method: string, below: string, body?: string) {
     const { entries } = group;
-    const path = `${SETS}/set-everyone/db/${table}${search}`;
-    const signed = signRequest({ ...entries.creds, method, path, body });
+    const path = `${SETS}/set-everyone/${below}`;
+    const signed = signRequest({ ...entries.creds, method, path, body, appServer: below.startsWith("files") });
     const headers = { ...signed, [USER_TOKEN_HEADER]: entries.tokenOf(person) };
     return entries.fetch(`${entries.creds.dataServerUrl}${path}`, { method, headers, ...(body ? { body } : {}) });
   }
@@ -73,7 +78,7 @@ export function createFakeGroups(create: (options: Options) => FakeSharedData, o
         const search = new URLSearchParams({ limit: "500" });
         if (params.has("where")) search.set("where", params.get("where")!);
         if (next) search.set("page_token", next);
-        const res = await askGroup(group, person, "GET", table, `?${search}`);
+        const res = await askGroup(group, person, "GET", `db/${table}?${search}`);
         if (!res.ok) return res;
         const page = (await res.json()) as { rows: object[]; page_token: string | null };
         rows.push(...page.rows.map((row) => ({ ...row, group_id: id })));
@@ -84,9 +89,21 @@ export function createFakeGroups(create: (options: Options) => FakeSharedData, o
     return Response.json({ rows: rows.slice(from, from + limit), truncated: more, page_token: more ? String(from + limit) : null });
   }
 
+  /** The four requests about files. Everybody in the group gets links, and a writer does the rest. */
+  async function askFiles(group: Group, person: string, method: string, path: string, body: string): Promise<Response> {
+    if (path !== "files/links" && rightIn(group, person) === "read") return refusal(403, "You can only read this group", "read-only");
+    const res = await askGroup(group, person, method, path, body);
+    if (!res.ok) return res;
+    const answered = (await res.json()) as { url?: string; links?: { url: string }[] };
+    for (const url of [answered.url, ...(answered.links ?? []).map((link) => link.url)]) if (url) linked.set(url, group);
+    return Response.json(answered);
+  }
+
   async function answer(input: Parameters<typeof fetch>[0], init?: RequestInit): Promise<Response> {
     const request = new Request(input, init);
     const url = new URL(request.url);
+    const linkedTo = linked.get(request.url);
+    if (linkedTo) return linkedTo.deleted ? new Response("NoSuchKey", { status: 404 }) : linkedTo.entries.fetch(input, init);
     const below = `${new URL(everyone.creds.dataServerUrl).pathname}${SETS}/`;
     const [set = "", kind, name, ...more] = url.pathname.startsWith(below) ? url.pathname.slice(below.length).split("/") : [];
     if (set !== "groups" && !GROUP_ID.test(set)) return everyone.fetch(input, init);
@@ -94,7 +111,7 @@ export function createFakeGroups(create: (options: Options) => FakeSharedData, o
     const { method } = request;
     const person = personOf.get(request.headers.get(USER_TOKEN_HEADER) ?? "");
     if (!person) return refusal(401, "Invalid or expired end-user token");
-    if (more.length > 0) return notFound();
+    if (more.length > 0 && kind !== "files") return notFound();
     const body = await request.text();
     if (set === "groups") {
       if (kind === "db" && name && method === "GET") return readAll(person, name, url.searchParams);
@@ -105,8 +122,9 @@ export function createFakeGroups(create: (options: Options) => FakeSharedData, o
       if (!groups.has(id)) {
         // The owner of a group deletes the entries of others, as an admin does among all users.
         const members = people.map((p) => ({ ...p, admin: p.id === person }));
-        const entries = create({ appId: options.appId, tables: options.tables, people: members });
+        const entries = create({ ...options, people: members });
         groups.set(id, { owner: person, people: new Map(), deleted: false, entries });
+        if (served) await entries.serveFiles();
       }
       const group = groups.get(id)!;
       if (rightIn(group, person) !== "owner") return refusal(409, "Pick another id", "group-exists");
@@ -118,8 +136,9 @@ export function createFakeGroups(create: (options: Options) => FakeSharedData, o
     if (!group || !can) return notFound();
     if (kind === "db" && name) {
       if (method !== "GET" && can === "read") return refusal(403, "You can only read this group", "read-only");
-      return askGroup(group, person, method, name, url.search, body);
+      return askGroup(group, person, method, `db/${name}${url.search}`, body);
     }
+    if (kind === "files" && options.files) return askFiles(group, person, method, [kind, name, ...more].filter(Boolean).join("/"), body);
     if (kind === "people" && method === "GET" && url.searchParams.has("ids")) {
       const asked = url.searchParams.get("ids")!.split(",");
       return Response.json(asked.map((id) => ({ id, name: people.find((p) => p.id === id)?.name ?? undefined })));
@@ -129,6 +148,7 @@ export function createFakeGroups(create: (options: Options) => FakeSharedData, o
     if (!kind) {
       if (method !== "DELETE") return notFound();
       group.deleted = true;
+      group.entries.close();
       return Response.json({});
     }
     if (name === person) return refusal(400, "The owner always has every right");
@@ -143,7 +163,11 @@ export function createFakeGroups(create: (options: Options) => FakeSharedData, o
   return {
     creds: everyone.creds,
     tokenOf: (id) => everyone.tokenOf(id),
-    serveFiles: () => everyone.serveFiles(),
+    /** Call it before the first group, because each group serves its own files. */
+    async serveFiles() {
+      served = true;
+    },
+    close: () => [everyone, ...[...groups.values()].map(({ entries }) => entries)].forEach((each) => each.close()),
     fetch: answer as typeof fetch,
   };
 }

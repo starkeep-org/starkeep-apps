@@ -12,7 +12,7 @@ import { createFakeGroups } from "./groups";
 process.env["STARKEEP_APP_CLIENT_MODE"] = "cloud";
 
 /** The checkout that `tsconfig.json` takes `@starkeep/app-client` from. */
-const core = fileURLToPath(new URL("../../../starkeep-core-sta-625/", import.meta.url));
+const core = fileURLToPath(new URL("../../../starkeep-core-sta-625-files/", import.meta.url));
 
 export const PEOPLE = [
   { name: "Sam", id: "11111111-1111-4111-8111-111111111111" },

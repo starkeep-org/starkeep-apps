@@ -42,6 +42,12 @@ async function open(person: number, { keepsCopy = true } = {}) {
     console.error("The page failed:", err);
     process.exitCode = 1;
   });
+  // WebKit keeps the copy outside the profile, so the one of an earlier walk would still show.
+  await page.goto(new URL("icon.png", servers.urlOf(person)).href);
+  await page.evaluate(async () => {
+    const files = await navigator.storage.getDirectory();
+    for await (const name of (files as any).keys()) await files.removeEntry(name, { recursive: true });
+  });
   await page.goto(servers.urlOf(person));
   const side = page.getByLabel("Task", { exact: true });
   const add = async (label: string, text: string, root = page) => {

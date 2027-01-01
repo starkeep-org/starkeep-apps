@@ -1,22 +1,24 @@
 /**
  * Teams in memory, with the rights that Starkeep checks. `rows` and `task` write past
- * Todo's checks, as a page does whose copy was older than the cloud.
+ * Todo's checks, as a page does whose copy was older than the cloud. What belongs to a
+ * deleted task goes in Starkeep, so the checks in `try/` show it and this store does not.
  */
 import { Refusal, type Entries, type TeamEntries, type Row, type Table } from "../src/entries";
+import type { RefusedInTeam } from "../src/refused";
 
 interface Place {
   owner: string;
   people: Map<string, "read" | "write">;
   tables: Map<Table, Row[]>;
 }
-const TABLES: Table[] = ["teams", "projects", "tasks", "numbers", "relations", "comments", "texts", "attachments"];
-const KEYS: Partial<Record<Table, string[]>> = { numbers: ["number"], relations: ["a", "b"] };
+const TABLES: Table[] = ["teams", "projects", "tasks", "relations", "comments", "texts", "attachments"];
 /** The tables with the rule "author" in the manifest. */
 const BY_AUTHOR: Table[] = ["teams", "comments"];
 
 export class Cloud {
   readonly places = new Map<string, Place>();
-  reads: Table[] = [];
+  /** The refused changes of this browser. */
+  refused: RefusedInTeam[] = [];
 
   create(id: string, owner: string, people: Record<string, "read" | "write"> = {}, about: Row = {}): void {
     this.places.set(id, { owner, people: new Map(Object.entries(people)), tables: new Map(TABLES.map((table) => [table, []])) });
@@ -43,12 +45,14 @@ export class Cloud {
     return {
       teams: async () =>
         mine().map(([id, { owner, people }]) => ({ id, can: rightIn(id)!, owner, people: [...people].map(([p, can]) => ({ id: p, can })) })),
+      createTeam: async (id, about) => this.create(id, person, {}, about),
+      deleteTeam: async (id) => this.places.delete(id),
+      setPerson: async (team, other, can) => this.places.get(team)!.people.set(other, can),
+      removePerson: async (team, other) => this.places.get(team)!.people.delete(other),
       people: async () => [],
-      listAll: async <T>(table: Table, where: Row = {}) => {
-        this.reads.push(table);
-        return mine().flatMap(([id]) =>
-          this.rows(id, table).filter((row) => matches(row, where)).map((row) => ({ ...row, group_id: id }))) as (T & { group_id: string })[];
-      },
+      listAll: async <T>(table: Table, where: Row = {}) =>
+        mine().flatMap(([id]) =>
+          this.rows(id, table).filter((row) => matches(row, where)).map((row) => ({ ...row, group_id: id }))) as (T & { group_id: string })[],
       in: (team): TeamEntries => {
         const read = (table: Table) => {
           if (!rightIn(team)) throw new Refusal(404, "Not found", "no-group");
@@ -60,22 +64,15 @@ export class Cloud {
           return rows;
         };
         const held = (table: Table, key: Row) => {
-          const row = write(table).find((each) => (KEYS[table] ?? ["id"]).every((col) => each[col] === key[col]));
+          const row = write(table).find((each) => (table === "relations" ? ["a", "b"] : ["id"]).every((col) => each[col] === key[col]));
           return row as Record<string, unknown> | undefined;
         };
         const check = (allowed: boolean) => {
           if (!allowed) throw new Refusal(403, "Only the author can change this", "not-author");
         };
-        const add = async (table: Table, row: Row) => {
-          if (held(table, row)) return { added: false };
-          write(table).push({ ...row, created_by: person });
-          return { added: true };
-        };
+        const add = async (table: Table, row: Row) => void (held(table, row) ?? write(table).push({ ...row, created_by: person }));
         return {
-          list: async <T>(table: Table, where: Row = {}) => {
-            this.reads.push(table);
-            return read(table).filter((row) => matches(row, where)) as T[];
-          },
+          list: async <T>(table: Table, where: Row = {}) => read(table).filter((row) => matches(row, where)) as T[],
           add,
           put: async (table, row) => {
             const old = held(table, row);
@@ -95,6 +92,8 @@ export class Cloud {
             write(table).splice(write(table).indexOf(old), 1);
           },
           names: async () => [],
+          refused: async () => this.refused.filter((change) => change.team === team),
+          forget: async (id) => (this.refused = this.refused.filter((change) => change.id !== id)),
         };
       },
     };

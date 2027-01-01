@@ -115,11 +115,20 @@ aside h2 { margin: 6px 0 0; }
 .markdown table { border-collapse: collapse; }
 .markdown a { color: var(--accent); }
 .markdown ul, .markdown ol { list-style: revert; padding-inline-start: 24px; }
+.waiting { margin: 0; }
+.waiting.wide { margin-top: auto; padding: 0 10px; }
+.waiting.narrow { display: none; }
+.waiting.wide + .me { margin-top: 0; }
 .me { margin-top: auto; display: flex; align-items: baseline; justify-content: space-between; gap: 8px; padding: 0 10px; }
 .me bdi { min-width: 0; overflow-wrap: anywhere; }
 .loading { padding: 18px 20px; }
 .problem a { color: var(--accent); }
-.problem { position: fixed; bottom: 14px; left: 50%; transform: translateX(-50%); max-width: calc(100vw - 28px); display: flex; align-items: baseline; gap: 14px; background: var(--bg); color: var(--late); border: 1px solid var(--late); border-radius: 8px; padding: 8px 14px; }
+/* The person, the sign-out and the waiting count stay in view beside a long task. */
+@media (min-width: 640px) {
+  nav { position: sticky; top: 0; height: 100vh; overflow-y: auto; }
+}
+.messages { position: fixed; bottom: 14px; left: 50%; transform: translateX(-50%); width: max-content; max-width: calc(100vw - 28px); display: flex; flex-direction: column; align-items: center; gap: 8px; }
+.problem { display: flex; align-items: baseline; gap: 14px; background: var(--bg); color: var(--late); border: 1px solid var(--late); border-radius: 8px; padding: 8px 14px; }
 
 .comments li { padding: 8px 0; border-bottom: 1px solid var(--line); }
 .comments p { margin: 2px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; }
@@ -137,6 +146,6 @@ aside h2 { margin: 6px 0 0; }
   nav { display: none; border-right: 0; }
   .list-shown nav { display: flex; }
   .list-shown main, .list-shown aside { display: none; }
-  .to-list { display: block; }
+  .to-list, .waiting.narrow { display: block; }
   aside { border-left: 0; }
 }

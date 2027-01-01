@@ -1,8 +1,8 @@
-/** Checks who can read and change what, on the stand-in for the cloud. */
-import { checkAccess, checkFiles } from "./access";
-import { callerOf, startPeople } from "./people";
+/** Checks who can read and change what, on the cloud of this process. */
+import { checkAccess } from "./access";
+import { startCloud } from "./people";
 
-const appOf = await startPeople(() => "");
-await checkAccess(appOf, callerOf);
-await checkFiles(appOf, callerOf);
+await startCloud();
+await checkAccess();
 console.log("Access checks passed");
+process.exit();

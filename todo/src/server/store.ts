@@ -1,158 +1,22 @@
-/** Teams and their entries in the cloud. A team is a group of Starkeep. */
-import { createHmac } from "node:crypto";
-import {
-  addSharedEntry,
-  changeSharedEntry,
-  createGroup,
-  deleteGroup,
-  deleteSharedEntry,
-  keepSharedFile,
-  listEntriesOfAllGroups,
-  listGroups,
-  listPeople,
-  listSharedEntries,
-  loadAppCredentials,
-  putSharedEntry,
-  removeGroupMember,
-  removeSharedFile,
-  setGroupMember,
-  sharedFileLinks,
-  startSharedFile,
-  type AppGroup,
-  type NewSharedFile,
-  type Person,
-  type SharedDataCaller,
-  type SharedDataRefusal,
-  type SharedDataResult,
-  type SharedEntryPage,
-  type SharedEntryQuery,
-  type SharedFileResult,
-} from "@starkeep/app-client";
+/** The teams of the signed-in person in the cloud, and the files of a team. */
+import * as client from "@starkeep/app-client";
+import type { NewSharedFile, SharedDataCaller } from "@starkeep/app-client";
 import manifest from "../../starkeep.manifest.json" with { type: "json" };
-import { Refusal, type InTeam, type Row, type Table } from "../entries";
+import { entriesFor, unlessMissing, valueWhenFree, type Entries } from "../entries";
 
 export const APP_ID = manifest.id;
 
-type Result<T> = SharedDataResult<T> | SharedFileResult<T>;
+export const storeFor = (caller: SharedDataCaller): Entries => entriesFor(client, APP_ID, caller);
 
-/** A person outside a team gets the same answer as for a team that does not exist. */
-const ANSWERS: Partial<Record<SharedDataRefusal | "full" | "not-arrived", [number, string]>> = {
-  missing: [404, "Not found"],
-  "no-group": [404, "Not found"],
-  "read-only": [403, "You can only read this team"],
-  "not-owner": [403, "Only the owner can change this"],
-  // The owner of a team adds its entry in `teams`. For a comment, `deleteComment` answers in its own words.
-  "not-author": [403, "Only the owner can change this"],
-  "group-exists": [409, "The ID is taken"],
-  "too-large": [400, "The text or the file is too large"],
-  full: [409, "The files of Todo already hold 1 GB, which is the most"],
-  "not-arrived": [409, "The file did not arrive"],
-};
-
-function valueOf<T>(result: Result<T>): T {
-  if (result.ok) return result.value;
-  if (result.cloudRequired) throw new Refusal(501, "Todo needs the cloud");
-  const [status, message] = ANSWERS[result.reason] ?? [result.status, result.error];
-  throw new Refusal(status, message, result.reason);
-}
-
-const WAITS_MS = [250, 750, 2000];
-
-/**
- * Asks again when the cloud is busy, because it runs few functions at once. Every
- * write here may run twice: an ID is new, a change names its values, and a
- * repeated deletion succeeds.
- */
-async function valueWhenFree<T>(ask: () => Promise<Result<T>>): Promise<T> {
-  for (const wait of WAITS_MS) {
-    const result = await ask();
-    const busy = !result.ok && !result.cloudRequired && (result.status === 503 || result.status === 429);
-    if (!busy) return valueOf(result);
-    await new Promise((done) => setTimeout(done, wait * (0.5 + Math.random())));
-  }
-  return valueOf(await ask());
-}
-
-async function allPages<T>(
-  read: (query: SharedEntryQuery) => Promise<SharedDataResult<SharedEntryPage>>,
-  where: Row,
-): Promise<T[]> {
-  const entries: unknown[] = [];
-  let pageToken: string | null = null;
-  do {
-    const query: SharedEntryQuery = { where, limit: 500, pageToken };
-    const page = await valueWhenFree(() => read(query));
-    entries.push(...page.entries);
-    pageToken = page.pageToken;
-  } while (pageToken);
-  return entries as T[];
-}
-
-/** An entry or a file that is already gone counts as removed. A team that is gone is a refusal. */
-const unlessMissing = (err: unknown): void => {
-  if (!(err instanceof Refusal && err.reason === "missing")) throw err;
-};
-
-export function storeFor(caller: SharedDataCaller) {
-  const people = (from: SharedDataCaller, ids?: readonly string[]): Promise<Person[]> =>
-    valueWhenFree(() => listPeople(APP_ID, from, ids ? { ids } : {}));
-
+/** The files of one team. Starkeep checks the person's right at each call. */
+export function filesFor(caller: SharedDataCaller, group: string) {
+  const inTeam = { ...caller, group };
   return {
-    /** The teams of the person, with the person's right, the owner and the other people. */
-    teams: (): Promise<AppGroup[]> => valueWhenFree(() => listGroups(APP_ID, caller)),
-    /** The person's team with this ID, new or not. Null when the ID is taken, also by a deleted team. */
-    createTeam: async (id: string): Promise<AppGroup | null> =>
-      valueWhenFree(() => createGroup(APP_ID, id, caller)).catch((err: unknown) => {
-        if (err instanceof Refusal && err.reason === "group-exists") return null;
-        throw err;
-      }),
-    /**
-     * The ID of a person's first team. Two windows that load at once get the same
-     * one. It rests on a secret of Todo's server, so nobody else can take it first.
-     */
-    async firstTeamOf(person: string): Promise<string> {
-      const creds = caller.creds ?? (await loadAppCredentials(APP_ID));
-      if (!creds) throw new Refusal(501, "Todo needs the cloud");
-      const hex = createHmac("sha256", creds.hmacSecret).update(`todo first team v1\n${person}`).digest("hex");
-      return `set-${hex.replace(/^(.{8})(.{4})(.{4})(.{4})(.{12}).*$/, "$1-$2-$3-$4-$5")}`;
-    },
-    /** The entries of one table in all teams of the person. */
-    listAll: <T>(table: Table, where: Row = {}): Promise<InTeam<T>[]> =>
-      allPages((query) => listEntriesOfAllGroups(APP_ID, table, caller, query), where),
-    /** One team. Starkeep checks the person's right in it at each call. */
-    in(team: string) {
-      const inTeam = { ...caller, group: team };
-      return {
-        list: <T>(table: Table, where: Row = {}): Promise<T[]> =>
-          allPages((query) => listSharedEntries(APP_ID, table, inTeam, query), where),
-        add: async (table: Table, row: Row) => valueWhenFree(() => addSharedEntry(APP_ID, table, row, inTeam)),
-        put: async (table: Table, row: Row) => valueWhenFree(() => putSharedEntry(APP_ID, table, row, inTeam)),
-        change: async (table: Table, key: Row, patch: Row) =>
-          valueWhenFree(() => changeSharedEntry(APP_ID, table, key, patch, inTeam)),
-        remove: async (table: Table, key: Row): Promise<void> => {
-          await valueWhenFree(() => deleteSharedEntry(APP_ID, table, key, inTeam)).catch(unlessMissing);
-        },
-        setPerson: async (person: string, can: "read" | "write") =>
-          valueWhenFree(() => setGroupMember(APP_ID, team, person, can, caller)),
-        removePerson: async (person: string) =>
-          valueWhenFree(() => removeGroupMember(APP_ID, team, person, caller)),
-        /** The names of people who are on the team's list or added an entry to it. */
-        names: (ids: readonly string[]) => people(inTeam, ids),
-        startFile: async (file: NewSharedFile) => valueWhenFree(() => startSharedFile(APP_ID, file, inTeam)),
-        keepFile: async (id: string) => valueWhenFree(() => keepSharedFile(APP_ID, id, inTeam)),
-        linksOf: async (files: readonly { id: string; name: string }[]) =>
-          files.length > 0 ? valueWhenFree(() => sharedFileLinks(APP_ID, files, inTeam)) : {},
-        removeFile: async (id: string): Promise<void> => {
-          await valueWhenFree(() => removeSharedFile(APP_ID, id, inTeam)).catch(unlessMissing);
-        },
-        /** The entries and the files of the team go with it. */
-        deleteTeam: async () => valueWhenFree(() => deleteGroup(APP_ID, team, caller)),
-      };
-    },
-    /** The people with a name who use Todo, whom an owner can pick. */
-    people: () => people(caller),
+    start: (file: NewSharedFile) => valueWhenFree(() => client.startSharedFile(APP_ID, file, inTeam)),
+    keep: (id: string) => valueWhenFree(() => client.keepSharedFile(APP_ID, id, inTeam)),
+    linksOf: async (files: readonly { id: string; name: string }[]) =>
+      files.length > 0 ? valueWhenFree(() => client.sharedFileLinks(APP_ID, files, inTeam)) : {},
+    remove: (id: string): Promise<void> =>
+      valueWhenFree(() => client.removeSharedFile(APP_ID, id, inTeam)).then(() => {}, unlessMissing),
   };
 }
-
-export type Store = ReturnType<typeof storeFor>;
-export type TeamStore = ReturnType<Store["in"]>;

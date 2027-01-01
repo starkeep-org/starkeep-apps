@@ -1,18 +1,10 @@
-/** The people of the try, and Todo's server for each of them on a stand-in for the cloud. */
-import { createHash } from "node:crypto";
-import { resolve } from "node:path";
-import { fileURLToPath, pathToFileURL } from "node:url";
-import type { SharedDataCaller } from "@starkeep/app-client";
+/** The people of the try, Todo's server for each of them, and what the page does for a person. */
 import { SESSION_COOKIE } from "@starkeep/app-client/auth";
-import manifest from "../starkeep.manifest.json" with { type: "json" };
 import { createApp } from "../src/server/app";
-import { createFakeGroups } from "./groups";
-
-// Outside a cloud, the client takes the answer for a team that is not there as "needs the cloud".
-process.env["STARKEEP_APP_CLIENT_MODE"] = "cloud";
-
-/** The checkout that `tsconfig.json` takes `@starkeep/app-client` from. */
-const core = fileURLToPath(new URL("../../../starkeep-core-sta-625-files/", import.meta.url));
+import { apiFor, type Api } from "../src/api";
+import { Refusal } from "../src/entries";
+import manifest from "../starkeep.manifest.json" with { type: "json" };
+import { openCloud, type Cloud } from "./cloud";
 
 export const PEOPLE = [
   { name: "Sam", id: "11111111-1111-4111-8111-111111111111" },
@@ -24,44 +16,66 @@ export const PEOPLE = [
 export type Name = (typeof PEOPLE)[number]["name"];
 export const idOf = (name: Name): string => PEOPLE.find((person) => person.name === name)!.id;
 
-/** Todo's server for one person. */
-export interface Server {
-  fetch(request: Request): Promise<Response>;
-}
+export let cloud: Cloud;
+/** The storage of files, as a link names it. */
+export const STORAGE = "https://fake-bucket.s3.us-east-1.amazonaws.com";
 
-/** The server for a person who counts as signed in. In a cloud, the server sends a page without a session away. */
-export function serverFor(person: string, caller: SharedDataCaller, page: () => string = () => ""): Server {
-  const app = createApp({ signedIn: async () => ({ id: person, caller }), page });
-  return {
-    async fetch(request) {
-      const headers = new Headers(request.headers);
-      headers.set("cookie", `${SESSION_COOKIE}=try`);
-      const { method, url } = request;
-      const body = method === "GET" ? undefined : await request.text();
-      return app.fetch(new Request(url, { method, headers, body }));
-    },
+/** Opens the cloud of this process. Requests to this computer still go out, and no others. */
+export async function startCloud(): Promise<void> {
+  const network = globalThis.fetch;
+  cloud = await openCloud(PEOPLE);
+  const inProcess = globalThis.fetch;
+  globalThis.fetch = (input, init) => {
+    const url = new URL(input instanceof Request ? input.url : String(input));
+    if (url.hostname === "127.0.0.1" || url.hostname === "localhost") return network(input, init);
+    return url.origin === STORAGE ? cloud.follow(url, init) : inProcess(input, init);
   };
 }
 
-/** What a person's server signs its requests with. */
-export let callerOf: (name: Name) => SharedDataCaller;
+/** What answers the requests of a person's browser: the cloud below `/sync/`, and Todo's server for the rest. */
+export function serverFor(name: Name, page: () => string = () => "", isSignedIn = () => true) {
+  const id = idOf(name);
+  const app = createApp({ signedIn: async () => (isSignedIn() ? { id, caller: cloud.caller(id) } : null), page });
+  return async (request: Request): Promise<Response> => {
+    const headers = new Headers(request.headers);
+    headers.delete("cookie");
+    if (isSignedIn()) headers.set("cookie", `${SESSION_COOKIE}=try; ${cloud.cookieOf(id)}`);
+    const { method } = request;
+    const body = method === "GET" || method === "HEAD" ? undefined : await request.arrayBuffer();
+    const url = new URL(request.url);
+    const mount = `/apps/${manifest.id}`;
+    if (url.pathname.startsWith(`${mount}/sync/`)) return cloud.fromBrowser(new Request(url, { method, headers, body }));
+    url.pathname = url.pathname.slice(mount.length) || "/";
+    return app.fetch(new Request(url, { method, headers, body }));
+  };
+}
 
-/** Serves the files at a port of this computer, for a page in a browser. */
-export let serveFiles: () => Promise<void>;
-
-/** Replaces `fetch`, so the servers reach the stand-in and nothing else. */
-export async function startPeople(page: () => string): Promise<(name: Name) => Server> {
-  const testkit = await import(pathToFileURL(resolve(core, "packages/testkit/src/index.ts")).href);
-  const cloud = createFakeGroups(testkit.createFakeSharedData, {
-    appId: manifest.id,
-    tables: manifest.infraRequirements.appSharedData.tables,
-    files: true,
-    people: PEOPLE.map((person) => ({ ...person, mayUseApp: true, admin: false })),
+/** What the page of a person does in a browser that keeps no copy, so each call reaches the cloud at once. */
+export function apiOf(name: Name, as: Name = name): Api {
+  const server = serverFor(name);
+  const ask = (path: string, init: RequestInit = {}) =>
+    server(
+      new Request(`http://localhost/apps/${manifest.id}/api/${path}`, {
+        ...init,
+        headers: { origin: "http://localhost", host: "localhost", "x-todo-person": idOf(as), ...Object.fromEntries(new Headers(init.headers)) },
+      }),
+    );
+  return apiFor({
+    me: idOf(name),
+    copy: {
+      // A page without a copy has no list of refused changes, and its client asks nobody.
+      fetch: (path, init) =>
+        path.endsWith("/refused") ? Promise.resolve(Response.json({ refused: [] })) : ask(`local-data/${path.replace(/^\/+/, "")}`, init),
+    },
+    async send<T>(method: string, path: string, body?: unknown) {
+      const res = await ask(path, { method, headers: { "content-type": "application/json" }, ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
+      const answer = (await res.json()) as { error?: string };
+      if (!res.ok) throw new Refusal(res.status, String(answer.error));
+      return answer as T;
+    },
+    waiting: () => 0,
+    sync: async () => "complete",
   });
-  globalThis.fetch = cloud.fetch;
-  serveFiles = () => cloud.serveFiles();
-  callerOf = (name) => ({ userToken: cloud.tokenOf(idOf(name)), creds: cloud.creds });
-  return (name) => serverFor(idOf(name), callerOf(name), page);
 }
 
 /** A picture of one point. */
@@ -69,26 +83,3 @@ export const PNG = Buffer.from(
   "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==",
   "base64",
 );
-
-/** Uploads a file to a task as the page does, and answers the status of the last request with the file's ID. */
-export async function attach(app: Server, team: string, task: string, name: string, type: string, bytes: Buffer) {
-  const hash = createHash("sha256").update(bytes).digest("hex");
-  const started = await ask(app, "POST", `teams/${team}/tasks/${task}/uploads`, { type, size: bytes.length, hash });
-  if (started.status !== 200) return { status: started.status, id: "" };
-  const { id, upload } = started.body as { id: string; upload: { url: string; headers: Record<string, string> } };
-  const stored = await fetch(upload.url, { method: "PUT", headers: upload.headers, body: new Uint8Array(bytes) });
-  if (!stored.ok) return { status: stored.status, id };
-  return { status: (await ask(app, "POST", `teams/${team}/tasks/${task}/attachments`, { id, name })).status, id };
-}
-
-/** A request to a person's server, as the page sends it. */
-export async function ask(app: Server, method: string, path: string, body?: unknown, headers: Record<string, string> = {}) {
-  const res = await app.fetch(
-    new Request(`http://localhost/api/${path}`, {
-      method,
-      headers: { "content-type": "application/json", origin: "http://localhost", host: "localhost", ...headers },
-      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
-    }),
-  );
-  return { status: res.status, body: (await res.json()) as unknown };
-}

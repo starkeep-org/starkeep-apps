@@ -1,12 +1,13 @@
 {
   "id": "todo",
   "name": "Todo",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Tasks that teams work on together.",
   "tier": "official",
-  "protocolMinVersion": "1.10.0",
+  "protocolMinVersion": "1.12.0",
   "targets": ["cloud"],
   "infraRequirements": {
+    "offline": { "replica": true },
     "appSharedData": {
       "files": "groups",
       "tables": [
@@ -14,6 +15,7 @@
           "name": "teams",
           "in": "groups",
           "changeBy": "author",
+          "offline": true,
           "columns": [
             { "name": "id", "type": "text", "primaryKey": true, "notNull": true },
             { "name": "name", "type": "text", "notNull": true },
@@ -25,6 +27,7 @@
           "name": "projects",
           "in": "groups",
           "changeBy": "everyone",
+          "offline": true,
           "columns": [
             { "name": "id", "type": "text", "primaryKey": true, "notNull": true },
             { "name": "name", "type": "text", "notNull": true }
@@ -34,8 +37,11 @@
           "name": "tasks",
           "in": "groups",
           "changeBy": "everyone",
+          "offline": true,
+          "numberedBy": "number",
           "columns": [
             { "name": "id", "type": "text", "primaryKey": true, "notNull": true },
+            { "name": "number", "type": "integer" },
             { "name": "title", "type": "text", "notNull": true },
             { "name": "status", "type": "text", "notNull": true },
             { "name": "assignee", "type": "text" },
@@ -45,18 +51,11 @@
           ]
         },
         {
-          "name": "numbers",
-          "in": "groups",
-          "changeBy": "everyone",
-          "columns": [
-            { "name": "number", "type": "integer", "primaryKey": true, "notNull": true },
-            { "name": "task_id", "type": "text", "notNull": true }
-          ]
-        },
-        {
           "name": "relations",
           "in": "groups",
           "changeBy": "everyone",
+          "offline": true,
+          "belongsTo": [{ "table": "tasks", "field": "a" }, { "table": "tasks", "field": "b" }],
           "columns": [
             { "name": "a", "type": "text", "primaryKey": true, "notNull": true },
             { "name": "b", "type": "text", "primaryKey": true, "notNull": true },
@@ -68,29 +67,34 @@
           "name": "comments",
           "in": "groups",
           "changeBy": "author",
+          "offline": true,
+          "belongsTo": [{ "table": "tasks", "field": "task_id" }],
           "columns": [
             { "name": "id", "type": "text", "primaryKey": true, "notNull": true },
             { "name": "task_id", "type": "text", "notNull": true },
             { "name": "text", "type": "text" },
             { "name": "created_at", "type": "timestamp", "notNull": true }
-          ],
-          "indexes": [{ "columns": ["task_id"] }]
+          ]
         },
         {
           "name": "texts",
           "in": "groups",
           "changeBy": "everyone",
+          "offline": true,
+          "belongsTo": [{ "table": "tasks", "field": "task_id" }],
           "columns": [
             { "name": "id", "type": "text", "primaryKey": true, "notNull": true },
             { "name": "task_id", "type": "text", "notNull": true },
             { "name": "text", "type": "text", "notNull": true }
-          ],
-          "indexes": [{ "columns": ["task_id"] }]
+          ]
         },
         {
           "name": "attachments",
           "in": "groups",
           "changeBy": "everyone",
+          "offline": true,
+          "holdsFiles": true,
+          "belongsTo": [{ "table": "tasks", "field": "task_id" }],
           "columns": [
             { "name": "id", "type": "text", "primaryKey": true, "notNull": true },
             { "name": "task_id", "type": "text", "notNull": true },
@@ -98,8 +102,7 @@
             { "name": "type", "type": "text", "notNull": true },
             { "name": "size", "type": "integer", "notNull": true },
             { "name": "created_at", "type": "timestamp", "notNull": true }
-          ],
-          "indexes": [{ "columns": ["task_id"] }]
+          ]
         }
       ]
     },
@@ -113,8 +116,8 @@
           "timeoutSeconds": 29,
           "routes": ["GET /", "ANY /{proxy+}"],
           "auth": "session",
-          "publicPaths": ["/_immutable/*", "/sign-in", "/api/session/*"],
-          "staticAssetPaths": ["/_immutable/*"],
+          "publicPaths": ["/_immutable/*", "/shell-worker.js", "/app.webmanifest", "/icon.png", "/sign-in", "/api/session/*"],
+          "staticAssetPaths": ["/_immutable/*", "/shell-worker.js", "/app.webmanifest", "/icon.png"],
           "bundleAssetsDir": "assets",
           "env": {
             "STARKEEP_API_GATEWAY_URL": "",

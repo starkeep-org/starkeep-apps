@@ -9,6 +9,7 @@
       #windows { display: flex; gap: 14px; }
       .window { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 8px; }
       .bar { display: flex; gap: 6px; }
+      .bar .end { margin-left: auto; }
       button { font: inherit; border: 1px solid #a9acb5; border-radius: 8px; padding: 4px 12px; background: none; cursor: pointer; }
       button[aria-pressed="true"] { background: #1c1c1f; color: #fff; }
       iframe { width: 100%; height: calc(100vh - 64px); border: 1px solid #a9acb5; border-radius: 12px; background: #fff; }
@@ -18,22 +19,43 @@
     <div id="windows"></div>
     <script>
       const people = /*PEOPLE*/[];
+      const offline = new Set(/*OFFLINE*/[]);
+      const draws = [];
       for (const start of [0, 1]) {
         const box = document.createElement("div");
         box.className = "window";
         const bar = document.createElement("div");
         bar.className = "bar";
         const frame = document.createElement("iframe");
+        let shown = start;
+        const button = (text, onclick) => {
+          const made = document.createElement("button");
+          made.textContent = text;
+          made.onclick = onclick;
+          bar.append(made);
+          return made;
+        };
         const show = (index) => {
+          shown = index;
           frame.src = people[index].url;
           frame.title = people[index].name;
-          [...bar.children].forEach((button, i) => button.setAttribute("aria-pressed", i === index));
+          draws.forEach((draw) => draw());
         };
-        people.forEach(({ name }, index) => {
-          const button = document.createElement("button");
-          button.textContent = name;
-          button.onclick = () => show(index);
-          bar.append(button);
+        const names = people.map(({ name }, index) => button(name, () => show(index)));
+        const connection = button("", async () => {
+          const next = offline.has(shown) ? "online" : "offline";
+          await fetch(`/person/${shown}/${next}`, { method: "POST" });
+          if (next === "offline") offline.add(shown);
+          else offline.delete(shown);
+          if (next === "online") frame.contentWindow.postMessage("online", "*");
+          draws.forEach((draw) => draw());
+        });
+        connection.className = "end";
+        button("Reload", () => (frame.src = people[shown].url));
+        draws.push(() => {
+          names.forEach((each, i) => each.setAttribute("aria-pressed", i === shown));
+          connection.textContent = offline.has(shown) ? "Offline: go online" : "Online: go offline";
+          connection.setAttribute("aria-pressed", offline.has(shown));
         });
         box.append(bar, frame);
         document.getElementById("windows").append(box);

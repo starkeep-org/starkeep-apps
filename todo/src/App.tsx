@@ -1,14 +1,16 @@
 import { newGroupId } from "@starkeep/app-client/browser";
-import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
-import { api, Refused, showPerson, signInUrl, signOut } from "./api";
+import { createContext, use, useCallback, useEffect, useRef, useState, useSyncExternalStore, type FormEvent } from "react";
+import type { Api } from "./api";
+import { NoConnection, Refusal } from "./entries";
 import { Files } from "./Files";
+import { copy, signInUrl, signOut } from "./page";
+import { noteTitles, refusedLines, type RefusedLine, type Titles } from "./refused";
 import { headOf, search, wordsOf } from "./search";
 import {
   codeFrom,
   DEFAULT_STATUSES,
   labelOf,
   MAX_STATUSES,
-  OTHER_PERSON,
   relationOf,
   statusOf,
   type Everything,
@@ -20,69 +22,86 @@ import {
   type TaskChange,
   type Texts,
 } from "./shared";
-import { partsBelow, toSettle, withSameCode } from "./work";
+import { partsBelow, withSameCode } from "./work";
 
-/** Sends a change. `now` shows it on the page before the cloud answers. */
-type Write = (work: () => Promise<unknown>, now?: (all: Everything) => Everything) => Promise<boolean>;
+/**
+ * Makes a change. `now` shows it on the page before the answer. A change of a team or its
+ * people reaches the browser's copy with the next sync, and `isThere` says when it did.
+ */
+type Write = (
+  work: () => Promise<unknown>,
+  now?: (all: Everything) => Everything,
+  isThere?: (all: Everything) => boolean,
+) => Promise<boolean>;
+
+export const ApiContext = createContext<Api>(null!);
+const useApi = (): Api => use(ApiContext);
 
 interface Problem {
   text: string;
   signedOut: boolean;
 }
 const problemOf = (e: unknown, before = ""): Problem => ({
-  text: before + (e instanceof Refused ? e.message : "Starkeep did not answer."),
-  signedOut: e instanceof Refused && e.status === 401,
+  text: e instanceof NoConnection ? e.message : before + (e instanceof Refusal ? e.message : "Todo made a mistake. Reload the page."),
+  signedOut: e instanceof Refusal && e.status === 401,
 });
 
-/** Whether the server answered the question for the first team. A deleted one does not come back. */
-let askedForFirst = false;
+/** Notes in this browser that the person had a first team. A deleted one does not come back. */
+const hadFirstTeamKey = (me: string) => `todo:had-first-team:${me}`;
 
-/** Reads all teams, and has the server create and number what is missing. */
-async function loadEverything(): Promise<Everything> {
+/** Reads all teams, and creates the first one of a new person. */
+async function loadEverything(api: Api): Promise<Everything> {
   const all = await api.all();
-  const missing = toSettle(all);
-  if (!missing || (askedForFirst && !missing.unfinished && Object.keys(missing.tasks).length === 0)) return all;
+  const key = hadFirstTeamKey(all.me);
+  if (all.teams.some((team) => team.access === "owner") || localStorage.getItem(key)) return all;
   // Without an answer, the page shows what it has, and the next load asks again.
-  const settled = await api.settle(missing).catch(() => null);
-  if (!settled) return all;
-  askedForFirst = true;
-  if (settled.changed) return api.all();
-  const numberOf = (task: Task) => task.number ?? settled.numbers[task.team_id]?.[task.id] ?? null;
-  return { ...all, tasks: all.tasks.map((task) => ({ ...task, number: numberOf(task) })) };
+  const answer = await api.addFirstTeam().catch(() => null);
+  if (!answer) return all;
+  localStorage.setItem(key, "yes");
+  if (!answer.created) return all;
+  await copy.sync();
+  return api.all();
 }
 
+/** How long the page waits for a change of a team or its people to reach the browser's copy. */
+const ARRIVAL_MS = 15_000;
+
 function useEverything() {
+  const api = useApi();
   const [all, setAll] = useState<Everything | null>(null);
   const [problem, setProblem] = useState<Problem | null>(null);
   const latest = useRef(0);
-  /** The last answer of the server, without the changes that are on their way. */
+  /** The last answer, without the changes that are on their way. */
   const stored = useRef<Everything | null>(null);
   const writing = useRef(0);
   const lastWrite = useRef<Promise<unknown>>(Promise.resolve());
+  const arriving = useRef<{ isThere: (all: Everything) => boolean; until: number }[]>([]);
+  const titles = useRef<Titles>(new Map());
 
   const load = useCallback(async () => {
     const mine = ++latest.current;
     let next: Everything;
     try {
-      next = await loadEverything();
+      next = await loadEverything(api);
     } catch (e) {
       // A person who lost the app must not keep reading the teams here.
-      if (e instanceof Refused && e.status === 403) {
+      if (e instanceof Refusal && e.status === 403) {
         stored.current = null;
         setAll(null);
       }
       throw e;
     }
     if (mine !== latest.current) return;
-    // The page stays, so a text that this person typed is not lost.
-    if (stored.current && stored.current.me !== next.me) throw new Refused(409, OTHER_PERSON);
-    showPerson(next.me);
+    noteTitles(titles.current, next);
+    arriving.current = arriving.current.filter(({ isThere, until }) => !isThere(next) && Date.now() < until);
+    // The page shows more than the copy knows, until the next sync.
+    if (arriving.current.length > 0) return;
     stored.current = next;
     setAll(next);
-  }, []);
+  }, [api]);
 
   const write = useCallback<Write>(
-    async (work, now) => {
+    async (work, now, isThere) => {
       let saved = true;
       writing.current++;
       // A load that is on its way does not know this change.
@@ -94,6 +113,10 @@ function useEverything() {
         lastWrite.current = mine.catch(() => {});
         await mine;
         setProblem(null);
+        if (isThere) {
+          arriving.current.push({ isThere, until: Date.now() + ARRIVAL_MS });
+          setTimeout(() => arriving.current.length > 0 && void load().catch(() => {}), ARRIVAL_MS);
+        }
       } catch (e) {
         saved = false;
         setProblem(problemOf(e, "Not saved. "));
@@ -106,37 +129,44 @@ function useEverything() {
     [load],
   );
 
-  // No notice tells the page about another person's change, so a return to the
-  // window loads. A return can send both events, and one load answers them.
+  // The copy tells when a sync or another tab changed something. In a browser without a
+  // copy, a return to the window loads what other people changed.
   useEffect(() => {
     let running = false;
-    const open = async (first: boolean) => {
+    let again = false;
+    const open = async () => {
+      if (running) again = true;
       if (running || writing.current > 0 || document.visibilityState !== "visible") return;
       running = true;
+      again = false;
+      const first = stored.current === null;
       try {
         await load();
         setProblem((shownNow) => (first || shownNow?.signedOut ? null : shownNow));
       } catch (e) {
-        if (first && e instanceof Refused && e.status === 401) location.assign(signInUrl);
-        else if (first || e instanceof Refused) setProblem(problemOf(e));
+        if (first && e instanceof Refusal && e.status === 401) location.assign(signInUrl);
+        else if (first || e instanceof Refusal) setProblem(problemOf(e));
       } finally {
         running = false;
       }
+      if (again) void open();
     };
-    const back = () => void open(stored.current === null);
+    const back = () => void open();
     back();
+    const stop = copy.onEntries(back);
     window.addEventListener("focus", back);
     document.addEventListener("visibilitychange", back);
     return () => {
+      stop();
       window.removeEventListener("focus", back);
       document.removeEventListener("visibilitychange", back);
     };
   }, [load]);
 
-  return { all, problem, clearProblem: () => setProblem(null), write };
+  return { all, problem, setProblem, write, lines: all ? refusedLines(all, titles.current) : [] };
 }
 
-const changeTask = (write: Write, task: Task, { notes, ...change }: TaskChange) =>
+const changeTask = (api: Api, write: Write, task: Task, { notes, ...change }: TaskChange) =>
   write(
     () => api.changeTask(task, { ...change, ...(notes === undefined ? {} : { notes }) }),
     (shown) => ({ ...shown, tasks: shown.tasks.map((t) => (t.id === task.id ? { ...t, ...change } : t)) }),
@@ -151,8 +181,9 @@ interface Place {
 const lastPlaceKey = (me: string) => `todo:place:${me}`;
 const lastPlace = (me: string): Partial<Place> => JSON.parse(localStorage.getItem(lastPlaceKey(me)) ?? "{}") as Partial<Place>;
 
-/** The notes and the comments' texts of the open task. They load again with each new answer of the server. */
+/** The notes and the comments' texts of the open task. */
 function useTexts(all: Everything, { id, team_id }: Task) {
+  const api = useApi();
   const [texts, setTexts] = useState<Texts | null>(null);
   const [failed, setFailed] = useState(false);
   const comments = all.comments.filter((comment) => comment.task_id === id).map((comment) => comment.id).join(" ");
@@ -163,14 +194,18 @@ function useTexts(all: Everything, { id, team_id }: Task) {
     // Notes that were saved in the meantime are newer than this answer.
     if (mine !== latest.current) return;
     setFailed(next === null);
-    // A comment of this page that has not reached the server keeps its text.
+    // A comment that is on its way keeps its text.
     if (next) setTexts((shown) => ({ notes: next.notes, comments: { ...shown?.comments, ...next.comments } }));
-  }, [id, team_id]);
+  }, [api, id, team_id]);
   useEffect(() => void load(), [load, comments]);
   useEffect(() => {
     const back = () => void load();
+    const stop = copy.onEntries(back);
     window.addEventListener("focus", back);
-    return () => window.removeEventListener("focus", back);
+    return () => {
+      stop();
+      window.removeEventListener("focus", back);
+    };
   }, [load]);
   const change = (next: (shown: Texts) => Texts) => {
     latest.current++;
@@ -187,7 +222,7 @@ function toggled(team: Team, task: Task): string {
   return (finished.find((status) => status.id === "done") ?? finished[0])?.id ?? start;
 }
 
-const addTask = (write: Write, team: Team, title: string, place: Pick<Task, "project_id" | "parent_id">) => {
+const addTask = (api: Api, write: Write, team: Team, title: string, place: Pick<Task, "project_id" | "parent_id">) => {
   const task = { id: crypto.randomUUID(), title, ...place };
   return write(
     () => api.addTask(team.id, task),
@@ -209,7 +244,8 @@ const addTask = (write: Write, team: Team, title: string, place: Pick<Task, "pro
 };
 
 export function App() {
-  const { all, problem, clearProblem, write } = useEverything();
+  const api = useApi();
+  const { all, problem, setProblem, write, lines } = useEverything();
   const [place, setPlace] = useState<Place | null>(null);
   const [taskId, setTaskId] = useState<string | null>(null);
   const [query, setQuery] = useState("");
@@ -254,11 +290,15 @@ export function App() {
             () => api.addTeam({ id, name }),
             (shown) => ({
               ...shown,
-              teams: [...shown.teams, { id, name, code: codeFrom(name), owner: shown.me, access: "owner", members: [], statuses: DEFAULT_STATUSES, unfinished: false }],
+              teams: [...shown.teams, { id, name, code: codeFrom(name), owner: shown.me, access: "owner", members: [], statuses: DEFAULT_STATUSES }],
             }),
+            ({ teams }) => teams.some((team) => team.id === id),
           );
           show(id);
-          return saving;
+          const saved = await saving;
+          // The person may have gone on to another team.
+          if (!saved && team && lastPlace(all.me).team === id) show(team.id, project?.id);
+          return saved;
         }}
         onAddProject={async (team_id, name) => {
           const project = { id: crypto.randomUUID(), team_id, name };
@@ -269,11 +309,13 @@ export function App() {
           show(team_id, project.id);
           return saving;
         }}
+        onProblem={(text) => setProblem({ text, signedOut: false })}
       />
       <main>
         <button className="to-list" onClick={() => setListShown(true)}>
           Teams
         </button>
+        <Waiting className="narrow" />
         {searching ? (
           <Results all={all} query={query} openId={taskId} onOpen={setTaskId} />
         ) : team ? (
@@ -301,24 +343,118 @@ export function App() {
           onClose={() => setTaskId(null)}
         />
       )}
-      {problem && (
-        <div className="problem" role="alert">
-          <span>{problem.text}</span>
-          {problem.signedOut && (
-            <a href={signInUrl} target="_blank" rel="noreferrer">
-              Sign in in a new tab
-            </a>
-          )}
-          <button className="plain" onClick={clearProblem}>
-            Close
-          </button>
-        </div>
-      )}
+      <div className="messages">
+        <Update />
+        {lines.map((line) => (
+          <RefusedMessage key={line.changes.join()} line={line} write={write} />
+        ))}
+        {problem && (
+          <div className="problem" role="alert">
+            <span>{problem.text}</span>
+            {problem.signedOut && (
+              <a href={signInUrl} target="_blank" rel="noreferrer">
+                Sign in in a new tab
+              </a>
+            )}
+            <button className="plain" onClick={() => setProblem(null)}>
+              Close
+            </button>
+          </div>
+        )}
+      </div>
     </div>
   );
 }
 
+/** A change that the cloud did not take, until the person closes the line. */
+function RefusedMessage({ line, write }: { line: RefusedLine; write: Write }) {
+  const api = useApi();
+  const close = () =>
+    void write(
+      () => api.forget(line.team, line.changes),
+      (shown) => ({ ...shown, refused: shown.refused.filter(({ id }) => !line.changes.includes(id)) }),
+    );
+  return (
+    <div className="problem" role="alert">
+      <span>
+        {line.title === null ? "Something" : <>'<bdi>{line.title}</bdi>'</>} {line.text}
+      </span>
+      <button className="plain" onClick={close}>
+        Close
+      </button>
+    </div>
+  );
+}
+
+const useStatus = () => useSyncExternalStore(copy.onChange, () => copy.status);
+
+/** The cloud takes changes of a newer Todo alone. The waiting ones stay. */
+function Update() {
+  if (useStatus() !== "update-required") return null;
+  return (
+    <div className="problem" role="alert">
+      <span>Todo has a new version.</span>
+      <button className="plain" onClick={() => location.reload()}>
+        Reload
+      </button>
+    </div>
+  );
+}
+
+/** With a connection, a change reaches the cloud before this time, and the count stays away. */
+const WAITING_SHOWS_AFTER_MS = 6_000;
+
+/** How many changes wait for a connection. */
+function Waiting({ className }: { className: string }) {
+  const count = useSyncExternalStore(copy.onChange, () => copy.pendingChanges());
+  const persisted = useSyncExternalStore(copy.onChange, () => copy.persisted);
+  const waits = count > 0;
+  const [shown, setShown] = useState(false);
+  useEffect(() => {
+    if (!waits) return;
+    const timer = setTimeout(() => setShown(true), WAITING_SHOWS_AFTER_MS);
+    return () => {
+      clearTimeout(timer);
+      setShown(false);
+    };
+  }, [waits]);
+  if (!waits || !shown) return null;
+  return (
+    <p className={`waiting dim ${className}`} role="status">
+      {count === 1 ? "1 change" : `${count} changes`} waiting.
+      {!persisted && ` Go online soon to keep ${count === 1 ? "it" : "them"}.`}
+    </p>
+  );
+}
+
+/** Asks before the sign-out gives up changes that the cloud did not take. */
+function SignOut({ onProblem }: { onProblem: (text: string) => void }) {
+  const [pending, setPending] = useState(0);
+  const leave = async (discard: boolean) => {
+    setPending(0);
+    const answer = await signOut(discard).catch(() => "The sign-out did not finish. Try again.");
+    if (typeof answer === "number") setPending(answer);
+    else onProblem(answer);
+  };
+  return pending > 0 ? (
+    <p>
+      {pending === 1 ? "1 change is" : `${pending} changes are`} not saved.{" "}
+      <button className="delete" onClick={() => void leave(true)}>
+        Sign out anyway
+      </button>{" "}
+      <button className="plain" onClick={() => setPending(0)}>
+        Cancel
+      </button>
+    </p>
+  ) : (
+    <button className="plain" onClick={() => void leave(false)}>
+      Sign out
+    </button>
+  );
+}
+
 function Sidebar(props: {
+  onProblem: (text: string) => void;
   all: Everything;
   current: Place | null;
   query: string;
@@ -372,11 +508,10 @@ function Sidebar(props: {
         ))}
       </ul>
       <AddForm label="New team" onAdd={props.onAdd} />
+      <Waiting className="wide" />
       <div className="me">
         <bdi>{all.names[all.me] ?? "No name"}</bdi>
-        <button className="plain" onClick={() => void signOut()}>
-          Sign out
-        </button>
+        <SignOut onProblem={props.onProblem} />
       </div>
     </nav>
   );
@@ -418,6 +553,7 @@ function TeamView(props: {
   onOpen: (task: string) => void;
   write: Write;
 }) {
+  const api = useApi();
   const { all, team, project, write } = props;
   /** The groups that the person opened or closed. The others show their tasks unless these are finished. */
   const [folds, setFolds] = useState<Record<string, boolean>>({});
@@ -465,7 +601,7 @@ function TeamView(props: {
       {canWrite && (
         <AddForm
           label="New task"
-          onAdd={(title) => addTask(write, team, title, { project_id: project?.id ?? null, parent_id: null })}
+          onAdd={(title) => addTask(api, write, team, title, { project_id: project?.id ?? null, parent_id: null })}
         />
       )}
       {tasks.length === 0 && <p className="dim">No tasks</p>}
@@ -495,7 +631,7 @@ function TeamView(props: {
                     onOpen={() => props.onOpen(task.id)}
                     onToggle={
                       canWrite
-                        ? () => void changeTask(write, task, { status: toggled(team, task) })
+                        ? () => void changeTask(api, write, task, { status: toggled(team, task) })
                         : undefined
                     }
                   />
@@ -576,9 +712,10 @@ function Results(props: {
   openId: string | null;
   onOpen: (task: string) => void;
 }) {
+  const api = useApi();
   const [found, setFound] = useState<Found>({});
   const words = wordsOf(props.query).join(" ");
-  // Titles and file names answer at once, and the server finds the words in notes and comments.
+  // Titles and file names answer at once. Notes and comments stay out of the load of all tasks.
   useEffect(() => {
     let current = true;
     const timer = setTimeout(() => void api.find(words).then((next) => current && setFound(next), () => {}), 300);
@@ -586,7 +723,7 @@ function Results(props: {
       current = false;
       clearTimeout(timer);
     };
-  }, [words]);
+  }, [api, words]);
   const hits = search(props.all, props.query, found);
   return (
     <>
@@ -611,6 +748,7 @@ function Results(props: {
 }
 
 function People({ all, team, write }: { all: Everything; team: Team; write: Write }) {
+  const api = useApi();
   const isOwner = team.access === "owner";
   const others = all.people.filter(
     (person) => person !== team.owner && !team.members.some((m) => m.person === person),
@@ -630,6 +768,16 @@ function People({ all, team, write }: { all: Everything; team: Team; write: Writ
           return { ...p, members };
         }),
       }),
+      ({ teams }) => teams.some((p) => p.id === team.id && p.members.some((m) => m.person === person && m.canWrite === canWrite)),
+    );
+  const removeMember = (person: string) =>
+    void write(
+      () => api.removeMember(team.id, person),
+      (shown) => ({
+        ...shown,
+        teams: shown.teams.map((p) => (p.id === team.id ? { ...p, members: p.members.filter((m) => m.person !== person) } : p)),
+      }),
+      ({ teams }) => !teams.some((p) => p.id === team.id && p.members.some((m) => m.person === person)),
     );
   return (
     <section className="people" aria-label="People">
@@ -654,7 +802,7 @@ function People({ all, team, write }: { all: Everything; team: Team; write: Writ
                 <button
                   className="plain"
                   aria-label={`Remove ${nameOf(person)}`}
-                  onClick={() => void write(() => api.removeMember(team.id, person))}
+                  onClick={() => removeMember(person)}
                 >
                   Remove
                 </button>
@@ -688,6 +836,7 @@ function People({ all, team, write }: { all: Everything; team: Team; write: Writ
 
 /** The name and the deletion of a project, for everybody who can write in its team. */
 function ProjectSettings({ project, write }: { project: Project; write: Write }) {
+  const api = useApi();
   const isThis = ({ id, team_id }: Project) => id === project.id && team_id === project.team_id;
   return (
     <section className="people" aria-label="Project">
@@ -714,6 +863,7 @@ function ProjectSettings({ project, write }: { project: Project; write: Write })
 
 /** The names, the order and the meaning of a team's statuses, for its owner. */
 function StatusSettings({ tasks, team, write }: { tasks: Task[]; team: Team; write: Write }) {
+  const api = useApi();
   const { list, start } = team.statuses;
   const save = (change: Partial<Statuses>) => {
     const next = { ...team.statuses, ...change };
@@ -830,6 +980,7 @@ function Deletion({ label, question, onDelete }: { label: string; question: stri
 }
 
 function OwnerActions({ team, write }: { team: Team; write: Write }) {
+  const api = useApi();
   return (
     <div className="owner-actions">
       <Draft
@@ -849,7 +1000,13 @@ function OwnerActions({ team, write }: { team: Team; write: Write }) {
       <Deletion
         label="Delete team"
         question="Delete this team and its tasks for everyone?"
-        onDelete={() => void write(() => api.deleteTeam(team.id))}
+        onDelete={() =>
+          void write(
+            () => api.deleteTeam(team.id),
+            (shown) => ({ ...shown, teams: shown.teams.filter((p) => p.id !== team.id) }),
+            ({ teams }) => !teams.some((p) => p.id === team.id),
+          )
+        }
       />
     </div>
   );
@@ -863,12 +1020,13 @@ function Detail(props: {
   onOpen: (task: string) => void;
   onClose: () => void;
 }) {
+  const api = useApi();
   const { all, task, team, write } = props;
   const canWrite = team.access !== "read";
   const current = statusOf(team.statuses, task.status);
   const projects = all.projects.filter((project) => project.team_id === team.id);
   const { texts, changeTexts, failed, load } = useTexts(all, task);
-  const change = (patch: TaskChange) => changeTask(write, task, patch);
+  const change = (patch: TaskChange) => changeTask(api, write, task, patch);
   const readers = [team.owner, ...team.members.map((m) => m.person)];
   const parent = all.tasks.find((t) => t.id === task.parent_id) ?? null;
   const parts = all.tasks.filter((t) => t.parent_id === task.id);
@@ -1020,12 +1178,12 @@ function Detail(props: {
             all={all}
             task={part}
             onOpen={props.onOpen}
-            onToggle={canWrite ? () => void changeTask(write, part, { status: toggled(team, part) }) : undefined}
-            onRemove={canWrite ? () => void changeTask(write, part, { parent_id: null }) : undefined}
+            onToggle={canWrite ? () => void changeTask(api, write, part, { status: toggled(team, part) }) : undefined}
+            onRemove={canWrite ? () => void changeTask(api, write, part, { parent_id: null }) : undefined}
           />
         ))}
       </ul>
-      {canWrite && <AddForm label="New subtask" onAdd={(title) => addTask(write, team, title, { project_id: task.project_id, parent_id: task.id })} />}
+      {canWrite && <AddForm label="New subtask" onAdd={(title) => addTask(api, write, team, title, { project_id: task.project_id, parent_id: task.id })} />}
       {(canWrite || related.length > 0) && <h2>Related tasks</h2>}
       <ul className="tasks">
         {related.map(({ other, keeper }) => (

@@ -1,4 +1,6 @@
-/** What the server and the page exchange. */
+/** What the page shows, and what it exchanges with Todo's server. */
+import type { RefusedInTeam } from "./refused";
+
 export interface Status {
   id: string;
   name: string;
@@ -46,8 +48,6 @@ export interface Team {
   /** Everybody with access besides the owner. */
   members: { person: string; canWrite: boolean }[];
   statuses: Statuses;
-  /** Whether the creation stopped before the team got a name. `POST /api/settle` finishes it. */
-  unfinished: boolean;
 }
 
 /** A collection of tasks inside one team. It decides nothing about access. */
@@ -59,7 +59,7 @@ export interface Project {
 
 export interface Task {
   id: string;
-  /** Counts up in the team. The cloud alone gives it, so a task that has not reached the cloud has none. */
+  /** Counts up in the team. Starkeep alone gives it, so a task that waits for a connection has none. */
   number: number | null;
   team_id: string;
   title: string;
@@ -146,22 +146,8 @@ export interface Everything {
   relations: KeptRelation[];
   comments: Comment[];
   attachments: Attachment[];
+  /** The changes of this browser that the cloud did not take, until the person closes their lines. */
+  refused: RefusedInTeam[];
 }
 
 export type TaskChange = Partial<Pick<Task, "title" | "status" | "assignee" | "project_id" | "parent_id">> & { notes?: string | null };
-
-/** The body of `POST /api/settle`: what the page found missing. */
-export interface Settle {
-  /** Whether the person owns no team. Who deleted the first team does not get it back. */
-  first: boolean;
-  /** Whether a team of the person is without its name. */
-  unfinished: boolean;
-  /** The tasks without a number, by team. */
-  tasks: Record<string, string[]>;
-}
-export interface Settled {
-  /** Whether a team came or got a name, so the page reads again. */
-  changed: boolean;
-  /** The number of each named task, by team. */
-  numbers: Record<string, Record<string, number>>;
-}

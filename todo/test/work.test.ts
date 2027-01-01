@@ -2,11 +2,12 @@
 import assert from "node:assert/strict";
 import { beforeEach, test } from "node:test";
 import { Refusal } from "../src/entries";
+import { noteTitles, refusedLines, type Titles } from "../src/refused";
 import { search } from "../src/search";
-import { DEFAULT_STATUSES, statusOf, type Everything } from "../src/shared";
+import { DEFAULT_STATUSES, labelOf, statusOf, type Everything } from "../src/shared";
 import {
-  addComment, addProject, addTask, changeTask, deleteComment, deleteProject, deleteTask, everything, find, numberTasks, partsBelow,
-  relate, setCode, setStatuses, textsOf, toSettle, unrelate, withSameCode,
+  addComment, addProject, addTask, addTeam, changeTask, deleteComment, deleteProject, deleteTask, everything, find, forget, partsBelow,
+  relate, setCode, setStatuses, textsOf, unrelate, withSameCode,
 } from "../src/work";
 import { Cloud } from "./memory";
 
@@ -120,7 +121,8 @@ test("A link to a task that is gone stays out", async () => {
   const { tasks, relations, comments, attachments } = await seen();
   assert.deepEqual(tasks.map(({ parent_id }) => parent_id), [null, null, null]);
   assert.deepEqual([relations, comments, attachments], [[], [], []]);
-  await refused(404, relate(cloud.as("sam"), { team: "trip", id: "a" }, { team: "trip", id: "gone" }));
+  await relate(cloud.as("sam"), { team: "trip", id: "a" }, { team: "trip", id: "too-late" });
+  assert.deepEqual((await seen()).relations, []);
   await refused(400, changeTask(cloud.as("sam"), "trip", "a", { parent_id: "gone" }));
 });
 
@@ -182,18 +184,14 @@ test("The author and the team's owner delete a comment, and nobody else", async 
   assert.deepEqual((await seen()).comments.map(({ id }) => id), [idOf(1)]);
 });
 
-test("A writer deletes a task with a comment of another person, and no page shows the comment", async () => {
-  for (const id of ["a", "b"]) {
-    cloud.task("trip", id);
-    await addComment(cloud.as("sam"), "trip", id, { id: idOf(id === "a" ? 1 : 2), text: "By Sam" });
-    await addComment(cloud.as("kim"), "trip", id, { id: idOf(id === "a" ? 3 : 4), text: "By Kim" });
-  }
-  await deleteTask(cloud.as("kim"), "trip", "kim", "a");
-  assert.deepEqual(cloud.rows("trip", "comments").map(({ id }) => id), [idOf(1), idOf(2), idOf(4)]);
-  assert.deepEqual((await seen()).comments.map(({ id }) => id), [idOf(2), idOf(4)]);
-  // The owner of the team takes every comment along.
-  await deleteTask(cloud.as("sam"), "trip", "sam", "b");
-  assert.deepEqual(cloud.rows("trip", "comments").map(({ id }) => id), [idOf(1)]);
+test("A deletion of a task changes no other entry, and its parts stay", async () => {
+  for (const id of ["a", "b"]) cloud.task("trip", id, id === "b" ? { parent_id: "a" } : {});
+  await addComment(cloud.as("sam"), "trip", "a", { id: idOf(1), text: "By Sam" });
+  const part = structuredClone(cloud.rows("trip", "tasks")[1]);
+  await deleteTask(cloud.as("kim"), "trip", "a");
+  assert.deepEqual(cloud.rows("trip", "tasks"), [part]);
+  const { tasks, comments } = await seen();
+  assert.deepEqual([tasks.map(({ id, parent_id }) => [id, parent_id]), comments], [[["b", null]], []]);
 });
 
 test("A comment without a text stays out, and so does the text of an old one", async () => {
@@ -206,23 +204,48 @@ test("A comment without a text stays out, and so does the text of an old one", a
 });
 
 // Numbers
-test("The page names the tasks without a number, and numbering reads the numbers alone", async () => {
-  const mine = cloud.as("kim");
-  for (const [n, title] of ["One", "Two", "Three"].entries()) await addTask(mine, "trip", { id: idOf(n), title });
-  assert.deepEqual(toSettle(await seen("alex"))?.tasks, {});
-  const missing = toSettle(await seen("kim"))!;
-  assert.deepEqual(missing, { first: true, unfinished: false, tasks: { trip: [idOf(0), idOf(1), idOf(2)] } });
-  cloud.reads = [];
-  await Promise.all([numberTasks(mine.in("trip"), missing.tasks["trip"]!), numberTasks(cloud.as("sam").in("trip"), [idOf(2)])]);
-  assert.ok(cloud.reads.every((table) => table === "numbers"));
-  const numbers = (await seen("kim")).tasks.map(({ number }) => number);
-  assert.deepEqual(numbers.toSorted(), [1, 2, 3]);
-  assert.equal(toSettle(await seen("sam")), null);
+test("A task shows the end of its ID until Starkeep numbered it", async () => {
+  await addTask(cloud.as("kim"), "trip", { id: idOf(7), title: "One", number: 5 });
+  const label = async () => labelOf(await tripOf(), await taskOf(idOf(7)));
+  assert.equal(await label(), "000007");
+  Object.assign(cloud.rows("trip", "tasks")[0]!, { number: 3 });
+  assert.equal(await label(), "TRIP-3");
 });
 
-test("A team without its name shows as new, and its owner's page asks to finish it", async () => {
-  cloud.rows("trip", "teams").length = 0;
-  for (const person of ["sam", "kim"]) assert.equal((await tripOf(person)).name, "New team");
-  assert.equal(toSettle(await seen("sam"))?.unfinished, true);
-  assert.equal(toSettle(await seen("kim"))?.unfinished, false);
+test("A new team gets a code that no other team of its owner has", async () => {
+  for (const [n, name] of ["Garden", "Garage", "Garden"].entries()) await addTeam(cloud.as("sam"), "sam", { id: `new${n}`, name });
+  assert.deepEqual([0, 1, 2].map((n) => cloud.rows(`new${n}`, "teams")[0]!["code"]), ["GAR", "GAR2", "GAR3"]);
+  await refused(400, addTeam(cloud.as("sam"), "sam", { id: "new3", name: " " }));
+});
+
+// Changes that the cloud did not take
+test("The page says once for each task what the cloud did not keep, and the line goes when the person closes it", async () => {
+  cloud.task("trip", "hotel", { title: "Book hotel" });
+  cloud.task("trip", "train", { title: "Book the train" });
+  await addProject(cloud.as("sam"), "trip", { id: idOf(9), name: "Rome" });
+  const titles: Titles = new Map();
+  noteTitles(titles, await seen());
+  cloud.rows("trip", "tasks").shift();
+  let n = 0;
+  const change = (code: string, table: string, key: object, changes: object) =>
+    cloud.refused.push({ id: `r${n++}`, team: "trip", table, key: { ...key }, changes: { ...changes }, code, refusedAt: "" });
+  change("after-deletion", "tasks", { id: "hotel" }, { title: "Book a small hotel" });
+  change("parent-deleted", "comments", { id: "c" }, { task_id: "hotel", text: "Two nights" });
+  change("parent-deleted", "texts", { id: "hotel" }, { task_id: "hotel", text: "By the sea" });
+  change("after-deletion", "tasks", { id: "never-seen" }, { status: "done" });
+  change("read-only", "tasks", { id: "new" }, { title: "Pack" });
+  change("read-only", "relations", { a: "new2", b: "train" }, {});
+  change("after-deletion", "projects", { id: idOf(9) }, { name: "Roma" });
+  change("something-else", "tasks", { id: "train" }, { status: "done" });
+  const told = async () => refusedLines(await seen(), titles).map(({ title, text, changes }) => `${title}: ${text} ${changes.join()}`);
+  assert.deepEqual(await told(), [
+    "Book hotel: was deleted. Your change was not kept. r0,r1,r2",
+    "null: was deleted. Your change was not kept. r3",
+    "Pack: was not saved. You can only read this team. r4",
+    "Book the train: was not saved. You can only read this team. r5",
+    "Rome: was deleted. Your change was not kept. r6",
+    "Book the train: was not saved. r7",
+  ]);
+  await forget(cloud.as("sam"), "trip", ["r0", "r1", "r2"]);
+  assert.equal((await told()).length, 5);
 });

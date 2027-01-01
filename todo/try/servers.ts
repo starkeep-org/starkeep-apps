@@ -1,0 +1,110 @@
+/** Todo for four people, each at a port of this computer, over the cloud of this process. */
+import { createServer, type Server as HttpServer } from "node:http";
+import { readFileSync } from "node:fs";
+import { Readable } from "node:stream";
+import { fileURLToPath } from "node:url";
+import { localFetch } from "@starkeep/app-client/local";
+import { buildPage } from "../build-page";
+import manifest from "../starkeep.manifest.json" with { type: "json" };
+import { PEOPLE, serverFor, startCloud, STORAGE } from "./people";
+
+const BASE = `/apps/${manifest.id}`;
+const [{ staticAssetPaths }] = manifest.infraRequirements.compute.handlers as unknown as [{ staticAssetPaths: string[] }];
+
+/** The outer page says when the connection is back, as a browser does for a real one. */
+const HEARS_ONLINE = `<script>addEventListener("message", (e) => e.data === "online" && dispatchEvent(new Event("online")))</script>`;
+const SIGN_IN = `<!doctype html><meta name="viewport" content="width=device-width"><title>Sign in</title><form method="post"><button>Sign in</button></form>`;
+
+export interface Servers {
+  urlOf(person: number): string;
+  /** Without a connection, the person's browser gets no answer. */
+  setConnection(person: number, connected: boolean): void;
+  isConnected(person: number): boolean;
+  /** Ends the person's session, as its time does. */
+  endSession(person: number): void;
+  /** Each request of a person's page and its copy since the last look, without files of the page itself. */
+  takeRequests(person: number): string[];
+  close(): void;
+}
+
+/** The people get the ports after `port`. */
+export async function startServers(port: number, samples: () => Promise<void>): Promise<Servers> {
+  // A folder for each port, so a second try leaves the files of the first one alone.
+  const dist = new URL(`../dist/${port}/`, import.meta.url);
+  await buildPage(fileURLToPath(dist), `${BASE}/`, (built) => built.replace("<head>", `<head>${HEARS_ONLINE}`));
+  const html = readFileSync(new URL("index.html", dist), "utf8");
+  await startCloud();
+  await samples();
+
+  const offline = new Set<number>();
+  const signedOut = new Set<number>();
+  const requests = PEOPLE.map((): string[] => []);
+
+  const start = (index: number): HttpServer => {
+    const server = serverFor(PEOPLE[index]!.name, () => html, () => !signedOut.has(index));
+    const files = localFetch({
+      app: { fetch: () => new Response(null, { status: 404 }) },
+      static: { assetsDir: dist, staticPaths: staticAssetPaths, immutablePaths: ["/_immutable/*"] },
+    });
+    const isFile = (path: string) => staticAssetPaths.some((each) => (each.endsWith("*") ? path.startsWith(each.slice(0, -1)) : path === each));
+
+    async function answer(request: Request): Promise<Response> {
+      const url = new URL(request.url);
+      if (!url.pathname.startsWith(`${BASE}/`)) return new Response(null, { status: 302, headers: { location: `${BASE}/` } });
+      const path = url.pathname.slice(BASE.length);
+      if (isFile(path)) {
+        url.pathname = path;
+        return files(new Request(url));
+      }
+      if (path.startsWith("/storage/")) {
+        const { method } = request;
+        const init = method === "PUT" ? { method, body: await request.arrayBuffer() } : {};
+        return fetch(`${STORAGE}${path.slice("/storage".length)}${url.search}`, init);
+      }
+      if (path === "/sign-in") {
+        if (request.method !== "POST") return new Response(SIGN_IN, { headers: { "content-type": "text/html" } });
+        signedOut.delete(index);
+        return new Response(null, { status: 303, headers: { location: `${BASE}/` } });
+      }
+      // CloudFront answers this one itself, so it runs no function.
+      if (path === "/_starkeep/address") return new Response(null, { status: 404 });
+      requests[index]!.push(`${request.method} ${path}`);
+      const res = await server(request);
+      if (path === "/api/session/sign-out" && res.ok) {
+        signedOut.add(index);
+        return Response.json({ signedIn: false, signOutUrl: `${BASE}/sign-in` });
+      }
+      const text = res.headers.get("content-type")?.includes("json") ? (await res.text()).replaceAll(STORAGE, `${url.origin}${BASE}/storage`) : null;
+      return text === null ? res : new Response(text, { status: res.status, headers: res.headers });
+    }
+
+    return createServer(async (req, res) => {
+      if (offline.has(index)) return void req.socket.destroy();
+      const { method = "GET" } = req;
+      const headers = new Headers(Object.entries(req.headers).map(([name, value]) => [name, String(value)] as [string, string]));
+      const body = method === "GET" || method === "HEAD" ? undefined : await new Response(Readable.toWeb(req) as ReadableStream).arrayBuffer();
+      const answered = await answer(new Request(`http://${req.headers.host}${req.url}`, { method, headers, body })).catch((err: unknown) => {
+        console.error(err);
+        return Response.json({ error: "The try failed" }, { status: 500 });
+      });
+      // A connection that ended while the cloud worked loses its answer, as a real one does.
+      if (offline.has(index)) return void req.socket.destroy();
+      res.writeHead(answered.status, Object.fromEntries(answered.headers));
+      res.end(Buffer.from(await answered.arrayBuffer()));
+    });
+  };
+
+  const servers = PEOPLE.map((_, index) => start(index).listen(port + 1 + index, "127.0.0.1"));
+  return {
+    urlOf: (index) => `http://127.0.0.1:${port + 1 + index}${BASE}/`,
+    setConnection(index, connected) {
+      if (connected) return void offline.delete(index);
+      offline.add(index);
+      servers[index]!.closeAllConnections();
+    },
+    isConnected: (index) => !offline.has(index),
+    endSession: (index) => void signedOut.add(index),
+    takeRequests: (index) => requests[index]!.splice(0),
+    close: () => servers.forEach((server) => void server.close().closeAllConnections()),
+  };
+}

@@ -3,7 +3,7 @@
  * wrong value with a {@link Refusal}. Reading also copes with entries that no check saw
  * together, such as a parent task that another person deleted at the same moment.
  */
-import { Refusal, type Entries, type InTeam, type TeamEntries } from "./entries";
+import { Refusal, type Entries, type InTeam, type Row, type TeamEntries } from "./entries";
 import { excerptOf, wordsOf } from "./search";
 import {
   CODE,
@@ -18,7 +18,6 @@ import {
   type Project,
   type Team,
   type Relation,
-  type Settle,
   type Status,
   type Statuses,
   type Task,
@@ -34,12 +33,7 @@ export interface AboutRow {
   /** JSON of the team's statuses, or null for the default ones. */
   statuses: string | null;
 }
-export type TaskRow = Omit<Task, "team_id" | "number">;
-/** The number is the key, so the cloud gives each number of a team once. */
-interface NumberRow {
-  number: number;
-  task_id: string;
-}
+export type TaskRow = Omit<Task, "team_id">;
 /** The notes of a task, under the task's ID. */
 interface TextRow {
   id: string;
@@ -55,8 +49,8 @@ interface RelationRow extends Relation {
 }
 
 export const ABOUT = "about";
-/** The name of a team whose creation stopped before it got one. */
-export const NO_NAME = "New team";
+/** Stands in for a name that Todo cannot read. */
+const NO_NAME = "New team";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
@@ -73,6 +67,17 @@ export async function find(store: Entries, query: string): Promise<Found> {
   }
   return found;
 }
+
+/** Needs a connection. Nobody ever sees the team without its name. */
+export async function addTeam(store: Entries, me: string, body: Body): Promise<void> {
+  const name = text(body.name, "name");
+  const own = await store.listAll<AboutRow>("teams", { created_by: me });
+  const used = new Set(own.filter((about) => about.group_id !== body.id).map((about) => about.code));
+  await store.createTeam(String(body.id), aboutOf(name, freeCode(name, used)));
+}
+
+/** The first entry of a new team. */
+export const aboutOf = (name: string, code: string): AboutRow & Row => ({ id: ABOUT, name, code, statuses: null });
 
 export const renameTeam = (store: Entries, team: string, name: unknown) =>
   store.in(team).change("teams", { id: ABOUT }, { name: text(name, "name") });
@@ -113,13 +118,12 @@ export const renameProject = (store: Entries, team: string, id: string, name: un
 /** The tasks stay as they are, because a task whose project is gone counts as one without a project. */
 export const deleteProject = (store: Entries, team: string, id: string) => store.in(team).remove("projects", { id });
 
-/** The task has no number yet. {@link numberTasks} gives it. */
+/** Starkeep numbers the task when it stores the task, so a task that waits in a browser has no number. */
 export async function addTask(store: Entries, teamId: string, body: Body): Promise<void> {
   const team = store.in(teamId);
   const [id, title] = [newId(body.id), text(body.title, "title")];
-  const { fields, notes } = await taskChange(store, team, teamId, id, body);
+  const { fields } = await taskChange(store, team, teamId, id, body);
   const status = fields.status ?? (await statusesOf(team)).start;
-  if (notes) await putNotes(team, id, notes);
   const created_at = new Date().toISOString();
   await team.add("tasks", { id, title, assignee: null, project_id: null, parent_id: null, created_at, ...fields, status });
 }
@@ -127,37 +131,12 @@ export async function addTask(store: Entries, teamId: string, body: Body): Promi
 export async function changeTask(store: Entries, teamId: string, id: string, body: Body): Promise<void> {
   const team = store.in(teamId);
   const { fields, notes } = await taskChange(store, team, teamId, id, body);
-  if (notes !== undefined) {
-    await taskIn(team, id);
-    await putNotes(team, id, notes);
-  }
+  if (notes !== undefined) await team.put("texts", { id, task_id: id, text: notes ?? "" });
   if (Object.keys(fields).length > 0) await team.change("tasks", { id }, fields);
 }
 
-/**
- * Deletes the task with the entries that the person may delete. Another person's comment
- * stays stored unless the person owns the team, and no page shows it without its task.
- */
-export async function deleteTask(store: Entries, teamId: string, me: string, id: string): Promise<void> {
-  const team = store.in(teamId);
-  await team.remove("tasks", { id });
-  for (const table of ["attachments", "texts"] as const) {
-    for (const entry of await team.list<{ id: string }>(table, { task_id: id })) await team.remove(table, { id: entry.id });
-  }
-  const comments = await team.list<CommentRow>("comments", { task_id: id });
-  const isOwn = (comment: CommentRow) => comment.created_by === me;
-  const all = comments.every(isOwn) || (await placeIn(store, teamId)).can === "owner";
-  for (const comment of all ? comments : comments.filter(isOwn)) await team.remove("comments", { id: comment.id });
-  for (const part of await team.list<TaskRow>("tasks", { parent_id: id })) {
-    await team.change("tasks", { id: part.id }, { parent_id: null });
-  }
-  // A relation that another team holds stays there, and no page shows it without this task.
-  for (const side of ["a", "b"]) {
-    for (const { a, b } of await team.list<RelationRow>("relations", { [side]: id })) {
-      await team.remove("relations", { a, b });
-    }
-  }
-}
+/** Starkeep takes along what belongs to the task. A task that was a part of it counts as a part of none. */
+export const deleteTask = (store: Entries, team: string, id: string) => store.in(team).remove("tasks", { id });
 
 export async function textsOf(store: Entries, teamId: string, task: string): Promise<Texts> {
   const team = store.in(teamId);
@@ -180,7 +159,6 @@ interface At {
  * in the first team and read the other one adds it.
  */
 export async function relate(store: Entries, one: At, other: At): Promise<void> {
-  await Promise.all([taskIn(store.in(one.team), one.id), taskIn(store.in(other.team), other.id)]);
   if (one.id === other.id) throw new Refusal(400, "A task cannot relate to itself");
   const pair = relationOf(one.id, other.id);
   if ((await holdersOf(store, pair, [one.team, other.team])).length > 0) return;
@@ -199,10 +177,8 @@ export async function unrelate(store: Entries, one: At, other: At): Promise<void
 }
 
 export async function addComment(store: Entries, teamId: string, task: string, body: Body): Promise<void> {
-  const team = store.in(teamId);
-  const { id } = await taskIn(team, task);
-  const row = { id: newId(body.id), task_id: id, text: text(body.text, "text") };
-  await team.add("comments", { ...row, created_at: new Date().toISOString() });
+  const row = { id: newId(body.id), task_id: task, text: text(body.text, "text") };
+  await store.in(teamId).add("comments", { ...row, created_at: new Date().toISOString() });
 }
 
 /** Starkeep checks the rule: the author and the team's owner delete a comment, and nobody else. */
@@ -212,12 +188,12 @@ export const deleteComment = (store: Entries, team: string, id: string) =>
     throw new Refusal(403, "Only the author or the team's owner can delete this");
   });
 
+/** Starkeep removes the file with its entry. */
+export const deleteAttachment = (store: Entries, team: string, id: string) => store.in(team).remove("attachments", { id });
+
 type Body = Record<string, unknown>;
 
-/**
- * Everything that the page shows, without the long texts. It reads and never writes.
- * {@link toSettle} says what is left to create and to number.
- */
+/** Everything that the page shows, without the long texts. It reads and never writes. */
 export async function everything(store: Entries, me: string): Promise<Everything> {
   // Two questions at a time: a cloud runs few functions at once, and other people load too.
   const [places, users] = await Promise.all([store.teams(), store.people()]);
@@ -225,23 +201,22 @@ export async function everything(store: Entries, me: string): Promise<Everything
     store.listAll<AboutRow>("teams"),
     store.listAll<TaskRow>("tasks"),
   ]);
-  const [comments, numbers] = await Promise.all([
+  const [comments, projects] = await Promise.all([
     store.listAll<CommentRow>("comments"),
-    store.listAll<NumberRow>("numbers"),
+    store.listAll<Omit<Project, "team_id">>("projects"),
   ]);
   const [relations, attachments] = await Promise.all([
     store.listAll<RelationRow>("relations"),
     store.listAll<Attachment>("attachments"),
   ]);
-  const projects = await store.listAll<Omit<Project, "team_id">>("projects");
 
-  const aboutOf = new Map<string, AboutRow>(abouts.map((about) => [about.group_id, about]));
+  const aboutIn = new Map<string, AboutRow>(abouts.map((about) => [about.group_id, about]));
   const teams = places.map(({ id, can, owner, people }): Team => {
-    const about = aboutOf.get(id);
+    const about = aboutIn.get(id);
     const name = about?.name.trim() || NO_NAME;
     const code = about && CODE.test(about.code) ? about.code : codeFrom(name);
     const members = people.map((person) => ({ person: person.id, canWrite: person.can === "write" }));
-    return { id, name, code, owner, access: can, members, statuses: parsed(about?.statuses), unfinished: !about };
+    return { id, name, code, owner, access: can, members, statuses: parsed(about?.statuses) };
   });
 
   const tasks = oneForEachId(allTasks, new Map(teams.map((team) => [team.id, team])));
@@ -252,7 +227,6 @@ export async function everything(store: Entries, me: string): Promise<Everything
   const projectsOf = Map.groupBy(projects, (project) => project.group_id);
   const readersOf = new Map(teams.map(({ id, owner, members }) => [id, [owner, ...members.map(({ person }) => person)]]));
 
-  const numberOf = new Map(numbers.filter(isShown).map((row) => [row.task_id, row.number]));
   const canWrite = new Set(teams.filter(({ access }) => access !== "read").map(({ id }) => id));
   const seenComments = comments.filter((comment) => comment.text !== null && isShown(comment)).sort(byAge);
   const known = new Map(users.map(({ id, name }) => [id, name]));
@@ -265,7 +239,7 @@ export async function everything(store: Entries, me: string): Promise<Everything
     projects: projects
       .map(({ id, group_id, name }) => ({ id, team_id: group_id, name }))
       .sort((a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id)),
-    tasks: tasks.map(({ id, group_id, title, status, assignee, project_id, parent_id, created_at }) => ({
+    tasks: tasks.map(({ id, group_id, title, status, assignee, project_id, parent_id, created_at, number }) => ({
       id,
       team_id: group_id,
       title,
@@ -275,7 +249,7 @@ export async function everything(store: Entries, me: string): Promise<Everything
       project_id: projectsOf.get(group_id)?.some((project) => project.id === project_id) ? project_id : null,
       parent_id: parent_id !== null && teamOf.get(parent_id) === group_id ? parent_id : null,
       created_at,
-      number: numberOf.get(id) ?? null,
+      number: number ?? null,
     })),
     relations: [
       ...new Map(
@@ -291,22 +265,16 @@ export async function everything(store: Entries, me: string): Promise<Everything
       .filter(isShown)
       .sort(byAge)
       .map(({ id, task_id, name, type, size, created_at }) => ({ id, task_id, name, type, size, created_at })),
+    refused: await refusedIn(store, teams),
   };
 }
 
-/** What the server has to create and to number, or null. Everything else of a team shows without it. */
-export function toSettle({ teams, tasks }: Pick<Everything, "teams" | "tasks">): Settle | null {
-  const own = teams.filter(({ access }) => access === "owner");
-  const canWrite = new Set(teams.filter(({ access }) => access !== "read").map(({ id }) => id));
-  const unnumbered = tasks.filter((task) => task.number === null && canWrite.has(task.team_id)).slice(0, MAX_NUMBERS);
-  const settle: Settle = {
-    first: own.length === 0,
-    unfinished: own.some((team) => team.unfinished),
-    tasks: Object.fromEntries(
-      [...Map.groupBy(unnumbered, (task) => task.team_id)].map(([team, theirs]) => [team, theirs.map(({ id }) => id)]),
-    ),
-  };
-  return settle.first || settle.unfinished || unnumbered.length > 0 ? settle : null;
+const refusedIn = async (store: Entries, teams: Team[]) =>
+  (await Promise.all(teams.map(async ({ id }) => (await store.in(id).refused()).map((change) => ({ ...change, team: id }))))).flat();
+
+/** The person read the lines. */
+export async function forget(store: Entries, team: string, changes: readonly string[]): Promise<void> {
+  for (const id of changes) await store.in(team).forget(id);
 }
 
 /** Another team of the same owner with the same code. Two pages can choose one code at the same moment. */
@@ -361,39 +329,6 @@ export const unlessRefused = <T, O>(value: Promise<T>, other: O): Promise<T | O>
     if (!(err instanceof Refusal)) throw err;
     return other;
   });
-
-const putNotes = (team: TeamEntries, task: string, notes: string | null) =>
-  team.put("texts", { id: task, task_id: task, text: notes ?? "" });
-
-/** One request numbers at most this many tasks, so it answers in time. The next one goes on. */
-export const MAX_NUMBERS = 50;
-const NUMBER_ATTEMPTS = 30;
-
-/**
- * Gives each of these tasks the next number of the team. Two people can ask for
- * the same number at once, and the cloud then adds one entry and answers the
- * other person that the number is taken. The entry stays when its task goes, so
- * no number comes back. It reads the numbers and nothing else.
- */
-export async function numberTasks(team: TeamEntries, taskIds: string[]): Promise<Map<string, number>> {
-  const given = new Map<string, number>();
-  let rows = await team.list<NumberRow>("numbers");
-  let highest = 0;
-  for (const id of taskIds) {
-    for (let attempt = 0; attempt < NUMBER_ATTEMPTS; attempt++) {
-      const own = rows.find((row) => row.task_id === id);
-      if (own) {
-        given.set(id, own.number);
-        break;
-      }
-      highest = rows.reduce((max, row) => Math.max(max, row.number), highest) + 1;
-      const row = { number: highest, task_id: id };
-      if ((await team.add("numbers", row)).added) rows.push(row);
-      else rows = await team.list<NumberRow>("numbers");
-    }
-  }
-  return given;
-}
 
 export function freeCode(name: string, used: ReadonlySet<string | undefined>): string {
   const code = codeFrom(name);

@@ -4,11 +4,13 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="color-scheme" content="light dark" />
-    <link rel="icon" href="data:," />
+    <link rel="icon" href="/icon.png" />
+    <link rel="apple-touch-icon" href="/icon.png" />
+    <link rel="manifest" href="/app.webmanifest" />
     <title>Todo</title>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root"><p class="loading dim" role="status">Loading</p></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

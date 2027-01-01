@@ -1,7 +1,8 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { use, useCallback, useEffect, useRef, useState } from "react";
 import Markdown from "react-markdown";
 import remarkGfm from "remark-gfm";
-import { api } from "./api";
+import { ApiContext } from "./App";
+import { NoConnection } from "./entries";
 import { ATTACHMENT_TYPES, MARKDOWN, type Attachment, type Task } from "./shared";
 
 /** A link opens a file for five minutes. */
@@ -9,17 +10,20 @@ const LINK_MS = 4 * 60_000;
 
 /** The links of a task's files. A picture that is on the page keeps its link until the link ends. */
 function useLinks({ id, team_id }: Task, files: Attachment[]) {
+  const api = use(ApiContext);
   const [links, setLinks] = useState<Record<string, string>>({});
+  const [offline, setOffline] = useState(false);
   const loadedAt = useRef(0);
   const ids = files.map((file) => file.id).join(" ");
   const load = useCallback(async () => {
     if (!ids) return;
     const started = Date.now();
-    const next = await api.filesOf({ id, team_id }).catch(() => null);
-    if (!next) return;
+    const next = await api.filesOf({ id, team_id }).catch((err: unknown) => err as Error);
+    setOffline(next instanceof NoConnection);
+    if (next instanceof Error) return;
     loadedAt.current = started;
     setLinks(next.links);
-  }, [id, team_id, ids]);
+  }, [api, id, team_id, ids]);
   const renew = useCallback(async () => {
     if (Date.now() - loadedAt.current > LINK_MS) await load();
   }, [load]);
@@ -27,9 +31,13 @@ function useLinks({ id, team_id }: Task, files: Attachment[]) {
   useEffect(() => {
     const back = () => void renew();
     window.addEventListener("focus", back);
-    return () => window.removeEventListener("focus", back);
+    window.addEventListener("online", back);
+    return () => {
+      window.removeEventListener("focus", back);
+      window.removeEventListener("online", back);
+    };
   }, [renew]);
-  return { links, renew };
+  return { links, renew, offline };
 }
 
 export function Files(props: {
@@ -41,7 +49,8 @@ export function Files(props: {
   const { files, canWrite, write } = props;
   const [uploading, setUploading] = useState(false);
   const [viewed, setViewed] = useState<Attachment | null>(null);
-  const { links, renew } = useLinks(props.task, files);
+  const api = use(ApiContext);
+  const { links, renew, offline } = useLinks(props.task, files);
   if (!canWrite && files.length === 0) return null;
 
   const add = async (chosen: File[]) => {
@@ -57,7 +66,7 @@ export function Files(props: {
       <ul className="files">
         {files.map((file) => (
           <li key={file.id}>
-            <button className="file" onClick={() => void renew().then(() => setViewed(file))}>
+            <button className="file" disabled={offline && !links[file.id]} onClick={() => void renew().then(() => setViewed(file))}>
               {file.type === MARKDOWN ? (
                 <span className="thumb" aria-hidden="true">MD</span>
               ) : (
@@ -77,6 +86,7 @@ export function Files(props: {
           </li>
         ))}
       </ul>
+      {offline && files.length > 0 && <p className="dim">You need a connection to open files.</p>}
       {canWrite && (
         <label className="add-file">
           {uploading ? "Uploading…" : "Add file"}

@@ -1,8 +1,8 @@
 /**
  * The local try: the app for four people, each on a port, over the cloud's own code
  * in this process. Nothing reaches a real cloud or a Starkeep installation, and the
- * cloud's entries disappear when the command ends. Each person's browser keeps its copy
- * at the port, so each start of the try uses new ports or a browser that forgot them.
+ * cloud's entries disappear when the command ends. A browser keeps its copy, and the
+ * first answer of the next try takes the place of it.
  */
 import { createServer, type Server as HttpServer } from "node:http";
 import { readFileSync } from "node:fs";
@@ -10,7 +10,8 @@ import { Readable } from "node:stream";
 import { fileURLToPath } from "node:url";
 import { localFetch } from "@starkeep/app-client/local";
 import { buildPage } from "../build-page";
-import { PEOPLE, startPeople, type Server } from "./people";
+import { fill } from "./fill";
+import { cloud, PEOPLE, startPeople, type Server } from "./people";
 import { addSamples } from "./samples";
 
 const TRY_PORT = Number(process.env["TODO_TRY_PORT"] ?? 4680);
@@ -24,7 +25,11 @@ const HEARS_ONLINE = `<script>addEventListener("message", (e) => e.data === "onl
 await buildPage(fileURLToPath(dist), `${BASE}/`, (built) => built.replace("<head>", `<head>${HEARS_ONLINE}`));
 const html = readFileSync(new URL("index.html", dist), "utf8");
 const appOf = await startPeople(() => html);
-await addSamples(appOf);
+if (process.env["TODO_TRY_MANY"]) await fill(appOf("Sam"));
+else await addSamples(appOf);
+
+/** How long each request to Todo or the cloud takes longer, such as 200 for a real cloud. */
+const DELAY_MS = Number(process.env["TODO_TRY_DELAY_MS"] ?? 0);
 
 /** The people whose server answers nothing. */
 const offline = new Set<number>();
@@ -55,10 +60,15 @@ const startOf = (index: number, app: Server): HttpServer => {
     const isFile = method === "GET" && (below.startsWith("/_immutable/") || below === "/shell-worker.js");
     const asked = new URL(isFile ? below : url.pathname, url);
     asked.search = url.search;
+    if (!isFile) await new Promise((done) => setTimeout(done, DELAY_MS));
+    const before = cloud.statements.length;
     const answered = await (isFile ? files : answer)(new Request(asked, { method, headers, body })).catch((err: unknown) => {
       console.error(err);
       return Response.json({ error: "The try failed" }, { status: 500 });
     });
+    if (process.env["TODO_TRY_LOG"] && !isFile) {
+      console.log(`${method} ${below} ${cloud.statements.length - before} statements, ${body?.length ?? 0} letters in`);
+    }
     // A connection that ended while the cloud worked loses its answer, as a real one does.
     if (offline.has(index)) return void req.socket.destroy();
     res.writeHead(answered.status, Object.fromEntries(answered.headers));

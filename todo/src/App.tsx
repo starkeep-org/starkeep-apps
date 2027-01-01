@@ -1,6 +1,7 @@
 import { newGroupId } from "@starkeep/app-client/browser";
-import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
-import { api, Refused, showPerson, signInUrl, signOut } from "./api";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type FormEvent } from "react";
+import { api, Refused, settle, showPerson, signInUrl, signOut } from "./api";
+import { onCount, onEntries, waiting } from "./offline";
 import { Files } from "./Files";
 import { headOf, search, wordsOf } from "./search";
 import {
@@ -60,6 +61,7 @@ function useEverything() {
     showPerson(next.me);
     stored.current = next;
     setAll(next);
+    void settle(next);
   }, []);
 
   const write = useCallback<Write>(
@@ -89,11 +91,15 @@ function useEverything() {
 
   // No notice tells the page about another person's change, so a return to the
   // window loads. A return can send both events, and one load answers them.
+  // The copy reports what its sync brought.
   useEffect(() => {
     let running = false;
+    let again = false;
     const open = async (first: boolean) => {
+      if (running) again = true;
       if (running || writing.current > 0 || document.visibilityState !== "visible") return;
       running = true;
+      again = false;
       try {
         await load();
         setProblem((shownNow) => (first || shownNow?.signedOut ? null : shownNow));
@@ -103,12 +109,18 @@ function useEverything() {
       } finally {
         running = false;
       }
+      if (again) void open(false);
     };
     const back = () => void open(stored.current === null);
     back();
     window.addEventListener("focus", back);
     document.addEventListener("visibilitychange", back);
+    const stop = onEntries(back);
+    // The cloud numbers a new task once it has the task, and its answer to the page's own changes is no news.
+    const stopCount = onCount(() => waiting() === 0 && stored.current && void settle(stored.current));
     return () => {
+      stop();
+      stopCount();
       window.removeEventListener("focus", back);
       document.removeEventListener("visibilitychange", back);
     };
@@ -317,12 +329,26 @@ function Sidebar(props: {
       </ul>
       <AddForm label="New project" onAdd={props.onAdd} />
       <div className="me">
-        <bdi>{all.names[all.me] ?? "No name"}</bdi>
+        <bdi>
+          {all.names[all.me] ?? "No name"}
+          <Waiting />
+        </bdi>
         <button className="plain" onClick={() => void signOut()}>
           Sign out
         </button>
       </div>
     </nav>
+  );
+}
+
+/** How many changes of this browser the cloud does not have yet. */
+function Waiting() {
+  const count = useSyncExternalStore(onCount, waiting);
+  if (count === null) return null;
+  return (
+    <span className="dim waiting" role="status">
+      {count === 0 ? "No changes waiting" : count === 1 ? "1 change waiting" : `${count} changes waiting`}
+    </span>
   );
 }
 

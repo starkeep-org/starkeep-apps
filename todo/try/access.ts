@@ -3,7 +3,8 @@ import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { newGroupId, type SharedDataCaller } from "@starkeep/app-client";
 import { PERSON_HEADER, type Everything, type Texts } from "../src/shared";
-import { Refusal, storeFor } from "../src/server/store";
+import { Refusal } from "../src/entries";
+import {  storeFor } from "../src/server/store";
 import { ask, attach, idOf, PNG, type Name, type Server } from "./people";
 
 export async function checkAccess(appOf: (name: Name) => Server, callerOf: (name: Name) => SharedDataCaller): Promise<void> {

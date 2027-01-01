@@ -114,6 +114,7 @@ aside h2 { margin: 6px 0 0; }
 .markdown ul, .markdown ol { list-style: revert; padding-inline-start: 24px; }
 .me { margin-top: auto; display: flex; align-items: baseline; justify-content: space-between; gap: 8px; padding: 0 10px; }
 .me bdi { min-width: 0; overflow-wrap: anywhere; }
+.waiting { display: block; }
 .loading { padding: 18px 20px; }
 .problem a { color: var(--accent); }
 .problem { position: fixed; bottom: 14px; left: 50%; transform: translateX(-50%); max-width: calc(100vw - 28px); display: flex; align-items: baseline; gap: 14px; background: var(--bg); color: var(--late); border: 1px solid var(--late); border-radius: 8px; padding: 8px 14px; }

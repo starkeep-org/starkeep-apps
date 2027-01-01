@@ -1,18 +1,16 @@
-/** The people of the try, and Todo's server for each of them on a stand-in for the cloud. */
+/** The people of the try, and Todo's server for each of them, on the cloud's own code in this process. */
 import { createHash } from "node:crypto";
 import { resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import type { SharedDataCaller } from "@starkeep/app-client";
-import { SESSION_COOKIE } from "@starkeep/app-client/auth";
 import manifest from "../starkeep.manifest.json" with { type: "json" };
 import { createApp } from "../src/server/app";
-import { createFakeGroups } from "./groups";
 
 // Outside a cloud, the client takes the answer for a project that is not there as "needs the cloud".
 process.env["STARKEEP_APP_CLIENT_MODE"] = "cloud";
 
 /** The checkout that `tsconfig.json` takes `@starkeep/app-client` from. */
-const core = fileURLToPath(new URL("../../../starkeep-core-sta-625-files/", import.meta.url));
+const core = fileURLToPath(new URL("../../../starkeep-core-sta-675-thin/", import.meta.url));
 
 export const PEOPLE = [
   { name: "Sam", id: "11111111-1111-4111-8111-111111111111" },
@@ -24,44 +22,52 @@ export const PEOPLE = [
 export type Name = (typeof PEOPLE)[number]["name"];
 export const idOf = (name: Name): string => PEOPLE.find((person) => person.name === name)!.id;
 
-/** Todo's server for one person. */
+/** Todo's server for one person, with what the cloud answers in front of it. */
 export interface Server {
   fetch(request: Request): Promise<Response>;
-}
-
-/** The server for a person who counts as signed in. In a cloud, the server sends a page without a session away. */
-export function serverFor(person: string, caller: SharedDataCaller, page: () => string = () => ""): Server {
-  const app = createApp({ signedIn: async () => ({ id: person, caller }), page });
-  return {
-    async fetch(request) {
-      const headers = new Headers(request.headers);
-      headers.set("cookie", `${SESSION_COOKIE}=try`);
-      const { method, url } = request;
-      const body = method === "GET" ? undefined : await request.text();
-      return app.fetch(new Request(url, { method, headers, body }));
-    },
-  };
 }
 
 /** What a person's server signs its requests with. */
 export let callerOf: (name: Name) => SharedDataCaller;
 
-/** Serves the files at a port of this computer, for a page in a browser. */
-export let serveFiles: () => Promise<void>;
+/** The try's cloud: the handler of Starkeep's cloud over a database in this process. */
+export interface Cloud {
+  caller(person: string): SharedDataCaller;
+  cookieOf(person: string): string;
+  fromBrowser(person: string, request: Request): Promise<Response>;
+  statements: string[];
+}
+export let cloud: Cloud;
 
-/** Replaces `fetch`, so the servers reach the stand-in and nothing else. */
+/** Replaces `fetch`, so the servers reach the cloud of this process and nothing else. */
 export async function startPeople(page: () => string): Promise<(name: Name) => Server> {
-  const testkit = await import(pathToFileURL(resolve(core, "packages/testkit/src/index.ts")).href);
-  const cloud = createFakeGroups(testkit.createFakeSharedData, {
-    appId: manifest.id,
-    tables: manifest.infraRequirements.appSharedData.tables,
-    files: true,
-    people: PEOPLE.map((person) => ({ ...person, mayUseApp: true, admin: false })),
-  });
-  globalThis.fetch = cloud.fetch;
-  serveFiles = () => cloud.serveFiles();
-  callerOf = (name) => ({ userToken: cloud.tokenOf(idOf(name)), creds: cloud.creds });
-  return (name) => serverFor(idOf(name), callerOf(name), page);
+  const from = (path: string) => import(pathToFileURL(resolve(core, path)).href);
+  const { openTryCloud } = await from("packages/admin-installer/builtin-apps/cloud-data-server/__tests__/try-cloud.ts");
+  const network = globalThis.fetch;
+  cloud = (await openTryCloud(manifest, PEOPLE)) as Cloud;
+  const toCloud = globalThis.fetch;
+  globalThis.fetch = (input, init) => {
+    const { hostname } = new URL(input instanceof Request ? input.url : String(input));
+    return hostname === "127.0.0.1" || hostname === "localhost" ? network(input, init) : toCloud(input, init);
+  };
+  callerOf = (name) => cloud.caller(idOf(name));
+  const exchange = `/apps/${manifest.id}/sync/`;
+  return (name) => {
+    const id = idOf(name);
+    const app = createApp({ signedIn: async () => ({ id, caller: cloud.caller(id) }), page });
+    return {
+      async fetch(request) {
+        // Groups keep files only on a branch that this one does not have.
+        if (request.url.endsWith("/uploads")) return Response.json({ error: "This try keeps no files." }, { status: 501 });
+        if (new URL(request.url).pathname.startsWith(exchange)) return cloud.fromBrowser(id, request);
+        const headers = new Headers(request.headers);
+        headers.set("cookie", `sk_session=try; ${cloud.cookieOf(id)}`);
+        const { method, url } = request;
+        const body = method === "GET" ? undefined : await request.text();
+        return app.fetch(new Request(url, { method, headers, body }));
+      },
+    };
+  };
 }
 
 /** A picture of one point. */

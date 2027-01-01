@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { newGroupId } from "@starkeep/app-client";
-import { ask, attach, idOf, type Name, type Server } from "./people";
+import { ask, idOf, type Name, type Server } from "./people";
 
 /** Kim's project, which Sam can write and Alex can read. */
 export async function addSamples(appOf: (name: Name) => Server): Promise<void> {
@@ -27,9 +27,6 @@ export async function addSamples(appOf: (name: Name) => Server): Promise<void> {
   ]);
   const hotel = await task({ title: "Reserve a hotel", status: "review", notes: "Three rooms, close to the harbor.", assignee: idOf("Alex") });
   const pack = await task({ title: "Pack the bags" });
-  const list = "# Packing list\n\n- [x] Passports\n- [ ] Chargers\n- [ ] Umbrella\n";
-  const attached = await attach(appOf("Kim"), project, pack, "packing-list.md", "text/markdown", Buffer.from(list));
-  if (attached.status !== 200) throw new Error(`The sample file answered ${attached.status}`);
   await task({ title: "Pack rain jackets", parent_id: pack, status: "done" });
   await task({ title: "Pack the camera", parent_id: pack });
   await task({ title: "Buy museum tickets", status: "blocked" });

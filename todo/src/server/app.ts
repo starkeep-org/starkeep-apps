@@ -140,6 +140,19 @@ export function createApp(options: {
   );
 
   app.post(
+    "/api/teams/:team/projects",
+    teamRoute(async ({ store, teamId, c }) => work.addProject(store, teamId, await sent(c))),
+  );
+  app.patch(
+    "/api/teams/:team/projects/:id",
+    teamRoute(async ({ store, teamId, c }) => work.renameProject(store, teamId, param(c, "id"), (await sent(c)).name)),
+  );
+  app.delete(
+    "/api/teams/:team/projects/:id",
+    teamRoute(({ store, teamId, c }) => work.deleteProject(store, teamId, param(c, "id"))),
+  );
+
+  app.post(
     "/api/teams/:team/tasks",
     teamRoute(async ({ store, team, teamId, c }) => {
       const body = await sent(c);

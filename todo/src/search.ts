@@ -12,18 +12,19 @@ const EXCERPT_LENGTH = 90;
 
 export const wordsOf = (query: string): string[] => query.toLocaleLowerCase().split(/\s+/).filter(Boolean);
 
-/** The tasks whose title, notes, comments and file names together hold every word of the query. */
+/** The tasks whose title, notes, comments, file names and project together hold every word of the query. */
 export function search(all: Everything, query: string, found: Found): Hit[] {
   const words = wordsOf(query);
   if (words.length === 0) return [];
   const teams = new Map(all.teams.map((team) => [team.id, team]));
+  const projectOf = ({ team_id, project_id }: Task) => all.projects.find((p) => p.id === project_id && p.team_id === team_id);
   const filesOf = Map.groupBy(all.attachments, (file) => file.task_id);
   const hits = all.tasks.flatMap((task) => {
     const team = teams.get(task.team_id);
     if (!team) return [];
     const title = headOf(team, task);
-    const files = (filesOf.get(task.id) ?? []).map((file) => file.name);
-    const around = (word: string) => found[task.team_id]?.[task.id]?.[word] ?? excerptOf(files, word);
+    const names = [projectOf(task)?.name ?? "", ...(filesOf.get(task.id) ?? []).map((file) => file.name)];
+    const around = (word: string) => found[task.team_id]?.[task.id]?.[word] ?? excerptOf(names, word);
     if (!words.every((word) => title.includes(word) || around(word) !== null)) return [];
     const missing = words.find((word) => !title.includes(word));
     const excerpt = missing === undefined ? null : around(missing);

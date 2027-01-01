@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { newGroupId } from "@starkeep/app-client";
 import { ask, attach, idOf, type Name, type Server } from "./people";
 
-/** Kim's team, which Sam can write and Alex can read. */
+/** Kim's team with one project, which Sam can write and Alex can read. */
 export async function addSamples(appOf: (name: Name) => Server): Promise<void> {
   const send = async (name: Name, method: string, path: string, body: unknown): Promise<any> => {
     const { status, body: answer } = await ask(appOf(name), method, path, body);
@@ -13,9 +13,11 @@ export async function addSamples(appOf: (name: Name) => Server): Promise<void> {
   await send("Kim", "POST", "teams", { id: team, name: "Family" });
   await send("Kim", "PUT", `teams/${team}/members/${idOf("Sam")}`, { canWrite: true });
   await send("Kim", "PUT", `teams/${team}/members/${idOf("Alex")}`, { canWrite: false });
+  const trip = randomUUID();
+  await send("Kim", "POST", `teams/${team}/projects`, { id: trip, name: "Trip to Boston" });
   const task = async (fields: Record<string, unknown>, comments: [Name, string][] = []) => {
     const id = randomUUID();
-    await send("Kim", "POST", `teams/${team}/tasks`, { id, ...fields });
+    await send("Kim", "POST", `teams/${team}/tasks`, { id, project_id: trip, ...fields });
     for (const [name, text] of comments) {
       await send(name, "POST", `teams/${team}/tasks/${id}/comments`, { id: randomUUID(), text });
     }
@@ -35,5 +37,5 @@ export async function addSamples(appOf: (name: Name) => Server): Promise<void> {
   await task({ title: "Buy museum tickets", status: "blocked" });
   await task({ title: "Look for a boat tour", status: "backlog" });
   await send("Kim", "PUT", `teams/${team}/tasks/${train}/relations/${team}/${hotel}`, {});
-  await task({ title: "Ask the neighbors to water the plants", status: "done", assignee: idOf("Kim") });
+  await task({ title: "Ask the neighbors to water the plants", project_id: null, status: "done", assignee: idOf("Kim") });
 }

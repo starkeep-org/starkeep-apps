@@ -1,4 +1,4 @@
-import { ATTACHMENT_TYPES, MARKDOWN, PERSON_HEADER, type Everything, type Found, type Settle, type Settled, type Statuses, type Task, type TaskChange, type Texts } from "./shared";
+import { ATTACHMENT_TYPES, MARKDOWN, PERSON_HEADER, type Everything, type Found, type Project, type Settle, type Settled, type Statuses, type Task, type TaskChange, type Texts } from "./shared";
 
 const base = import.meta.env.BASE_URL.replace(/\/+$/, "");
 
@@ -84,7 +84,11 @@ export const api = {
     send("PUT", `teams/${id(team)}/members/${id(person)}`, { canWrite }),
   removeMember: (team: string, person: string) =>
     send("DELETE", `teams/${id(team)}/members/${id(person)}`),
-  addTask: (team: string, task: { id: string; title: string; parent_id?: string }) =>
+  addProject: ({ team_id, ...project }: Project) => send("POST", `teams/${id(team_id)}/projects`, project),
+  renameProject: (project: Project, name: string) =>
+    send("PATCH", `teams/${id(project.team_id)}/projects/${id(project.id)}`, { name }),
+  deleteProject: (project: Project) => send("DELETE", `teams/${id(project.team_id)}/projects/${id(project.id)}`),
+  addTask: (team: string, task: { id: string; title: string } & TaskChange) =>
     send("POST", `teams/${id(team)}/tasks`, task),
   changeTask: (task: TaskIn, change: TaskChange) => send("PATCH", at(task), change),
   deleteTask: (task: TaskIn) => send("DELETE", at(task)),

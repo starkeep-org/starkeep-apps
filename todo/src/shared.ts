@@ -50,6 +50,13 @@ export interface Team {
   unfinished: boolean;
 }
 
+/** A collection of tasks inside one team. It decides nothing about access. */
+export interface Project {
+  id: string;
+  team_id: string;
+  name: string;
+}
+
 export interface Task {
   id: string;
   /** Counts up in the team. The cloud alone gives it, so a task that has not reached the cloud has none. */
@@ -59,6 +66,8 @@ export interface Task {
   /** The ID of one of the team's statuses. */
   status: string;
   assignee: string | null;
+  /** A project of the same team. */
+  project_id: string | null;
   /** The task that this one is a part of, in the same team. */
   parent_id: string | null;
   created_at: string;
@@ -131,6 +140,7 @@ export interface Everything {
   people: string[];
   names: Record<string, string>;
   teams: Team[];
+  projects: Project[];
   tasks: Task[];
   /** Only the pairs whose two tasks this person can read. */
   relations: KeptRelation[];
@@ -138,7 +148,7 @@ export interface Everything {
   attachments: Attachment[];
 }
 
-export type TaskChange = Partial<Pick<Task, "title" | "status" | "assignee" | "parent_id">> & { notes?: string | null };
+export type TaskChange = Partial<Pick<Task, "title" | "status" | "assignee" | "project_id" | "parent_id">> & { notes?: string | null };
 
 /** The body of `POST /api/settle`: what the page found missing. */
 export interface Settle {

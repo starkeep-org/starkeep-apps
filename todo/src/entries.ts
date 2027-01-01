@@ -4,7 +4,7 @@
  */
 import type { AppGroup, Person } from "@starkeep/app-client";
 
-export type Table = "teams" | "tasks" | "numbers" | "relations" | "comments" | "texts" | "attachments";
+export type Table = "teams" | "projects" | "tasks" | "numbers" | "relations" | "comments" | "texts" | "attachments";
 export type Row = Readonly<Record<string, unknown>>;
 /** An entry of a read over all teams, with the ID of its team. */
 export type InTeam<T> = T & { group_id: string };

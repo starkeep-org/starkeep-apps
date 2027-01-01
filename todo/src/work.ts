@@ -15,6 +15,7 @@ import {
   type Comment,
   type Everything,
   type Found,
+  type Project,
   type Team,
   type Relation,
   type Settle,
@@ -102,6 +103,16 @@ export async function setStatuses(store: Entries, teamId: string, body: Body): P
   await team.change("teams", { id: ABOUT }, { statuses: JSON.stringify({ ...next, removed }) });
 }
 
+export async function addProject(store: Entries, team: string, body: Body): Promise<void> {
+  await store.in(team).add("projects", { id: newId(body.id), name: text(body.name, "name") });
+}
+
+export const renameProject = (store: Entries, team: string, id: string, name: unknown) =>
+  store.in(team).change("projects", { id }, { name: text(name, "name") });
+
+/** The tasks stay as they are, because a task whose project is gone counts as one without a project. */
+export const deleteProject = (store: Entries, team: string, id: string) => store.in(team).remove("projects", { id });
+
 /** The task has no number yet. {@link numberTasks} gives it. */
 export async function addTask(store: Entries, teamId: string, body: Body): Promise<void> {
   const team = store.in(teamId);
@@ -110,7 +121,7 @@ export async function addTask(store: Entries, teamId: string, body: Body): Promi
   const status = fields.status ?? (await statusesOf(team)).start;
   if (notes) await putNotes(team, id, notes);
   const created_at = new Date().toISOString();
-  await team.add("tasks", { id, title, assignee: null, parent_id: null, created_at, ...fields, status });
+  await team.add("tasks", { id, title, assignee: null, project_id: null, parent_id: null, created_at, ...fields, status });
 }
 
 export async function changeTask(store: Entries, teamId: string, id: string, body: Body): Promise<void> {
@@ -222,6 +233,7 @@ export async function everything(store: Entries, me: string): Promise<Everything
     store.listAll<RelationRow>("relations"),
     store.listAll<Attachment>("attachments"),
   ]);
+  const projects = await store.listAll<Omit<Project, "team_id">>("projects");
 
   const aboutOf = new Map<string, AboutRow>(abouts.map((about) => [about.group_id, about]));
   const teams = places.map(({ id, can, owner, people }): Team => {
@@ -237,6 +249,7 @@ export async function everything(store: Entries, me: string): Promise<Everything
   /** Whether the page shows the task that this entry of a team names. */
   const isShown = (entry: InTeam<{ task_id: string }>) => teamOf.get(entry.task_id) === entry.group_id;
 
+  const projectsOf = Map.groupBy(projects, (project) => project.group_id);
   const readersOf = new Map(teams.map(({ id, owner, members }) => [id, [owner, ...members.map(({ person }) => person)]]));
 
   const numberOf = new Map(numbers.filter(isShown).map((row) => [row.task_id, row.number]));
@@ -249,13 +262,17 @@ export async function everything(store: Entries, me: string): Promise<Everything
     people: users.map((user) => user.id),
     names: Object.fromEntries([...known].map(([id, name]) => [id, name ?? "No name"])),
     teams: teams.sort((a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id)),
-    tasks: tasks.map(({ id, group_id, title, status, assignee, parent_id, created_at }) => ({
+    projects: projects
+      .map(({ id, group_id, name }) => ({ id, team_id: group_id, name }))
+      .sort((a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id)),
+    tasks: tasks.map(({ id, group_id, title, status, assignee, project_id, parent_id, created_at }) => ({
       id,
       team_id: group_id,
       title,
       status,
-      // A person who left the team, and a parent that somebody deleted, count as none.
+      // A person who left the team, and a project or a parent that somebody deleted, count as none.
       assignee: assignee !== null && readersOf.get(group_id)!.includes(assignee) ? assignee : null,
+      project_id: projectsOf.get(group_id)?.some((project) => project.id === project_id) ? project_id : null,
       parent_id: parent_id !== null && teamOf.get(parent_id) === group_id ? parent_id : null,
       created_at,
       number: numberOf.get(id) ?? null,
@@ -431,6 +448,14 @@ async function taskChange(
       }
     }
     fields.assignee = assignee as string | null;
+  }
+  if ("project_id" in body) {
+    const { project_id } = body;
+    if (project_id !== null) {
+      const [project] = typeof project_id === "string" ? await team.list("projects", { id: project_id }) : [];
+      if (!project) throw new Refusal(400, "The project is not in this team");
+    }
+    fields.project_id = project_id as string | null;
   }
   if ("parent_id" in body) {
     const parent = body.parent_id;

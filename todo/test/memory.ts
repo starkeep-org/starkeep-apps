@@ -9,7 +9,7 @@ interface Place {
   people: Map<string, "read" | "write">;
   tables: Map<Table, Row[]>;
 }
-const TABLES: Table[] = ["teams", "tasks", "numbers", "relations", "comments", "texts", "attachments"];
+const TABLES: Table[] = ["teams", "projects", "tasks", "numbers", "relations", "comments", "texts", "attachments"];
 const KEYS: Partial<Record<Table, string[]>> = { numbers: ["number"], relations: ["a", "b"] };
 /** The tables with the rule "author" in the manifest. */
 const BY_AUTHOR: Table[] = ["teams", "comments"];

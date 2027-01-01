@@ -2,9 +2,10 @@
 import assert from "node:assert/strict";
 import { beforeEach, test } from "node:test";
 import { Refusal } from "../src/entries";
+import { search } from "../src/search";
 import { DEFAULT_STATUSES, statusOf, type Everything } from "../src/shared";
 import {
-  addComment, addTask, changeTask, deleteComment, deleteTask, everything, find, numberTasks, partsBelow,
+  addComment, addProject, addTask, changeTask, deleteComment, deleteProject, deleteTask, everything, find, numberTasks, partsBelow,
   relate, setCode, setStatuses, textsOf, toSettle, unrelate, withSameCode,
 } from "../src/work";
 import { Cloud } from "./memory";
@@ -121,6 +122,26 @@ test("A link to a task that is gone stays out", async () => {
   assert.deepEqual([relations, comments, attachments], [[], [], []]);
   await refused(404, relate(cloud.as("sam"), { team: "trip", id: "a" }, { team: "trip", id: "gone" }));
   await refused(400, changeTask(cloud.as("sam"), "trip", "a", { parent_id: "gone" }));
+});
+
+test("A task of a deleted project counts as a task without one, and the deletion changes no task", async () => {
+  await addProject(cloud.as("kim"), "trip", { id: idOf(1), name: " Rome " });
+  await addTask(cloud.as("kim"), "trip", { id: idOf(2), title: "Pack", project_id: idOf(1) });
+  const before = structuredClone(cloud.rows("trip", "tasks"));
+  assert.deepEqual((await seen()).projects, [{ id: idOf(1), team_id: "trip", name: "Rome" }]);
+  assert.equal((await taskOf(idOf(2))).project_id, idOf(1));
+  assert.deepEqual(search(await seen(), "rome", {}).map(({ task, excerpt }) => [task.id, excerpt]), [[idOf(2), "Rome"]]);
+  await deleteProject(cloud.as("kim"), "trip", idOf(1));
+  assert.equal((await taskOf(idOf(2))).project_id, null);
+  assert.deepEqual(cloud.rows("trip", "tasks"), before);
+});
+
+test("A task takes no project of another team", async () => {
+  await addProject(cloud.as("sam"), "home", { id: idOf(1), name: "Roof" });
+  cloud.task("trip", "a");
+  await refused(400, changeTask(cloud.as("sam"), "trip", "a", { project_id: idOf(1) }));
+  Object.assign(cloud.rows("trip", "tasks")[0]!, { project_id: idOf(1) });
+  assert.equal((await taskOf("a")).project_id, null);
 });
 
 // Double relations

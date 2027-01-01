@@ -127,6 +127,27 @@ export async function checkAccess(appOf: (name: Name) => Server, callerOf: (name
   await expect(200, "Kim", "PATCH", at(task), { team_id: kims });
   assert.equal((await all("Sam")).tasks[0]?.team_id, team);
 
+  // A project collects tasks of one team. Everybody who can write in the team changes it, and a task without one stays as it is.
+  const [trip, kimsTrip] = [randomUUID(), randomUUID()];
+  await expect(200, "Kim", "POST", `teams/${team}/projects`, { id: trip, name: "Trip" });
+  await expect(200, "Kim", "POST", `teams/${kims}/projects`, { id: kimsTrip, name: "Kim's trip" });
+  await expect(200, "Kim", "PATCH", at(task), { project_id: trip });
+  await expect(400, "Kim", "PATCH", at(task), { project_id: kimsTrip });
+  await expect(400, "Kim", "POST", `teams/${team}/tasks`, { id: randomUUID(), title: "No", project_id: kimsTrip });
+  await expect(400, "Sam", "POST", `teams/${team}/projects`, { id: randomUUID(), name: " " });
+  await expect(200, "Sam", "PATCH", `teams/${team}/projects/${trip}`, { name: "Trip to Rome" });
+  await expect(404, "Sam", "PATCH", `teams/${team}/projects/${kimsTrip}`, { name: "No" });
+  for (const name of ["Sam", "Kim", "Alex"] as const) {
+    const seen = await all(name);
+    assert.deepEqual(seen.projects.filter((p) => p.team_id === team), [{ id: trip, team_id: team, name: "Trip to Rome" }]);
+    assert.equal(seen.projects.some((p) => p.id === kimsTrip), name === "Kim");
+    assert.equal(seen.tasks.find((t) => t.id === task)?.project_id, trip);
+  }
+  assert.deepEqual((await all("Robin")).projects, []);
+  await expect(200, "Sam", "DELETE", `teams/${team}/projects/${trip}`);
+  assert.deepEqual((await all("Alex")).tasks.map((t) => [t.id, t.project_id]), [[task, null]]);
+  await expect(400, "Kim", "PATCH", at(task), { project_id: trip });
+
   // A team starts with six statuses, and its owner alone changes them.
   const statuses = (await all("Kim")).teams.find((p) => p.id === team)!.statuses;
   assert.deepEqual(statuses.list.map((s) => s.name), ["Backlog", "Blocked", "Todo", "In Progress", "In Review", "Done"]);
@@ -287,6 +308,8 @@ export async function checkAccess(appOf: (name: Name) => Server, callerOf: (name
   await expect(200, "Sam", "PUT", relate(task, other));
   const said = randomUUID();
   await expect(200, "Sam", "POST", `${at(task)}/comments`, { id: said, text: "Said" });
+  const kept = randomUUID();
+  await expect(200, "Sam", "POST", `teams/${team}/projects`, { id: kept, name: "Kept" });
   type Right = "read" | "write" | "owner";
   const addressesOf = (id: string): [Right, string, string, unknown?][] => {
     const [root, one] = [`teams/${id}`, `teams/${id}/tasks/${task}`];
@@ -297,6 +320,9 @@ export async function checkAccess(appOf: (name: Name) => Server, callerOf: (name
       ["owner", "PUT", `${root}/members/${idOf("Robin")}`, { canWrite: true }],
       ["owner", "DELETE", `${root}/members/${idOf("Kim")}`],
       ["owner", "DELETE", root],
+      ["write", "POST", `${root}/projects`, { id: randomUUID(), name: "No" }],
+      ["write", "PATCH", `${root}/projects/${kept}`, { name: "No" }],
+      ["write", "DELETE", `${root}/projects/${kept}`],
       ["write", "POST", `${root}/tasks`, { id: randomUUID(), title: "No" }],
       ["write", "PATCH", one, { title: "No", notes: "No", status: "todo", assignee: null, parent_id: null }],
       ["write", "DELETE", one],

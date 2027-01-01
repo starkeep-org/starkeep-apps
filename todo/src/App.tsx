@@ -13,6 +13,7 @@ import {
   statusOf,
   type Everything,
   type Found,
+  type Project,
   type Team,
   type Statuses,
   type Task,
@@ -141,8 +142,14 @@ const changeTask = (write: Write, task: Task, { notes, ...change }: TaskChange) 
     (shown) => ({ ...shown, tasks: shown.tasks.map((t) => (t.id === task.id ? { ...t, ...change } : t)) }),
   );
 
-/** The team that this person opened last in this browser. */
-const lastTeamKey = (me: string) => `todo:team:${me}`;
+/** The list on the page: the tasks of a team, or those of one of its projects. */
+interface Place {
+  team: string;
+  project: string | null;
+}
+/** The place that this person opened last in this browser. */
+const lastPlaceKey = (me: string) => `todo:place:${me}`;
+const lastPlace = (me: string): Partial<Place> => JSON.parse(localStorage.getItem(lastPlaceKey(me)) ?? "{}") as Partial<Place>;
 
 /** The notes and the comments' texts of the open task. They load again with each new answer of the server. */
 function useTexts(all: Everything, { id, team_id }: Task) {
@@ -180,8 +187,8 @@ function toggled(team: Team, task: Task): string {
   return (finished.find((status) => status.id === "done") ?? finished[0])?.id ?? start;
 }
 
-const addTask = (write: Write, team: Team, title: string, parent: string | null) => {
-  const task = { id: crypto.randomUUID(), title, ...(parent ? { parent_id: parent } : {}) };
+const addTask = (write: Write, team: Team, title: string, place: Pick<Task, "project_id" | "parent_id">) => {
+  const task = { id: crypto.randomUUID(), title, ...place };
   return write(
     () => api.addTask(team.id, task),
     (shown) => ({
@@ -194,7 +201,6 @@ const addTask = (write: Write, team: Team, title: string, parent: string | null)
           team_id: team.id,
           status: team.statuses.start,
           assignee: null,
-          parent_id: parent,
           created_at: new Date().toISOString(),
         },
       ],
@@ -204,7 +210,7 @@ const addTask = (write: Write, team: Team, title: string, parent: string | null)
 
 export function App() {
   const { all, problem, clearProblem, write } = useEverything();
-  const [teamId, setTeamId] = useState<string | null>(null);
+  const [place, setPlace] = useState<Place | null>(null);
   const [taskId, setTaskId] = useState<string | null>(null);
   const [query, setQuery] = useState("");
   /** On a narrow window, the list of teams and the team take turns. */
@@ -217,13 +223,14 @@ export function App() {
     );
   }
 
-  const wanted = teamId ?? localStorage.getItem(lastTeamKey(all.me));
-  const team = all.teams.find((p) => p.id === wanted) ?? all.teams[0] ?? null;
+  const wanted = place ?? lastPlace(all.me);
+  const team = all.teams.find((p) => p.id === wanted.team) ?? all.teams[0] ?? null;
+  const project = all.projects.find((p) => p.id === wanted.project && p.team_id === team?.id) ?? null;
   const task = all.tasks.find((t) => t.id === taskId) ?? null;
   const taskTeam = task && all.teams.find((p) => p.id === task.team_id);
-  const show = (id: string) => {
-    localStorage.setItem(lastTeamKey(all.me), id);
-    setTeamId(id);
+  const show = (team: string, project: string | null = null) => {
+    localStorage.setItem(lastPlaceKey(all.me), JSON.stringify({ team, project }));
+    setPlace({ team, project });
     setTaskId(null);
     setQuery("");
     setListShown(false);
@@ -234,7 +241,7 @@ export function App() {
     <div className={`app${task ? " with-detail" : ""}${listShown ? " list-shown" : ""}`}>
       <Sidebar
         all={all}
-        current={searching ? null : (team?.id ?? null)}
+        current={searching || !team ? null : { team: team.id, project: project?.id ?? null }}
         query={query}
         onQuery={(text) => {
           setQuery(text);
@@ -253,6 +260,15 @@ export function App() {
           show(id);
           return saving;
         }}
+        onAddProject={async (team_id, name) => {
+          const project = { id: crypto.randomUUID(), team_id, name };
+          const saving = write(
+            () => api.addProject(project),
+            (shown) => ({ ...shown, projects: [...shown.projects, project] }),
+          );
+          show(team_id, project.id);
+          return saving;
+        }}
       />
       <main>
         <button className="to-list" onClick={() => setListShown(true)}>
@@ -262,9 +278,10 @@ export function App() {
           <Results all={all} query={query} openId={taskId} onOpen={setTaskId} />
         ) : team ? (
           <TeamView
-            key={team.id}
+            key={`${team.id} ${project?.id}`}
             all={all}
             team={team}
+            project={project}
             openId={taskId}
             onOpen={setTaskId}
             write={write}
@@ -303,13 +320,14 @@ export function App() {
 
 function Sidebar(props: {
   all: Everything;
-  current: string | null;
+  current: Place | null;
   query: string;
   onQuery: (query: string) => void;
-  onShow: (team: string) => void;
+  onShow: (team: string, project?: string) => void;
   onAdd: (name: string) => Promise<boolean>;
+  onAddProject: (team: string, name: string) => Promise<boolean>;
 }) {
-  const { all } = props;
+  const { all, current } = props;
   return (
     <nav aria-label="Teams">
       <input
@@ -324,12 +342,32 @@ function Sidebar(props: {
           <li key={team.id}>
             <button
               className="team"
-              aria-current={team.id === props.current}
+              aria-current={team.id === current?.team && current.project === null}
               onClick={() => props.onShow(team.id)}
             >
               <bdi>{team.name}</bdi>
               {team.access !== "owner" && <bdi className="dim">{all.names[team.owner]}</bdi>}
             </button>
+            <ul className="projects" aria-label={`Projects of ${team.name}`}>
+              {all.projects
+                .filter((project) => project.team_id === team.id)
+                .map((project) => (
+                  <li key={project.id}>
+                    <button
+                      className="team"
+                      aria-current={team.id === current?.team && project.id === current.project}
+                      onClick={() => props.onShow(team.id, project.id)}
+                    >
+                      <bdi>{project.name}</bdi>
+                    </button>
+                  </li>
+                ))}
+              {team.id === current?.team && team.access !== "read" && (
+                <li>
+                  <AddForm label="New project" onAdd={(name) => props.onAddProject(team.id, name)} />
+                </li>
+              )}
+            </ul>
           </li>
         ))}
       </ul>
@@ -371,37 +409,50 @@ function AddForm(props: { label: string; multiline?: boolean; onAdd: (text: stri
   );
 }
 
+/** The tasks of a team, or those of one of its projects. */
 function TeamView(props: {
   all: Everything;
   team: Team;
+  project: Project | null;
   openId: string | null;
   onOpen: (task: string) => void;
   write: Write;
 }) {
-  const { all, team, write } = props;
+  const { all, team, project, write } = props;
   /** The groups that the person opened or closed. The others show their tasks unless these are finished. */
   const [folds, setFolds] = useState<Record<string, boolean>>({});
   const [showStatuses, setShowStatuses] = useState(false);
   const [showPeople, setShowPeople] = useState(false);
+  const [showProject, setShowProject] = useState(false);
   const canWrite = team.access !== "read";
-  const tasks = all.tasks.filter((task) => task.team_id === team.id);
+  const tasks = all.tasks.filter((task) => task.team_id === team.id && (!project || task.project_id === project.id));
   const sameCode = team.access === "owner" ? withSameCode(all.teams, team) : undefined;
 
   return (
     <>
       <header>
-        <h1><bdi>{team.name}</bdi></h1>
+        <h1>
+          <bdi>{(project ?? team).name}</bdi> {project && <bdi className="dim">{team.name}</bdi>}
+        </h1>
         {!canWrite && <span className="dim">Read only</span>}
-        <button className="plain" aria-expanded={showPeople} onClick={() => setShowPeople(!showPeople)}>
-          People <span className="dim">{team.members.length + 1}</span>
-        </button>
-        {team.access === "owner" && (
+        {project && canWrite && (
+          <button className="plain" aria-expanded={showProject} onClick={() => setShowProject(!showProject)}>
+            Edit
+          </button>
+        )}
+        {!project && (
+          <button className="plain" aria-expanded={showPeople} onClick={() => setShowPeople(!showPeople)}>
+            People <span className="dim">{team.members.length + 1}</span>
+          </button>
+        )}
+        {!project && team.access === "owner" && (
           <button className="plain" aria-expanded={showStatuses} onClick={() => setShowStatuses(!showStatuses)}>
             Statuses
           </button>
         )}
       </header>
-      {sameCode && (
+      {project && showProject && <ProjectSettings project={project} write={write} />}
+      {!project && sameCode && (
         <p role="status">
           <bdi>{sameCode.name}</bdi> also has the code {team.code}.{" "}
           <button className="plain" onClick={() => setShowPeople(true)}>
@@ -414,7 +465,7 @@ function TeamView(props: {
       {canWrite && (
         <AddForm
           label="New task"
-          onAdd={(title) => addTask(write, team, title, null)}
+          onAdd={(title) => addTask(write, team, title, { project_id: project?.id ?? null, parent_id: null })}
         />
       )}
       {tasks.length === 0 && <p className="dim">No tasks</p>}
@@ -635,6 +686,32 @@ function People({ all, team, write }: { all: Everything; team: Team; write: Writ
   );
 }
 
+/** The name and the deletion of a project, for everybody who can write in its team. */
+function ProjectSettings({ project, write }: { project: Project; write: Write }) {
+  const isThis = ({ id, team_id }: Project) => id === project.id && team_id === project.team_id;
+  return (
+    <section className="people" aria-label="Project">
+      <div className="project-actions">
+        <Draft
+          label="Project name"
+          value={project.name}
+          onSave={(name) => (name.trim() ? write(() => api.renameProject(project, name)) : Promise.resolve())}
+        />
+        <Deletion
+          label="Delete project"
+          question="Delete this project? Its tasks stay."
+          onDelete={() =>
+            void write(
+              () => api.deleteProject(project),
+              (shown) => ({ ...shown, projects: shown.projects.filter((other) => !isThis(other)) }),
+            )
+          }
+        />
+      </div>
+    </section>
+  );
+}
+
 /** The names, the order and the meaning of a team's statuses, for its owner. */
 function StatusSettings({ tasks, team, write }: { tasks: Task[]; team: Team; write: Write }) {
   const { list, start } = team.statuses;
@@ -732,8 +809,27 @@ function StatusSettings({ tasks, team, write }: { tasks: Task[]; team: Team; wri
   );
 }
 
-function OwnerActions({ team, write }: { team: Team; write: Write }) {
+/** A button that asks before it deletes. */
+function Deletion({ label, question, onDelete }: { label: string; question: string; onDelete: () => void }) {
   const [asking, setAsking] = useState(false);
+  return asking ? (
+    <p>
+      {question}{" "}
+      <button className="delete" onClick={onDelete}>
+        {label}
+      </button>{" "}
+      <button className="plain" onClick={() => setAsking(false)}>
+        Cancel
+      </button>
+    </p>
+  ) : (
+    <button className="delete" onClick={() => setAsking(true)}>
+      {label}
+    </button>
+  );
+}
+
+function OwnerActions({ team, write }: { team: Team; write: Write }) {
   return (
     <div className="owner-actions">
       <Draft
@@ -750,21 +846,11 @@ function OwnerActions({ team, write }: { team: Team; write: Write }) {
           onSave={(code) => (code.trim() ? write(() => api.setCode(team.id, code)) : Promise.resolve())}
         />
       </label>
-      {asking ? (
-        <p>
-          Delete this team and its tasks for everyone?{" "}
-          <button className="delete" onClick={() => void write(() => api.deleteTeam(team.id))}>
-            Delete team
-          </button>{" "}
-          <button className="plain" onClick={() => setAsking(false)}>
-            Cancel
-          </button>
-        </p>
-      ) : (
-        <button className="delete" onClick={() => setAsking(true)}>
-          Delete team
-        </button>
-      )}
+      <Deletion
+        label="Delete team"
+        question="Delete this team and its tasks for everyone?"
+        onDelete={() => void write(() => api.deleteTeam(team.id))}
+      />
     </div>
   );
 }
@@ -780,6 +866,7 @@ function Detail(props: {
   const { all, task, team, write } = props;
   const canWrite = team.access !== "read";
   const current = statusOf(team.statuses, task.status);
+  const projects = all.projects.filter((project) => project.team_id === team.id);
   const { texts, changeTexts, failed, load } = useTexts(all, task);
   const change = (patch: TaskChange) => changeTask(write, task, patch);
   const readers = [team.owner, ...team.members.map((m) => m.person)];
@@ -861,6 +948,21 @@ function Detail(props: {
           ))}
         </select>
       </label>
+      <label className="field">
+        <span>Project</span>
+        <select
+          value={projects.some((p) => p.id === task.project_id) ? task.project_id! : ""}
+          disabled={!canWrite}
+          onChange={(e) => void change({ project_id: e.target.value || null })}
+        >
+          <option value="">None</option>
+          {projects.map((project) => (
+            <option key={project.id} value={project.id}>
+              {project.name}
+            </option>
+          ))}
+        </select>
+      </label>
       {failed && !texts && (
         <p className="error" role="alert">
           The notes did not load.{" "}
@@ -923,7 +1025,7 @@ function Detail(props: {
           />
         ))}
       </ul>
-      {canWrite && <AddForm label="New subtask" onAdd={(title) => addTask(write, team, title, task.id)} />}
+      {canWrite && <AddForm label="New subtask" onAdd={(title) => addTask(write, team, title, { project_id: task.project_id, parent_id: task.id })} />}
       {(canWrite || related.length > 0) && <h2>Related tasks</h2>}
       <ul className="tasks">
         {related.map(({ other, keeper }) => (

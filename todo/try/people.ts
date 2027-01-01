@@ -8,7 +8,7 @@ import manifest from "../starkeep.manifest.json" with { type: "json" };
 import { createApp } from "../src/server/app";
 import { createFakeGroups } from "./groups";
 
-// Outside a cloud, the client takes the answer for a project that is not there as "needs the cloud".
+// Outside a cloud, the client takes the answer for a team that is not there as "needs the cloud".
 process.env["STARKEEP_APP_CLIENT_MODE"] = "cloud";
 
 /** The checkout that `tsconfig.json` takes `@starkeep/app-client` from. */
@@ -71,14 +71,14 @@ export const PNG = Buffer.from(
 );
 
 /** Uploads a file to a task as the page does, and answers the status of the last request with the file's ID. */
-export async function attach(app: Server, project: string, task: string, name: string, type: string, bytes: Buffer) {
+export async function attach(app: Server, team: string, task: string, name: string, type: string, bytes: Buffer) {
   const hash = createHash("sha256").update(bytes).digest("hex");
-  const started = await ask(app, "POST", `projects/${project}/tasks/${task}/uploads`, { type, size: bytes.length, hash });
+  const started = await ask(app, "POST", `teams/${team}/tasks/${task}/uploads`, { type, size: bytes.length, hash });
   if (started.status !== 200) return { status: started.status, id: "" };
   const { id, upload } = started.body as { id: string; upload: { url: string; headers: Record<string, string> } };
   const stored = await fetch(upload.url, { method: "PUT", headers: upload.headers, body: new Uint8Array(bytes) });
   if (!stored.ok) return { status: stored.status, id };
-  return { status: (await ask(app, "POST", `projects/${project}/tasks/${task}/attachments`, { id, name })).status, id };
+  return { status: (await ask(app, "POST", `teams/${team}/tasks/${task}/attachments`, { id, name })).status, id };
 }
 
 /** A request to a person's server, as the page sends it. */

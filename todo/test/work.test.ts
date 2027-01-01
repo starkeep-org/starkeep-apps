@@ -22,11 +22,11 @@ beforeEach(() => {
 });
 const seen = (person = "sam"): Promise<Everything> => everything(cloud.as(person), person);
 const taskOf = async (id: string) => (await seen()).tasks.find((task) => task.id === id)!;
-const tripOf = async (person = "sam") => (await seen(person)).projects.find(({ id }) => id === "trip")!;
+const tripOf = async (person = "sam") => (await seen(person)).teams.find(({ id }) => id === "trip")!;
 
 test("Reading writes nothing", async () => {
   cloud.task("trip", "a");
-  cloud.rows("home", "projects").length = 0;
+  cloud.rows("home", "teams").length = 0;
   const before = structuredClone(cloud.places);
   for (const person of ["sam", "kim", "alex", "robin"]) await seen(person);
   assert.deepEqual(cloud.places, before);
@@ -63,21 +63,21 @@ test("The owner cannot remove a status that a task has", async () => {
   await refused(400, setStatuses(cloud.as("sam"), "trip", { ...DEFAULT_STATUSES, list }));
 });
 
-test("Many removed statuses do not fill the project's entry of 16 KiB", async () => {
+test("Many removed statuses do not fill the team's entry of 16 KiB", async () => {
   const name = "界".repeat(60);
   for (let round = 0; round < 4; round++) {
     const list = Array.from({ length: 29 }, (_, i) => ({ id: idOf(round * 100 + i), name, done: false }));
     await setStatuses(cloud.as("sam"), "trip", { list: [...list, shipped], start: list[0]!.id });
   }
-  const stored = String(cloud.rows("trip", "projects")[0]!["statuses"]);
+  const stored = String(cloud.rows("trip", "teams")[0]!["statuses"]);
   assert.ok(Buffer.byteLength(stored) < 15.5 * 1024, `${Buffer.byteLength(stored)} bytes`);
 });
 
 test("Statuses and names that Todo cannot read count as the default ones", async () => {
   for (const statuses of ["{", "null", "[]", '{"list":[]}', '{"list":[{"id":"x"}],"start":"x"}']) {
-    Object.assign(cloud.rows("trip", "projects")[0]!, { statuses, name: " ", code: "no code" });
+    Object.assign(cloud.rows("trip", "teams")[0]!, { statuses, name: " ", code: "no code" });
     const { name, code, statuses: shown } = await tripOf();
-    assert.deepEqual([name, code, shown], ["New project", "NP", DEFAULT_STATUSES]);
+    assert.deepEqual([name, code, shown], ["New team", "NT", DEFAULT_STATUSES]);
   }
 });
 
@@ -113,35 +113,35 @@ test("A link to a task that is gone stays out", async () => {
   cloud.task("trip", "a", { parent_id: "gone" });
   cloud.task("trip", "b", { parent_id: "elsewhere" });
   cloud.task("home", "elsewhere");
-  cloud.rows("trip", "relations").push({ a: "a", b: "gone", a_project: "trip", b_project: "trip" });
+  cloud.rows("trip", "relations").push({ a: "a", b: "gone", a_team: "trip", b_team: "trip" });
   cloud.rows("trip", "comments").push({ id: "late", task_id: "gone", text: "Too late", created_by: "sam", created_at: "" });
   cloud.rows("trip", "attachments").push({ id: "file", task_id: "gone", name: "x", created_at: "" });
   const { tasks, relations, comments, attachments } = await seen();
   assert.deepEqual(tasks.map(({ parent_id }) => parent_id), [null, null, null]);
   assert.deepEqual([relations, comments, attachments], [[], [], []]);
-  await refused(404, relate(cloud.as("sam"), { project: "trip", id: "a" }, { project: "trip", id: "gone" }));
+  await refused(404, relate(cloud.as("sam"), { team: "trip", id: "a" }, { team: "trip", id: "gone" }));
   await refused(400, changeTask(cloud.as("sam"), "trip", "a", { parent_id: "gone" }));
 });
 
 // Double relations
-test("A relation that two projects hold shows once, and a removal removes both", async () => {
+test("A relation that two teams hold shows once, and a removal removes both", async () => {
   cloud.task("trip", "a");
   cloud.task("home", "b");
-  const pair = { a: "a", b: "b", a_project: "trip", b_project: "home" };
-  for (const project of ["trip", "home"]) cloud.rows(project, "relations").push({ ...pair });
+  const pair = { a: "a", b: "b", a_team: "trip", b_team: "home" };
+  for (const team of ["trip", "home"]) cloud.rows(team, "relations").push({ ...pair });
   assert.equal((await seen()).relations.length, 1);
-  await unrelate(cloud.as("sam"), { project: "home", id: "b" }, { project: "trip", id: "a" });
+  await unrelate(cloud.as("sam"), { team: "home", id: "b" }, { team: "trip", id: "a" });
   assert.deepEqual([cloud.rows("trip", "relations"), cloud.rows("home", "relations")], [[], []]);
 });
 
 // Equal codes
-test("Two projects that got one code each name the other, and a new code ends it", async () => {
+test("Two teams that got one code each name the other, and a new code ends it", async () => {
   await refused(400, setCode(cloud.as("sam"), "home", "sam", "trip"));
-  Object.assign(cloud.rows("home", "projects")[0]!, { code: "TRIP" });
+  Object.assign(cloud.rows("home", "teams")[0]!, { code: "TRIP" });
   cloud.create("kims", "kim", { sam: "read" }, { code: "TRIP" });
   const others = async () => {
-    const { projects } = await seen();
-    return Object.fromEntries(projects.map((project) => [project.id, withSameCode(projects, project)?.id]));
+    const { teams } = await seen();
+    return Object.fromEntries(teams.map((team) => [team.id, withSameCode(teams, team)?.id]));
   };
   assert.deepEqual(await others(), { trip: "home", home: "trip", kims: undefined });
   await setCode(cloud.as("sam"), "home", "sam", "house");
@@ -149,7 +149,7 @@ test("Two projects that got one code each name the other, and a new code ends it
 });
 
 // Comments
-test("The author and the project's owner delete a comment, and nobody else", async () => {
+test("The author and the team's owner delete a comment, and nobody else", async () => {
   cloud.task("trip", "a");
   await addComment(cloud.as("sam"), "trip", "a", { id: idOf(1), text: " By Sam " });
   await addComment(cloud.as("kim"), "trip", "a", { id: idOf(2), text: "By Kim" });
@@ -170,7 +170,7 @@ test("A writer deletes a task with a comment of another person, and no page show
   await deleteTask(cloud.as("kim"), "trip", "kim", "a");
   assert.deepEqual(cloud.rows("trip", "comments").map(({ id }) => id), [idOf(1), idOf(2), idOf(4)]);
   assert.deepEqual((await seen()).comments.map(({ id }) => id), [idOf(2), idOf(4)]);
-  // The owner of the project takes every comment along.
+  // The owner of the team takes every comment along.
   await deleteTask(cloud.as("sam"), "trip", "sam", "b");
   assert.deepEqual(cloud.rows("trip", "comments").map(({ id }) => id), [idOf(1)]);
 });
@@ -199,9 +199,9 @@ test("The page names the tasks without a number, and numbering reads the numbers
   assert.equal(toSettle(await seen("sam")), null);
 });
 
-test("A project without its name shows as new, and its owner's page asks to finish it", async () => {
-  cloud.rows("trip", "projects").length = 0;
-  for (const person of ["sam", "kim"]) assert.equal((await tripOf(person)).name, "New project");
+test("A team without its name shows as new, and its owner's page asks to finish it", async () => {
+  cloud.rows("trip", "teams").length = 0;
+  for (const person of ["sam", "kim"]) assert.equal((await tripOf(person)).name, "New team");
   assert.equal(toSettle(await seen("sam"))?.unfinished, true);
   assert.equal(toSettle(await seen("kim"))?.unfinished, false);
 });

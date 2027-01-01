@@ -25,9 +25,9 @@ const load = async (path = "all") => {
 };
 
 await load();
-const project = newGroupId();
-const store = storeFor(callerOf("Sam")).in(project);
-await ask(appOf("Sam"), "POST", "projects", { id: project, name: "Starkeep" });
+const team = newGroupId();
+const store = storeFor(callerOf("Sam")).in(team);
+await ask(appOf("Sam"), "POST", "teams", { id: team, name: "Starkeep" });
 const words = "sync cloud album photo member device change picture link install ".repeat(200);
 const tasks = Array.from({ length: TASKS }, () => randomUUID());
 for (const [i, id] of tasks.entries()) {
@@ -46,5 +46,5 @@ for (let i = 0; i < COMMENTS; i += 1) {
 console.log(`${TASKS} tasks with ${NOTES} letters of notes, ${COMMENTS} comments with ${TEXT} letters`);
 console.log("a load:", await load());
 console.log("a search:", await load("find?q=sync"));
-console.log("an open task:", await load(`projects/${project}/tasks/${tasks[0]}/texts`));
+console.log("an open task:", await load(`teams/${team}/tasks/${tasks[0]}/texts`));
 process.exit(0);

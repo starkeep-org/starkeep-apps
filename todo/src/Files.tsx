@@ -8,18 +8,18 @@ import { ATTACHMENT_TYPES, MARKDOWN, type Attachment, type Task } from "./shared
 const LINK_MS = 4 * 60_000;
 
 /** The links of a task's files. A picture that is on the page keeps its link until the link ends. */
-function useLinks({ id, project_id }: Task, files: Attachment[]) {
+function useLinks({ id, team_id }: Task, files: Attachment[]) {
   const [links, setLinks] = useState<Record<string, string>>({});
   const loadedAt = useRef(0);
   const ids = files.map((file) => file.id).join(" ");
   const load = useCallback(async () => {
     if (!ids) return;
     const started = Date.now();
-    const next = await api.filesOf({ id, project_id }).catch(() => null);
+    const next = await api.filesOf({ id, team_id }).catch(() => null);
     if (!next) return;
     loadedAt.current = started;
     setLinks(next.links);
-  }, [id, project_id, ids]);
+  }, [id, team_id, ids]);
   const renew = useCallback(async () => {
     if (Date.now() - loadedAt.current > LINK_MS) await load();
   }, [load]);
@@ -69,7 +69,7 @@ export function Files(props: {
               <button
                 className="plain"
                 aria-label={`Remove ${file.name}`}
-                onClick={() => void write(() => api.deleteAttachment(props.task.project_id, file.id))}
+                onClick={() => void write(() => api.deleteAttachment(props.task.team_id, file.id))}
               >
                 Remove
               </button>

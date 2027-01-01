@@ -66,31 +66,31 @@ export async function signOut(): Promise<void> {
 
 const id = encodeURIComponent;
 
-/** A task as its address names it. The server looks for the task in this project alone. */
-type TaskIn = Pick<Task, "id" | "project_id">;
-const at = (task: TaskIn) => `projects/${id(task.project_id)}/tasks/${id(task.id)}`;
+/** A task as its address names it. The server looks for the task in this team alone. */
+type TaskIn = Pick<Task, "id" | "team_id">;
+const at = (task: TaskIn) => `teams/${id(task.team_id)}/tasks/${id(task.id)}`;
 
 export const api = {
   all: () => send<Everything>("GET", "all"),
   settle: (missing: Settle) => send<Settled>("POST", "settle", missing),
   textsOf: (task: TaskIn) => send<Texts>("GET", `${at(task)}/texts`),
   find: (query: string) => send<Found>("GET", `find?q=${id(query)}`),
-  addProject: (project: { id: string; name: string }) => send("POST", "projects", project),
-  renameProject: (project: string, name: string) => send("PATCH", `projects/${id(project)}`, { name }),
-  setCode: (project: string, code: string) => send("PUT", `projects/${id(project)}/code`, { code }),
-  setStatuses: (project: string, statuses: Statuses) => send("PUT", `projects/${id(project)}/statuses`, statuses),
-  deleteProject: (project: string) => send("DELETE", `projects/${id(project)}`),
-  setMember: (project: string, person: string, canWrite: boolean) =>
-    send("PUT", `projects/${id(project)}/members/${id(person)}`, { canWrite }),
-  removeMember: (project: string, person: string) =>
-    send("DELETE", `projects/${id(project)}/members/${id(person)}`),
-  addTask: (project: string, task: { id: string; title: string; parent_id?: string }) =>
-    send("POST", `projects/${id(project)}/tasks`, task),
+  addTeam: (team: { id: string; name: string }) => send("POST", "teams", team),
+  renameTeam: (team: string, name: string) => send("PATCH", `teams/${id(team)}`, { name }),
+  setCode: (team: string, code: string) => send("PUT", `teams/${id(team)}/code`, { code }),
+  setStatuses: (team: string, statuses: Statuses) => send("PUT", `teams/${id(team)}/statuses`, statuses),
+  deleteTeam: (team: string) => send("DELETE", `teams/${id(team)}`),
+  setMember: (team: string, person: string, canWrite: boolean) =>
+    send("PUT", `teams/${id(team)}/members/${id(person)}`, { canWrite }),
+  removeMember: (team: string, person: string) =>
+    send("DELETE", `teams/${id(team)}/members/${id(person)}`),
+  addTask: (team: string, task: { id: string; title: string; parent_id?: string }) =>
+    send("POST", `teams/${id(team)}/tasks`, task),
   changeTask: (task: TaskIn, change: TaskChange) => send("PATCH", at(task), change),
   deleteTask: (task: TaskIn) => send("DELETE", at(task)),
-  relate: (task: TaskIn, other: TaskIn) => send("PUT", `${at(task)}/relations/${id(other.project_id)}/${id(other.id)}`),
+  relate: (task: TaskIn, other: TaskIn) => send("PUT", `${at(task)}/relations/${id(other.team_id)}/${id(other.id)}`),
   unrelate: (task: TaskIn, other: TaskIn) =>
-    send("DELETE", `${at(task)}/relations/${id(other.project_id)}/${id(other.id)}`),
+    send("DELETE", `${at(task)}/relations/${id(other.team_id)}/${id(other.id)}`),
   addComment: (task: TaskIn, comment: { id: string; text: string }) => send("POST", `${at(task)}/comments`, comment),
   filesOf: (task: TaskIn) => send<{ links: Record<string, string> }>("GET", `${at(task)}/files`),
   /** The page sends the bytes to Starkeep, and then tells the server about them. */
@@ -109,8 +109,8 @@ export const api = {
     if (!res.ok) throw new Refused(res.status, "The upload failed. Try again.");
     await send("POST", `${at(task)}/attachments`, { id: started.id, name: file.name });
   },
-  deleteAttachment: (project: string, attachment: string) =>
-    send("DELETE", `projects/${id(project)}/attachments/${id(attachment)}`),
-  deleteComment: (project: string, comment: string) =>
-    send("DELETE", `projects/${id(project)}/comments/${id(comment)}`),
+  deleteAttachment: (team: string, attachment: string) =>
+    send("DELETE", `teams/${id(team)}/attachments/${id(attachment)}`),
+  deleteComment: (team: string, comment: string) =>
+    send("DELETE", `teams/${id(team)}/comments/${id(comment)}`),
 };

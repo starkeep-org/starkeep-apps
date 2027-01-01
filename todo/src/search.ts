@@ -1,8 +1,8 @@
-import { labelOf, shortIdOf, statusOf, type Everything, type Found, type Project, type Task } from "./shared";
+import { labelOf, shortIdOf, statusOf, type Everything, type Found, type Team, type Task } from "./shared";
 
 export interface Hit {
   task: Task;
-  project: string;
+  team: string;
   done: boolean;
   /** The text around the match, when the title does not hold every word. */
   excerpt: string | null;
@@ -16,30 +16,30 @@ export const wordsOf = (query: string): string[] => query.toLocaleLowerCase().sp
 export function search(all: Everything, query: string, found: Found): Hit[] {
   const words = wordsOf(query);
   if (words.length === 0) return [];
-  const projects = new Map(all.projects.map((project) => [project.id, project]));
+  const teams = new Map(all.teams.map((team) => [team.id, team]));
   const filesOf = Map.groupBy(all.attachments, (file) => file.task_id);
   const hits = all.tasks.flatMap((task) => {
-    const project = projects.get(task.project_id);
-    if (!project) return [];
-    const title = headOf(project, task);
+    const team = teams.get(task.team_id);
+    if (!team) return [];
+    const title = headOf(team, task);
     const files = (filesOf.get(task.id) ?? []).map((file) => file.name);
-    const around = (word: string) => found[task.project_id]?.[task.id]?.[word] ?? excerptOf(files, word);
+    const around = (word: string) => found[task.team_id]?.[task.id]?.[word] ?? excerptOf(files, word);
     if (!words.every((word) => title.includes(word) || around(word) !== null)) return [];
     const missing = words.find((word) => !title.includes(word));
     const excerpt = missing === undefined ? null : around(missing);
-    return [{ task, project: project.name, done: statusOf(project.statuses, task.status).done, excerpt }];
+    return [{ task, team: team.name, done: statusOf(team.statuses, task.status).done, excerpt }];
   });
   // The task with this very ID comes first, then a match in the title, and an open task before a finished one.
   const rank = (hit: Hit) =>
-    labelOf(projects.get(hit.task.project_id), hit.task).toLocaleLowerCase() === words.join(" ")
+    labelOf(teams.get(hit.task.team_id), hit.task).toLocaleLowerCase() === words.join(" ")
       ? -1
       : (hit.excerpt === null ? 0 : 1) + (hit.done ? 2 : 0);
   return hits.sort((a, b) => rank(a) - rank(b));
 }
 
 /** The ID and the title in lower case. The short ID stays, so a person who noted it still finds the task. */
-export const headOf = (project: Project | undefined, task: Task): string =>
-  `${labelOf(project, task)} ${shortIdOf(task)} ${task.title}`.toLocaleLowerCase();
+export const headOf = (team: Team | undefined, task: Task): string =>
+  `${labelOf(team, task)} ${shortIdOf(task)} ${task.title}`.toLocaleLowerCase();
 
 export function excerptOf(texts: string[], word: string): string | null {
   for (const text of texts) {

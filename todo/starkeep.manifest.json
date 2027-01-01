@@ -2,7 +2,7 @@
   "id": "todo",
   "name": "Todo",
   "version": "0.1.0",
-  "description": "Projects and tasks that people work on together.",
+  "description": "Teams and tasks that people work on together.",
   "tier": "official",
   "protocolMinVersion": "1.10.0",
   "targets": ["cloud"],
@@ -11,7 +11,7 @@
       "files": "groups",
       "tables": [
         {
-          "name": "projects",
+          "name": "teams",
           "in": "groups",
           "changeBy": "author",
           "columns": [
@@ -50,8 +50,8 @@
           "columns": [
             { "name": "a", "type": "text", "primaryKey": true, "notNull": true },
             { "name": "b", "type": "text", "primaryKey": true, "notNull": true },
-            { "name": "a_project", "type": "text", "notNull": true },
-            { "name": "b_project", "type": "text", "notNull": true }
+            { "name": "a_team", "type": "text", "notNull": true },
+            { "name": "b_team", "type": "text", "notNull": true }
           ]
         },
         {

@@ -1,4 +1,4 @@
-/** Projects and their entries in the cloud. A project is a group of Starkeep. */
+/** Teams and their entries in the cloud. A team is a group of Starkeep. */
 import { createHmac } from "node:crypto";
 import {
   addSharedEntry,
@@ -29,19 +29,19 @@ import {
   type SharedFileResult,
 } from "@starkeep/app-client";
 import manifest from "../../starkeep.manifest.json" with { type: "json" };
-import { Refusal, type InProject, type Row, type Table } from "../entries";
+import { Refusal, type InTeam, type Row, type Table } from "../entries";
 
 export const APP_ID = manifest.id;
 
 type Result<T> = SharedDataResult<T> | SharedFileResult<T>;
 
-/** A person outside a project gets the same answer as for a project that does not exist. */
+/** A person outside a team gets the same answer as for a team that does not exist. */
 const ANSWERS: Partial<Record<SharedDataRefusal | "full" | "not-arrived", [number, string]>> = {
   missing: [404, "Not found"],
   "no-group": [404, "Not found"],
-  "read-only": [403, "You can only read this project"],
+  "read-only": [403, "You can only read this team"],
   "not-owner": [403, "Only the owner can change this"],
-  // The owner of a project adds its entry in `projects`. For a comment, `deleteComment` answers in its own words.
+  // The owner of a team adds its entry in `teams`. For a comment, `deleteComment` answers in its own words.
   "not-author": [403, "Only the owner can change this"],
   "group-exists": [409, "The ID is taken"],
   "too-large": [400, "The text or the file is too large"],
@@ -88,7 +88,7 @@ async function allPages<T>(
   return entries as T[];
 }
 
-/** An entry or a file that is already gone counts as removed. A project that is gone is a refusal. */
+/** An entry or a file that is already gone counts as removed. A team that is gone is a refusal. */
 const unlessMissing = (err: unknown): void => {
   if (!(err instanceof Refusal && err.reason === "missing")) throw err;
 };
@@ -98,55 +98,55 @@ export function storeFor(caller: SharedDataCaller) {
     valueWhenFree(() => listPeople(APP_ID, from, ids ? { ids } : {}));
 
   return {
-    /** The projects of the person, with the person's right, the owner and the other people. */
-    projects: (): Promise<AppGroup[]> => valueWhenFree(() => listGroups(APP_ID, caller)),
-    /** The person's project with this ID, new or not. Null when the ID is taken, also by a deleted project. */
-    createProject: async (id: string): Promise<AppGroup | null> =>
+    /** The teams of the person, with the person's right, the owner and the other people. */
+    teams: (): Promise<AppGroup[]> => valueWhenFree(() => listGroups(APP_ID, caller)),
+    /** The person's team with this ID, new or not. Null when the ID is taken, also by a deleted team. */
+    createTeam: async (id: string): Promise<AppGroup | null> =>
       valueWhenFree(() => createGroup(APP_ID, id, caller)).catch((err: unknown) => {
         if (err instanceof Refusal && err.reason === "group-exists") return null;
         throw err;
       }),
     /**
-     * The ID of a person's first project. Two windows that load at once get the same
+     * The ID of a person's first team. Two windows that load at once get the same
      * one. It rests on a secret of Todo's server, so nobody else can take it first.
      */
-    async firstProjectOf(person: string): Promise<string> {
+    async firstTeamOf(person: string): Promise<string> {
       const creds = caller.creds ?? (await loadAppCredentials(APP_ID));
       if (!creds) throw new Refusal(501, "Todo needs the cloud");
-      const hex = createHmac("sha256", creds.hmacSecret).update(`todo first project v1\n${person}`).digest("hex");
+      const hex = createHmac("sha256", creds.hmacSecret).update(`todo first team v1\n${person}`).digest("hex");
       return `set-${hex.replace(/^(.{8})(.{4})(.{4})(.{4})(.{12}).*$/, "$1-$2-$3-$4-$5")}`;
     },
-    /** The entries of one table in all projects of the person. */
-    listAll: <T>(table: Table, where: Row = {}): Promise<InProject<T>[]> =>
+    /** The entries of one table in all teams of the person. */
+    listAll: <T>(table: Table, where: Row = {}): Promise<InTeam<T>[]> =>
       allPages((query) => listEntriesOfAllGroups(APP_ID, table, caller, query), where),
-    /** One project. Starkeep checks the person's right in it at each call. */
-    in(project: string) {
-      const inProject = { ...caller, group: project };
+    /** One team. Starkeep checks the person's right in it at each call. */
+    in(team: string) {
+      const inTeam = { ...caller, group: team };
       return {
         list: <T>(table: Table, where: Row = {}): Promise<T[]> =>
-          allPages((query) => listSharedEntries(APP_ID, table, inProject, query), where),
-        add: async (table: Table, row: Row) => valueWhenFree(() => addSharedEntry(APP_ID, table, row, inProject)),
-        put: async (table: Table, row: Row) => valueWhenFree(() => putSharedEntry(APP_ID, table, row, inProject)),
+          allPages((query) => listSharedEntries(APP_ID, table, inTeam, query), where),
+        add: async (table: Table, row: Row) => valueWhenFree(() => addSharedEntry(APP_ID, table, row, inTeam)),
+        put: async (table: Table, row: Row) => valueWhenFree(() => putSharedEntry(APP_ID, table, row, inTeam)),
         change: async (table: Table, key: Row, patch: Row) =>
-          valueWhenFree(() => changeSharedEntry(APP_ID, table, key, patch, inProject)),
+          valueWhenFree(() => changeSharedEntry(APP_ID, table, key, patch, inTeam)),
         remove: async (table: Table, key: Row): Promise<void> => {
-          await valueWhenFree(() => deleteSharedEntry(APP_ID, table, key, inProject)).catch(unlessMissing);
+          await valueWhenFree(() => deleteSharedEntry(APP_ID, table, key, inTeam)).catch(unlessMissing);
         },
         setPerson: async (person: string, can: "read" | "write") =>
-          valueWhenFree(() => setGroupMember(APP_ID, project, person, can, caller)),
+          valueWhenFree(() => setGroupMember(APP_ID, team, person, can, caller)),
         removePerson: async (person: string) =>
-          valueWhenFree(() => removeGroupMember(APP_ID, project, person, caller)),
-        /** The names of people who are on the project's list or added an entry to it. */
-        names: (ids: readonly string[]) => people(inProject, ids),
-        startFile: async (file: NewSharedFile) => valueWhenFree(() => startSharedFile(APP_ID, file, inProject)),
-        keepFile: async (id: string) => valueWhenFree(() => keepSharedFile(APP_ID, id, inProject)),
+          valueWhenFree(() => removeGroupMember(APP_ID, team, person, caller)),
+        /** The names of people who are on the team's list or added an entry to it. */
+        names: (ids: readonly string[]) => people(inTeam, ids),
+        startFile: async (file: NewSharedFile) => valueWhenFree(() => startSharedFile(APP_ID, file, inTeam)),
+        keepFile: async (id: string) => valueWhenFree(() => keepSharedFile(APP_ID, id, inTeam)),
         linksOf: async (files: readonly { id: string; name: string }[]) =>
-          files.length > 0 ? valueWhenFree(() => sharedFileLinks(APP_ID, files, inProject)) : {},
+          files.length > 0 ? valueWhenFree(() => sharedFileLinks(APP_ID, files, inTeam)) : {},
         removeFile: async (id: string): Promise<void> => {
-          await valueWhenFree(() => removeSharedFile(APP_ID, id, inProject)).catch(unlessMissing);
+          await valueWhenFree(() => removeSharedFile(APP_ID, id, inTeam)).catch(unlessMissing);
         },
-        /** The entries and the files of the project go with it. */
-        deleteProject: async () => valueWhenFree(() => deleteGroup(APP_ID, project, caller)),
+        /** The entries and the files of the team go with it. */
+        deleteTeam: async () => valueWhenFree(() => deleteGroup(APP_ID, team, caller)),
       };
     },
     /** The people with a name who use Todo, whom an owner can pick. */
@@ -155,4 +155,4 @@ export function storeFor(caller: SharedDataCaller) {
 }
 
 export type Store = ReturnType<typeof storeFor>;
-export type ProjectStore = ReturnType<Store["in"]>;
+export type TeamStore = ReturnType<Store["in"]>;

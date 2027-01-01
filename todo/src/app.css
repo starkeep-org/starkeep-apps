@@ -40,9 +40,9 @@ ul { list-style: none; margin: 0; padding: 0; }
 
 .app { min-height: 100vh; display: grid; grid-template-columns: 220px minmax(0, 1fr); }
 nav { background: var(--side); border-right: 1px solid var(--line); padding: 14px 10px; display: flex; flex-direction: column; gap: 12px; }
-.project { width: 100%; display: flex; align-items: baseline; justify-content: space-between; gap: 8px; text-align: left; padding: 8px 10px; border-radius: 8px; overflow-wrap: anywhere; }
-.project[aria-current="true"] { background: var(--line); font-weight: 600; }
-.project .dim { white-space: nowrap; }
+.team { width: 100%; display: flex; align-items: baseline; justify-content: space-between; gap: 8px; text-align: left; padding: 8px 10px; border-radius: 8px; overflow-wrap: anywhere; }
+.team[aria-current="true"] { background: var(--line); font-weight: 600; }
+.team .dim { white-space: nowrap; }
 
 main { padding: 18px 20px; max-width: 800px; width: 100%; }
 header { display: flex; align-items: baseline; gap: 12px; margin-bottom: 14px; }

@@ -2,22 +2,22 @@ import { randomUUID } from "node:crypto";
 import { newGroupId } from "@starkeep/app-client";
 import { ask, attach, idOf, type Name, type Server } from "./people";
 
-/** Kim's project, which Sam can write and Alex can read. */
+/** Kim's team, which Sam can write and Alex can read. */
 export async function addSamples(appOf: (name: Name) => Server): Promise<void> {
   const send = async (name: Name, method: string, path: string, body: unknown): Promise<any> => {
     const { status, body: answer } = await ask(appOf(name), method, path, body);
     if (status !== 200) throw new Error(`${method} ${path}: ${status} ${JSON.stringify(answer)}`);
     return answer;
   };
-  const project = newGroupId();
-  await send("Kim", "POST", "projects", { id: project, name: "Trip to Boston" });
-  await send("Kim", "PUT", `projects/${project}/members/${idOf("Sam")}`, { canWrite: true });
-  await send("Kim", "PUT", `projects/${project}/members/${idOf("Alex")}`, { canWrite: false });
+  const team = newGroupId();
+  await send("Kim", "POST", "teams", { id: team, name: "Family" });
+  await send("Kim", "PUT", `teams/${team}/members/${idOf("Sam")}`, { canWrite: true });
+  await send("Kim", "PUT", `teams/${team}/members/${idOf("Alex")}`, { canWrite: false });
   const task = async (fields: Record<string, unknown>, comments: [Name, string][] = []) => {
     const id = randomUUID();
-    await send("Kim", "POST", `projects/${project}/tasks`, { id, ...fields });
+    await send("Kim", "POST", `teams/${team}/tasks`, { id, ...fields });
     for (const [name, text] of comments) {
-      await send(name, "POST", `projects/${project}/tasks/${id}/comments`, { id: randomUUID(), text });
+      await send(name, "POST", `teams/${team}/tasks/${id}/comments`, { id: randomUUID(), text });
     }
     return id;
   };
@@ -28,12 +28,12 @@ export async function addSamples(appOf: (name: Name) => Server): Promise<void> {
   const hotel = await task({ title: "Reserve a hotel", status: "review", notes: "Three rooms, close to the harbor.", assignee: idOf("Alex") });
   const pack = await task({ title: "Pack the bags" });
   const list = "# Packing list\n\n- [x] Passports\n- [ ] Chargers\n- [ ] Umbrella\n";
-  const attached = await attach(appOf("Kim"), project, pack, "packing-list.md", "text/markdown", Buffer.from(list));
+  const attached = await attach(appOf("Kim"), team, pack, "packing-list.md", "text/markdown", Buffer.from(list));
   if (attached.status !== 200) throw new Error(`The sample file answered ${attached.status}`);
   await task({ title: "Pack rain jackets", parent_id: pack, status: "done" });
   await task({ title: "Pack the camera", parent_id: pack });
   await task({ title: "Buy museum tickets", status: "blocked" });
   await task({ title: "Look for a boat tour", status: "backlog" });
-  await send("Kim", "PUT", `projects/${project}/tasks/${train}/relations/${project}/${hotel}`, {});
+  await send("Kim", "PUT", `teams/${team}/tasks/${train}/relations/${team}/${hotel}`, {});
   await task({ title: "Ask the neighbors to water the plants", status: "done", assignee: idOf("Kim") });
 }

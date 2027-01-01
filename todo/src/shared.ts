@@ -11,6 +11,8 @@ export interface Statuses {
   list: Status[];
   /** The status of a new task, which is never a finished one. */
   start: string;
+  /** Statuses that the owner removed. No task can get one, and a task that has one keeps its name and meaning. */
+  removed: Status[];
 }
 
 export const DEFAULT_STATUSES: Statuses = {
@@ -23,13 +25,14 @@ export const DEFAULT_STATUSES: Statuses = {
     { id: "done", name: "Done", done: true },
   ],
   start: "todo",
+  removed: [],
 };
 export const MAX_STATUSES = 30;
 
-/** The status of a task. A task whose status was just removed shows the one of a new task. */
+/** The status of a task, also a removed one. A task with an unknown status shows the one of a new task. */
 export function statusOf(statuses: Statuses, id: string): Status {
-  const named = (wanted: string) => statuses.list.find((status) => status.id === wanted);
-  return named(id) ?? named(statuses.start) ?? statuses.list[0]!;
+  const named = (wanted: string, from: Status[]) => from.find((status) => status.id === wanted);
+  return named(id, statuses.list) ?? named(id, statuses.removed) ?? named(statuses.start, statuses.list) ?? statuses.list[0]!;
 }
 
 export interface Project {
@@ -43,6 +46,8 @@ export interface Project {
   /** Everybody with access besides the owner. */
   members: { person: string; canWrite: boolean }[];
   statuses: Statuses;
+  /** Whether the creation stopped before the project got a name. `POST /api/settle` finishes it. */
+  unfinished: boolean;
 }
 
 export interface Task {
@@ -134,3 +139,19 @@ export interface Everything {
 }
 
 export type TaskChange = Partial<Pick<Task, "title" | "status" | "assignee" | "parent_id">> & { notes?: string | null };
+
+/** The body of `POST /api/settle`: what the page found missing. */
+export interface Settle {
+  /** Whether the person owns no project. Who deleted the first project does not get it back. */
+  first: boolean;
+  /** Whether a project of the person is without its name. */
+  unfinished: boolean;
+  /** The tasks without a number, by project. */
+  tasks: Record<string, string[]>;
+}
+export interface Settled {
+  /** Whether a project came or got a name, so the page reads again. */
+  changed: boolean;
+  /** The number of each named task, by project. */
+  numbers: Record<string, Record<string, number>>;
+}

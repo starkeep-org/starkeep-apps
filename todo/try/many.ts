@@ -41,8 +41,7 @@ for (const [i, id] of tasks.entries()) {
 for (let i = 0; i < COMMENTS; i += 1) {
   const created_at = new Date(1.761e12 + i * 6e4).toISOString();
   const place = { id: randomUUID(), task_id: tasks[i % TASKS]! };
-  await store.add("texts", { ...place, text: words.slice(0, TEXT) });
-  await store.add("comments", { ...place, created_at });
+  await store.add("comments", { ...place, text: words.slice(0, TEXT), created_at });
 }
 console.log(`${TASKS} tasks with ${NOTES} letters of notes, ${COMMENTS} comments with ${TEXT} letters`);
 console.log("a load:", await load());

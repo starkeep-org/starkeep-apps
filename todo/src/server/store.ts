@@ -1,4 +1,4 @@
-/** Projects and their entries, with a refusal as an exception that carries the HTTP status. A project is a group of Starkeep. */
+/** Projects and their entries in the cloud. A project is a group of Starkeep. */
 import { createHmac } from "node:crypto";
 import {
   addSharedEntry,
@@ -29,23 +29,9 @@ import {
   type SharedFileResult,
 } from "@starkeep/app-client";
 import manifest from "../../starkeep.manifest.json" with { type: "json" };
+import { Refusal, type InProject, type Row, type Table } from "../entries";
 
 export const APP_ID = manifest.id;
-
-type Table = "projects" | "tasks" | "numbers" | "relations" | "comments" | "texts" | "attachments";
-type Row = Readonly<Record<string, unknown>>;
-/** An entry of a read over all projects, with the ID of its project. */
-export type InProject<T> = T & { group_id: string };
-
-export class Refusal extends Error {
-  constructor(
-    readonly status: number,
-    message: string,
-    readonly reason?: string,
-  ) {
-    super(message);
-  }
-}
 
 type Result<T> = SharedDataResult<T> | SharedFileResult<T>;
 
@@ -55,7 +41,7 @@ const ANSWERS: Partial<Record<SharedDataRefusal | "full" | "not-arrived", [numbe
   "no-group": [404, "Not found"],
   "read-only": [403, "You can only read this project"],
   "not-owner": [403, "Only the owner can change this"],
-  // Only the table `projects` has the rule "author", and the owner adds its entry.
+  // The owner of a project adds its entry in `projects`. For a comment, `deleteComment` answers in its own words.
   "not-author": [403, "Only the owner can change this"],
   "group-exists": [409, "The ID is taken"],
   "too-large": [400, "The text or the file is too large"],

@@ -19,6 +19,7 @@ import {
   type TaskChange,
   type Texts,
 } from "./shared";
+import { partsBelow, toSettle, withSameCode } from "./work";
 
 /** Sends a change. `now` shows it on the page before the cloud answers. */
 type Write = (work: () => Promise<unknown>, now?: (all: Everything) => Everything) => Promise<boolean>;
@@ -31,6 +32,23 @@ const problemOf = (e: unknown, before = ""): Problem => ({
   text: before + (e instanceof Refused ? e.message : "Starkeep did not answer."),
   signedOut: e instanceof Refused && e.status === 401,
 });
+
+/** Whether the server answered the question for the first project. A deleted one does not come back. */
+let askedForFirst = false;
+
+/** Reads all projects, and has the server create and number what is missing. */
+async function loadEverything(): Promise<Everything> {
+  const all = await api.all();
+  const missing = toSettle(all);
+  if (!missing || (askedForFirst && !missing.unfinished && Object.keys(missing.tasks).length === 0)) return all;
+  // Without an answer, the page shows what it has, and the next load asks again.
+  const settled = await api.settle(missing).catch(() => null);
+  if (!settled) return all;
+  askedForFirst = true;
+  if (settled.changed) return api.all();
+  const numberOf = (task: Task) => task.number ?? settled.numbers[task.project_id]?.[task.id] ?? null;
+  return { ...all, tasks: all.tasks.map((task) => ({ ...task, number: numberOf(task) })) };
+}
 
 function useEverything() {
   const [all, setAll] = useState<Everything | null>(null);
@@ -45,7 +63,7 @@ function useEverything() {
     const mine = ++latest.current;
     let next: Everything;
     try {
-      next = await api.all();
+      next = await loadEverything();
     } catch (e) {
       // A person who lost the app must not keep reading the projects here.
       if (e instanceof Refused && e.status === 403) {
@@ -229,7 +247,7 @@ export function App() {
             () => api.addProject({ id, name }),
             (shown) => ({
               ...shown,
-              projects: [...shown.projects, { id, name, code: codeFrom(name), owner: shown.me, access: "owner", members: [], statuses: DEFAULT_STATUSES }],
+              projects: [...shown.projects, { id, name, code: codeFrom(name), owner: shown.me, access: "owner", members: [], statuses: DEFAULT_STATUSES, unfinished: false }],
             }),
           );
           show(id);
@@ -367,6 +385,7 @@ function ProjectView(props: {
   const [showPeople, setShowPeople] = useState(false);
   const canWrite = project.access !== "read";
   const tasks = all.tasks.filter((task) => task.project_id === project.id);
+  const sameCode = project.access === "owner" ? withSameCode(all.projects, project) : undefined;
 
   return (
     <>
@@ -382,6 +401,14 @@ function ProjectView(props: {
           </button>
         )}
       </header>
+      {sameCode && (
+        <p role="status">
+          <bdi>{sameCode.name}</bdi> also has the code {project.code}.{" "}
+          <button className="plain" onClick={() => setShowPeople(true)}>
+            Change
+          </button>
+        </p>
+      )}
       {showPeople && <People all={all} project={project} write={write} />}
       {showStatuses && <StatusSettings tasks={tasks} project={project} write={write} />}
       {canWrite && (
@@ -391,7 +418,7 @@ function ProjectView(props: {
         />
       )}
       {tasks.length === 0 && <p className="dim">No tasks</p>}
-      {project.statuses.list.map((status) => {
+      {[...project.statuses.list, ...project.statuses.removed].map((status) => {
         const group = tasks.filter((task) => statusOf(project.statuses, task.status) === status);
         if (group.length === 0) return null;
         const shown = folds[status.id] ?? !status.done;
@@ -752,6 +779,7 @@ function Detail(props: {
 }) {
   const { all, task, project, write } = props;
   const canWrite = project.access !== "read";
+  const current = statusOf(project.statuses, task.status);
   const { texts, changeTexts, failed, load } = useTexts(all, task);
   const change = (patch: TaskChange) => changeTask(write, task, patch);
   const readers = [project.owner, ...project.members.map((m) => m.person)];
@@ -802,10 +830,15 @@ function Detail(props: {
       <label className="field">
         <span>Status</span>
         <select
-          value={statusOf(project.statuses, task.status).id}
+          value={current.id}
           disabled={!canWrite}
           onChange={(e) => void change({ status: e.target.value })}
         >
+          {!project.statuses.list.includes(current) && (
+            <option value={current.id} disabled>
+              {current.name}
+            </option>
+          )}
           {project.statuses.list.map((status) => (
             <option key={status.id} value={status.id}>
               {status.name}
@@ -983,13 +1016,6 @@ function Detail(props: {
       )}
     </aside>
   );
-}
-
-/** The task and everything below it, which cannot become its parent. */
-function partsBelow(tasks: Task[], id: string): Set<string> {
-  const found = new Set([id]);
-  for (const above of found) for (const task of tasks) if (task.parent_id === above) found.add(task.id);
-  return found;
 }
 
 /** Another task in the open task: a click opens it. */

@@ -57,10 +57,11 @@
         {
           "name": "comments",
           "in": "groups",
-          "changeBy": "everyone",
+          "changeBy": "author",
           "columns": [
             { "name": "id", "type": "text", "primaryKey": true, "notNull": true },
             { "name": "task_id", "type": "text", "notNull": true },
+            { "name": "text", "type": "text" },
             { "name": "created_at", "type": "timestamp", "notNull": true }
           ],
           "indexes": [{ "columns": ["task_id"] }]

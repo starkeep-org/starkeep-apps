@@ -30,6 +30,7 @@
   "include": [
     "src",
     "try",
+    "test",
     "*.ts"
   ]
 }

@@ -8,6 +8,7 @@
     "bundle": "tsx bundle.ts",
     "check": "tsx try/check.ts",
     "measure": "tsx try/many.ts",
+    "test": "tsx --test test/*.test.ts",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {

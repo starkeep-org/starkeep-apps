@@ -3,7 +3,9 @@ import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { newGroupId, type SharedDataCaller } from "@starkeep/app-client";
 import { PERSON_HEADER, type Everything, type Texts } from "../src/shared";
-import { Refusal, storeFor } from "../src/server/store";
+import { Refusal } from "../src/entries";
+import { storeFor } from "../src/server/store";
+import { toSettle } from "../src/work";
 import { ask, attach, idOf, PNG, type Name, type Server } from "./people";
 
 export async function checkAccess(appOf: (name: Name) => Server, callerOf: (name: Name) => SharedDataCaller): Promise<void> {
@@ -12,6 +14,12 @@ export async function checkAccess(appOf: (name: Name) => Server, callerOf: (name
     const { status, body } = await call(name, "GET", "all");
     assert.equal(status, 200, JSON.stringify(body));
     return body as Everything;
+  };
+  /** As the page opens: it reads, and has the server create and number what is missing. */
+  const open = async (name: Name): Promise<Everything> => {
+    const missing = toSettle(await all(name));
+    if (missing) assert.equal((await call(name, "POST", "settle", missing)).status, 200);
+    return all(name);
   };
   const textsOf = async (name: Name, id: string) => (await call(name, "GET", `${at(id)}/texts`)).body as Texts;
   async function expect(status: number, name: Name, method: string, path: string, body?: unknown) {
@@ -29,7 +37,10 @@ export async function checkAccess(appOf: (name: Name) => Server, callerOf: (name
   const member = (name: Name) => `projects/${project}/members/${idOf(name)}`;
 
   // Everybody starts with one project, also when two windows load at the same moment.
-  const starts = await Promise.all([all("Robin"), all("Robin"), all("Robin")]);
+  // Reading alone creates nothing.
+  assert.deepEqual([(await all("Robin")).projects, (await all("Robin")).projects], [[], []]);
+  const starts = await Promise.all([open("Robin"), open("Robin"), open("Robin")]);
+  for (const name of ["Sam", "Kim", "Alex"] as const) await open(name);
   for (const start of [...starts, await all("Robin")]) {
     assert.deepEqual(start.projects.map((p) => [p.id, p.name, p.code]), [[starts[0].projects[0]!.id, "My tasks", "MT"]]);
   }
@@ -103,6 +114,9 @@ export async function checkAccess(appOf: (name: Name) => Server, callerOf: (name
   await expect(403, "Kim", "DELETE", `projects/${project}/comments/${bySam}`);
   await expect(200, "Kim", "DELETE", `projects/${project}/comments/${byKim}`);
   await expect(200, "Sam", "DELETE", `projects/${project}/comments/${comment}`);
+  // Starkeep keeps the rule also for a page that asks no server of Todo: nobody rewrites another person's comment.
+  const rewrite = (name: Name) => storeFor(callerOf(name)).in(project).change("comments", { id: bySam }, { text: "Changed" });
+  for (const name of ["Kim", "Alex"] as const) await assert.rejects(rewrite(name), (err: unknown) => err instanceof Refusal && err.status === 403);
   await expect(200, "Kim", "POST", `${at(task)}/comments`, { id: comment, text: "Again?" });
   await expect(200, "Kim", "POST", `${at(task)}/comments`, { id: randomUUID(), text: "Stays until the end" });
   // An assignee can read the project.
@@ -182,13 +196,20 @@ export async function checkAccess(appOf: (name: Name) => Server, callerOf: (name
   assert.equal(new Set(numbers).size, 9);
   assert.ok(numbers.every((n) => typeof n === "number"));
   assert.deepEqual(await numbersOf("Alex"), numbers);
-  // A task that arrives without the server, as from a computer that was offline, gets its number at the next
-  // load of a person who can write. Two people who load at once see the same number.
+  // A task that arrives without the server gets its number when the page of a person who can write asks.
+  // Two people who ask at once see the same number. Reading gives none, and a person who can only read asks for none.
   const late = randomUUID();
   await storeFor(callerOf("Kim")).in(project).add("tasks", { id: late, title: "Late", status: "todo", assignee: null, created_at: new Date().toISOString() });
-  const lateFor = await Promise.all((["Sam", "Kim", "Alex"] as const).map(async (name) => (await seenBy(name)).tasks.find((t) => t.id === late)?.number));
+  const lateFor = async (name: Name) => (await all(name)).tasks.find((t) => t.id === late)?.number;
+  assert.equal(toSettle(await all("Alex"))?.tasks[project], undefined);
+  const asked = { tasks: { [project]: [late] } };
+  assert.deepEqual(await call("Alex", "POST", "settle", asked), { status: 200, body: { changed: false, numbers: { [project]: {} } } });
+  assert.deepEqual(await call("Robin", "POST", "settle", asked), { status: 200, body: { changed: false, numbers: { [project]: {} } } });
+  assert.deepEqual([await lateFor("Sam"), await lateFor("Kim")], [null, null]);
   const top = Math.max(...(numbers as number[]));
-  assert.deepEqual(lateFor.slice(0, 2), [top + 1, top + 1]);
+  const answers = await Promise.all((["Sam", "Kim"] as const).map((name) => call(name, "POST", "settle", asked)));
+  for (const { body } of answers) assert.deepEqual(body, { changed: false, numbers: { [project]: { [late]: top + 1 } } });
+  for (const id of ["groups", "set-everyone", "set-"]) await expect(400, "Sam", "POST", "settle", { tasks: { [id]: [late] } });
   assert.equal((await seenBy("Alex")).tasks.find((t) => t.id === late)?.number, top + 1);
   // A number does not come back after its task is gone.
   await expect(200, "Kim", "DELETE", at(late));
@@ -305,7 +326,8 @@ export async function checkAccess(appOf: (name: Name) => Server, callerOf: (name
   for (const [, method, path, body] of addressesOf(sams).filter(([, method, path]) => path.includes(task) && method !== "DELETE")) {
     if (!path.endsWith("/files")) await expect(404, "Sam", method, path, body);
   }
-  await expect(404, "Sam", "DELETE", `projects/${sams}/comments/${said}`);
+  // A comment that is not there counts as deleted, and the one of the other project stays.
+  await expect(200, "Sam", "DELETE", `projects/${sams}/comments/${said}`);
   await expect(404, "Sam", "DELETE", `projects/${sams}/attachments/${photo.id}`);
   assert.deepEqual(await all("Sam"), unchanged);
   assert.deepEqual((await textsOf("Sam", task)).notes, null);
@@ -360,13 +382,15 @@ export async function checkAccess(appOf: (name: Name) => Server, callerOf: (name
   await storeFor(callerOf("Robin")).createProject(half);
   const named = async () => (await all("Robin")).projects.find((p) => p.id === half)?.name;
   assert.equal(await named(), "New project");
+  assert.equal((await open("Robin")).projects.find((p) => p.id === half)?.unfinished, false);
+  assert.equal(await named(), "New project");
   await expect(200, "Robin", "PATCH", `projects/${half}`, { name: "Shed" });
   assert.equal(await named(), "Shed");
   await expect(200, "Robin", "DELETE", `projects/${half}`);
 
   // Who deletes the first project does not get it back.
   await expect(200, "Robin", "DELETE", `projects/${starts[0].projects[0]!.id}`);
-  assert.deepEqual((await all("Robin")).projects, []);
+  assert.deepEqual((await open("Robin")).projects, []);
 }
 
 /**

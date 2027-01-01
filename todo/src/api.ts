@@ -1,4 +1,4 @@
-import { ATTACHMENT_TYPES, MARKDOWN, PERSON_HEADER, type Everything, type Found, type Statuses, type Task, type TaskChange, type Texts } from "./shared";
+import { ATTACHMENT_TYPES, MARKDOWN, PERSON_HEADER, type Everything, type Found, type Settle, type Settled, type Statuses, type Task, type TaskChange, type Texts } from "./shared";
 
 const base = import.meta.env.BASE_URL.replace(/\/+$/, "");
 
@@ -72,6 +72,7 @@ const at = (task: TaskIn) => `projects/${id(task.project_id)}/tasks/${id(task.id
 
 export const api = {
   all: () => send<Everything>("GET", "all"),
+  settle: (missing: Settle) => send<Settled>("POST", "settle", missing),
   textsOf: (task: TaskIn) => send<Texts>("GET", `${at(task)}/texts`),
   find: (query: string) => send<Found>("GET", `find?q=${id(query)}`),
   addProject: (project: { id: string; name: string }) => send("POST", "projects", project),

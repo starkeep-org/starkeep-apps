@@ -26,6 +26,10 @@ export interface Servers {
   setSignInService(person: number, answers: boolean): void;
   /** The cloud answers that it is too busy, before Todo's server runs. */
   setBusy(person: number, busy: boolean): void;
+  /** How long each request that is no GET waits for the cloud. */
+  setDelay(person: number, ms: number): void;
+  /** Whether the cloud's answers to changes arrive. The cloud keeps the change in both cases. */
+  setAnswers(person: number, arrive: boolean): void;
   /** Whether the links of the files arrive. */
   setFileLinks(person: number, arrive: boolean): void;
   /** Another person signs in to Todo in the person's browser. */
@@ -49,6 +53,8 @@ export async function startServers(port: number, samples: () => Promise<void>): 
   const unknown = new Set<number>();
   const busy = new Set<number>();
   const withoutLinks = new Set<number>();
+  const withoutAnswers = new Set<number>();
+  const delays = new Map<number, number>();
   const signedIn = PEOPLE.map((_, index) => index);
   const requests = PEOPLE.map((): string[] => []);
 
@@ -102,13 +108,15 @@ export async function startServers(port: number, samples: () => Promise<void>): 
       if (offline.has(index)) return void req.socket.destroy();
       const { method = "GET" } = req;
       const headers = new Headers(Object.entries(req.headers).map(([name, value]) => [name, String(value)] as [string, string]));
-      const body = method === "GET" || method === "HEAD" ? undefined : await new Response(Readable.toWeb(req) as ReadableStream).arrayBuffer();
+      const isRead = method === "GET" || method === "HEAD";
+      const body = isRead ? undefined : await new Response(Readable.toWeb(req) as ReadableStream).arrayBuffer();
+      if (!isRead) await new Promise((done) => setTimeout(done, delays.get(index) ?? 0));
       const answered = await answer(new Request(`http://${req.headers.host}${req.url}`, { method, headers, body })).catch((err: unknown) => {
         console.error(err);
         return Response.json({ error: "The try failed" }, { status: 500 });
       });
       // A connection that ended while the cloud worked loses its answer, as a real one does.
-      if (offline.has(index)) return void req.socket.destroy();
+      if (offline.has(index) || (withoutAnswers.has(index) && !isRead)) return void req.socket.destroy();
       res.writeHead(answered.status, Object.fromEntries(answered.headers));
       res.end(Buffer.from(await answered.arrayBuffer()));
     });
@@ -126,6 +134,8 @@ export async function startServers(port: number, samples: () => Promise<void>): 
     endSession: (index) => void signedOut.add(index),
     setSignInService: (index, answers) => void (answers ? unknown.delete(index) : unknown.add(index)),
     setBusy: (index, isBusy) => void (isBusy ? busy.add(index) : busy.delete(index)),
+    setDelay: (index, ms) => void delays.set(index, ms),
+    setAnswers: (index, arrive) => void (arrive ? withoutAnswers.delete(index) : withoutAnswers.add(index)),
     setFileLinks: (index, arrive) => void (arrive ? withoutLinks.delete(index) : withoutLinks.add(index)),
     signInAs: (index, other) => void (signedIn[index] = other),
     takeRequests: (index) => requests[index]!.splice(0),

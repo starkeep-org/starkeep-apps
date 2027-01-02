@@ -168,6 +168,82 @@ const changing = "main button:not(.title, .fold, .plain, .to-list):enabled, main
 assert.deepEqual(await alex.page.locator(changing).evaluateAll((all: Element[]) => all.map((each) => each.outerHTML)), []);
 step("The page of a person who can only read offers no change");
 
+const again = async (person: any, label: string) => press(person.page.locator("form", { has: person.page.getByLabel(label, { exact: true }) }).getByRole("button"));
+await kim.show("Family");
+await kim.openTask("Buy museum tickets");
+const tooLong = "long ".repeat(4_096).trim();
+await kim.side.getByLabel("Notes").fill(tooLong);
+await kim.message("Not saved. The text or the file is too large").waitFor();
+await kim.openTask("Pack the bags");
+await wait(500);
+await kim.openTask("Buy museum tickets");
+assert.equal(await kim.side.getByLabel("Notes").inputValue(), tooLong);
+await kim.side.getByLabel("Notes").fill("At noon");
+await wait(1_500);
+await kim.openTask("Pack the bags");
+await kim.openTask("Buy museum tickets");
+await kim.page.waitForFunction(() => document.querySelector<HTMLTextAreaElement>("aside textarea[aria-label=Notes]")?.value === "At noon");
+if (await kim.message("too large").count()) await kim.close("too large");
+await online.show("Family");
+await kim.add("New project", "Museums");
+await wait(3_000);
+await online.comeBack();
+await online.show("Museums");
+await online.page.getByLabel("New task", { exact: true }).fill("Ask for a guide");
+await press(kim.page.getByRole("button", { name: "Edit", exact: true }));
+await press(kim.page.getByRole("button", { name: "Delete project" }));
+await press(kim.page.getByRole("button", { name: "Delete project" }));
+await wait(3_000);
+await online.comeBack();
+await online.message("'Museums' was deleted. Your text was not kept.").waitFor();
+await online.close("was deleted");
+step("A refused text waits for the return to its task, and a text for a deleted project is told");
+
+// This browser keeps no copy, so each change waits for the cloud.
+await online.show("Family");
+servers.setDelay(KIM, 900);
+await online.openTask("By keyboard");
+await online.side.getByLabel("Notes").focus();
+await online.page.keyboard.type("one");
+await online.side.getByLabel("Title").focus();
+await wait(100);
+await online.side.getByLabel("Notes").focus();
+await online.page.keyboard.press("End");
+await online.page.keyboard.type(" two");
+for (let i = 0; i < 20; i++) {
+  await wait(150);
+  assert.equal(await online.side.getByLabel("Notes").inputValue(), "one two");
+}
+servers.setDelay(KIM, 0);
+// The cloud keeps the task, and its answer gets lost.
+servers.setAnswers(KIM, false);
+await online.add("New task", "Added once");
+await online.message("Starkeep did not answer.").waitFor();
+servers.setAnswers(KIM, true);
+await wait(1_000);
+assert.equal(await online.page.getByLabel("New task", { exact: true }).inputValue(), "Added once");
+await again(online, "New task");
+await wait(3_000);
+assert.equal(await online.row("Added once").count(), 1);
+step("A slow answer changes no typed text, and a second try after a lost answer adds nothing twice");
+
+await press(kim.page.getByRole("button", { name: /^People/ }));
+await kim.page.getByLabel("Add a person").selectOption({ label: "Robin" });
+await press(kim.page.getByRole("button", { name: "Add the person" }));
+await kim.page.getByLabel("Access of Robin").waitFor();
+await kim.openTask("By keyboard");
+await kim.side.getByLabel("Assignee").selectOption({ label: "Robin" });
+await wait(4_000);
+assert.equal(await kim.side.getByLabel("Assignee").locator("option:checked").innerText(), "Robin");
+assert.equal(await kim.page.locator(".problem").count(), 0);
+await kim.page.getByLabel("Access of Robin").selectOption("read");
+await kim.page.getByLabel("Access of Robin").selectOption("write");
+await kim.add("New task", "Numbered soon");
+await kim.row("Numbered soon").getByText(/^FAM-\d+$/).waitFor({ timeout: 8_000 });
+await press(kim.page.getByRole("button", { name: "Remove Robin" }));
+await press(kim.page.getByRole("button", { name: /^People/ }));
+step("A person who just joined gets a task, and two quick changes of a right hold up nothing");
+
 servers.setConnection(KIM, false);
 await kim.add("New task", "Waits for Kim");
 await kim.row("Waits for Kim").waitFor();
@@ -192,7 +268,8 @@ step("Two people at one browser see and send nothing of each other");
 
 servers.signInAs(KIM, ROBIN);
 await online.comeBack();
-await online.message("Another person signed in. Reload the page.").waitFor();
+await online.page.getByText("Another person signed in. Reload the page.").waitFor();
+assert.ok(!(await online.page.content()).includes("Family"));
 servers.signInAs(KIM, KIM);
 await online.page.reload();
 await online.show("Family");

@@ -23,7 +23,7 @@ import {
   type TaskChange,
   type Texts,
 } from "./shared";
-import { drafts, dropGone, dropUnsent, hasUnsent, keepUnsent, NO_PLACE, saveDrafts, unsentIn } from "./unsaved";
+import { drafts, dropGone, dropUnsent, hasUnsent, idFor, keepUnsent, NO_PLACE, noteResult, saveDrafts, unsentIn } from "./unsaved";
 import { partsBelow, withSameCode } from "./work";
 
 /**
@@ -45,6 +45,8 @@ const useApi = (): Api => use(ApiContext);
 interface Problem {
   text: string;
   signedOut: boolean;
+  /** Stays when another change succeeds, because nothing else on the page tells it. */
+  stays?: boolean;
 }
 const NOT_LOADED = "Your teams did not load. ";
 const problemOf = (e: unknown, before = ""): Problem => ({
@@ -82,7 +84,8 @@ function useEverything() {
   const writing = useRef(0);
   const uploading = useRef(0);
   const lastWrite = useRef<Promise<unknown>>(Promise.resolve());
-  const arriving = useRef<{ isThere: (all: Everything) => boolean; until: number }[]>([]);
+  /** The latest change of a team or its people. Once it is there, the earlier ones are too. */
+  const arriving = useRef<{ isThere: (all: Everything) => boolean; until: number } | null>(null);
   const titles = useRef<Titles>(new Map());
 
   const load = useCallback(async () => {
@@ -91,8 +94,8 @@ function useEverything() {
     try {
       next = await loadEverything(api);
     } catch (e) {
-      // A person who lost the app must not keep reading the teams here.
-      if (e instanceof Refusal && e.status === 403) {
+      // A person who lost the app must not keep reading the teams here, and neither must the next one at the browser.
+      if (e instanceof Refusal && (e.status === 403 || e.status === 409)) {
         stored.current = null;
         setAll(null);
       }
@@ -100,15 +103,16 @@ function useEverything() {
     }
     if (mine !== latest.current) return;
     noteTitles(titles.current, next);
-    arriving.current = arriving.current.filter(({ isThere, until }) => !isThere(next) && Date.now() < until);
     // The page shows more than the copy knows, until the next sync.
-    if (arriving.current.length > 0) return;
+    if (arriving.current && !arriving.current.isThere(next) && Date.now() < arriving.current.until) return;
+    arriving.current = null;
     const places = new Set([next.teams, next.projects, next.tasks].flat().map(({ id }) => id));
     for (const gone of dropGone((place) => places.has(place))) {
-      const task = stored.current?.tasks.find(({ id }) => id === gone);
+      const place = [...(stored.current?.tasks ?? []), ...(stored.current?.projects ?? [])].find(({ id }) => id === gone);
       // No line names a team that the person can no longer read.
-      if (task && places.has(task.team_id)) {
-        setProblem({ text: `'${task.title}' was deleted. Your text was not kept.`, signedOut: false });
+      if (place && places.has(place.team_id)) {
+        const name = "title" in place ? place.title : place.name;
+        setProblem({ text: `'${name}' was deleted. Your text was not kept.`, signedOut: false, stays: true });
       }
     }
     stored.current = next;
@@ -127,10 +131,10 @@ function useEverything() {
         const mine = lastWrite.current.then(work);
         lastWrite.current = mine.catch(() => {});
         await mine;
-        setProblem(null);
+        setProblem((shown) => (shown?.stays ? shown : null));
         if (isThere) {
-          arriving.current.push({ isThere, until: Date.now() + ARRIVAL_MS });
-          setTimeout(() => arriving.current.length > 0 && void load().catch(() => {}), ARRIVAL_MS);
+          arriving.current = { isThere, until: Date.now() + ARRIVAL_MS };
+          setTimeout(() => arriving.current && void load().catch(() => {}), ARRIVAL_MS);
         }
       } catch (e) {
         saved = false;
@@ -147,15 +151,16 @@ function useEverything() {
   const upload = useCallback<Upload>(
     async (work) => {
       uploading.current++;
+      // The choice of a file takes off what an earlier one left. The end does not, because another upload can fail meanwhile.
+      setProblem((shown) => (shown?.stays ? null : shown));
       try {
         // The cloud needs the task before its file.
         await lastWrite.current;
         await work();
-        setProblem(null);
         if (writing.current === 0) await load().catch(() => {});
         return true;
       } catch (e) {
-        setProblem(problemOf(e, "Not saved. "));
+        setProblem({ ...problemOf(e, "Not saved. "), stays: true });
         return false;
       } finally {
         uploading.current--;
@@ -280,23 +285,23 @@ function toggled(team: Team, task: Task): string {
   return (finished.find((status) => status.id === "done") ?? finished[0])?.id ?? start;
 }
 
-const addTask = (api: Api, write: Write, team: Team, title: string, place: Pick<Task, "project_id" | "parent_id">) => {
-  const task = { id: crypto.randomUUID(), title, ...place };
+/** The list with the entry, which can be there already at a second try. */
+const withEntry = <T extends { id: string }>(list: T[], entry: T): T[] => [...list.filter(({ id }) => id !== entry.id), entry];
+
+const addTask = (api: Api, write: Write, team: Team, title: string, place: Pick<Task, "id" | "project_id" | "parent_id">) => {
+  const task = { title, ...place };
   return write(
     () => api.addTask(team.id, task),
     (shown) => ({
       ...shown,
-      tasks: [
-        ...shown.tasks,
-        {
-          ...task,
-          number: null,
-          team_id: team.id,
-          status: team.statuses.start,
-          assignee: null,
-          created_at: new Date().toISOString(),
-        },
-      ],
+      tasks: withEntry(shown.tasks, {
+        ...task,
+        number: null,
+        team_id: team.id,
+        status: team.statuses.start,
+        assignee: null,
+        created_at: new Date().toISOString(),
+      }),
     }),
   );
 };
@@ -370,13 +375,12 @@ export function App() {
           setListShown(false);
         }}
         onShow={show}
-        onAdd={async (name) => {
-          const id = newGroupId();
+        onAdd={async (name, id) => {
           const saving = write(
             () => api.addTeam({ id, name }),
             (shown) => ({
               ...shown,
-              teams: [...shown.teams, { id, name, code: codeFrom(name), owner: shown.me, access: "owner", members: [], statuses: DEFAULT_STATUSES }],
+              teams: withEntry(shown.teams, { id, name, code: codeFrom(name), owner: shown.me, access: "owner", members: [], statuses: DEFAULT_STATUSES }),
             }),
             ({ teams }) => teams.some((team) => team.id === id),
           );
@@ -386,11 +390,11 @@ export function App() {
           if (!saved && team && lastPlace(all.me).team === id) show(team.id, project?.id);
           return saved;
         }}
-        onAddProject={async (team_id, name) => {
-          const project = { id: crypto.randomUUID(), team_id, name };
+        onAddProject={async (team_id, name, id) => {
+          const project = { id, team_id, name };
           const saving = write(
             () => api.addProject(project),
-            (shown) => ({ ...shown, projects: [...shown.projects, project] }),
+            (shown) => ({ ...shown, projects: withEntry(shown.projects, project) }),
           );
           show(team_id, project.id);
           return saving;
@@ -556,8 +560,8 @@ function Sidebar(props: {
   query: string;
   onQuery: (query: string) => void;
   onShow: (team: string, project?: string) => void;
-  onAdd: (name: string) => Promise<boolean>;
-  onAddProject: (team: string, name: string) => Promise<boolean>;
+  onAdd: (name: string, id: string) => Promise<boolean>;
+  onAddProject: (team: string, name: string, id: string) => Promise<boolean>;
 }) {
   const { all, current } = props;
   return (
@@ -596,14 +600,14 @@ function Sidebar(props: {
                 ))}
               {team.id === current?.team && team.access !== "read" && (
                 <li>
-                  <AddForm key={team.id} label="New project" place={team.id} onAdd={(name) => props.onAddProject(team.id, name)} />
+                  <AddForm key={team.id} label="New project" place={team.id} onAdd={(name, id) => props.onAddProject(team.id, name, id)} />
                 </li>
               )}
             </ul>
           </li>
         ))}
       </ul>
-      <AddForm label="New team" place={NO_PLACE} onAdd={props.onAdd} />
+      <AddForm label="New team" place={NO_PLACE} newId={newGroupId} onAdd={props.onAdd} />
       <Waiting className="wide" />
       <div className="me">
         <bdi>{all.names[all.me] ?? "No name"}</bdi>
@@ -617,7 +621,13 @@ function Sidebar(props: {
  * One text field with "Add". A refused text comes back into the empty field. A text that
  * nobody added waits for the person's return to this place.
  */
-function AddForm(props: { label: string; place: string; multiline?: boolean; onAdd: (text: string) => Promise<boolean> }) {
+function AddForm(props: {
+  label: string;
+  place: string;
+  multiline?: boolean;
+  newId?: () => string;
+  onAdd: (text: string, id: string) => Promise<boolean>;
+}) {
   const { label, place } = props;
   const [text, show] = useState(() => unsentIn(place, label));
   const setText = (typed: string) => {
@@ -629,7 +639,11 @@ function AddForm(props: { label: string; place: string; multiline?: boolean; onA
     const sent = text.trim();
     if (!sent) return;
     setText("");
-    void props.onAdd(sent).then((saved) => saved || unsentIn(place, label) || setText(sent));
+    const id = idFor(place, label, sent, props.newId ?? (() => crypto.randomUUID()));
+    void props.onAdd(sent, id).then((saved) => {
+      noteResult(place, label, sent, id, saved);
+      if (!saved && !unsentIn(place, label)) setText(sent);
+    });
   };
   const field = {
     "aria-label": props.label,
@@ -706,7 +720,7 @@ function TeamView(props: {
         <AddForm
           label="New task"
           place={project?.id ?? team.id}
-          onAdd={(title) => addTask(api, write, team, title, { project_id: project?.id ?? null, parent_id: null })}
+          onAdd={(title, id) => addTask(api, write, team, title, { id, project_id: project?.id ?? null, parent_id: null })}
         />
       )}
       {tasks.length === 0 && <p className="dim">No tasks</p>}
@@ -1059,9 +1073,10 @@ function StatusSettings({ tasks, team, write }: { tasks: Task[]; team: Team; wri
         <AddForm
           label="New status"
           place={team.id}
-          onAdd={(name) => {
-            const at = list.findIndex((status) => status.done);
-            return save({ list: list.toSpliced(at, 0, { id: crypto.randomUUID(), name, done: false }) });
+          onAdd={(name, id) => {
+            const others = list.filter((status) => status.id !== id);
+            const at = others.findIndex((status) => status.done);
+            return save({ list: others.toSpliced(at, 0, { id, name, done: false }) });
           }}
         />
       )}
@@ -1196,6 +1211,7 @@ function Detail(props: {
       </div>
       <Draft
         label="Title"
+        place={task.id}
         className="title-field"
         value={task.title}
         readOnly={!canWrite}
@@ -1261,6 +1277,7 @@ function Detail(props: {
       {texts && (canWrite || texts.notes) && (
         <Draft
           label="Notes"
+          place={task.id}
           multiline
           value={texts.notes ?? ""}
           readOnly={!canWrite}
@@ -1313,7 +1330,7 @@ function Detail(props: {
           />
         ))}
       </ul>
-      {canWrite && <AddForm label="New subtask" place={task.id} onAdd={(title) => addTask(api, write, team, title, { project_id: task.project_id, parent_id: task.id })} />}
+      {canWrite && <AddForm label="New subtask" place={task.id} onAdd={(title, id) => addTask(api, write, team, title, { id, project_id: task.project_id, parent_id: task.id })} />}
       {(canWrite || related.length > 0) && <h2>Related tasks</h2>}
       <ul className="tasks">
         {related.map(({ other, keeper }) => (
@@ -1386,17 +1403,14 @@ function Detail(props: {
           label="New comment"
           place={task.id}
           multiline
-          onAdd={(text) => {
-            const comment = { id: crypto.randomUUID(), text };
+          onAdd={(text, id) => {
+            const comment = { id, text };
             changeTexts((shown) => ({ ...shown, comments: { ...shown.comments, [comment.id]: text } }));
             return write(
               () => api.addComment(task, comment),
               (shown) => ({
                 ...shown,
-                comments: [
-                  ...shown.comments,
-                  { id: comment.id, task_id: task.id, created_at: new Date().toISOString(), created_by: shown.me },
-                ],
+                comments: withEntry(shown.comments, { id, task_id: task.id, created_at: new Date().toISOString(), created_by: shown.me }),
               }),
             );
           }}
@@ -1479,6 +1493,8 @@ function TaskPicker(props: { all: Everything; label: string; tasks: Task[]; onPi
 /** A text that saves half a second after the last key, and at once when the focus leaves. */
 function Draft(props: {
   label: string;
+  /** Keeps a refused text here for the person's return. */
+  place?: string;
   value: string;
   className?: string;
   multiline?: boolean;
@@ -1486,9 +1502,12 @@ function Draft(props: {
   onSave: (value: string) => Promise<unknown>;
 }) {
   // While a draft exists, another person's change of the same field does not replace the text.
-  const [draft, setDraft] = useState<string | null>(null);
+  const { label, place } = props;
+  const [draft, setDraft] = useState<string | null>(() => (place !== undefined && !props.readOnly && unsentIn(place, label)) || null);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
-  const unsaved = useRef<string | null>(null);
+  const unsaved = useRef<string | null>(draft);
+  /** Counts the changes of the text. */
+  const typed = useRef(0);
   const saving = useRef<Promise<unknown>>(Promise.resolve());
   const save = useRef(props.onSave);
   save.current = props.onSave;
@@ -1499,10 +1518,13 @@ function Draft(props: {
     unsaved.current = null;
     if (text !== null) {
       // A refused text stays in the field, and the next save sends it again.
-      saving.current = save.current(text).then((saved) => saved === false && (unsaved.current ??= text));
+      saving.current = save.current(text).then((saved) => {
+        if (saved === false) unsaved.current ??= text;
+        if (place !== undefined) keepUnsent(place, label, saved === false ? unsaved.current! : "");
+      });
     }
     await saving.current;
-  }, []);
+  }, [place, label]);
   useEffect(() => {
     drafts.add(flush);
     return () => {
@@ -1520,11 +1542,16 @@ function Draft(props: {
     value: draft ?? props.value,
     onChange: (e: { target: { value: string } }) => {
       setDraft(e.target.value);
+      typed.current++;
       unsaved.current = e.target.value;
       clearTimeout(timer.current);
       timer.current = setTimeout(() => void flush(), 500);
     },
-    onBlur: () => void flush().then(() => unsaved.current === null && setDraft(null)),
+    onBlur: () => {
+      // A person who typed on meanwhile is back in the field, and its next blur ends the draft.
+      const before = typed.current;
+      void flush().then(() => unsaved.current === null && typed.current === before && setDraft(null));
+    },
   };
   return props.multiline ? <textarea rows={6} {...field} /> : <input {...field} />;
 }

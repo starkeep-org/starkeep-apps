@@ -13,8 +13,16 @@ export function watchFocus(): () => void {
     last = target as HTMLElement;
     controls = [...document.querySelectorAll<HTMLElement>(CONTROLS)];
   };
+  // In Safari, a click on a button leaves the focus nowhere. The person is then no longer at the last control.
+  const click = () => {
+    if (document.activeElement === document.body) last = null;
+  };
   document.addEventListener("focusin", note);
-  return () => document.removeEventListener("focusin", note);
+  document.addEventListener("click", click, true);
+  return () => {
+    document.removeEventListener("focusin", note);
+    document.removeEventListener("click", click, true);
+  };
 }
 
 /** When the control with the focus is gone, the focus goes to `first`, or to the next control that is still there. */

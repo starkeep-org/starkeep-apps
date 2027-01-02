@@ -282,6 +282,15 @@ await press(kim.page.getByRole("dialog").getByRole("button", { name: "Close" }))
 await kim.page.unroute("**/files");
 step("A file arrives beside other changes, and a file that did not arrive stays told");
 
+// In Safari, a click on a button takes the focus from a field and gives it to nothing.
+await kim.page.getByLabel("New task", { exact: true }).focus();
+await kim.page.getByLabel("New task", { exact: true }).evaluate((field: HTMLElement) => field.blur());
+await kim.show("Trip to Boston");
+await wait(500);
+assert.equal(await kim.page.evaluate(() => document.activeElement?.tagName), "BODY");
+await kim.show("Family");
+step("A click moves the focus to no other button");
+
 const tab = await kim.page.context().newPage();
 await tab.goto(servers.urlOf(KIM));
 await press(tab.getByRole("button", { name: "Sign out" }));

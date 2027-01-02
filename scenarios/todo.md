@@ -844,6 +844,17 @@ Scenario Outline: [TODO-180] A writer attaches a file to a task
 
 ```gherkin
 @cloud
+Scenario: [TODO-185] A member whose file did not load is told so and opens it again
+  # Intent: confirmed
+  # Test: todo/try/walk.ts › "A file whose link did not arrive says so, and opens at the next try"
+  Given a task of "Family" has a file, and the cloud fails to hand it out for a moment
+  When Kim opens the file
+  Then the page says "The file did not load."
+  And Kim sees the file after opening it again later
+```
+
+```gherkin
+@cloud
 Scenario: [TODO-184] A writer goes on working while a file uploads
   # Intent: confirmed
   # Test: todo/try/typing.ts › "An upload holds up no other change, and a text for a deleted task is told"

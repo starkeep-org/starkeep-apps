@@ -20,8 +20,8 @@ function useLinks({ id, team_id }: Task, files: Attachment[]) {
     const started = Date.now();
     const next = await api.filesOf({ id, team_id }).catch((err: unknown) => err as Error);
     setOffline(next instanceof NoConnection);
+    loadedAt.current = next instanceof Error ? 0 : started;
     if (next instanceof Error) return;
-    loadedAt.current = started;
     setLinks(next.links);
   }, [api, id, team_id, ids]);
   const renew = useCallback(async () => {

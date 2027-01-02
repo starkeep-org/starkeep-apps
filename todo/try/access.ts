@@ -152,7 +152,7 @@ export async function checkAccess(): Promise<void> {
   assert.deepEqual(await all("Sam"), unchanged);
 
   // Everybody who writes can add an entry to each table. The team takes its name, its code and its statuses from its owner.
-  for (const id of ["0", "about-2", "zzz"]) await stored("Kim").in(team).add("teams", { id, name: "Kim's now", code: "KIM", statuses: null });
+  for (const id of ["0", "about-2", "zzz"]) await stored("Kim").in(team).add("teams", { id, name: "Kim's now", code: "KIM", statuses: "{}" });
   for (const name of ["Sam", "Alex"] as const) {
     const { name: shown, code } = (await all(name)).teams.find((t) => t.id === team)!;
     assert.deepEqual([shown, code], ["Kitchen", "KIT"]);
@@ -161,6 +161,12 @@ export async function checkAccess(): Promise<void> {
   // A page that shows Sam's tasks saves nothing once Kim signed in.
   await refuses(409, "Kim", () => apiOf("Kim", "Sam").changeTask(paint, { title: "No" }));
   await refuses(409, "Kim", () => apiOf("Kim", "Sam").addAttachment(paint, file("no.png")));
+
+  // Starkeep refuses an entry without a field that Todo always fills.
+  const incomplete = { id: randomUUID(), task_id: paint.id, created_at: new Date().toISOString() };
+  await assert.rejects(stored("Kim").in(team).add("comments", incomplete), Refusal);
+  await assert.rejects(stored("Kim").in(team).add("notes", { task_id: other.id }), Refusal);
+  await assert.rejects(stored("Kim").in(team).add("teams", { id: "no-statuses", name: "Kim's now", code: "KIM" }), Refusal);
 
   // The author and the owner delete a comment. Nobody rewrites the one of another person.
   await refuses(403, "Kim", (api) => api.deleteComment(team, bySam));
@@ -185,8 +191,8 @@ export async function checkAccess(): Promise<void> {
   await does("Kim", (api) => api.addTask(team, { id: part.id, title: "Part", parent_id: paint.id, project_id: project }));
   await does("Sam", (api) => api.addComment(other, { id: randomUUID(), text: "Stays" }));
   await does("Kim", (api) => api.deleteTask(paint));
-  const left = async (table: "comments" | "texts" | "relations" | "attachments") => (await stored("Sam").in(team).list<any>(table)).length;
-  assert.deepEqual([await left("comments"), await left("texts"), await left("relations"), await left("attachments")], [1, 0, 0, 0]);
+  const left = async (table: "comments" | "notes" | "relations" | "attachments") => (await stored("Sam").in(team).list<any>(table)).length;
+  assert.deepEqual([await left("comments"), await left("notes"), await left("relations"), await left("attachments")], [1, 0, 0, 0]);
   assert.deepEqual([links.length, ...(await Promise.all(links.map(isOpen)))], [2, false, false]);
   assert.equal((await all("Kim")).tasks.find((t) => t.id === part.id)?.parent_id, null);
   await refuses(409, "Sam", (api) => api.addComment(paint, { id: randomUUID(), text: "Too late" }));

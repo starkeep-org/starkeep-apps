@@ -5,13 +5,15 @@
  */
 import { Refusal, type Entries, type TeamEntries, type Row, type Table } from "../src/entries";
 import type { RefusedInTeam } from "../src/refused";
+import { aboutOf } from "../src/work";
 
 interface Place {
   owner: string;
   people: Map<string, "read" | "write">;
   tables: Map<Table, Row[]>;
 }
-const TABLES: Table[] = ["teams", "projects", "tasks", "relations", "comments", "texts", "attachments"];
+const TABLES: Table[] = ["teams", "projects", "tasks", "relations", "comments", "notes", "attachments"];
+const keyOf = (table: Table): string[] => (table === "relations" ? ["a", "b"] : table === "notes" ? ["task_id"] : ["id"]);
 /** The tables with the rule "author" in the manifest. */
 const BY_AUTHOR: Table[] = ["teams", "comments"];
 
@@ -22,7 +24,7 @@ export class Cloud {
 
   create(id: string, owner: string, people: Record<string, "read" | "write"> = {}, about: Row = {}): void {
     this.places.set(id, { owner, people: new Map(Object.entries(people)), tables: new Map(TABLES.map((table) => [table, []])) });
-    this.rows(id, "teams").push({ id: "about", name: id, code: "CODE", statuses: null, created_by: owner, ...about });
+    this.rows(id, "teams").push({ ...aboutOf(id, "CODE"), created_by: owner, ...about });
   }
   rows(team: string, table: Table): Row[] {
     return this.places.get(team)!.tables.get(table)!;
@@ -64,7 +66,7 @@ export class Cloud {
           return rows;
         };
         const held = (table: Table, key: Row) => {
-          const row = write(table).find((each) => (table === "relations" ? ["a", "b"] : ["id"]).every((col) => each[col] === key[col]));
+          const row = write(table).find((each) => keyOf(table).every((col) => each[col] === key[col]));
           return row as Record<string, unknown> | undefined;
         };
         const check = (allowed: boolean) => {

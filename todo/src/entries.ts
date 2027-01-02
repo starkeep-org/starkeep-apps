@@ -12,7 +12,7 @@ type Calls = Omit<PageCalls, ForCopies> & Partial<Pick<PageCalls, ForCopies>>;
 /** The browser's copy, or a person for whom a server asks. */
 type Caller = Parameters<Calls["listGroups"]>[1];
 
-export type Table = "teams" | "projects" | "tasks" | "relations" | "comments" | "texts" | "attachments";
+export type Table = "teams" | "projects" | "tasks" | "relations" | "comments" | "notes" | "attachments";
 export type Row = Readonly<Record<string, unknown>>;
 /** An entry of a read over all teams, with the ID of its team. */
 export type InTeam<T> = T & { group_id: string };

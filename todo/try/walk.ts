@@ -138,6 +138,19 @@ await kim.side.locator("button.file", { hasText: "packing-list.md" }).waitFor();
 await kim.side.locator("button.file", { hasText: "route.md" }).waitFor({ state: "detached" });
 step("A file comes, opens and goes");
 
+servers.setFileLinks(KIM, false);
+await kim.side.locator("input[type=file]").setInputFiles({ name: "late.md", mimeType: "text/markdown", buffer: Buffer.from("# Late") });
+await press(kim.side.locator("button.file", { hasText: "late.md" }));
+await kim.page.getByRole("dialog").getByRole("alert").getByText("The file did not load.").waitFor();
+await press(kim.page.getByRole("dialog").getByRole("button", { name: "Close" }));
+servers.setFileLinks(KIM, true);
+await press(kim.side.locator("button.file", { hasText: "late.md" }));
+await kim.page.getByRole("dialog").getByRole("heading", { name: "Late" }).waitFor();
+await press(kim.page.getByRole("dialog").getByRole("button", { name: "Close" }));
+await press(kim.side.getByRole("button", { name: "Remove late.md" }));
+await kim.side.locator("button.file", { hasText: "late.md" }).waitFor({ state: "detached" });
+step("A file whose link did not arrive says so, and opens at the next try");
+
 await press(kim.page.getByRole("button", { name: "Statuses", exact: true }));
 await kim.add("New status", "Waiting");
 await kim.page.getByRole("button", { name: "Move Waiting up" }).waitFor();

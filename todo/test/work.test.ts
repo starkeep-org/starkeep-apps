@@ -84,7 +84,7 @@ test("Statuses and names that Todo cannot read count as the default ones", async
 });
 
 test("A team takes its name, its code and its statuses from its owner's entry alone", async () => {
-  for (const id of ["0", "zzz"]) cloud.rows("trip", "teams").push({ id, name: "Kim's", code: "KIM", statuses: null, created_by: "kim" });
+  for (const id of ["0", "zzz"]) cloud.rows("trip", "teams").push({ id, name: "Kim's", code: "KIM", statuses: "{}", created_by: "kim" });
   const { name, code } = await tripOf("alex");
   assert.deepEqual([name, code], ["trip", "TRIP"]);
 });
@@ -200,15 +200,6 @@ test("A deletion of a task changes no other entry, and its parts stay", async ()
   assert.deepEqual([tasks.map(({ id, parent_id }) => [id, parent_id]), comments], [[["b", null]], []]);
 });
 
-test("A comment without a text stays out, and so does the text of an old one", async () => {
-  cloud.task("trip", "a");
-  cloud.rows("trip", "comments").push({ id: "old", task_id: "a", text: null, created_by: "kim", created_at: "" });
-  cloud.rows("trip", "texts").push({ id: "old", task_id: "a", text: "Old words" }, { id: "a", task_id: "a", text: "Notes" });
-  assert.deepEqual((await seen()).comments, []);
-  assert.deepEqual(await find(cloud.as("sam"), "words"), {});
-  assert.equal((await textsOf(cloud.as("sam"), "trip", "a")).notes, "Notes");
-});
-
 test("A search counts every word, also in a long query", async () => {
   cloud.task("trip", "a");
   const words = "one two three four five six seven eight nine ten eleven twelve";
@@ -244,7 +235,7 @@ test("The page says once for each task what the cloud did not keep, and the line
     cloud.refused.push({ id: `r${n++}`, team: "trip", table, key: { ...key }, changes: { ...changes }, code, refusedAt: "" });
   change("after-deletion", "tasks", { id: "hotel" }, { title: "Book a small hotel" });
   change("parent-deleted", "comments", { id: "c" }, { task_id: "hotel", text: "Two nights" });
-  change("parent-deleted", "texts", { id: "hotel" }, { task_id: "hotel", text: "By the sea" });
+  change("parent-deleted", "notes", { task_id: "hotel" }, { text: "By the sea" });
   change("after-deletion", "tasks", { id: "never-seen" }, { status: "done" });
   change("read-only", "tasks", { id: "new" }, { title: "Pack" });
   change("read-only", "relations", { a: "new2", b: "train" }, {});

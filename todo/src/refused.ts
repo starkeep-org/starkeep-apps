@@ -42,7 +42,7 @@ export function refusedLines(all: Pick<Everything, "refused" | "comments" | "att
       if (table === "relations") return [key.a, key.b];
       if (table === "comments") return [changes.task_id ?? all.comments.find((comment) => comment.id === key.id)?.task_id];
       if (table === "attachments") return [changes.task_id ?? all.attachments.find((file) => file.id === key.id)?.task_id];
-      return [key.id];
+      return [table === "notes" ? key.task_id : key.id];
     })();
     const sent = changes.title ?? changes.name;
     const title = about.map((one) => titles.get(placeOf(team, String(one)))).find(Boolean) ?? (typeof sent === "string" ? sent : null);

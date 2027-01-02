@@ -30,18 +30,16 @@ export interface AboutRow {
   id: string;
   name: string;
   code: string;
-  /** JSON of the team's statuses, or null for the default ones. */
-  statuses: string | null;
+  /** JSON of the team's statuses. */
+  statuses: string;
 }
 export type TaskRow = Omit<Task, "team_id">;
-/** The notes of a task, under the task's ID. */
-interface TextRow {
-  id: string;
+/** The notes of a task. */
+interface NotesRow {
   task_id: string;
   text: string;
 }
-/** The text is null in a comment from before the text had its place here. No page shows such a comment. */
-type CommentRow = Comment & { text: string | null };
+type CommentRow = Comment & { text: string };
 /** Stands in the team from whose task somebody added it. */
 interface RelationRow extends Relation {
   a_team: string;
@@ -58,10 +56,10 @@ export async function find(store: Entries, query: string): Promise<Found> {
   const words = wordsOf(query);
   const found: Found = {};
   if (words.length === 0) return found;
-  const [texts, comments] = await Promise.all([store.listAll<TextRow>("texts"), store.listAll<CommentRow>("comments")]);
-  for (const { group_id, task_id, text } of [...texts.filter((row) => row.id === row.task_id), ...comments]) {
+  const [notes, comments] = await Promise.all([store.listAll<NotesRow>("notes"), store.listAll<CommentRow>("comments")]);
+  for (const { group_id, task_id, text } of [...notes, ...comments]) {
     for (const word of words) {
-      const excerpt = excerptOf([text ?? ""], word);
+      const excerpt = excerptOf([text], word);
       if (excerpt !== null) ((found[group_id] ??= {})[task_id] ??= {})[word] ??= excerpt;
     }
   }
@@ -77,7 +75,7 @@ export async function addTeam(store: Entries, me: string, body: Body): Promise<v
 }
 
 /** The first entry of a new team. */
-export const aboutOf = (name: string, code: string): AboutRow & Row => ({ id: ABOUT, name, code, statuses: null });
+export const aboutOf = (name: string, code: string): AboutRow & Row => ({ id: ABOUT, name, code, statuses: JSON.stringify(DEFAULT_STATUSES) });
 
 export const renameTeam = (store: Entries, team: string, name: unknown) =>
   store.in(team).change("teams", { id: ABOUT }, { name: text(name, "name") });
@@ -131,7 +129,7 @@ export async function addTask(store: Entries, teamId: string, body: Body): Promi
 export async function changeTask(store: Entries, teamId: string, id: string, body: Body): Promise<void> {
   const team = store.in(teamId);
   const { fields, notes } = await taskChange(store, team, teamId, id, body);
-  if (notes !== undefined) await team.put("texts", { id, task_id: id, text: notes ?? "" });
+  if (notes !== undefined) await team.put("notes", { task_id: id, text: notes ?? "" });
   if (Object.keys(fields).length > 0) await team.change("tasks", { id }, fields);
 }
 
@@ -142,10 +140,10 @@ export async function textsOf(store: Entries, teamId: string, task: string): Pro
   const team = store.in(teamId);
   const { id } = await taskIn(team, task);
   const [[notes], comments] = await Promise.all([
-    team.list<TextRow>("texts", { id }),
+    team.list<NotesRow>("notes", { task_id: id }),
     team.list<CommentRow>("comments", { task_id: id }),
   ]);
-  return { notes: notes?.text || null, comments: Object.fromEntries(comments.map((row) => [row.id, row.text ?? ""])) };
+  return { notes: notes?.text || null, comments: Object.fromEntries(comments.map((row) => [row.id, row.text])) };
 }
 
 /** The place of a task, as an address names it. */
@@ -234,7 +232,7 @@ export async function everything(store: Entries, me: string): Promise<Everything
   const readersOf = new Map(teams.map(({ id, owner, members }) => [id, [owner, ...members.map(({ person }) => person)]]));
 
   const canWrite = new Set(teams.filter(({ access }) => access !== "read").map(({ id }) => id));
-  const seenComments = comments.filter((comment) => comment.text !== null && isShown(comment)).sort(byAge);
+  const seenComments = comments.filter(isShown).sort(byAge);
   const known = new Map(users.map(({ id, name }) => [id, name]));
   for (const { id, name } of await otherPeople(store, teams, seenComments, new Set(known.keys()))) known.set(id, name);
   return {
@@ -419,8 +417,8 @@ async function requireParent(team: TeamEntries, taskId: string, parent: unknown)
 }
 
 /** The statuses of a team. A value that Todo cannot read counts as the default ones. */
-function parsed(json: string | null | undefined): Statuses {
-  if (!json) return DEFAULT_STATUSES;
+function parsed(json: string | undefined): Statuses {
+  if (json === undefined) return DEFAULT_STATUSES;
   try {
     const stored = JSON.parse(json) as Body;
     return { ...sentStatuses(stored), removed: statusList(stored.removed) };

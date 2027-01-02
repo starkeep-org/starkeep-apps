@@ -32,7 +32,9 @@ import { mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { JSDOM } from "jsdom";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import manifest from "../../starkeep.manifest.json";
 
 const PKG_DIR = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..");
 const BASE_PATH = "/apps/photos";
@@ -60,6 +62,17 @@ function event(rawPath: string, method = "GET", headers: Record<string, string> 
   };
 }
 
+/** Addresses that start under each public prefix of the manifest and resolve to a route outside it. */
+const LEAVING = manifest.infraRequirements.compute.handlers
+  .flatMap((h) => ("publicPaths" in h ? (h.publicPaths ?? []) : []))
+  .filter((path) => path.endsWith("/*"))
+  .flatMap((path) => {
+    const prefix = path.slice(0, -1);
+    const up = prefix.split("/").length - 2;
+    const dot = [".", `%${".".charCodeAt(0).toString(16)}`];
+    return dot.map((d) => `${prefix}${`${d}${d}/`.repeat(up)}api/resize`);
+  });
+
 /**
  * Every case the suite makes, run in one child process.
  *
@@ -79,6 +92,12 @@ const CASES: Record<string, ReturnType<typeof event>> = {
   deriveStatus: event(`${BASE_PATH}/api/derive/status`),
   undeclared: event(`${BASE_PATH}/nope`),
   undeclaredNavigation: event(`${BASE_PATH}/nope`, "GET", { "sec-fetch-dest": "document" }),
+  publicLink: event(`${BASE_PATH}/p/${"a".repeat(22)}`, "GET", { "sec-fetch-dest": "document" }),
+  malformedLink: event(`${BASE_PATH}/p/abc`),
+  ...Object.fromEntries(
+    // The made-up cookie passes the origin gate, which reads the cookie's name alone.
+    LEAVING.map((path) => [path, event(`${BASE_PATH}${path}`, "POST", { cookie: "sk_session=made-up" })]),
+  ),
   // Filled in below: the path is only known once the shell has been built.
   asset: event(BASE_PATH),
 };
@@ -181,6 +200,34 @@ describe("the shell, from disk", () => {
   });
 });
 
+describe("the page of a public link", () => {
+  /** The file that the manifest hands to the platform, as the installer finds it in the zip. */
+  const page = () => readFileSync(join(unpacked, manifest.infraRequirements.publicLinkPage), "utf8");
+
+  it("is one the platform can write a link's title into, and run under its rule for scripts", () => {
+    // The installer refuses any other page, after the bundle has been built.
+    const { document } = new JSDOM(page()).window;
+    expect(page().match(/<title/gi)).toHaveLength(1);
+    expect(document.head.querySelector("title")!.attributes).toHaveLength(0);
+    expect(document.scripts.length).toBeGreaterThan(0);
+    for (const script of document.scripts) {
+      expect(script.getAttribute("src"), script.outerHTML).toMatch(/^\/apps\/photos\/_immutable\//);
+    }
+    for (const element of document.querySelectorAll("*")) {
+      expect(element.getAttributeNames().filter((name) => name.startsWith("on")), element.outerHTML).toEqual([]);
+    }
+    expect(Buffer.byteLength(page())).toBeLessThan(100_000);
+  });
+
+  it("comes from disk when the platform does not answer, the same for every link", () => {
+    for (const name of ["publicLink", "malformedLink"]) {
+      expect(results[name]!.statusCode, name).toBe(200);
+      expect(header(results[name]!, "content-type"), name).toContain("text/html");
+      expect(results[name]!.body, name).toBe(page());
+    }
+  });
+});
+
 describe("the staged assets", () => {
   it("serves the shell's own script, cacheable forever", () => {
     expect(results.asset!.statusCode).toBe(200);
@@ -213,6 +260,15 @@ describe("the Hono app behind the adapter", () => {
 
   it("keeps Photos' own data routes behind the gate", () => {
     expect(results.library!.statusCode).toBe(401);
+  });
+
+  it("lets a public address reach public routes alone", () => {
+    expect(LEAVING.length).toBeGreaterThan(0);
+    for (const path of LEAVING) {
+      // A client route answers with its page, whatever follows. Everything else is refused.
+      const { statusCode, body } = results[path]!;
+      expect(statusCode === 404 || body === results.publicLink!.body, `${path}: ${statusCode} ${body}`).toBe(true);
+    }
   });
 
   it("refuses a path nobody declared", () => {

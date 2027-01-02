@@ -4,6 +4,7 @@
   "version": "0.1.0",
   "description": "Browse, organize, and caption your photo library.",
   "tier": "official",
+  "protocolMinVersion": "1.8.0",
   "targets": [
     "local",
     "cloud"
@@ -94,6 +95,7 @@
       }
     ],
     "publicSharing": true,
+    "publicLinkPage": "assets/index.html",
     "appSpecificSyncable": {
       "files": true,
       "tables": [

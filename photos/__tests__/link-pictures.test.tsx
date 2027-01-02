@@ -10,6 +10,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, renderHook } from "@testing-library/react";
 import { useAlbums } from "../src/lib/use-albums";
+import { CloudBusyError } from "../src/photos-lib/image-processing/link-picture";
 import { FakePlane, settle, type FakeShare } from "./album-fake-plane";
 
 const signedFetch = vi.fn();
@@ -680,6 +681,18 @@ describe("a check that the busy cloud interrupts", () => {
     await act(() => albums.current.setCover(beach(albums), "pier"));
     await wait();
     expect(sentPhotos()).toEqual(["pier"]);
+  });
+
+  it("while it makes the picture of a new link sends it on a later try (PHOTOS-SHARE-1123)", async () => {
+    const { albums } = await open();
+    let tries = 0;
+    plane.drawing = () => {
+      if (++tries <= 2) throw new CloudBusyError("busy");
+    };
+    await act(() => albums.current.createLink(beach(albums), LINK));
+    expect(plane.shares[0]!.preview).toBeNull();
+    await wait();
+    expect({ tries, sent: plane.pictures }).toEqual({ tries: 3, sent: [{ by: "change", photoId: "pier" }] });
   });
 
   it("while it reads the photos sends the picture on a later try", async () => {

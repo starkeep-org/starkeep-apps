@@ -70,6 +70,14 @@ function hasTransparentPixel(rgba: Uint8Array): boolean {
   return false;
 }
 
+/** The cloud turned a request away for a moment. The servers answer 503, and the page then tries again. */
+export class CloudBusyError extends Error {}
+
+function failure(what: string, status: number): Error {
+  const Kind = [429, 503].includes(status) ? CloudBusyError : Error;
+  return new Kind(`${what} answered ${status}`);
+}
+
 interface PhotoRecord extends StandInRecord {
   readonly content_hash: string;
 }
@@ -90,7 +98,7 @@ function storedPreview(record: PhotoRecord, isVideo: boolean, cloud: boolean): s
 
 async function readFile(url: string): Promise<Uint8Array> {
   const res = await fetch(url);
-  if (!res.ok) throw new Error(`the file answered ${res.status}`);
+  if (!res.ok) throw failure("the file", res.status);
   return new Uint8Array(await res.arrayBuffer());
 }
 
@@ -122,7 +130,7 @@ export async function makeLinkPicture({
     variant: DERIVED_LABEL_REF,
   });
   const res = await signedFetch(`/data/records?${query}`);
-  if (!res.ok) throw new Error(`the record answered ${res.status}`);
+  if (!res.ok) throw failure("the record", res.status);
   const record = ((await res.json()) as { records: PhotoRecord[] }).records[0];
   if (!record) return null;
   const type = record.mime_type ?? record.type ?? "";
@@ -136,8 +144,12 @@ export async function makeLinkPicture({
     return null;
   } else {
     const original = await signedFetch(`/data/records/${encodeURIComponent(photoId)}/file-url`);
-    // The file is still on the device that took the photo.
-    if (!original.ok) return null;
+    if (!original.ok) {
+      const why = failure("the file's address", original.status);
+      if (why instanceof CloudBusyError) throw why;
+      // The file is still on the device that took the photo.
+      return null;
+    }
     try {
       const { url } = (await original.json()) as { url: string };
       const file = await readFile(url);

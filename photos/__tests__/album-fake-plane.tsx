@@ -46,6 +46,7 @@ import * as albumRoutes from "../src/routes/albums";
 import * as publicLinkRoutes from "../src/routes/public-links";
 import * as changesRoute from "../src/routes/photos/changes";
 import * as libraryRoute from "../src/routes/photos/library";
+import { CloudBusyError } from "../src/photos-lib/image-processing/link-picture";
 import { PhotosTables } from "./photos-tables";
 import { canonicalTarget, currentRenditionPolicies } from "../src/photos-lib/rendition-policy";
 
@@ -230,8 +231,8 @@ export class FakePlane {
     this.drawn.push(photoId);
     try {
       await this.drawing(photoId);
-    } catch {
-      return Response.json({ error: "The picture couldn't be made." }, { status: 502 });
+    } catch (err) {
+      return Response.json({ error: "The picture couldn't be made." }, { status: err instanceof CloudBusyError ? 503 : 502 });
     }
     const record = this.records.get(photoId);
     if (!record || this.undrawable.has(photoId)) return Response.json({ picture: null });

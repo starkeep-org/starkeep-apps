@@ -18,7 +18,7 @@
 
 import { loadAppCredentials, signedFetch, USER_TOKEN_HEADER } from "@starkeep/app-client";
 import { deriveAndPublish } from "../../src/photos-lib/image-processing/derive-and-publish.js";
-import { makeLinkPicture } from "../../src/photos-lib/image-processing/link-picture.js";
+import { CloudBusyError, makeLinkPicture } from "../../src/photos-lib/image-processing/link-picture.js";
 import { CHEAP_TARGET_LONG_EDGE } from "../../src/photos-lib/ladder.js";
 import { precheckThumbnail } from "../../src/photos-lib/labels.js";
 import { ok, clientErr, type APIGatewayEvent } from "./handler-utils.js";
@@ -196,6 +196,10 @@ export async function handler(event: APIGatewayEvent) {
       // derive from it until it lands, so the caller stops asking for now.
       console.log(`[resize] source awaiting upload: ${e.message}`);
       return clientErr("source-awaiting-upload", 409);
+    }
+    if (e instanceof CloudBusyError) {
+      console.warn(`[link-picture] the cloud is busy: ${e.message}`);
+      return clientErr("The cloud is busy.", 503);
     }
     console.error("[resize] handler error:", e);
     return {

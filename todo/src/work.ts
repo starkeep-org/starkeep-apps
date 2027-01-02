@@ -120,7 +120,7 @@ export const deleteProject = (store: Entries, team: string, id: string) => store
 export async function addTask(store: Entries, teamId: string, body: Body): Promise<void> {
   const team = store.in(teamId);
   const [id, title] = [newId(body.id), text(body.title, "title")];
-  const { fields } = await taskChange(store, team, teamId, id, body);
+  const { fields } = await taskChange(team, id, body);
   const status = fields.status ?? (await statusesOf(team)).start;
   const created_at = new Date().toISOString();
   await team.add("tasks", { id, title, assignee: null, project_id: null, parent_id: null, created_at, ...fields, status });
@@ -128,7 +128,7 @@ export async function addTask(store: Entries, teamId: string, body: Body): Promi
 
 export async function changeTask(store: Entries, teamId: string, id: string, body: Body): Promise<void> {
   const team = store.in(teamId);
-  const { fields, notes } = await taskChange(store, team, teamId, id, body);
+  const { fields, notes } = await taskChange(team, id, body);
   if (notes !== undefined) await team.put("notes", { task_id: id, text: notes ?? "" });
   if (Object.keys(fields).length > 0) await team.change("tasks", { id }, fields);
 }
@@ -348,13 +348,6 @@ export async function taskIn(team: TeamEntries, id: string): Promise<TaskRow> {
   return task;
 }
 
-/** The team with its people and the right of the person who asks. */
-async function placeIn(store: Entries, teamId: string) {
-  const place = (await store.teams()).find(({ id }) => id === teamId);
-  if (!place) throw new Refusal(404, "Not found");
-  return place;
-}
-
 /** Which of these teams hold the relation. Both can, when two people add it at the same moment. */
 async function holdersOf(store: Entries, pair: Relation, teams: string[]): Promise<string[]> {
   const holds = async (id: string) => (await store.in(id).list("relations", { ...pair })).length > 0;
@@ -364,9 +357,7 @@ async function holdersOf(store: Entries, pair: Relation, teams: string[]): Promi
 
 /** The fields of a task that the body names, checked. Other fields of the body count for nothing. */
 async function taskChange(
-  store: Entries,
   team: TeamEntries,
-  teamId: string,
   taskId: string,
   body: Record<string, unknown>,
 ): Promise<{ fields: Omit<TaskChange, "notes">; notes?: string | null }> {
@@ -379,14 +370,8 @@ async function taskChange(
     fields.status = status.id;
   }
   if ("assignee" in body) {
-    const { assignee } = body;
-    if (assignee !== null) {
-      const { owner, people } = await placeIn(store, teamId);
-      if (typeof assignee !== "string" || ![owner, ...people.map(({ id }) => id)].includes(assignee)) {
-        throw new Refusal(400, "This person cannot read the team");
-      }
-    }
-    fields.assignee = assignee as string | null;
+    // No check of the people: a copy learns of a new one after the next sync, and the page shows nobody outside the team.
+    fields.assignee = body.assignee === null ? null : text(body.assignee, "assignee");
   }
   if ("project_id" in body) {
     const { project_id } = body;

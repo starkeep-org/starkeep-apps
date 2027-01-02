@@ -98,7 +98,9 @@ test("A task of a person who left shows as unassigned, for everybody", async () 
   for (const person of ["sam", "alex"]) {
     assert.deepEqual((await seen(person)).tasks.map(({ assignee }) => assignee), [null, "sam"]);
   }
-  await refused(400, changeTask(cloud.as("sam"), "trip", "a", { assignee: "kim" }));
+  // A page that does not know of it yet can still choose the person.
+  await changeTask(cloud.as("sam"), "trip", "b", { assignee: "kim" });
+  assert.equal((await taskOf("b")).assignee, null);
 });
 
 // Circles

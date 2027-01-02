@@ -9,6 +9,8 @@ import { PERSON_HEADER } from "./shared";
 const base = import.meta.env.BASE_URL.replace(/\/+$/, "");
 export const signInUrl = `${base}/sign-in`;
 let leaving = false;
+/** Whether this tab signs the person out, and then picks the next address itself. */
+let signingOut = false;
 /** Whether Todo itself closes the page, as after the end of the session. */
 export const isLeaving = (): boolean => leaving;
 /** The page leaves, so nothing after this runs. */
@@ -82,7 +84,20 @@ export async function openPage(): Promise<{ me: string; api: Api }> {
   const leaveIfSignedOut = () => void (copy.status === "signed-out" && goTo(signInUrl));
   copy.onChange(leaveIfSignedOut);
   leaveIfSignedOut();
-  me = copy.userId ?? (await send<{ userId?: string }>("GET", "session")).userId ?? (await goTo(signInUrl));
+  const personNow = async () => (await send<{ userId?: string }>("GET", "session")).userId;
+  me = copy.userId ?? (await personNow()) ?? (await goTo(signInUrl));
+  // A sign-out in another tab deletes the browser's copy, and this page must not keep the teams either.
+  let hadCopy = false;
+  const leaveWithCopy = async () => {
+    const hasCopy = copy.status !== "online-only" && copy.status !== "storage-unavailable";
+    const lostCopy = hadCopy && !hasCopy;
+    hadCopy = hasCopy;
+    if (!lostCopy || signingOut) return;
+    const now = await personNow().catch((err: unknown) => (err instanceof Refusal && err.status === 401 ? null : me));
+    if (now !== me) void goTo(signInUrl);
+  };
+  copy.onChange(() => void leaveWithCopy());
+  void leaveWithCopy();
   const api = apiFor({
     me,
     copy: { fetch: (path, init) => asPerson((headed) => copy.fetch(path, headed), init) },
@@ -95,7 +110,8 @@ export async function openPage(): Promise<{ me: string; api: Api }> {
 
 /** Signs the person out. Otherwise it answers with the text for the person, or with how many changes the cloud did not take. */
 export async function signOut(discardPending: boolean): Promise<string | number> {
-  const { wiped, pending, refused, signOutUrl } = await copy.signOut({ discardPending });
+  signingOut = true;
+  const { wiped, pending, refused, signOutUrl } = await copy.signOut({ discardPending }).finally(() => (signingOut = false));
   if (wiped) return goTo(signOutUrl ?? signInUrl);
   if (refused) return "You need a connection to sign out.";
   return pending > 0 && !discardPending ? pending : "The sign-out did not finish. Try again.";

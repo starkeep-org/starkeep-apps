@@ -282,6 +282,16 @@ await press(kim.page.getByRole("dialog").getByRole("button", { name: "Close" }))
 await kim.page.unroute("**/files");
 step("A file arrives beside other changes, and a file that did not arrive stays told");
 
+const tab = await kim.page.context().newPage();
+await tab.goto(servers.urlOf(KIM));
+await press(tab.getByRole("button", { name: "Sign out" }));
+await tab.waitForURL("**/sign-in");
+await kim.page.waitForURL("**/sign-in");
+await tab.close();
+await press(kim.page.getByRole("button", { name: "Sign in" }));
+await kim.show("Family");
+step("A sign-out in one tab takes the teams off the other tab");
+
 servers.setConnection(KIM, false);
 await kim.add("New task", "Waits for Kim");
 await kim.row("Waits for Kim").waitFor();

@@ -5,7 +5,7 @@
  * and the gateway then answers 503. The page tries again after that answer and
  * after no other, so both servers that make the picture have to pass it on.
  */
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const signedFetch = vi.hoisted(() => vi.fn<(creds: unknown, path: string) => Promise<Response>>());
 vi.mock("@starkeep/app-client", async (importOriginal) => ({
@@ -31,6 +31,8 @@ const onAComputer = async () =>
   (await POST(new Request("http://app.test/api/link-picture", { method: "POST", body: JSON.stringify({ photoId: ID }) }))).status;
 
 const record = { id: ID, type: "image/jpeg", mime_type: "image/jpeg", content_hash: "h" };
+const copy = { fidelity: 1280, role: "smaller", record_id: "s", type: "image/avif", size_bytes: 1, placement: "cloud", url: "https://files.test/1280" };
+const withCopy = { ...record, stand_ins: { category: "image", fidelity: 4000, status: "archivable", top: 1280, sizes: [copy] } };
 
 /** The data server answers `status` to the requests that `path` starts, and has the photo otherwise. */
 function answering(status: number, path: string): void {
@@ -50,12 +52,9 @@ describe.each([
   ["the cloud function", inTheCloud, 500],
   ["Photos' server on a computer", onAComputer, 502],
 ])("%s", (_name, makePicture, failed) => {
-  it.each([
-    ["the photo", "/data/records?"],
-    ["the address of its file", `/data/records/${ID}/file-url`],
-  ])("says that the cloud is busy when it asks for %s and is turned away", async (_what, path) => {
+  it("says that the cloud is busy when it asks for the photo and is turned away", async () => {
     for (const status of [503, 429]) {
-      answering(status, path);
+      answering(status, "/data/records?");
       expect(await makePicture(), String(status)).toBe(503);
     }
   });
@@ -64,9 +63,41 @@ describe.each([
     answering(500, "/data/records?");
     expect(await makePicture()).toBe(failed);
   });
+});
+
+describe("Photos' server on a computer, which reads the original", () => {
+  const address = `/data/records/${ID}/file-url`;
+
+  it("says that the cloud is busy when it asks for the file's address and is turned away", async () => {
+    for (const status of [503, 429]) {
+      answering(status, address);
+      expect(await onAComputer(), String(status)).toBe(503);
+    }
+  });
 
   it("has no picture of a photo whose file is still on another device", async () => {
-    answering(409, `/data/records/${ID}/file-url`);
-    expect(await makePicture()).toBe(200);
+    answering(409, address);
+    expect(await onAComputer()).toBe(200);
+  });
+});
+
+describe("the cloud function, which reads a stored copy", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("says that the cloud is busy when it is turned away from the copy, and never asks for the original", async () => {
+    signedFetch.mockImplementation(async () => Response.json({ records: [withCopy] }));
+    for (const status of [503, 429]) {
+      const read = vi.fn(async (_url: string) => new Response(null, { status }));
+      vi.stubGlobal("fetch", read);
+      expect(await inTheCloud(), String(status)).toBe(503);
+      expect(read.mock.calls.map(([url]) => url)).toEqual([copy.url]);
+    }
+    expect(signedFetch.mock.calls.map(([, path]) => path).filter((path) => !path.startsWith("/data/records?"))).toEqual([]);
+  });
+
+  it("has no picture of a photo without a stored copy, and asks for nothing more", async () => {
+    signedFetch.mockImplementation(async () => Response.json({ records: [record] }));
+    expect(await inTheCloud()).toBe(200);
+    expect(signedFetch).toHaveBeenCalledTimes(1);
   });
 });

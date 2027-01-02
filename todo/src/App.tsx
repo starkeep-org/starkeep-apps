@@ -3,7 +3,7 @@ import { createContext, use, useCallback, useEffect, useRef, useState, useSyncEx
 import type { Api } from "./api";
 import { NoConnection, Refusal } from "./entries";
 import { Files } from "./Files";
-import { copy, signInUrl, signOut } from "./page";
+import { copy, isLeaving, signInUrl, signOut } from "./page";
 import { noteTitles, refusedLines, type RefusedLine, type Titles } from "./refused";
 import { headOf, search, wordsOf } from "./search";
 import {
@@ -22,6 +22,7 @@ import {
   type TaskChange,
   type Texts,
 } from "./shared";
+import { drafts, dropGone, dropUnsent, hasUnsent, keepUnsent, NO_PLACE, saveDrafts, unsentIn } from "./unsaved";
 import { partsBelow, withSameCode } from "./work";
 
 /**
@@ -33,6 +34,9 @@ type Write = (
   now?: (all: Everything) => Everything,
   isThere?: (all: Everything) => boolean,
 ) => Promise<boolean>;
+
+/** Sends a file. Other changes do not wait for it, because the browser keeps none of them before its turn. */
+export type Upload = (work: () => Promise<unknown>) => Promise<boolean>;
 
 export const ApiContext = createContext<Api>(null!);
 const useApi = (): Api => use(ApiContext);
@@ -74,6 +78,7 @@ function useEverything() {
   /** The last answer, without the changes that are on their way. */
   const stored = useRef<Everything | null>(null);
   const writing = useRef(0);
+  const uploading = useRef(0);
   const lastWrite = useRef<Promise<unknown>>(Promise.resolve());
   const arriving = useRef<{ isThere: (all: Everything) => boolean; until: number }[]>([]);
   const titles = useRef<Titles>(new Map());
@@ -96,6 +101,14 @@ function useEverything() {
     arriving.current = arriving.current.filter(({ isThere, until }) => !isThere(next) && Date.now() < until);
     // The page shows more than the copy knows, until the next sync.
     if (arriving.current.length > 0) return;
+    const places = new Set([next.teams, next.projects, next.tasks].flat().map(({ id }) => id));
+    for (const gone of dropGone((place) => places.has(place))) {
+      const task = stored.current?.tasks.find(({ id }) => id === gone);
+      // No line names a team that the person can no longer read.
+      if (task && places.has(task.team_id)) {
+        setProblem({ text: `'${task.title}' was deleted. Your text was not kept.`, signedOut: false });
+      }
+    }
     stored.current = next;
     setAll(next);
   }, [api]);
@@ -128,6 +141,48 @@ function useEverything() {
     },
     [load],
   );
+
+  const upload = useCallback<Upload>(
+    async (work) => {
+      uploading.current++;
+      try {
+        // The cloud needs the task before its file.
+        await lastWrite.current;
+        await work();
+        setProblem(null);
+        if (writing.current === 0) await load().catch(() => {});
+        return true;
+      } catch (e) {
+        setProblem(problemOf(e, "Not saved. "));
+        return false;
+      } finally {
+        uploading.current--;
+      }
+    },
+    [load],
+  );
+
+  /** Saves the texts that wait for a pause in the typing, and waits until the browser or the cloud has each change. */
+  const settle = useCallback(() => {
+    saveDrafts();
+    return lastWrite.current;
+  }, []);
+
+  // A phone can end a hidden page at any time. A page that closes asks first when a text or a change would be lost.
+  useEffect(() => {
+    const hide = () => document.visibilityState === "hidden" && saveDrafts();
+    const close = (event: BeforeUnloadEvent) => {
+      if (isLeaving()) return;
+      saveDrafts();
+      if (writing.current > 0 || uploading.current > 0 || hasUnsent()) event.preventDefault();
+    };
+    document.addEventListener("visibilitychange", hide);
+    window.addEventListener("beforeunload", close);
+    return () => {
+      document.removeEventListener("visibilitychange", hide);
+      window.removeEventListener("beforeunload", close);
+    };
+  }, []);
 
   // The copy tells when a sync or another tab changed something. In a browser without a
   // copy, a return to the window loads what other people changed.
@@ -163,7 +218,7 @@ function useEverything() {
     };
   }, [load]);
 
-  return { all, problem, setProblem, write, lines: all ? refusedLines(all, titles.current) : [] };
+  return { all, problem, setProblem, write, upload, settle, lines: all ? refusedLines(all, titles.current) : [] };
 }
 
 const changeTask = (api: Api, write: Write, task: Task, { notes, ...change }: TaskChange) =>
@@ -245,7 +300,7 @@ const addTask = (api: Api, write: Write, team: Team, title: string, place: Pick<
 
 export function App() {
   const api = useApi();
-  const { all, problem, setProblem, write, lines } = useEverything();
+  const { all, problem, setProblem, write, upload, settle, lines } = useEverything();
   const [place, setPlace] = useState<Place | null>(null);
   const [taskId, setTaskId] = useState<string | null>(null);
   const [query, setQuery] = useState("");
@@ -310,6 +365,7 @@ export function App() {
           return saving;
         }}
         onProblem={(text) => setProblem({ text, signedOut: false })}
+        settle={settle}
       />
       <main>
         <button className="to-list" onClick={() => setListShown(true)}>
@@ -339,6 +395,7 @@ export function App() {
           task={task}
           team={taskTeam}
           write={write}
+          upload={upload}
           onOpen={setTaskId}
           onClose={() => setTaskId(null)}
         />
@@ -428,10 +485,11 @@ function Waiting({ className }: { className: string }) {
 }
 
 /** Asks before the sign-out gives up changes that the cloud did not take. */
-function SignOut({ onProblem }: { onProblem: (text: string) => void }) {
+function SignOut({ onProblem, settle }: { onProblem: (text: string) => void; settle: () => Promise<unknown> }) {
   const [pending, setPending] = useState(0);
   const leave = async (discard: boolean) => {
     setPending(0);
+    await settle();
     const answer = await signOut(discard).catch(() => "The sign-out did not finish. Try again.");
     if (typeof answer === "number") setPending(answer);
     else onProblem(answer);
@@ -455,6 +513,7 @@ function SignOut({ onProblem }: { onProblem: (text: string) => void }) {
 
 function Sidebar(props: {
   onProblem: (text: string) => void;
+  settle: () => Promise<unknown>;
   all: Everything;
   current: Place | null;
   query: string;
@@ -500,32 +559,40 @@ function Sidebar(props: {
                 ))}
               {team.id === current?.team && team.access !== "read" && (
                 <li>
-                  <AddForm label="New project" onAdd={(name) => props.onAddProject(team.id, name)} />
+                  <AddForm key={team.id} label="New project" place={team.id} onAdd={(name) => props.onAddProject(team.id, name)} />
                 </li>
               )}
             </ul>
           </li>
         ))}
       </ul>
-      <AddForm label="New team" onAdd={props.onAdd} />
+      <AddForm label="New team" place={NO_PLACE} onAdd={props.onAdd} />
       <Waiting className="wide" />
       <div className="me">
         <bdi>{all.names[all.me] ?? "No name"}</bdi>
-        <SignOut onProblem={props.onProblem} />
+        <SignOut onProblem={props.onProblem} settle={props.settle} />
       </div>
     </nav>
   );
 }
 
-/** One text field with "Add". A refused text comes back into the empty field. */
-function AddForm(props: { label: string; multiline?: boolean; onAdd: (text: string) => Promise<boolean> }) {
-  const [text, setText] = useState("");
+/**
+ * One text field with "Add". A refused text comes back into the empty field. A text that
+ * nobody added waits for the person's return to this place.
+ */
+function AddForm(props: { label: string; place: string; multiline?: boolean; onAdd: (text: string) => Promise<boolean> }) {
+  const { label, place } = props;
+  const [text, show] = useState(() => unsentIn(place, label));
+  const setText = (typed: string) => {
+    keepUnsent(place, label, typed);
+    show(typed);
+  };
   const add = (event: FormEvent) => {
     event.preventDefault();
     const sent = text.trim();
     if (!sent) return;
     setText("");
-    void props.onAdd(sent).then((saved) => saved || setText((typed) => typed || sent));
+    void props.onAdd(sent).then((saved) => saved || unsentIn(place, label) || setText(sent));
   };
   const field = {
     "aria-label": props.label,
@@ -601,6 +668,7 @@ function TeamView(props: {
       {canWrite && (
         <AddForm
           label="New task"
+          place={project?.id ?? team.id}
           onAdd={(title) => addTask(api, write, team, title, { project_id: project?.id ?? null, parent_id: null })}
         />
       )}
@@ -937,6 +1005,7 @@ function StatusSettings({ tasks, team, write }: { tasks: Task[]; team: Team; wri
       {list.length < MAX_STATUSES && (
         <AddForm
           label="New status"
+          place={team.id}
           onAdd={(name) => {
             const at = list.findIndex((status) => status.done);
             return save({ list: list.toSpliced(at, 0, { id: crypto.randomUUID(), name, done: false }) });
@@ -1017,6 +1086,7 @@ function Detail(props: {
   task: Task;
   team: Team;
   write: Write;
+  upload: Upload;
   onOpen: (task: string) => void;
   onClose: () => void;
 }) {
@@ -1050,6 +1120,7 @@ function Detail(props: {
             className="delete"
             onClick={() => {
               props.onClose();
+              dropUnsent(task.id);
               void write(
                 () => api.deleteTask(task),
                 (shown) => ({
@@ -1149,6 +1220,7 @@ function Detail(props: {
         files={all.attachments.filter((attachment) => attachment.task_id === task.id)}
         canWrite={canWrite}
         write={write}
+        upload={props.upload}
       />
       {(canWrite || parent) && <h2>Parent task</h2>}
       {parent ? (
@@ -1183,7 +1255,7 @@ function Detail(props: {
           />
         ))}
       </ul>
-      {canWrite && <AddForm label="New subtask" onAdd={(title) => addTask(api, write, team, title, { project_id: task.project_id, parent_id: task.id })} />}
+      {canWrite && <AddForm label="New subtask" place={task.id} onAdd={(title) => addTask(api, write, team, title, { project_id: task.project_id, parent_id: task.id })} />}
       {(canWrite || related.length > 0) && <h2>Related tasks</h2>}
       <ul className="tasks">
         {related.map(({ other, keeper }) => (
@@ -1257,6 +1329,7 @@ function Detail(props: {
       {canWrite && texts && (
         <AddForm
           label="New comment"
+          place={task.id}
           multiline
           onAdd={(text) => {
             const comment = { id: crypto.randomUUID(), text };
@@ -1361,6 +1434,7 @@ function Draft(props: {
   const [draft, setDraft] = useState<string | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const unsaved = useRef<string | null>(null);
+  const saving = useRef<Promise<unknown>>(Promise.resolve());
   const save = useRef(props.onSave);
   save.current = props.onSave;
 
@@ -1368,10 +1442,19 @@ function Draft(props: {
     clearTimeout(timer.current);
     const text = unsaved.current;
     unsaved.current = null;
-    // A refused text stays in the field, and the next save sends it again.
-    if (text !== null && (await save.current(text)) === false) unsaved.current ??= text;
+    if (text !== null) {
+      // A refused text stays in the field, and the next save sends it again.
+      saving.current = save.current(text).then((saved) => saved === false && (unsaved.current ??= text));
+    }
+    await saving.current;
   }, []);
-  useEffect(() => () => void flush(), [flush]);
+  useEffect(() => {
+    drafts.add(flush);
+    return () => {
+      drafts.delete(flush);
+      void flush();
+    };
+  }, [flush]);
 
   const field = {
     "aria-label": props.label,

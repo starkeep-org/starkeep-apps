@@ -8,8 +8,12 @@ import { PERSON_HEADER } from "./shared";
 
 const base = import.meta.env.BASE_URL.replace(/\/+$/, "");
 export const signInUrl = `${base}/sign-in`;
+let leaving = false;
+/** Whether Todo itself closes the page, as after the end of the session. */
+export const isLeaving = (): boolean => leaving;
 /** The page leaves, so nothing after this runs. */
 const goTo = (address: string): Promise<never> => {
+  leaving = true;
   location.assign(address);
   return new Promise(() => {});
 };

@@ -9,6 +9,7 @@
     "check": "tsx try/check.ts",
     "test": "tsx --test test/*.test.ts",
     "walk": "tsx try/walk.ts",
+    "walk:typing": "tsx try/typing.ts",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {

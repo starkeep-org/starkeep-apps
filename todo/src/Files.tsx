@@ -1,7 +1,7 @@
 import { use, useCallback, useEffect, useRef, useState } from "react";
 import Markdown from "react-markdown";
 import remarkGfm from "remark-gfm";
-import { ApiContext } from "./App";
+import { ApiContext, type Upload } from "./App";
 import { NoConnection } from "./entries";
 import { ATTACHMENT_TYPES, MARKDOWN, type Attachment, type Task } from "./shared";
 
@@ -45,8 +45,9 @@ export function Files(props: {
   files: Attachment[];
   canWrite: boolean;
   write: (work: () => Promise<unknown>) => Promise<boolean>;
+  upload: Upload;
 }) {
-  const { files, canWrite, write } = props;
+  const { files, canWrite, write, upload } = props;
   const [uploading, setUploading] = useState(false);
   const [viewed, setViewed] = useState<Attachment | null>(null);
   const api = use(ApiContext);
@@ -56,7 +57,7 @@ export function Files(props: {
   const add = async (chosen: File[]) => {
     setUploading(true);
     for (const file of chosen) {
-      if (!(await write(() => api.addAttachment(props.task, file)))) break;
+      if (!(await upload(() => api.addAttachment(props.task, file)))) break;
     }
     setUploading(false);
   };

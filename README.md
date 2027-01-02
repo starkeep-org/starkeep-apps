@@ -164,7 +164,7 @@ pnpm test
 
 Photos' end-to-end suites, `pnpm test:e2e` and `pnpm test:aws` in `photos/`, boot a platform from a `starkeep-core` checkout. `scripts/link-core-harness.mjs` finds the checkout before each run, in `STARKEEP_CORE_DIR` or as the `starkeep-core` beside this repository, and links core's test harness. See [`photos/e2e/README.md`](photos/e2e/README.md).
 
-Todo's `pnpm check` and `pnpm walk`, in `todo/`, run the app with the cloud's own code from a built `starkeep-core` checkout. `pnpm walk firefox` and `pnpm walk webkit` use another browser. `STARKEEP_CORE_DIR` names the checkout.
+Todo's `pnpm check`, `pnpm walk` and `pnpm walk:typing`, in `todo/`, run the app with the cloud's own code from a built `starkeep-core` checkout. `pnpm walk firefox` and `pnpm walk webkit` use another browser. `STARKEEP_CORE_DIR` names the checkout.
 
 ## Develop against an unreleased core
 

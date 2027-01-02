@@ -24,6 +24,10 @@ export interface Servers {
   endSession(person: number): void;
   /** An outage of the sign-in service: nobody can renew the person's ended token or check the session. */
   setSignInService(person: number, answers: boolean): void;
+  /** The cloud answers that it is too busy, before Todo's server runs. */
+  setBusy(person: number, busy: boolean): void;
+  /** Another person signs in to Todo in the person's browser. */
+  signInAs(person: number, other: number): void;
   /** Each request of a person's page and its copy since the last look, without files of the page itself. */
   takeRequests(person: number): string[];
   close(): void;
@@ -41,10 +45,13 @@ export async function startServers(port: number, samples: () => Promise<void>): 
   const offline = new Set<number>();
   const signedOut = new Set<number>();
   const unknown = new Set<number>();
+  const busy = new Set<number>();
+  const signedIn = PEOPLE.map((_, index) => index);
   const requests = PEOPLE.map((): string[] => []);
 
   const start = (index: number): HttpServer => {
-    const server = serverFor(PEOPLE[index]!.name, () => html, () => !signedOut.has(index));
+    const answers = PEOPLE.map(({ name }) => serverFor(name, () => html, () => !signedOut.has(index)));
+    const server = (request: Request) => answers[signedIn[index]!]!(request);
     const files = localFetch({
       app: { fetch: () => new Response(null, { status: 404 }) },
       static: { assetsDir: dist, staticPaths: staticAssetPaths, immutablePaths: ["/_immutable/*"] },
@@ -72,6 +79,7 @@ export async function startServers(port: number, samples: () => Promise<void>): 
       // CloudFront answers this one itself, so it runs no function.
       if (path === "/_starkeep/address") return new Response(null, { status: 404 });
       requests[index]!.push(`${request.method} ${path}`);
+      if (busy.has(index) && path.startsWith("/api/")) return Response.json({ message: "Service Unavailable" }, { status: 503 });
       if (unknown.has(index) && path.startsWith("/api/")) {
         const outage = path.startsWith("/api/session");
         const body = outage ? { error: "The sign-in service did not answer. Try again.", code: "SESSION_UNKNOWN" } : { error: "Not signed in" };
@@ -113,6 +121,8 @@ export async function startServers(port: number, samples: () => Promise<void>): 
     isConnected: (index) => !offline.has(index),
     endSession: (index) => void signedOut.add(index),
     setSignInService: (index, answers) => void (answers ? unknown.delete(index) : unknown.add(index)),
+    setBusy: (index, isBusy) => void (isBusy ? busy.add(index) : busy.delete(index)),
+    signInAs: (index, other) => void (signedIn[index] = other),
     takeRequests: (index) => requests[index]!.splice(0),
     close: () => servers.forEach((server) => void server.close().closeAllConnections()),
   };

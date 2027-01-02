@@ -1,19 +1,14 @@
 /**
  * The cloud of the local try: the broker's own handler of Starkeep over a database in this
- * process, from the tests of the checkout that `tsconfig.json` names. Each person holds
+ * process, from the tests of a checkout. Each person holds
  * this one app. Nothing here reaches a network.
  */
 import { createRequire } from "node:module";
-import { resolve } from "node:path";
-import { fileURLToPath, pathToFileURL } from "node:url";
 import type { SharedDataCaller } from "@starkeep/app-client";
 import manifest from "../starkeep.manifest.json" with { type: "json" };
+import { fromCore, inCore } from "./core";
 
-const tests = fileURLToPath(
-  new URL("../../../starkeep-core-todo-offline/packages/admin-installer/builtin-apps/cloud-data-server/__tests__/", import.meta.url),
-);
-/** The checkout types these files. This project does not. */
-const load = (path: string): Promise<any> => import(pathToFileURL(resolve(tests, path)).href);
+const TESTS = "packages/admin-installer/builtin-apps/cloud-data-server/__tests__/";
 
 // The stored times carry no zone, and a real cloud runs in this one.
 process.env["TZ"] = "UTC";
@@ -37,7 +32,7 @@ export interface Cloud {
 export async function openCloud(people: readonly { id: string; name: string }[]): Promise<Cloud> {
   const appId = manifest.id;
   const [{ openLocalCloud }, { currentPlatformState }, tokens, browsers, { __setPlatformStateReaderForTests }] = await Promise.all(
-    ["local-cloud.ts", "platform-state-fixtures.ts", "user-token.ts", "browser-key-fixture.ts", "../src/platform-state.ts"].map(load),
+    ["local-cloud.ts", "platform-state-fixtures.ts", "user-token.ts", "browser-key-fixture.ts", "../src/platform-state.ts"].map((path) => fromCore(TESTS + path)),
   );
   const tables = manifest.infraRequirements.appSharedData.tables.map((table) => ({ indexes: [], ...table }));
   const cloud = await openLocalCloud(
@@ -50,7 +45,7 @@ export async function openCloud(people: readonly { id: string; name: string }[])
     STARKEEP_USER_POOL_CLIENT_ID: tokens.TEST_CLIENT_ID,
   });
   // The tests hand their servers the secret. Todo's data proxy reads it from AWS, with the name of the app in it.
-  const require = createRequire(resolve(tests, "local-cloud.ts"));
+  const require = createRequire(inCore(`${TESTS}local-cloud.ts`));
   const { GetParameterCommand, SSMClient } = require("@aws-sdk/client-ssm");
   require("aws-sdk-client-mock").mockClient(SSMClient).on(GetParameterCommand).resolves({
     Parameter: { Value: JSON.stringify({ appId, hmacSecret: cloud.caller(people[0]!.id, appId).creds.hmacSecret }) },

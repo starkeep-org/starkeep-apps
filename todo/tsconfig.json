@@ -20,10 +20,10 @@
     ],
     "paths": {
       "@starkeep/app-client": [
-        "../../starkeep-core-todo-offline/packages/app-client/dist/index"
+        "../../starkeep-core-todo-final/packages/app-client/dist/index"
       ],
       "@starkeep/app-client/*": [
-        "../../starkeep-core-todo-offline/packages/app-client/dist/*"
+        "../../starkeep-core-todo-final/packages/app-client/dist/*"
       ]
     }
   },

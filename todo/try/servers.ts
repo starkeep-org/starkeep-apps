@@ -22,6 +22,8 @@ export interface Servers {
   isConnected(person: number): boolean;
   /** Ends the person's session, as its time does. */
   endSession(person: number): void;
+  /** An outage of the sign-in service: nobody can renew the person's ended token or check the session. */
+  setSignInService(person: number, answers: boolean): void;
   /** Each request of a person's page and its copy since the last look, without files of the page itself. */
   takeRequests(person: number): string[];
   close(): void;
@@ -38,6 +40,7 @@ export async function startServers(port: number, samples: () => Promise<void>): 
 
   const offline = new Set<number>();
   const signedOut = new Set<number>();
+  const unknown = new Set<number>();
   const requests = PEOPLE.map((): string[] => []);
 
   const start = (index: number): HttpServer => {
@@ -69,6 +72,11 @@ export async function startServers(port: number, samples: () => Promise<void>): 
       // CloudFront answers this one itself, so it runs no function.
       if (path === "/_starkeep/address") return new Response(null, { status: 404 });
       requests[index]!.push(`${request.method} ${path}`);
+      if (unknown.has(index) && path.startsWith("/api/")) {
+        const outage = path.startsWith("/api/session");
+        const body = outage ? { error: "The sign-in service did not answer. Try again.", code: "SESSION_UNKNOWN" } : { error: "Not signed in" };
+        return Response.json(body, { status: outage ? 503 : 401 });
+      }
       const res = await server(request);
       if (path === "/api/session/sign-out" && res.ok) {
         signedOut.add(index);
@@ -104,6 +112,7 @@ export async function startServers(port: number, samples: () => Promise<void>): 
     },
     isConnected: (index) => !offline.has(index),
     endSession: (index) => void signedOut.add(index),
+    setSignInService: (index, answers) => void (answers ? unknown.delete(index) : unknown.add(index)),
     takeRequests: (index) => requests[index]!.splice(0),
     close: () => servers.forEach((server) => void server.close().closeAllConnections()),
   };

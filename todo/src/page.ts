@@ -26,11 +26,16 @@ export const copy = await openOfflineData({
 /** The person whose tasks the page shows. Another person can sign in in another tab. */
 let me: string | null = null;
 
+const noAnswer = (): never => {
+  throw new NoConnection("Starkeep did not answer.");
+};
+
 let refreshing: Promise<boolean> | null = null;
-/** Trades the long session for a new token, which ends after about an hour. */
+/** Trades the long session for a new token, which ends after about an hour. Answers false when the session ended. */
 function refresh(): Promise<boolean> {
   refreshing ??= fetch(`${base}/api/session/refresh`, { method: "POST" })
-    .then(async (res) => res.ok && ((await res.json()) as { signedIn?: boolean }).signedIn === true)
+    // During an outage of the sign-in service, nobody knows whether the session ended.
+    .then((res) => (res.ok ? true : res.status === 401 ? false : noAnswer()), noAnswer)
     .finally(() => (refreshing = null));
   return refreshing;
 }
@@ -41,18 +46,12 @@ const errorIn = async (res: Response) => ((await res.clone().json().catch(() => 
 async function asPerson(ask: (init: RequestInit) => Promise<Response>, init: RequestInit = {}): Promise<Response> {
   const headers = new Headers(init.headers);
   if (me && init.method && init.method !== "GET") headers.set(PERSON_HEADER, me);
-  const askNow = () =>
-    ask({ ...init, headers }).catch(() => {
-      throw new NoConnection("Starkeep did not answer.");
-    });
+  const askNow = () => ask({ ...init, headers }).catch(noAnswer);
   const res = await askNow();
   // The gateway answers an ended token with 403 and no `error`, which each refusal of the server has.
   const ended = res.status === 401 || (res.status === 403 && !(await errorIn(res)));
   if (!ended) return res;
-  const refreshed = await refresh().catch(() => {
-    throw new NoConnection("Starkeep did not answer.");
-  });
-  if (refreshed) return askNow();
+  if (await refresh()) return askNow();
   return Response.json({ error: "You are signed out." }, { status: 401 });
 }
 

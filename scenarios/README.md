@@ -16,6 +16,7 @@ This README has two parts. The project part lists this project's files, actors, 
 | [photos-import-and-processing.md](photos-import-and-processing.md) | `PHOTOS-IMPORT` | Adding photos, previews, the details read from each file, and processing |
 | [photos-mobile.md](photos-mobile.md) | `PHOTOS-MOB` | Photos on the phone: sign-in, the library, the viewer, Settings, sending, albums, and public links |
 | [photos-mobile-sync.md](photos-mobile-sync.md) | `PHOTOS-MOBSYNC` | Photos on the phone: camera-roll imports, background backup, the phone's own previews, and updates |
+| [todo.md](todo.md) | `TODO` | Todo: teams and their people, who may read and change what, projects, tasks, comments, files, search, and work without a connection |
 
 IDs carry three digits, such as `PHOTOS-LIB-014`.
 
@@ -24,15 +25,20 @@ IDs carry three digits, such as `PHOTOS-LIB-014`.
 | Actor | Observes |
 |---|---|
 | member, visitor | What appears on screen, in a browser, on a phone, or later in their files |
+| team owner, writer, reader, outsider | What appears on Todo's page, and the answer to each request that the page sends |
 | local operator | Admin-web's local sections, command output, and the computer's files |
 | cloud operator | The cloud data server's logs and the running deployment |
 | app developer | What another app receives from Photos or from the platform |
 
 The roles match starkeep-core's `scenarios/README.md`, section "Actors", and follow its rules for Starkeep's actors.
 
-- **member:** a person who uses Photos on a computer, on a phone, or in the cloud. A member needs an account only for cloud Photos and sync.
+- **member:** a person who uses Photos on a computer, on a phone, or in the cloud, or who uses Todo. A member needs an account only for cloud Photos, Todo and sync.
+- **team owner:** the member who created a team in Todo. The scenarios call this person Sam.
+- **writer:** a member whom the team owner gave "Can write". The scenarios call this person Kim.
+- **reader:** a member whom the team owner gave "Can read". The scenarios call this person Alex.
+- **outsider:** a member who uses Todo and has no right in the team. The scenarios call this person Robin.
 - **visitor:** a person outside the deployment, such as someone who opens a member's public link to an album.
-- **local operator:** a person with access to a computer's Starkeep install, who installs Photos and runs its scripts there.
+- **local operator:** a person with access to a computer's Starkeep install, who installs an app and runs its scripts there.
 - **cloud operator:** a person who manages the deployment, its costs and its logs.
 - **app developer:** a person who builds another app that reads what Photos shares, such as the names of people.
 
@@ -41,7 +47,7 @@ The roles match starkeep-core's `scenarios/README.md`, section "Actors", and fol
 | Tag | Meaning |
 |---|---|
 | `@local` | The behaviour applies on a member's computer. |
-| `@cloud` | The behaviour applies in cloud-served Photos. |
+| `@cloud` | The behaviour applies in cloud-served Photos, or in Todo. |
 | `@mobile` | The behaviour applies on a phone. |
 
 ## Test tiers
@@ -53,6 +59,7 @@ The roles match starkeep-core's `scenarios/README.md`, section "Actors", and fol
 | `e2e` | `pnpm --dir photos test:e2e`, Photos' end-to-end suite against a local data server |
 | `aws` | `pnpm --dir photos test:aws`, Photos against a real AWS deployment |
 | `android` | `pnpm --dir photos-mobile test:android`, the Android modules' unit tests |
+| `todo` | `pnpm --dir todo check` and `pnpm --dir todo walk <browser>`, Todo with the cloud's own code over a database in one process. Both need a built starkeep-core checkout |
 | `device-cloud` | `pnpm --dir photos-mobile test:device:cloud`, Photos on an Android emulator against a test cloud prepared for emulators |
 
 ## Project lines
@@ -80,7 +87,7 @@ A behaviour change starts here.
 
 ## Links and notes
 
-- Scenarios here may link to starkeep-core's scenarios by ID, such as ACCESS-034. Core owns every behaviour of the platform, and a Photos scenario states only what Photos adds.
+- Scenarios here may link to starkeep-core's scenarios by ID, such as ACCESS-034. Core owns every behaviour of the platform, and a scenario of an app states only what the app adds.
 - Metadata lines cite only paths inside the repositories. Private notes outside the repositories appear as "developer-operator design notes".
 
 ## The standard

@@ -1,6 +1,6 @@
 # Starkeep apps
 
-This repository holds the Photos product, which runs on [Starkeep](https://github.com/starkeep-org/starkeep-core): Photos for the browser, Photos Mobile, and the two packages they share. Photos installs through the same path as a third-party app, and gets the Starkeep platform from the published `@starkeep/*` packages.
+This repository holds the Photos product, which runs on [Starkeep](https://github.com/starkeep-org/starkeep-core): Photos for the browser, Photos Mobile, and the two packages they share. The repository also holds [Todo](#todo). Photos installs through the same path as a third-party app, and gets the Starkeep platform from the published `@starkeep/*` packages.
 
 The repository as a whole is the unit to copy. Photos' web and mobile apps depend on the shared packages through the workspace, so the `photos/` folder alone does not install. To start an app from Photos, copy the whole repository.
 
@@ -25,6 +25,7 @@ To add photos, use a watched folder from the Admin app, or install the mobile ap
 | ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `photos/`                 | Photos for the browser. The app runs on your computer and, once installed in the cloud, from any browser. Built with Vite and Hono. See [`photos/README.md`](photos/README.md). |
 | `photos-mobile/`          | Photos Mobile, the Android app. The app shows the phone's photos and videos and syncs them with your Starkeep cloud. Built with Expo and React Native.                          |
+| `todo/`                   | Todo, tasks for teams. The app runs in your Starkeep cloud, in any browser. Built with Vite, React and Hono. See [Todo](#todo).                                                 |
 | `packages/photos-info/`   | The rows of a photo's info panel and their formatting, shared by both Photos apps.                                                                                              |
 | `packages/photos-ladder/` | The sizes of Photos' renditions and the rule for picking one, shared by both Photos apps.                                                                                       |
 
@@ -129,6 +130,21 @@ The build uses Expo's public debug key, and the Photos manifest declares the key
 
 `starkeep update photos` pulls this repository and applies the new code, in the cloud first and then on your computer. `starkeep update --all` updates Starkeep and every app together. [The CLI README](https://github.com/starkeep-org/starkeep-core/blob/main/packages/cli/README.md#update) describes the other update options.
 
+## Todo
+
+Todo keeps the tasks of teams. The person who creates a team decides who else can read it and who can also write. A project collects tasks of one team.
+
+- Give a task a status, an assignee, notes, comments, subtasks, related tasks, Markdown files and images.
+- Work without a connection. The browser keeps the tasks and sends the changes later. Creating or sharing a team, files and signing out need a connection.
+
+Todo runs in the cloud alone:
+
+```sh
+starkeep install todo --cloud
+```
+
+Each person needs an account with access to Todo and a name. An admin gives both in Starkeep Admin.
+
 ## Write your own app
 
 An app is any folder that holds a `starkeep.manifest.json` and depends on the published `@starkeep/*` packages. [`authoring-an-app.md`](https://github.com/starkeep-org/starkeep-core/blob/main/docs/authoring-an-app.md) in `starkeep-core` walks through the parts of an app. To start one, copy [`example-app`](https://github.com/starkeep-org/starkeep-core/tree/main/example-app) from `starkeep-core`, a small app that performs every app-facing data operation.
@@ -147,6 +163,8 @@ pnpm test
 `pnpm test` first runs `pnpm check:links`, which fails on any committed `link:` or `file:` path into `starkeep-core`, and then runs each app's own tests. Run `pnpm typecheck` to check the types. `pnpm test:integration` runs the slower suites that start processes or open sockets.
 
 Photos' end-to-end suites, `pnpm test:e2e` and `pnpm test:aws` in `photos/`, boot a platform from a `starkeep-core` checkout. `scripts/link-core-harness.mjs` finds the checkout before each run, in `STARKEEP_CORE_DIR` or as the `starkeep-core` beside this repository, and links core's test harness. See [`photos/e2e/README.md`](photos/e2e/README.md).
+
+Todo's `pnpm check` and `pnpm walk`, in `todo/`, run the app with the cloud's own code from a built `starkeep-core` checkout. `pnpm walk firefox` and `pnpm walk webkit` use another browser. `STARKEEP_CORE_DIR` names the checkout.
 
 ## Develop against an unreleased core
 

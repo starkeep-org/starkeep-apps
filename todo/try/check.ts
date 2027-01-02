@@ -4,5 +4,5 @@ import { startCloud } from "./people";
 
 await startCloud();
 await checkAccess();
-console.log("Access checks passed");
+console.log("Passed:", "Everybody does what their right allows, and nothing more");
 process.exit();

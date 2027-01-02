@@ -478,7 +478,6 @@ const WAITING_SHOWS_AFTER_MS = 6_000;
 /** How many changes wait for a connection. */
 function Waiting({ className }: { className: string }) {
   const count = useSyncExternalStore(copy.onChange, () => copy.pendingChanges());
-  const persisted = useSyncExternalStore(copy.onChange, () => copy.persisted);
   const waits = count > 0;
   const [shown, setShown] = useState(false);
   useEffect(() => {
@@ -493,7 +492,6 @@ function Waiting({ className }: { className: string }) {
   return (
     <p className={`waiting dim ${className}`} role="status">
       {count === 1 ? "1 change" : `${count} changes`} waiting.
-      {!persisted && ` Go online soon to keep ${count === 1 ? "it" : "them"}.`}
     </p>
   );
 }

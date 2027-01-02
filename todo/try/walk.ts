@@ -53,7 +53,7 @@ await sam.row("Pack the camera").waitFor({ state: "detached" });
 await sam.page.getByLabel("Search").fill("breakfast");
 await sam.row("Book hotel").waitFor();
 await sam.page.getByLabel("Search").fill("");
-await sam.page.locator(".waiting.wide", { hasText: /^\d changes waiting\.( Go online soon to keep them\.)?$/ }).waitFor();
+await sam.page.locator(".waiting.wide", { hasText: /^\d changes waiting\.$/ }).waitFor();
 await sam.page.reload();
 await sam.row("Book hotel").waitFor();
 await sam.openTask("Book hotel");

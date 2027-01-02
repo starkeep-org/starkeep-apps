@@ -1220,7 +1220,6 @@ Scenario: [TODO-193] A member sees how many changes wait for a connection
   Given a member has no connection
   When the member makes three changes and waits a few seconds
   Then the page says "3 changes waiting."
-  And it also says "Go online soon to keep them." when the browser may delete what it holds on its own
   And the line goes soon after the connection returns
 ```
 

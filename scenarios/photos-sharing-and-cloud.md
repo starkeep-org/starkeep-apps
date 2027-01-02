@@ -1269,7 +1269,8 @@ Scenario Outline: [PHOTOS-SHARE-1123] A member who creates a public link gets th
   # Test: photos/__tests__/link-pictures.test.tsx › "a new link > goes out when the picture cannot be made (PHOTOS-SHARE-1123)"
   # Test: photos/__tests__/link-pictures.test.tsx › "a new link > goes out without a picture from a paused computer, which may miss a newer cover (PHOTOS-SHARE-1123)"
   # Test: photos/e2e/photos-public-links.spec.ts › "a new link goes out without a picture when the picture fails, and the member sees no error (PHOTOS-SHARE-1123)"
-  # Note: Photos waits at most five seconds for the picture, the sync before it included. It then checks the link once more, and again after each change to the album and at each opening. A paused computer sends no picture, because the cloud may hold a newer cover.
+  # Test: photos/__tests__/link-pictures.test.tsx › "a check that the busy cloud interrupts > while it makes the picture of a new link sends it on a later try (PHOTOS-SHARE-1123)"
+  # Note: Photos waits at most five seconds for the picture, the sync before it included. It then checks the link once more, twice more while the cloud is busy, and again after each change to the album and at each opening. A paused computer sends no picture, because the cloud may hold a newer cover.
   Given the member opens the link dialog of a photo
   When the member presses "Create link" and <case>
   Then the dialog shows the new link and no error

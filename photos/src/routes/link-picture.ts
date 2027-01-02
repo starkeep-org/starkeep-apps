@@ -1,5 +1,5 @@
 import { authorizePhotosRoute, withRefreshedSession } from "@/lib/photos-route-server";
-import { makeLinkPicture } from "@/photos-lib/image-processing/link-picture";
+import { CloudBusyError, makeLinkPicture } from "@/photos-lib/image-processing/link-picture";
 import { createSipsDecoder } from "@/photos-lib/image-processing/platform-decoder";
 
 /**
@@ -30,6 +30,6 @@ export async function POST(req: Request): Promise<Response> {
     return withRefreshedSession(Response.json({ picture }), authorized.refreshedCookie);
   } catch (err) {
     console.error(`[link-picture] ${body.photoId}: ${err instanceof Error ? err.message : String(err)}`);
-    return Response.json({ error: "The picture couldn't be made." }, { status: 502 });
+    return Response.json({ error: "The picture couldn't be made." }, { status: err instanceof CloudBusyError ? 503 : 502 });
   }
 }

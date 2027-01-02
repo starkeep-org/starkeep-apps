@@ -8,11 +8,9 @@
  * parses as JSON but fails the schema is an install that fails after the bundle
  * has been built and uploaded.
  *
- * `@starkeep/admin-manifest` is linked from the sibling `starkeep-core`
- * checkout rather than taken from the registry, so this runs the same copy
- * admin-web and the local data server validate with at install time. A
- * published version would be a different validator, checked against a manifest
- * the current platform is the one to read.
+ * `@starkeep/admin-manifest` comes from the registry, in the version that
+ * `package.json` names. It has to know every field of the manifest, as the
+ * platform of `protocolMinVersion` does.
  */
 import { readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";

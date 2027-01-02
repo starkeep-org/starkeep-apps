@@ -28,6 +28,7 @@ import { fileURLToPath } from "node:url";
 import { spawnSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import { crc32, deflateSync } from "node:zlib";
+import sharp from "sharp";
 import {
   chromium,
   defineCloudJourney,
@@ -344,6 +345,8 @@ let photosLocal: WebServer | undefined;
 /** The original whose ladder the rendition steps derive, sync and read back. */
 let ladderRecordId: string;
 let ladderSourceName: string;
+/** Its one colour, random per run, so a picture made from it is recognisable. */
+let ladderColor: [number, number, number];
 /** The rungs that apply to it, as Photos' own ladder answers the question. */
 let ladderClasses: string[];
 /** Its object key, so a tile serving the original is distinguishable from a rung. */
@@ -381,10 +384,9 @@ function photosSteps(ctx: JourneyContext): void {
   it("derives a full rendition ladder locally, through the real Photos app", async () => {
     // The half of the rendition path nothing else reaches. Every other photo in
     // this journey is a flat record created by a test helper: no children, no
-    // `photos/rendition` labels, no dimensions — the three properties whose
-    // absence caused the 2026-08-27 rendition-invisibility bug. Here the
-    // shipping app derives its own ladder, on this machine, from an original
-    // this suite put in front of it.
+    // `photos/rendition` labels, no dimensions, so it says nothing about
+    // renditions. Here the shipping app derives its own ladder, on this
+    // machine, from an original this suite put in front of it.
     const photos = ctx.localApp();
     const top = STILL_LADDER[STILL_LADDER.length - 1]!;
     // Above the top rung, so every rung applies and what is under test is the
@@ -416,9 +418,8 @@ function photosSteps(ctx: JourneyContext): void {
     );
 
     // The derivation worker is a separately bundled `worker_threads` entry
-    // point reached only by absolute path, and the manifest's `pnpm dev` builds
-    // it before starting Next. Booting Next directly — which is what gives this
-    // suite log capture and a killable process group — means building it here.
+    // point reached only by absolute path. Building it here first lets a failed
+    // build name itself, rather than show up as a server that does not start.
     const built = spawnSync("pnpm", ["derive:build-worker"], {
       cwd: PHOTOS_DIR,
       stdio: "inherit",
@@ -444,9 +445,9 @@ function photosSteps(ctx: JourneyContext): void {
         STARKEEP_LOCAL_DATA_SERVER_URL: ctx.ldsUrl(),
       },
       // `pnpm start` builds both worker bundles and, if `dist/` is missing,
-      // the browser half — the same steps a fresh local install pays. No
-      // on-demand compilation any more, but the ladder step still boots this
-      // on a machine that is also running a Pulumi-provisioned cloud stack.
+      // the browser half — the same steps a fresh local install pays. Nothing
+      // compiles on demand, but the ladder step boots this on a machine that
+      // is also running a Pulumi-provisioned cloud stack.
       startTimeoutMs: 5 * 60 * 1000,
     });
     // The claim `assertNoPhotosDevServer` reads. Written here rather than by
@@ -457,11 +458,9 @@ function photosSteps(ctx: JourneyContext): void {
       JSON.stringify({ pid: photosLocal.child.pid, appUrl: photosLocal.url }),
     );
 
+    ladderColor = [...randomBytes(3)] as [number, number, number];
     const { record } = await createRecordWithBytes(photos, {
-      bytes: solidPng(
-        [...randomBytes(3)] as [number, number, number],
-        sourceLongEdge,
-      ),
+      bytes: solidPng(ladderColor, sourceLongEdge),
       fileName: ladderSourceName,
     });
     ladderRecordId = record.id;
@@ -1183,11 +1182,11 @@ function photosSteps(ctx: JourneyContext): void {
     });
   });
 
-  // Fails as expected: STA-284. Every /p/ address serves the same static
-  // index.html, titled "Photos", with no preview tags.
-  it.fails("a link preview of an album's public link names its title and shows one of its photos (PHOTOS-SHARE-061)", async () => {
+  it("an album's public link names its title and has a picture of one of its photos, until the link stops (PHOTOS-SHARE-061, PHOTOS-SHARE-1082)", async () => {
     expect(ladderRecordId, "the ladder steps must have run first").toBeTruthy();
     const { appUrl, call } = await cloudPhotosSession(ctx);
+    // A busy cloud turns a request away now and then, and the page then opens without a preview.
+    const steady = <T,>(work: () => Promise<T>) => eventually(work, { timeoutMs: 60_000, intervalMs: 3_000 });
 
     const { album } = await call<{ album: { id: string } }>("POST", "api/albums", {
       title: `Beach ${randomBytes(4).toString("hex")}`,
@@ -1195,34 +1194,88 @@ function photosSteps(ctx: JourneyContext): void {
     let linkId: string | undefined;
     try {
       await call("POST", `api/albums/${album.id}/members`, { add: [ladderRecordId] });
-      const { link } = await call<{ link: { id: string; linkToken: string } }>(
-        "POST",
-        "api/public-links",
-        { albumId: album.id, title: "Beach", lifetime: "1d" },
-      );
+      // As "Create link" does it: the cloud function that only a signed-in
+      // member reaches makes the picture, and the page sends it with the link.
+      const { accessToken } = await call<{ accessToken: string }>("GET", "api/session/token");
+      const { apiGatewayUrl } = await call<{ apiGatewayUrl: string }>("GET", "starkeep-runtime-config");
+      const makePicture = (headers: Record<string, string>) =>
+        fetch(`${apiGatewayUrl}/apps/photos/api/link-picture`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json", ...headers },
+          body: JSON.stringify({ photoId: ladderRecordId }),
+        });
+      expect((await makePicture({})).status, "a picture for a stranger").toBe(401);
+      const picture = await steady(async () => {
+        const started = Date.now();
+        const res = await makePicture({ Authorization: `Bearer ${accessToken}` });
+        const text = await res.text();
+        expect(res.status, text.slice(0, 300)).toBe(200);
+        console.log(`[photos-tier3] the preview picture: ${text.length} characters in ${Date.now() - started} ms`);
+        return (JSON.parse(text) as { picture: { recordId: string; bytes: string } }).picture;
+      });
+      expect(picture.recordId).toBe(ladderRecordId);
+
+      const { link, previewError } = await call<{
+        link: { id: string; linkToken: string; preview: { recordId: string; version: string } | null };
+        previewError?: string;
+      }>("POST", "api/public-links", { albumId: album.id, title: "Beach", lifetime: "1d", preview: picture });
       linkId = link.id;
+      expect(previewError).toBeUndefined();
+      expect(link.preview?.recordId).toBe(ladderRecordId);
+      const address = `${appUrl}p/${link.linkToken}`;
+
+      // Where the platform serves the picture to anyone who holds the link.
+      const image = `${ctx.config().publicBaseUrl}/public-shares/${link.linkToken}/preview/${link.preview!.version}.jpg`;
 
       // What a chat app's preview reads: the page at the link's address,
       // fetched signed out, as a link-preview robot fetches it.
-      const page = await fetch(`${appUrl}p/${link.linkToken}`, {
-        headers: { "User-Agent": "Slackbot-LinkExpanding 1.0 (+https://api.slack.com/robots)" },
+      const readPage = async () => {
+        const page = await fetch(address, {
+          headers: { "User-Agent": "Slackbot-LinkExpanding 1.0 (+https://api.slack.com/robots)" },
+        });
+        const html = await page.text();
+        const head = (/<head[^>]*>([\s\S]*?)<\/head>/i.exec(html)?.[1] ?? html).replace(/\s+/g, " ");
+        const seen = `${page.status} from ${page.url}, <head>: ${head.slice(0, 900)}`;
+        expect(page.status, seen).toBe(200);
+        return { html, seen };
+      };
+
+      await steady(async () => {
+        const { html, seen } = await readPage();
+        expect(metaContent(html, "og:title"), seen).toBe("Beach");
+        expect(/<title>([^<]*)<\/title>/.exec(html)?.[1], seen).toBe("Beach");
+        expect(metaContent(html, "og:url"), seen).toBe(address);
+        expect(metaContent(html, "og:image"), seen).toBe(image);
       });
-      const html = await page.text();
-      const head = (/<head[^>]*>([\s\S]*?)<\/head>/i.exec(html)?.[1] ?? html).replace(/\s+/g, " ");
-      const seen = `${page.status} from ${page.url}, <head>: ${head.slice(0, 400)}`;
-      expect(page.status, seen).toBe(200);
 
-      const title =
-        metaContent(html, "og:title") ??
-        metaContent(html, "twitter:title") ??
-        /<title[^>]*>([^<]*)<\/title>/i.exec(html)?.[1];
-      expect(title ?? "", `the preview's title; ${seen}`).toMatch(/\bBeach\b/);
+      await steady(async () => {
+        const answer = await fetch(image);
+        const bytes = Buffer.from(await answer.arrayBuffer());
+        expect(answer.status, `the preview's image ${image}`).toBe(200);
+        expect(answer.headers.get("content-type")).toBe("image/jpeg");
+        expect(bytes.length).toBeLessThanOrEqual(600_000);
+        // The album's one photo is a square of one colour.
+        const { data, info } = await sharp(bytes).raw().toBuffer({ resolveWithObject: true });
+        expect([info.width, info.height]).toEqual([1200, 1200]);
+        const middle = (600 * info.width + 600) * info.channels;
+        ladderColor.forEach((value, i) =>
+          expect(Math.abs(data[middle + i]! - value), `channel ${i} of the photo's colour`).toBeLessThan(16),
+        );
+      });
 
-      const image = metaContent(html, "og:image") ?? metaContent(html, "twitter:image");
-      expect(image, `the preview names no image; ${seen}`).toBeTruthy();
-      const picture = await fetch(new URL(image!, page.url));
-      expect(picture.status, `the preview's image ${image}`).toBe(200);
-      expect(picture.headers.get("content-type") ?? "").toMatch(/^image\//);
+      await call("DELETE", `api/public-links/${link.id}`);
+      linkId = undefined;
+      // The edge can answer with its copy of the page and of the picture for a minute.
+      const afterTheCopy = { timeoutMs: 120_000, intervalMs: 5_000 };
+      await eventually(async () => {
+        const { html, seen } = await readPage();
+        expect(html, seen).not.toContain("Beach");
+        expect(html, seen).not.toContain("og:image");
+      }, afterTheCopy);
+      await eventually(
+        async () => expect((await fetch(image)).status, "the picture of a stopped link").toBe(404),
+        afterTheCopy,
+      );
     } finally {
       if (linkId) await call("DELETE", `api/public-links/${linkId}`).catch(() => undefined);
       await call("DELETE", `api/albums/${album.id}`).catch(() => undefined);

@@ -53,6 +53,19 @@ const clientRoutes: readonly string[] = CLIENT_ROUTES;
  */
 const staticPaths = shell.staticAssetPaths.filter((p) => !clientRoutes.includes(p));
 
+const publicPrefixes = shell.publicPaths.filter((p) => p.endsWith("/*")).map((p) => p.slice(0, -1));
+
+/**
+ * A public address reaches public routes alone. The gateway decides by the
+ * address as sent, and the app routes the address as a URL resolves it, so
+ * both have to lie under the same public prefix.
+ */
+function leavesPublicPath(path: string): boolean {
+  const url = new URL("https://app.invalid");
+  url.pathname = path;
+  return publicPrefixes.some((prefix) => path.startsWith(prefix) && !url.pathname.startsWith(prefix));
+}
+
 export const handler = await createWebAppHandler({
   // The platform mounts the app here, and the Lambda sees the full path.
   basePath: `/apps/${manifest.id}`,
@@ -73,7 +86,13 @@ export const handler = await createWebAppHandler({
   // `.then` on an already-started import, not a thunk, so the mapping settles
   // during INIT. `honoUpstream` rewrites the URL to the app-relative path,
   // which is why no route in `src/server-app.ts` names `/apps/photos`.
-  requestUpstream: import("./server-app.js").then((m) => ({ handler: honoUpstream(m.app) })),
+  requestUpstream: import("./server-app.js").then((m) => {
+    const upstream = honoUpstream(m.app);
+    return {
+      handler: (request, path) =>
+        leavesPublicPath(path) ? Response.json({ error: "Not found" }, { status: 404 }) : upstream(request, path),
+    };
+  }),
   // Answered rather than thrown: a thrown Lambda error becomes a bare 502 with
   // nothing in the response to say what failed.
   onError: (err) => ({

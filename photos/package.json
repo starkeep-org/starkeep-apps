@@ -35,7 +35,7 @@
   },
   "devDependencies": {
     "@playwright/test": "^1.51.1",
-    "@starkeep/admin-manifest": "^0.10.0",
+    "@starkeep/admin-manifest": "^0.17.0",
     "@starkeep/protocol-primitives": "^0.14.0",
     "@starkeep/shared-space-api": "^0.10.2",
     "@starkeep/storage-adapter": "^0.11.2",

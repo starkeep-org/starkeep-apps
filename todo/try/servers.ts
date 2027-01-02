@@ -9,7 +9,8 @@ import manifest from "../starkeep.manifest.json" with { type: "json" };
 import { PEOPLE, serverFor, startCloud, STORAGE } from "./people";
 
 const BASE = `/apps/${manifest.id}`;
-const [{ staticAssetPaths }] = manifest.infraRequirements.compute.handlers as unknown as [{ staticAssetPaths: string[] }];
+const [{ publicPaths, staticAssetPaths }] = manifest.infraRequirements.compute.handlers as unknown as [Record<"publicPaths" | "staticAssetPaths", string[]>];
+const isOneOf = (paths: string[], path: string) => paths.some((each) => (each.endsWith("*") ? path.startsWith(each.slice(0, -1)) : path === each));
 
 /** The outer page says when the connection is back, as a browser does for a real one. */
 const HEARS_ONLINE = `<script>addEventListener("message", (e) => e.data === "online" && dispatchEvent(new Event("online")))</script>`;
@@ -65,13 +66,13 @@ export async function startServers(port: number, samples: () => Promise<void>): 
       app: { fetch: () => new Response(null, { status: 404 }) },
       static: { assetsDir: dist, staticPaths: staticAssetPaths, immutablePaths: ["/_immutable/*"] },
     });
-    const isFile = (path: string) => staticAssetPaths.some((each) => (each.endsWith("*") ? path.startsWith(each.slice(0, -1)) : path === each));
 
     async function answer(request: Request): Promise<Response> {
       const url = new URL(request.url);
+      // The platform's page that ends a sign-out leads back to Todo's address, and not to its sign-in.
       if (!url.pathname.startsWith(`${BASE}/`)) return new Response(null, { status: 302, headers: { location: `${BASE}/` } });
       const path = url.pathname.slice(BASE.length);
-      if (isFile(path)) {
+      if (isOneOf(staticAssetPaths, path)) {
         url.pathname = path;
         return files(new Request(url));
       }
@@ -90,16 +91,16 @@ export async function startServers(port: number, samples: () => Promise<void>): 
       requests[index]!.push(`${request.method} ${path}`);
       if (busy.has(index) && path.startsWith("/api/")) return Response.json({ message: "Service Unavailable" }, { status: 503 });
       if (withoutLinks.has(index) && path.endsWith("/files")) return Response.json({ error: "No links" }, { status: 500 });
-      if (unknown.has(index) && path.startsWith("/api/")) {
-        const outage = path.startsWith("/api/session");
-        const body = outage ? { error: "The sign-in service did not answer. Try again.", code: "SESSION_UNKNOWN" } : { error: "Not signed in" };
-        return Response.json(body, { status: outage ? 503 : 401 });
+      // Without a token, the edge and the gateway answer before Todo's server. The browser's copy signs its syncs itself.
+      if ((signedOut.has(index) || unknown.has(index)) && !isOneOf(publicPaths, path) && !path.startsWith("/sync/")) {
+        if (request.headers.get("sec-fetch-dest") === "document") return new Response(null, { status: 302, headers: { location: `${BASE}/sign-in` } });
+        return Response.json({ message: "Unauthorized" }, { status: 401 });
+      }
+      if (unknown.has(index) && path.startsWith("/api/session/") && path !== "/api/session/sign-out") {
+        return Response.json({ error: "The sign-in service did not answer. Try again.", code: "SESSION_UNKNOWN" }, { status: 503 });
       }
       const res = await server(request);
-      if (path === "/api/session/sign-out" && res.ok) {
-        signedOut.add(index);
-        return Response.json({ signedIn: false, signOutUrl: `${BASE}/sign-in` });
-      }
+      if (path === "/api/session/sign-out" && res.ok) signedOut.add(index);
       const text = res.headers.get("content-type")?.includes("json") ? (await res.text()).replaceAll(STORAGE, `${url.origin}${BASE}/storage`) : null;
       return text === null ? res : new Response(text, { status: res.status, headers: res.headers });
     }

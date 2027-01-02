@@ -61,6 +61,8 @@ Scenario: [TODO-003] A member who deleted every own team does not get the first 
 @cloud
 Scenario: [TODO-004] A member who signs out leaves nothing of the own teams to the next person at the browser
   # Intent: confirmed
+  # Test: todo/try/walk.ts › "A sign-out sends the waiting changes first, and asks before it gives one up"
+  # Test: todo/try/typing.ts › "Two people at one browser see and send nothing of each other"
   Given Sam is signed in to Todo in a browser that Robin uses too
   When Sam signs out, and Robin signs in to Todo in the same browser
   Then Todo showed its sign-in page after Sam signed out

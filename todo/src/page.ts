@@ -78,13 +78,22 @@ async function send<T>(method: string, path: string, body?: unknown): Promise<T>
   }
 }
 
+/** The ID of the signed-in person, or null without one. The cloud answers 401 before Todo's server runs, and the server names nobody. */
+const personNow = () =>
+  send<{ userId?: string }>("GET", "session").then(
+    ({ userId }) => userId ?? null,
+    (err: unknown) => {
+      if (err instanceof Refusal && err.status === 401) return null;
+      throw err;
+    },
+  );
+
 /** The signed-in person with the calls for them. Without a person, the page goes to the sign-in. */
 export async function openPage(): Promise<{ me: string; api: Api }> {
   await copy.ready;
   const leaveIfSignedOut = () => void (copy.status === "signed-out" && goTo(signInUrl));
   copy.onChange(leaveIfSignedOut);
   leaveIfSignedOut();
-  const personNow = async () => (await send<{ userId?: string }>("GET", "session")).userId;
   me = copy.userId ?? (await personNow()) ?? (await goTo(signInUrl));
   // A sign-out in another tab deletes the browser's copy, and this page must not keep the teams either.
   let hadCopy = false;
@@ -93,8 +102,7 @@ export async function openPage(): Promise<{ me: string; api: Api }> {
     const lostCopy = hadCopy && !hasCopy;
     hadCopy = hasCopy;
     if (!lostCopy || signingOut) return;
-    const now = await personNow().catch((err: unknown) => (err instanceof Refusal && err.status === 401 ? null : me));
-    if (now !== me) void goTo(signInUrl);
+    if ((await personNow().catch(() => me)) !== me) void goTo(signInUrl);
   };
   copy.onChange(() => void leaveWithCopy());
   void leaveWithCopy();

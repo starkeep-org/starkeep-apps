@@ -198,7 +198,7 @@ export async function everything(store: Entries, me: string): Promise<Everything
   // Two questions at a time: a cloud runs few functions at once, and other people load too.
   const [places, users] = await Promise.all([store.teams(), store.people()]);
   const [abouts, allTasks] = await Promise.all([
-    store.listAll<AboutRow>("teams"),
+    store.listAll<AboutRow & { created_by: string }>("teams"),
     store.listAll<TaskRow>("tasks"),
   ]);
   const [comments, projects] = await Promise.all([
@@ -210,7 +210,13 @@ export async function everything(store: Entries, me: string): Promise<Everything
     store.listAll<Attachment>("attachments"),
   ]);
 
-  const aboutIn = new Map<string, AboutRow>(abouts.map((about) => [about.group_id, about]));
+  // Every writer can add further entries to the table, and only the one of the owner counts.
+  const ownerOf = new Map(places.map(({ id, owner }) => [id, owner]));
+  const aboutIn = new Map<string, AboutRow>(
+    abouts
+      .filter(({ id, group_id, created_by }) => id === ABOUT && created_by === ownerOf.get(group_id))
+      .map((about) => [about.group_id, about]),
+  );
   const teams = places.map(({ id, can, owner, people }): Team => {
     const about = aboutIn.get(id);
     const name = about?.name.trim() || NO_NAME;

@@ -83,6 +83,12 @@ test("Statuses and names that Todo cannot read count as the default ones", async
   }
 });
 
+test("A team takes its name, its code and its statuses from its owner's entry alone", async () => {
+  for (const id of ["0", "zzz"]) cloud.rows("trip", "teams").push({ id, name: "Kim's", code: "KIM", statuses: null, created_by: "kim" });
+  const { name, code } = await tripOf("alex");
+  assert.deepEqual([name, code], ["trip", "TRIP"]);
+});
+
 // A person who left
 test("A task of a person who left shows as unassigned, for everybody", async () => {
   cloud.task("trip", "a", { assignee: "kim" });

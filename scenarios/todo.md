@@ -486,7 +486,7 @@ Scenario Outline: [TODO-049] A person who was just removed from a team gets the 
 Scenario Outline: [TODO-050] A writer cannot store what the page does not offer
   # Intent: confirmed
   # Test: todo/try/check.ts › "Everybody does what their right allows, and nothing more"
-  # Coverage: partial. The check covers the number and another person outside the team alone.
+  # Coverage: partial. The check covers the number, the second entry of the team and another person outside the team alone.
   Given Kim can write in "Family" and owns the team "Garden"
   When Kim sends a changed request to <action>
   Then <result>
@@ -498,6 +498,7 @@ Scenario Outline: [TODO-050] A writer cannot store what the page does not offer
     | set a status that the team does not have   | the task stays in the list, under the first status |
     | add a task under the ID of an existing one | the existing task stays as it was                  |
     | choose the number of a new task            | the task gets the next free number                 |
+    | add a second entry with a name of the team | the team keeps its name, its code and its statuses |
 ```
 
 ## Projects

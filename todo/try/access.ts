@@ -151,6 +151,13 @@ export async function checkAccess(): Promise<void> {
   for (const id of ["groups", "set-everyone", "set-"]) for (const [, call] of callsAbout(id)) await refuses(404, "Sam", call);
   assert.deepEqual(await all("Sam"), unchanged);
 
+  // Everybody who writes can add an entry to each table. The team takes its name, its code and its statuses from its owner.
+  for (const id of ["0", "about-2", "zzz"]) await stored("Kim").in(team).add("teams", { id, name: "Kim's now", code: "KIM", statuses: null });
+  for (const name of ["Sam", "Alex"] as const) {
+    const { name: shown, code } = (await all(name)).teams.find((t) => t.id === team)!;
+    assert.deepEqual([shown, code], ["Kitchen", "KIT"]);
+  }
+
   // A page that shows Sam's tasks saves nothing once Kim signed in.
   await refuses(409, "Kim", () => apiOf("Kim", "Sam").changeTask(paint, { title: "No" }));
   await refuses(409, "Kim", () => apiOf("Kim", "Sam").addAttachment(paint, file("no.png")));

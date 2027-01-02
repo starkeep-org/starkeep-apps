@@ -5,7 +5,7 @@
  */
 import assert from "node:assert/strict";
 import { finish, KIM, open, press, ROBIN, SAM, servers, step, wait } from "./browsers";
-import { cloud, PEOPLE } from "./people";
+import { apiOf, cloud, PEOPLE } from "./people";
 
 const SYNC = "POST /sync/exchange";
 const ACCESS_CHECK = "GET /api/session";
@@ -190,6 +190,34 @@ await sam.show("Family");
 await sam.row("Compare prices").waitFor();
 await sam.picture("4b-statuses");
 step("Statuses, a code, subtasks, a parent, an assignee, a deleted comment and a deleted project");
+
+const computer = apiOf("Kim");
+const familyOf = async () => (await computer.all()).teams.find(({ name }) => name === "Family")!;
+const { id: family } = await familyOf();
+servers.setConnection(KIM, false);
+await press(kim.page.getByRole("button", { name: "Statuses", exact: true }));
+await kim.add("New status", "On hold");
+await kim.page.getByRole("button", { name: "Move On hold up" }).waitFor();
+await kim.openTask("Compare prices");
+await kim.side.getByLabel("Status").selectOption({ label: "On hold" });
+await computer.renameStatus(family, "blocked", "Stuck");
+await computer.moveStatus(family, "backlog", "todo");
+// Both devices move "In Review", and the later move counts.
+await computer.moveStatus(family, "review", "blocked");
+await press(kim.page.getByRole("button", { name: "Move In Review up" }));
+await press(kim.page.getByRole("button", { name: "Move In Review up" }));
+await wait(1_500);
+await kim.sends(() => kim.connect());
+const names = ["Stuck", "Backlog", "Todo", "In Review", "In Progress", "Waiting", "On hold", "Done"];
+assert.deepEqual((await familyOf()).statuses.list.map(({ name }) => name), names);
+await kim.comeBack();
+await wait(3_000);
+const shown = kim.page.getByLabel(/^Name of status/);
+assert.deepEqual(await shown.evaluateAll((fields: HTMLInputElement[]) => fields.map(({ value }) => value)), names);
+await kim.page.locator("section", { has: kim.page.getByRole("button", { name: /^On hold/ }) }).locator("li", { hasText: "Compare prices" }).waitFor();
+await press(kim.page.getByRole("button", { name: "Statuses", exact: true }));
+await kim.picture("4c-two-devices");
+step("Changes of the statuses from two devices of the owner");
 
 await sam.add("New team", "Band");
 await sam.page.getByRole("heading", { name: "Band" }).waitFor();

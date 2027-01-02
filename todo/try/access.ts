@@ -9,7 +9,7 @@ import { newGroupId } from "@starkeep/app-client";
 import type { Api } from "../src/api";
 import { Refusal } from "../src/entries";
 import { filesFor, storeFor } from "../src/server/store";
-import type { Task } from "../src/shared";
+import { DEFAULT_STATUSES, type Task } from "../src/shared";
 import { apiOf, cloud, idOf, PNG, serverFor, type Name } from "./people";
 
 type Call = (api: Api) => Promise<unknown>;
@@ -114,16 +114,21 @@ export async function checkAccess(): Promise<void> {
   const project = randomUUID();
   await does("Kim", (api) => api.addProject({ id: project, team_id: team, name: "Hall" }));
   await does("Kim", (api) => api.relate(paint, other));
-  const { statuses } = (await all("Sam")).teams.find((t) => t.id === team)!;
   const callsAbout = (id: string): ["read" | "write" | "owner", Call][] => {
     const [one, two] = [{ id: paint.id, team_id: id }, { id: other.id, team_id: id }];
     return [
       ["owner", (api) => api.renameTeam(id, "No")],
       ["owner", (api) => api.setCode(id, "NO")],
-      ["owner", (api) => api.setStatuses(id, statuses)],
+      ["owner", (api) => api.renameStatus(id, "blocked", "No")],
+      ["owner", (api) => api.finishStatus(id, "blocked", true)],
+      ["owner", (api) => api.moveStatus(id, "blocked", "backlog")],
+      ["owner", (api) => api.removeStatus(id, "blocked")],
+      ["owner", (api) => api.setStart(id, "blocked")],
       ["owner", (api) => api.setMember(id, idOf("Robin"), true)],
       ["owner", (api) => api.removeMember(id, idOf("Kim"))],
       ["owner", (api) => api.deleteTeam(id)],
+      // Starkeep stores the entry of a writer. It counts for nothing, as the check of further entries below shows.
+      ["write", (api) => api.addStatus(id, { id: randomUUID(), name: "No" })],
       ["write", (api) => api.addProject({ id: randomUUID(), team_id: id, name: "No" })],
       ["write", (api) => api.renameProject({ id: project, team_id: id, name: "" }, "No")],
       ["write", (api) => api.deleteProject({ id: project, team_id: id, name: "" })],
@@ -152,10 +157,13 @@ export async function checkAccess(): Promise<void> {
   assert.deepEqual(await all("Sam"), unchanged);
 
   // Everybody who writes can add an entry to each table. The team takes its name, its code and its statuses from its owner.
-  for (const id of ["0", "about-2", "zzz"]) await stored("Kim").in(team).add("teams", { id, name: "Kim's now", code: "KIM", statuses: "{}" });
+  for (const id of ["0", "about-2", "zzz"]) {
+    await stored("Kim").in(team).add("teams", { id, name: "Kim's now", code: "KIM", start: id });
+    await stored("Kim").in(team).add("statuses", { id, name: "Kim's now", done: false, position: -1, removed: false });
+  }
   for (const name of ["Sam", "Alex"] as const) {
-    const { name: shown, code } = (await all(name)).teams.find((t) => t.id === team)!;
-    assert.deepEqual([shown, code], ["Kitchen", "KIT"]);
+    const { name: shown, code, statuses } = (await all(name)).teams.find((t) => t.id === team)!;
+    assert.deepEqual([shown, code, statuses], ["Kitchen", "KIT", DEFAULT_STATUSES]);
   }
 
   // A page that shows Sam's tasks saves nothing once Kim signed in.
@@ -166,7 +174,7 @@ export async function checkAccess(): Promise<void> {
   const incomplete = { id: randomUUID(), task_id: paint.id, created_at: new Date().toISOString() };
   await assert.rejects(stored("Kim").in(team).add("comments", incomplete), Refusal);
   await assert.rejects(stored("Kim").in(team).add("notes", { task_id: other.id }), Refusal);
-  await assert.rejects(stored("Kim").in(team).add("teams", { id: "no-statuses", name: "Kim's now", code: "KIM" }), Refusal);
+  await assert.rejects(stored("Kim").in(team).add("teams", { id: "no-start", name: "Kim's now", code: "KIM" }), Refusal);
 
   // The author and the owner delete a comment. Nobody rewrites the one of another person.
   await refuses(403, "Kim", (api) => api.deleteComment(team, bySam));

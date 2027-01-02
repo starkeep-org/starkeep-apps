@@ -3,7 +3,7 @@
  * wrong value with a {@link Refusal}. Reading also copes with entries that no check saw
  * together, such as a parent task that another person deleted at the same moment.
  */
-import { Refusal, type Entries, type InTeam, type Row, type TeamEntries } from "./entries";
+import { Refusal, type Entries, type FirstEntry, type InTeam, type Row, type TeamEntries } from "./entries";
 import { excerptOf, wordsOf } from "./search";
 import {
   CODE,
@@ -11,6 +11,7 @@ import {
   DEFAULT_STATUSES,
   MAX_STATUSES,
   relationOf,
+  statusOf,
   type Attachment,
   type Comment,
   type Everything,
@@ -30,9 +31,17 @@ export interface AboutRow {
   id: string;
   name: string;
   code: string;
-  /** JSON of the team's statuses. */
-  statuses: string;
+  /** The ID of the status of a new task. */
+  start: string;
 }
+/** An entry for each status, so changes from two devices both stay. */
+interface StatusRow extends Status {
+  /** Counts up in the order of the statuses. A status between two others has a fraction. */
+  position: number;
+  /** A removed status keeps its entry, because a task can get the status at the same moment. */
+  removed: boolean;
+}
+type Authored<T> = T & { created_by: string };
 export type TaskRow = Omit<Task, "team_id">;
 /** The notes of a task. */
 interface NotesRow {
@@ -66,16 +75,18 @@ export async function find(store: Entries, query: string): Promise<Found> {
   return found;
 }
 
-/** Needs a connection. Nobody ever sees the team without its name. */
+/** Needs a connection. Nobody ever sees the team without its name and its statuses. */
 export async function addTeam(store: Entries, me: string, body: Body): Promise<void> {
   const name = text(body.name, "name");
   const own = await store.listAll<AboutRow>("teams", { created_by: me });
   const used = new Set(own.filter((about) => about.group_id !== body.id).map((about) => about.code));
-  await store.createTeam(String(body.id), aboutOf(name, freeCode(name, used)));
+  await store.createTeam(String(body.id), firstEntries(name, freeCode(name, used)));
 }
 
-/** The first entry of a new team. */
-export const aboutOf = (name: string, code: string): AboutRow & Row => ({ id: ABOUT, name, code, statuses: JSON.stringify(DEFAULT_STATUSES) });
+export const firstEntries = (name: string, code: string): FirstEntry[] => [
+  { table: "teams", row: { id: ABOUT, name, code, start: DEFAULT_STATUSES.start } },
+  ...DEFAULT_STATUSES.list.map((status, position): FirstEntry => ({ table: "statuses", row: { ...status, position, removed: false } })),
+];
 
 export const renameTeam = (store: Entries, team: string, name: unknown) =>
   store.in(team).change("teams", { id: ABOUT }, { name: text(name, "name") });
@@ -90,20 +101,52 @@ export async function setCode(store: Entries, team: string, me: string, sentCode
   await store.in(team).change("teams", { id: ABOUT }, { code });
 }
 
-/** Refuses to remove a status in use. A removed one stays known, because a task can get it at the same moment. */
-export async function setStatuses(store: Entries, teamId: string, body: Body): Promise<void> {
+/** A new status stands before the finished ones. */
+export async function addStatus(store: Entries, teamId: string, body: Body): Promise<void> {
   const team = store.in(teamId);
-  const next = sentStatuses(body);
-  const before = await statusesOf(team);
-  const isGone = ({ id }: Status) => !next.list.some((status) => status.id === id);
-  const gone = before.list.filter(isGone);
-  const users =
-    gone.length > 0 ? await team.list<TaskRow>("tasks", { status: { in: gone.map((status) => status.id) } }) : [];
-  const inUse = gone.find((status) => users.some((task) => task.status === status.id));
-  if (inUse) throw new Refusal(400, `Tasks still have the status "${inUse.name}"`);
-  // An entry holds at most 16 KiB, so the team forgets the oldest ones.
-  const removed = [...before.removed.filter(isGone), ...gone].slice(-MAX_STATUSES);
-  await team.change("teams", { id: ABOUT }, { statuses: JSON.stringify({ ...next, removed }) });
+  const [id, name] = [newId(body.id), statusName(body.name)];
+  const { list, rows } = await statusesIn(team);
+  const others = list.filter((status) => status.id !== id);
+  if (others.length >= MAX_STATUSES) throw new Refusal(400, `A team has at most ${MAX_STATUSES} statuses`);
+  const position = await placeBefore(team, others, rows, others.find((status) => status.done)?.id ?? null);
+  await team.add("statuses", { id, name, done: false, position, removed: false });
+}
+
+export const renameStatus = (store: Entries, team: string, id: string, name: unknown) =>
+  store.in(team).change("statuses", { id }, { name: statusName(name) });
+
+export async function finishStatus(store: Entries, teamId: string, id: string, done: boolean): Promise<void> {
+  const team = store.in(teamId);
+  if (done) requireNotStart(await statusesIn(team), id);
+  else requireOtherDone(await statusesIn(team), id);
+  await team.change("statuses", { id }, { done });
+}
+
+/** Moves a status before another one, or behind all with null. Only the moved status changes, so moves from two devices both stay. */
+export async function moveStatus(store: Entries, teamId: string, id: string, before: string | null): Promise<void> {
+  const team = store.in(teamId);
+  const { list, rows } = await statusesIn(team);
+  const others = list.filter((status) => status.id !== id);
+  await team.change("statuses", { id }, { position: await placeBefore(team, others, rows, before) });
+}
+
+/** Refuses to remove a status in use. */
+export async function removeStatus(store: Entries, teamId: string, id: string): Promise<void> {
+  const team = store.in(teamId);
+  const statuses = await statusesIn(team);
+  requireNotStart(statuses, id);
+  requireOtherDone(statuses, id);
+  if ((await team.list("tasks", { status: id })).length > 0) {
+    throw new Refusal(400, `Tasks still have the status "${statusOf(statuses, id).name}"`);
+  }
+  await team.change("statuses", { id }, { removed: true });
+}
+
+/** Sets the status of new tasks. */
+export async function setStart(store: Entries, teamId: string, id: string): Promise<void> {
+  const team = store.in(teamId);
+  if (!(await statusesIn(team)).list.some((status) => status.id === id && !status.done)) throw new Refusal(400, NEEDS_START);
+  await team.change("teams", { id: ABOUT }, { start: id });
 }
 
 export async function addProject(store: Entries, team: string, body: Body): Promise<void> {
@@ -121,7 +164,7 @@ export async function addTask(store: Entries, teamId: string, body: Body): Promi
   const team = store.in(teamId);
   const [id, title] = [newId(body.id), text(body.title, "title")];
   const { fields } = await taskChange(team, id, body);
-  const status = fields.status ?? (await statusesOf(team)).start;
+  const status = fields.status ?? (await statusesIn(team)).start;
   const created_at = new Date().toISOString();
   await team.add("tasks", { id, title, assignee: null, project_id: null, parent_id: null, created_at, ...fields, status });
 }
@@ -195,32 +238,28 @@ type Body = Record<string, unknown>;
 export async function everything(store: Entries, me: string): Promise<Everything> {
   // Two questions at a time: a cloud runs few functions at once, and other people load too.
   const [places, users] = await Promise.all([store.teams(), store.people()]);
-  const [abouts, allTasks] = await Promise.all([
-    store.listAll<AboutRow & { created_by: string }>("teams"),
-    store.listAll<TaskRow>("tasks"),
+  const [abouts, statuses] = await Promise.all([
+    store.listAll<Authored<AboutRow>>("teams"),
+    store.listAll<Authored<StatusRow>>("statuses"),
   ]);
-  const [comments, projects] = await Promise.all([
-    store.listAll<CommentRow>("comments"),
+  const [allTasks, comments] = await Promise.all([store.listAll<TaskRow>("tasks"), store.listAll<CommentRow>("comments")]);
+  const [projects, relations] = await Promise.all([
     store.listAll<Omit<Project, "team_id">>("projects"),
-  ]);
-  const [relations, attachments] = await Promise.all([
     store.listAll<RelationRow>("relations"),
-    store.listAll<Attachment>("attachments"),
   ]);
+  const attachments = await store.listAll<Attachment>("attachments");
 
-  // Every writer can add further entries to the table, and only the one of the owner counts.
+  // Every writer can add further entries to both tables, and only the ones of the owner count.
   const ownerOf = new Map(places.map(({ id, owner }) => [id, owner]));
-  const aboutIn = new Map<string, AboutRow>(
-    abouts
-      .filter(({ id, group_id, created_by }) => id === ABOUT && created_by === ownerOf.get(group_id))
-      .map((about) => [about.group_id, about]),
-  );
+  const isOwners = (entry: InTeam<Authored<object>>) => entry.created_by === ownerOf.get(entry.group_id);
+  const aboutIn = new Map(abouts.filter((about) => about.id === ABOUT && isOwners(about)).map((about) => [about.group_id, about]));
+  const statusesOf = Map.groupBy(statuses.filter(isOwners), (status) => status.group_id);
   const teams = places.map(({ id, can, owner, people }): Team => {
     const about = aboutIn.get(id);
     const name = about?.name.trim() || NO_NAME;
     const code = about && CODE.test(about.code) ? about.code : codeFrom(name);
     const members = people.map((person) => ({ person: person.id, canWrite: person.can === "write" }));
-    return { id, name, code, owner, access: can, members, statuses: parsed(about?.statuses) };
+    return { id, name, code, owner, access: can, members, statuses: statusesFrom(statusesOf.get(id) ?? [], about?.start) };
   });
 
   const tasks = oneForEachId(allTasks, new Map(teams.map((team) => [team.id, team])));
@@ -365,7 +404,7 @@ async function taskChange(
   const long = "notes" in body ? { notes: body.notes === null ? null : text(body.notes, "notes") } : {};
   if ("title" in body) fields.title = text(body.title, "title");
   if ("status" in body) {
-    const status = (await statusesOf(team)).list.find((s) => s.id === body.status);
+    const status = (await statusesIn(team)).list.find((s) => s.id === body.status);
     if (!status) throw new Refusal(400, "Unknown status");
     fields.status = status.id;
   }
@@ -401,36 +440,55 @@ async function requireParent(team: TeamEntries, taskId: string, parent: unknown)
   }
 }
 
-/** The statuses of a team. A value that Todo cannot read counts as the default ones. */
-function parsed(json: string | undefined): Statuses {
-  if (json === undefined) return DEFAULT_STATUSES;
-  try {
-    const stored = JSON.parse(json) as Body;
-    return { ...sentStatuses(stored), removed: statusList(stored.removed) };
-  } catch {
-    return DEFAULT_STATUSES;
-  }
+/** The entries of the team's owner, in the order of the statuses, and what they mean. */
+async function statusesIn(team: TeamEntries): Promise<Statuses & { rows: StatusRow[] }> {
+  const [[about], all] = await Promise.all([
+    team.list<Authored<AboutRow>>("teams", { id: ABOUT }),
+    team.list<Authored<StatusRow>>("statuses"),
+  ]);
+  const rows = all.filter((row) => row.created_by === about?.created_by);
+  return { ...statusesFrom(rows, about?.start), rows };
 }
 
-const statusesOf = async (team: TeamEntries): Promise<Statuses> =>
-  parsed((await team.list<AboutRow>("teams", { id: ABOUT }))[0]?.statuses);
-
-function sentStatuses(body: Body): Omit<Statuses, "removed"> {
-  const list = statusList(body.list);
-  if (list.length > MAX_STATUSES) throw new Refusal(400, `A team has at most ${MAX_STATUSES} statuses`);
-  if (new Set(list.map((status) => status.id)).size < list.length) throw new Refusal(400, "The ID is not valid");
-  if (!list.some((status) => status.done)) throw new Refusal(400, "One status has to count as done");
-  const start = list.find((status) => status.id === body.start && !status.done);
-  if (!start) throw new Refusal(400, "New tasks need a status that does not count as done");
-  return { list, start: start.id };
+/**
+ * Each change is right by itself, and two changes that meet can take the status of new
+ * tasks away, or finish it. That status then stays in the list, and is not finished.
+ */
+function statusesFrom(rows: StatusRow[], chosen: string | undefined): Statuses {
+  const start = (rows.find((row) => row.id === chosen) ?? rows.find((row) => !row.removed && !row.done))?.id;
+  if (start === undefined) return DEFAULT_STATUSES;
+  const sorted = rows.toSorted((a, b) => a.position - b.position || (a.id < b.id ? -1 : 1));
+  const meaning = ({ id, name, done }: StatusRow): Status => ({ id, name, done: done && id !== start });
+  const isGone = ({ id, removed }: StatusRow) => removed && id !== start;
+  return { list: sorted.filter((row) => !isGone(row)).map(meaning), start, removed: sorted.filter(isGone).map(meaning) };
 }
 
-const statusList = (value: unknown): Status[] =>
-  (Array.isArray(value) ? value : []).map((entry: unknown): Status => {
-    const { id, name, done } = (typeof entry === "object" && entry !== null ? entry : {}) as Record<string, unknown>;
-    if (typeof id !== "string" || !/^[a-z0-9-]{1,40}$/.test(id)) throw new Refusal(400, "The ID is not valid");
-    return { id, name: text(name, "name").slice(0, 60), done: done === true };
-  });
+/** A free position among the other statuses. It numbers them again when two stand too close together. */
+async function placeBefore(team: TeamEntries, others: Status[], rows: StatusRow[], before: string | null): Promise<number> {
+  const index = before === null ? others.length : others.findIndex((status) => status.id === before);
+  if (index < 0) throw new Refusal(400, "Unknown status");
+  const positionOf = new Map(rows.map((row) => [row.id, row.position]));
+  const at = (i: number) => (others[i] ? positionOf.get(others[i].id) : undefined);
+  const high = at(index) ?? (at(index - 1) ?? 0) + 2;
+  const low = at(index - 1) ?? high - 2;
+  const middle = (low + high) / 2;
+  if (low < middle && middle < high) return middle;
+  for (const [i, { id }] of others.entries()) await team.change("statuses", { id }, { position: i < index ? i : i + 1 });
+  return index;
+}
+
+const NEEDS_START = "New tasks need a status that does not count as done";
+
+function requireNotStart({ start }: Statuses, id: string): void {
+  if (id === start) throw new Refusal(400, NEEDS_START);
+}
+
+function requireOtherDone({ list }: Statuses, id: string): void {
+  const done = list.filter((status) => status.done);
+  if (done.length === 1 && done[0]!.id === id) throw new Refusal(400, "One status has to count as done");
+}
+
+const statusName = (value: unknown): string => text(value, "name").slice(0, 60);
 
 export function text(value: unknown, field: string): string {
   if (typeof value !== "string" || !value.trim()) throw new Refusal(400, `The ${field} is empty`);

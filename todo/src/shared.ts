@@ -8,7 +8,7 @@ export interface Status {
   done: boolean;
 }
 
-/** The statuses of a team, in the order that its owner gave them. */
+/** The statuses of a team, in the order that its owner gave them. Two changes that meet can leave no finished one. */
 export interface Statuses {
   list: Status[];
   /** The status of a new task, which is never a finished one. */

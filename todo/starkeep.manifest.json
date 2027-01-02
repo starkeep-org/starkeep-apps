@@ -20,7 +20,20 @@
             { "name": "id", "type": "text", "primaryKey": true, "notNull": true },
             { "name": "name", "type": "text", "notNull": true },
             { "name": "code", "type": "text", "notNull": true },
-            { "name": "statuses", "type": "text", "notNull": true }
+            { "name": "start", "type": "text", "notNull": true }
+          ]
+        },
+        {
+          "name": "statuses",
+          "in": "groups",
+          "changeBy": "author",
+          "offline": true,
+          "columns": [
+            { "name": "id", "type": "text", "primaryKey": true, "notNull": true },
+            { "name": "name", "type": "text", "notNull": true },
+            { "name": "done", "type": "boolean", "notNull": true },
+            { "name": "position", "type": "real", "notNull": true },
+            { "name": "removed", "type": "boolean", "notNull": true }
           ]
         },
         {

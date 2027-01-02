@@ -746,7 +746,8 @@ Scenario: [TODO-200] A writer deletes a task together with everything that belon
 Scenario Outline: [TODO-150] A team owner changes the statuses of the team
   # Intent: confirmed
   # Test: todo/try/walk.ts › "Statuses, a code, subtasks, a parent, an assignee, a deleted comment and a deleted project"
-  # Coverage: partial. The test adds and moves a status.
+  # Test: todo/test/work.test.ts › "A change of one status leaves the entries of the others alone"
+  # Coverage: partial. The walk adds and moves a status. The unit test also renames one and marks one as finished.
   Given "Family" has the statuses "Backlog", "Blocked", "Todo", "In Progress", "In Review" and "Done" of a new team
   When Sam <action>
   Then Sam, Kim and Alex see <result> after they load Todo again
@@ -786,11 +787,64 @@ Scenario: [TODO-152] A writer keeps a task in the list whose status somebody rem
 @cloud
 Scenario: [TODO-153] A team owner who changes the statuses on two devices keeps both changes
   # Intent: unclear
+  # Test: todo/try/walk.ts › "Changes of the statuses from two devices of the owner"
   Given Sam added the status "Waiting" on a phone without a connection, and set "Pack the camera" to it there
   And Sam then renamed "Blocked" to "Stuck" on a computer
   When the connection of the phone returns
   Then both devices show "Waiting" and "Stuck"
   And "Pack the camera" stands under "Waiting"
+```
+
+```gherkin
+@cloud
+Scenario Outline: [TODO-154] A team owner who moves statuses on two devices sees one order on both
+  # Intent: unclear
+  # Test: todo/try/walk.ts › "Changes of the statuses from two devices of the owner"
+  # Coverage: partial. The walk covers both rows in one run.
+  # Note: A move places one status between its two neighbors, and changes no other status.
+  Given "Family" has the statuses "Backlog", "Blocked", "Todo", "In Progress", "In Review" and "Done" in this order
+  And a phone of Sam has no connection
+  When Sam <first> on a computer, then <second> on the phone, and the connection of the phone returns
+  Then both devices show the order <order>
+
+  Examples:
+    | first                                | second                              | order                                                  |
+    | moves "Backlog" below "Blocked"      | moves "In Review" above "In Progress" | Blocked, Backlog, Todo, In Review, In Progress, Done |
+    | moves "In Review" to the top         | moves "In Review" above "In Progress" | Backlog, Blocked, Todo, In Review, In Progress, Done |
+```
+
+```gherkin
+@cloud
+Scenario Outline: [TODO-155] A team owner keeps a status for new tasks after changes on two devices
+  # Intent: unclear
+  # Test: todo/test/work.test.ts › "The status of new tasks stays, and is not finished, when another device removed or finished it"
+  # Coverage: partial. The unit test sets the entries that two devices leave, and no test opens the page.
+  # Note: One device alone offers neither change for the status of new tasks.
+  Given new tasks of "Family" start in "Todo", and no task has the status "Backlog"
+  And a phone of Sam has no connection
+  When Sam lets new tasks start in "Backlog" on the phone, and <change> on a computer
+  And the connection of the phone returns
+  Then both devices show "Backlog" as a status that is not finished
+  And a new task stands under "Backlog"
+
+  Examples:
+    | change                        |
+    | removes "Backlog"             |
+    | marks "Backlog" as finished   |
+```
+
+```gherkin
+@cloud
+Scenario: [TODO-156] A team owner who took away both finished statuses on two devices can finish one again
+  # Intent: unclear
+  # Test: todo/test/work.test.ts › "The owner can finish a status again after two devices took away both finished ones"
+  # Coverage: partial. No test opens the page.
+  # Note: One device alone keeps the last finished status.
+  Given "Done" and "In Review" count as finished in "Family"
+  And Sam unmarked "Done" on a phone without a connection, and "In Review" on a computer
+  When the connection of the phone returns
+  Then no task of "Family" can be checked off
+  And "Statuses" still lets Sam mark a status as finished
 ```
 
 ## Subtasks and related tasks

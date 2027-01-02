@@ -12,8 +12,13 @@ type Calls = Omit<PageCalls, ForCopies> & Partial<Pick<PageCalls, ForCopies>>;
 /** The browser's copy, or a person for whom a server asks. */
 type Caller = Parameters<Calls["listGroups"]>[1];
 
-export type Table = "teams" | "projects" | "tasks" | "relations" | "comments" | "notes" | "attachments";
+export type Table = "teams" | "statuses" | "projects" | "tasks" | "relations" | "comments" | "notes" | "attachments";
 export type Row = Readonly<Record<string, unknown>>;
+/** An entry that a new team starts with. */
+export interface FirstEntry {
+  table: Table;
+  row: Row;
+}
 /** An entry of a read over all teams, with the ID of its team. */
 export type InTeam<T> = T & { group_id: string };
 
@@ -51,8 +56,8 @@ export interface TeamEntries {
 export interface Entries {
   /** The teams of the person, with the person's right, the owner and the other people. */
   teams(): Promise<AppGroup[]>;
-  /** A new team with its entry in `teams`. The same ID gives the same team again. */
-  createTeam(id: string, about: Row): Promise<unknown>;
+  /** Nobody ever sees the team without these entries. The same ID gives the same team again. */
+  createTeam(id: string, entries: readonly FirstEntry[]): Promise<unknown>;
   deleteTeam(id: string): Promise<unknown>;
   setPerson(team: string, person: string, can: GroupRight): Promise<unknown>;
   removePerson(team: string, person: string): Promise<unknown>;
@@ -72,7 +77,7 @@ const ANSWERS: Partial<Record<SharedDataRefusal | "full" | "not-arrived", [numbe
   "not-stored": [507, "This browser has no space left"],
   "read-only": [403, "You can only read this team"],
   "not-owner": [403, "Only the owner can change this"],
-  // The owner of a team adds its entry in `teams`. For a comment, `deleteComment` answers in its own words.
+  // The owner of a team adds its entries in `teams` and `statuses`. For a comment, `deleteComment` answers in its own words.
   "not-author": [403, "Only the owner can change this"],
   "group-exists": [409, "The ID is taken"],
   "too-large": [400, "The text or the file is too large"],
@@ -132,8 +137,7 @@ export const unlessMissing = (err: unknown): void => {
 export function entriesFor(calls: Calls, app: string, caller: Caller): Entries {
   return {
     teams: () => valueWhenFree(() => calls.listGroups(app, caller)),
-    createTeam: (id, about) =>
-      valueWhenFree(() => calls.createGroup(app, id, caller, { entries: [{ table: "teams", row: about }] })),
+    createTeam: (id, entries) => valueWhenFree(() => calls.createGroup(app, id, caller, { entries })),
     deleteTeam: (id) => valueWhenFree(() => calls.deleteGroup(app, id, caller)),
     setPerson: (team, person, can) => valueWhenFree(() => calls.setGroupMember(app, team, person, can, caller)),
     removePerson: (team, person) => valueWhenFree(() => calls.removeGroupMember(app, team, person, caller)),

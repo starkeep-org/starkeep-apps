@@ -18,6 +18,7 @@ import {
   type Found,
   type Project,
   type Team,
+  type Status,
   type Statuses,
   type Task,
   type TaskChange,
@@ -278,11 +279,17 @@ function useTexts(all: Everything, { id, team_id }: Task) {
 }
 
 /** The status that a click on a task's circle gives: "Done", and not another finished status such as "Canceled". */
-function toggled(team: Team, task: Task): string {
+function toggled(team: Team, task: Task): string | undefined {
   const { list, start } = team.statuses;
   if (statusOf(team.statuses, task.status).done) return start;
   const finished = list.filter((status) => status.done);
-  return (finished.find((status) => status.id === "done") ?? finished[0])?.id ?? start;
+  return (finished.find((status) => status.id === "done") ?? finished[0])?.id;
+}
+
+/** What a click on a task's circle does. Nothing, when no status of the team is finished. */
+function toggleOf(api: Api, write: Write, team: Team, task: Task): (() => void) | undefined {
+  const status = team.access === "read" ? undefined : toggled(team, task);
+  return status === undefined ? undefined : () => void changeTask(api, write, task, { status });
 }
 
 /** The list with the entry, which can be there already at a second try. */
@@ -748,11 +755,7 @@ function TeamView(props: {
                     task={task}
                     open={task.id === props.openId}
                     onOpen={() => props.onOpen(task.id)}
-                    onToggle={
-                      canWrite
-                        ? () => void changeTask(api, write, task, { status: toggled(team, task) })
-                        : undefined
-                    }
+                    onToggle={toggleOf(api, write, team, task)}
                   />
                 ))}
               </ul>
@@ -999,21 +1002,21 @@ function ProjectSettings({ project, write }: { project: Project; write: Write })
 function StatusSettings({ tasks, team, write }: { tasks: Task[]; team: Team; write: Write }) {
   const api = useApi();
   const { list, start } = team.statuses;
-  const save = (change: Partial<Statuses>) => {
-    const next = { ...team.statuses, ...change };
-    return write(
-      () => api.setStatuses(team.id, next),
-      (shown) => ({
-        ...shown,
-        teams: shown.teams.map((p) => (p.id === team.id ? { ...p, statuses: next } : p)),
-      }),
-    );
+  const save = (run: () => Promise<unknown>, change: Partial<Statuses>) =>
+    write(run, (shown) => ({
+      ...shown,
+      teams: shown.teams.map((p) => (p.id === team.id ? { ...p, statuses: { ...p.statuses, ...change } } : p)),
+    }));
+  const changed = (status: Status, change: Partial<Status>) => ({
+    list: list.map((s) => (s.id === status.id ? { ...s, ...change } : s)),
+  });
+  /** The list with the status before another one, or behind all with null. */
+  const placed = (status: Status, before: string | null) => {
+    const others = list.filter((s) => s.id !== status.id);
+    return { list: others.toSpliced(before === null ? others.length : others.findIndex((s) => s.id === before), 0, status) };
   };
-  const move = (from: number, to: number) => {
-    const next = [...list];
-    next.splice(to, 0, ...next.splice(from, 1));
-    void save({ list: next });
-  };
+  const move = (status: Status, before: string | null) =>
+    void save(() => api.moveStatus(team.id, status.id, before), placed(status, before));
   return (
     <section className="people statuses" aria-label="Statuses">
       <ul>
@@ -1023,14 +1026,14 @@ function StatusSettings({ tasks, team, write }: { tasks: Task[]; team: Team; wri
           const needed = status.id === start || onlyDone;
           return (
             <li key={status.id}>
-              <button className="plain" aria-label={`Move ${status.name} up`} disabled={i === 0} onClick={() => move(i, i - 1)}>
+              <button className="plain" aria-label={`Move ${status.name} up`} disabled={i === 0} onClick={() => move(status, list[i - 1]!.id)}>
                 ↑
               </button>
               <button
                 className="plain"
                 aria-label={`Move ${status.name} down`}
                 disabled={i === list.length - 1}
-                onClick={() => move(i, i + 1)}
+                onClick={() => move(status, list[i + 2]?.id ?? null)}
               >
                 ↓
               </button>
@@ -1039,7 +1042,7 @@ function StatusSettings({ tasks, team, write }: { tasks: Task[]; team: Team; wri
                 value={status.name}
                 onSave={(name) =>
                   name.trim()
-                    ? save({ list: list.map((s) => (s.id === status.id ? { ...s, name: name.trim() } : s)) })
+                    ? save(() => api.renameStatus(team.id, status.id, name), changed(status, { name: name.trim() }))
                     : Promise.resolve()
                 }
               />
@@ -1049,7 +1052,7 @@ function StatusSettings({ tasks, team, write }: { tasks: Task[]; team: Team; wri
                   aria-label={`Finished: ${status.name}`}
                   checked={status.done}
                   disabled={needed}
-                  onChange={() => void save({ list: list.map((s) => (s === status ? { ...s, done: !s.done } : s)) })}
+                  onChange={() => void save(() => api.finishStatus(team.id, status.id, !status.done), changed(status, { done: !status.done }))}
                 />{" "}
                 Finished
               </label>
@@ -1060,7 +1063,7 @@ function StatusSettings({ tasks, team, write }: { tasks: Task[]; team: Team; wri
                   className="plain"
                   aria-label={`Remove ${status.name}`}
                   disabled={needed}
-                  onClick={() => void save({ list: list.filter((s) => s !== status) })}
+                  onClick={() => void save(() => api.removeStatus(team.id, status.id), { list: list.filter((s) => s !== status) })}
                 >
                   Remove
                 </button>
@@ -1074,15 +1077,14 @@ function StatusSettings({ tasks, team, write }: { tasks: Task[]; team: Team; wri
           label="New status"
           place={team.id}
           onAdd={(name, id) => {
-            const others = list.filter((status) => status.id !== id);
-            const at = others.findIndex((status) => status.done);
-            return save({ list: others.toSpliced(at, 0, { id, name, done: false }) });
+            const before = list.find((status) => status.done && status.id !== id)?.id ?? null;
+            return save(() => api.addStatus(team.id, { id, name }), placed({ id, name, done: false }, before));
           }}
         />
       )}
       <label className="field">
         <span>New tasks start in</span>
-        <select value={start} onChange={(e) => void save({ start: e.target.value })}>
+        <select value={start} onChange={({ target }) => void save(() => api.setStart(team.id, target.value), { start: target.value })}>
           {list
             .filter((status) => !status.done)
             .map((status) => (
@@ -1325,7 +1327,7 @@ function Detail(props: {
             all={all}
             task={part}
             onOpen={props.onOpen}
-            onToggle={canWrite ? () => void changeTask(api, write, part, { status: toggled(team, part) }) : undefined}
+            onToggle={toggleOf(api, write, team, part)}
             onRemove={canWrite ? () => void changeTask(api, write, part, { parent_id: null }) : undefined}
           />
         ))}

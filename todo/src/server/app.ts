@@ -10,7 +10,7 @@ import { honoOriginGate } from "@starkeep/app-client/hono";
 import manifest from "../../starkeep.manifest.json" with { type: "json" };
 import { Refusal } from "../entries";
 import { ATTACHMENT_TYPES, codeFrom, MAX_ATTACHMENT_MB, OTHER_PERSON, PERSON_HEADER, type Attachment } from "../shared";
-import { aboutOf, newId, taskIn, text, unlessRefused } from "../work";
+import { firstEntries, newId, taskIn, text, unlessRefused } from "../work";
 import { APP_ID, filesFor, storeFor } from "./store";
 
 export interface SignedIn {
@@ -66,8 +66,8 @@ export function createApp(options: {
   app.post(
     "/api/first-team",
     route(async ({ person }) => {
-      const about = aboutOf(FIRST_TEAM, codeFrom(FIRST_TEAM));
-      const creation = storeFor(person.caller).createTeam(await firstTeamOf(person), about);
+      const entries = firstEntries(FIRST_TEAM, codeFrom(FIRST_TEAM));
+      const creation = storeFor(person.caller).createTeam(await firstTeamOf(person), entries);
       const created = await creation.then(
         () => true,
         (err: unknown) => {

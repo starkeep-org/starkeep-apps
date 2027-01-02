@@ -1,13 +1,13 @@
 /** Todo's checks where no single change is wrong, and two changes that meet are. */
 import assert from "node:assert/strict";
 import { beforeEach, test } from "node:test";
-import { Refusal } from "../src/entries";
+import { Refusal, type Row } from "../src/entries";
 import { noteTitles, refusedLines, type Titles } from "../src/refused";
 import { search } from "../src/search";
 import { DEFAULT_STATUSES, labelOf, statusOf, type Everything } from "../src/shared";
 import {
-  addComment, addProject, addTask, addTeam, changeTask, deleteComment, deleteProject, deleteTask, everything, find, forget, partsBelow,
-  relate, setCode, setStatuses, textsOf, unrelate, withSameCode,
+  addComment, addProject, addStatus, addTask, addTeam, changeTask, deleteComment, deleteProject, deleteTask, everything, find, finishStatus,
+  firstEntries, forget, moveStatus, partsBelow, relate, removeStatus, renameStatus, setCode, setStart, textsOf, unrelate, withSameCode,
 } from "../src/work";
 import { Cloud } from "./memory";
 
@@ -19,8 +19,8 @@ let cloud: Cloud;
 /** Sam owns "trip" and "home". Kim writes in "trip", and Alex reads it. */
 beforeEach(() => {
   cloud = new Cloud();
-  cloud.create("trip", "sam", { kim: "write", alex: "read" }, { code: "TRIP" });
-  cloud.create("home", "sam", {}, { code: "HOME" });
+  cloud.create("trip", "sam", { kim: "write", alex: "read" }, firstEntries("trip", "TRIP"));
+  cloud.create("home", "sam", {}, firstEntries("home", "HOME"));
 });
 const seen = (person = "sam"): Promise<Everything> => everything(cloud.as(person), person);
 const taskOf = async (id: string) => (await seen()).tasks.find((task) => task.id === id)!;
@@ -34,59 +34,115 @@ test("Reading writes nothing", async () => {
   assert.deepEqual(cloud.places, before);
 });
 
-// Removed statuses
-const shipped = { id: "shipped", name: "Shipped", done: true };
-const withShipped = { ...DEFAULT_STATUSES, list: [...DEFAULT_STATUSES.list, shipped] };
+// Statuses
+const waiting = idOf(900);
+/** A change that another device of Sam made at the same moment, past the checks. */
+const meanwhile = (id: string, fields: Row) => Object.assign(cloud.rows("trip", "statuses").find((row) => row["id"] === id)!, fields);
+const listOf = async () => (await tripOf()).statuses.list.map(({ id }) => id);
 
-test("A task with a status that the owner removed meanwhile keeps its name and stays finished", async () => {
-  await setStatuses(cloud.as("sam"), "trip", withShipped);
-  await setStatuses(cloud.as("sam"), "trip", { ...DEFAULT_STATUSES });
-  cloud.task("trip", "a", { status: "shipped" });
-  const { statuses } = await tripOf();
-  assert.deepEqual(statusOf(statuses, (await taskOf("a")).status), shipped);
-  assert.ok(!statuses.list.some(({ id }) => id === "shipped"));
-  await refused(400, changeTask(cloud.as("kim"), "trip", "a", { status: "shipped" }));
-  await changeTask(cloud.as("kim"), "trip", "a", { status: "todo" });
+test("A new team has the default statuses", async () => {
+  await addTeam(cloud.as("kim"), "kim", { id: "new", name: "New" });
+  assert.deepEqual((await seen("kim")).teams.find(({ id }) => id === "new")!.statuses, DEFAULT_STATUSES);
 });
 
-test("A removed status stays known after later changes, and counts once when it comes back", async () => {
-  await setStatuses(cloud.as("sam"), "trip", withShipped);
-  await setStatuses(cloud.as("sam"), "trip", { ...DEFAULT_STATUSES });
-  await setStatuses(cloud.as("sam"), "trip", { ...DEFAULT_STATUSES, start: "backlog" });
-  assert.deepEqual((await tripOf()).statuses.removed, [shipped]);
-  await setStatuses(cloud.as("sam"), "trip", withShipped);
-  const { list, removed } = (await tripOf()).statuses;
-  assert.deepEqual([list.at(-1), removed], [shipped, []]);
+test("A task with a status that the owner removed meanwhile keeps its name and stays finished", async () => {
+  await addStatus(cloud.as("sam"), "trip", { id: waiting, name: "Shipped" });
+  await finishStatus(cloud.as("sam"), "trip", waiting, true);
+  await removeStatus(cloud.as("sam"), "trip", waiting);
+  cloud.task("trip", "a", { status: waiting });
+  const { statuses } = await tripOf();
+  assert.deepEqual(statusOf(statuses, (await taskOf("a")).status), { id: waiting, name: "Shipped", done: true });
+  assert.deepEqual(statuses.list, DEFAULT_STATUSES.list);
+  await refused(400, changeTask(cloud.as("kim"), "trip", "a", { status: waiting }));
+  await changeTask(cloud.as("kim"), "trip", "a", { status: "todo" });
 });
 
 test("The owner cannot remove a status that a task has", async () => {
   cloud.task("trip", "a", { status: "review" });
-  const list = DEFAULT_STATUSES.list.filter(({ id }) => id !== "review");
-  await refused(400, setStatuses(cloud.as("sam"), "trip", { ...DEFAULT_STATUSES, list }));
+  await refused(400, removeStatus(cloud.as("sam"), "trip", "review"));
+  await removeStatus(cloud.as("sam"), "trip", "blocked");
+  assert.deepEqual(await listOf(), ["backlog", "todo", "doing", "review", "done"]);
 });
 
-test("Many removed statuses do not fill the team's entry of 16 KiB", async () => {
-  const name = "界".repeat(60);
-  for (let round = 0; round < 4; round++) {
-    const list = Array.from({ length: 29 }, (_, i) => ({ id: idOf(round * 100 + i), name, done: false }));
-    await setStatuses(cloud.as("sam"), "trip", { list: [...list, shipped], start: list[0]!.id });
+test("A team keeps a status for new tasks and a finished one", async () => {
+  const sam = cloud.as("sam");
+  for (const change of [
+    removeStatus(sam, "trip", "todo"), finishStatus(sam, "trip", "todo", true), setStart(sam, "trip", "done"), setStart(sam, "trip", "gone"),
+    removeStatus(sam, "trip", "done"), finishStatus(sam, "trip", "done", false),
+  ]) await refused(400, change);
+  assert.deepEqual((await tripOf()).statuses, DEFAULT_STATUSES);
+});
+
+test("The status of new tasks stays, and is not finished, when another device removed or finished it", async () => {
+  await setStart(cloud.as("sam"), "trip", "backlog");
+  meanwhile("backlog", { removed: true, done: true });
+  const { list, start } = (await tripOf()).statuses;
+  assert.deepEqual([list[0], start], [DEFAULT_STATUSES.list[0], "backlog"]);
+  await addTask(cloud.as("kim"), "trip", { id: idOf(1), title: "New" });
+  assert.equal((await taskOf(idOf(1))).status, "backlog");
+});
+
+test("The owner can finish a status again after two devices took away both finished ones", async () => {
+  await finishStatus(cloud.as("sam"), "trip", "review", true);
+  await finishStatus(cloud.as("sam"), "trip", "done", false);
+  meanwhile("review", { done: false });
+  assert.ok((await tripOf()).statuses.list.every(({ done }) => !done));
+  await addStatus(cloud.as("sam"), "trip", { id: waiting, name: "Waiting" });
+  assert.equal((await listOf()).at(-1), waiting);
+  await finishStatus(cloud.as("sam"), "trip", "done", true);
+  assert.deepEqual((await tripOf()).statuses.list.filter(({ done }) => done).map(({ id }) => id), ["done"]);
+});
+
+test("A new status stands before the finished ones, and a second try adds it once", async () => {
+  for (let round = 0; round < 2; round++) await addStatus(cloud.as("sam"), "trip", { id: waiting, name: " Waiting " });
+  const { list } = (await tripOf()).statuses;
+  assert.deepEqual(list.slice(-2).map(({ name }) => name), ["Waiting", "Done"]);
+  assert.equal(list.length, 7);
+});
+
+test("A change of one status leaves the entries of the others alone", async () => {
+  const sam = cloud.as("sam");
+  const before = structuredClone(cloud.rows("trip", "statuses"));
+  await renameStatus(sam, "trip", "blocked", "Stuck");
+  await moveStatus(sam, "trip", "blocked", "done");
+  await finishStatus(sam, "trip", "blocked", true);
+  const others = (rows: Row[]) => rows.filter((row) => row["id"] !== "blocked");
+  assert.deepEqual(others(cloud.rows("trip", "statuses")), others(before));
+  assert.deepEqual(await listOf(), ["backlog", "todo", "doing", "review", "blocked", "done"]);
+});
+
+test("The order holds after many moves, and between statuses that two devices put in one place", async () => {
+  const expected = DEFAULT_STATUSES.list.map(({ id }) => id);
+  for (let round = 0; round < 200; round++) {
+    const [moved] = expected.splice(1, 1);
+    expected.splice(2, 0, moved!);
+    await moveStatus(cloud.as("sam"), "trip", moved!, expected[3]!);
+    assert.deepEqual(await listOf(), expected);
   }
-  const stored = String(cloud.rows("trip", "teams")[0]!["statuses"]);
-  assert.ok(Buffer.byteLength(stored) < 15.5 * 1024, `${Buffer.byteLength(stored)} bytes`);
+  for (const id of ["doing", "review"]) meanwhile(id, { position: 1 });
+  meanwhile("todo", { position: 1 });
+  const [first, ...tied] = (await listOf()).filter((id) => ["doing", "review", "todo"].includes(id));
+  await moveStatus(cloud.as("sam"), "trip", "backlog", tied[0]!);
+  const order = await listOf();
+  assert.deepEqual(order.slice(order.indexOf(first!), order.indexOf(first!) + 4), [first, "backlog", ...tied]);
+  await moveStatus(cloud.as("sam"), "trip", "done", null);
+  assert.equal((await listOf()).at(-1), "done");
 });
 
-test("Statuses and names that Todo cannot read count as the default ones", async () => {
-  for (const statuses of ["{", "null", "[]", '{"list":[]}', '{"list":[{"id":"x"}],"start":"x"}']) {
-    Object.assign(cloud.rows("trip", "teams")[0]!, { statuses, name: " ", code: "no code" });
-    const { name, code, statuses: shown } = await tripOf();
-    assert.deepEqual([name, code, shown], ["New team", "NT", DEFAULT_STATUSES]);
+test("A name and a code that Todo cannot read count as the default ones", async () => {
+  Object.assign(cloud.rows("trip", "teams")[0]!, { name: " ", code: "no code" });
+  const { name, code } = await tripOf();
+  assert.deepEqual([name, code], ["New team", "NT"]);
+});
+
+test("A team takes its name, its code and its statuses from its owner's entries alone", async () => {
+  for (const id of ["0", "zzz"]) {
+    cloud.rows("trip", "teams").push({ id, name: "Kim's", code: "KIM", start: "done", created_by: "kim" });
+    cloud.rows("trip", "statuses").push({ id, name: "Kim's", done: false, position: -1, removed: false, created_by: "kim" });
   }
-});
-
-test("A team takes its name, its code and its statuses from its owner's entry alone", async () => {
-  for (const id of ["0", "zzz"]) cloud.rows("trip", "teams").push({ id, name: "Kim's", code: "KIM", statuses: "{}", created_by: "kim" });
-  const { name, code } = await tripOf("alex");
-  assert.deepEqual([name, code], ["trip", "TRIP"]);
+  const { name, code, statuses } = await tripOf("alex");
+  assert.deepEqual([name, code, statuses], ["trip", "TRIP", DEFAULT_STATUSES]);
+  await refused(400, changeTask(cloud.as("kim"), "trip", "a", { status: "zzz" }));
 });
 
 // A person who left
@@ -169,7 +225,7 @@ test("A relation that two teams hold shows once, and a removal removes both", as
 test("Two teams that got one code each name the other, and a new code ends it", async () => {
   await refused(400, setCode(cloud.as("sam"), "home", "sam", "trip"));
   Object.assign(cloud.rows("home", "teams")[0]!, { code: "TRIP" });
-  cloud.create("kims", "kim", { sam: "read" }, { code: "TRIP" });
+  cloud.create("kims", "kim", { sam: "read" }, firstEntries("kims", "TRIP"));
   const others = async () => {
     const { teams } = await seen();
     return Object.fromEntries(teams.map((team) => [team.id, withSameCode(teams, team)?.id]));

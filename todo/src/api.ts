@@ -13,7 +13,6 @@ import {
   type Everything,
   type Found,
   type Project,
-  type Statuses,
   type Task,
   type TaskChange,
   type Texts,
@@ -65,7 +64,13 @@ export function apiFor({ me, copy, send, waiting, sync }: PageOf) {
 
     renameTeam: (team: string, name: string) => work.renameTeam(store, team, name),
     setCode: (team: string, code: string) => work.setCode(store, team, me, code),
-    setStatuses: (team: string, statuses: Statuses) => work.setStatuses(store, team, { ...statuses }),
+    addStatus: (team: string, status: { id: string; name: string }) => work.addStatus(store, team, status),
+    renameStatus: (team: string, id: string, name: string) => work.renameStatus(store, team, id, name),
+    finishStatus: (team: string, id: string, done: boolean) => work.finishStatus(store, team, id, done),
+    /** Moves the status before another one, or behind all with null. */
+    moveStatus: (team: string, id: string, before: string | null) => work.moveStatus(store, team, id, before),
+    removeStatus: (team: string, id: string) => work.removeStatus(store, team, id),
+    setStart: (team: string, id: string) => work.setStart(store, team, id),
     addProject: ({ team_id, ...project }: Project) => work.addProject(store, team_id, project),
     renameProject: ({ team_id, id }: Project, name: string) => work.renameProject(store, team_id, id, name),
     deleteProject: ({ team_id, id }: Project) => work.deleteProject(store, team_id, id),

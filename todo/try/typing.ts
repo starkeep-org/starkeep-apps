@@ -244,6 +244,44 @@ await press(kim.page.getByRole("button", { name: "Remove Robin" }));
 await press(kim.page.getByRole("button", { name: /^People/ }));
 step("A person who just joined gets a task, and two quick changes of a right hold up nothing");
 
+servers.setDelay(KIM, 1_200);
+await kim.add("New task", "Collect the papers");
+await kim.openTask("Collect the papers");
+await kim.side.locator("input[type=file]").setInputFiles({ name: "papers.md", mimeType: "text/markdown", buffer: Buffer.from("# Papers") });
+for (let i = 1; i <= 10; i++) {
+  await kim.add("New comment", `Paper ${i}`, kim.side);
+  await wait(300);
+}
+await kim.side.locator("button.file", { hasText: "papers.md" }).waitFor();
+servers.setDelay(KIM, 0);
+await kim.side.getByText("Add file").waitFor();
+servers.setAnswers(KIM, false);
+await kim.side.locator("input[type=file]").setInputFiles({ name: "lost.md", mimeType: "text/markdown", buffer: Buffer.from("# Lost") });
+await kim.message("You need a connection to add a file.").waitFor();
+servers.setAnswers(KIM, true);
+await kim.add("New comment", "Another change", kim.side);
+await wait(1_000);
+await kim.close("You need a connection to add a file.");
+// The answer about the first file comes after the one about both.
+await kim.openTask("Reserve a hotel");
+await wait(1_000);
+let answers = 0;
+await kim.page.route("**/files", async (route: any) => {
+  const isFirst = answers++ === 0;
+  const response = await route.fetch();
+  if (isFirst) await wait(3_000);
+  await route.fulfill({ response });
+});
+await kim.openTask("Collect the papers");
+await kim.side.locator("input[type=file]").setInputFiles({ name: "more.md", mimeType: "text/markdown", buffer: Buffer.from("# More") });
+await kim.side.locator("button.file", { hasText: "more.md" }).waitFor();
+await wait(3_500);
+await press(kim.side.locator("button.file", { hasText: "more.md" }));
+await kim.page.getByRole("dialog").getByRole("heading", { name: "More" }).waitFor();
+await press(kim.page.getByRole("dialog").getByRole("button", { name: "Close" }));
+await kim.page.unroute("**/files");
+step("A file arrives beside other changes, and a file that did not arrive stays told");
+
 servers.setConnection(KIM, false);
 await kim.add("New task", "Waits for Kim");
 await kim.row("Waits for Kim").waitFor();

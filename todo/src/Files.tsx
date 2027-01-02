@@ -14,11 +14,14 @@ function useLinks({ id, team_id }: Task, files: Attachment[]) {
   const [links, setLinks] = useState<Record<string, string>>({});
   const [offline, setOffline] = useState(false);
   const loadedAt = useRef(0);
+  const latest = useRef(0);
   const ids = files.map((file) => file.id).join(" ");
   const load = useCallback(async () => {
     if (!ids) return;
+    const mine = ++latest.current;
     const started = Date.now();
     const next = await api.filesOf({ id, team_id }).catch((err: unknown) => err as Error);
+    if (mine !== latest.current) return;
     setOffline(next instanceof NoConnection);
     loadedAt.current = next instanceof Error ? 0 : started;
     if (next instanceof Error) return;

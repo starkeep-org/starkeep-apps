@@ -3,6 +3,7 @@
  * copy answers it, and the cloud where the browser has no copy. Files and the first team
  * go to Todo's server.
  */
+import type { OfflineData } from "@starkeep/app-client/browser";
 import * as sharedData from "@starkeep/app-client/browser/shared-data";
 import manifest from "../starkeep.manifest.json" with { type: "json" };
 import { entriesFor, NoConnection, Refusal } from "./entries";
@@ -30,8 +31,8 @@ export interface PageOf {
   send<T>(method: string, path: string, body?: unknown): Promise<T>;
   /** How many changes of this browser the cloud does not have. */
   waiting(): number;
-  /** Sends the waiting changes and brings what is new. */
-  sync(): Promise<unknown>;
+  /** Sends the waiting changes and brings what is new. "complete" says that the cloud has each change from before the call. */
+  sync: OfflineData["sync"];
 }
 
 export function apiFor({ me, copy, send, waiting, sync }: PageOf) {
@@ -81,8 +82,7 @@ export function apiFor({ me, copy, send, waiting, sync }: PageOf) {
         const type = /\.(md|markdown)$/i.test(file.name) ? MARKDOWN : file.type;
         if (!ATTACHMENT_TYPES.includes(type)) throw new Refusal(400, "Only images and Markdown files.");
         // The server looks for the task in the cloud, which may not have it yet.
-        if (waiting() > 0) await sync();
-        if (waiting() > 0) throw new NoConnection();
+        if (waiting() > 0 && (await sync()) !== "complete" && waiting() > 0) throw new NoConnection();
         const digest = await crypto.subtle.digest("SHA-256", await file.arrayBuffer());
         const hash = [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, "0")).join("");
         const started = await send<{ id: string; upload: { url: string; headers: Record<string, string> } }>(

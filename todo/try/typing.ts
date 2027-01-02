@@ -1,8 +1,10 @@
 /**
- * Two people who type: what a person typed stays or is told. Run `pnpm walk:typing firefox` for another browser than Chromium.
+ * Two people who type and use the keyboard: what a person typed stays or is told, and the focus
+ * keeps its place. Run `pnpm walk:typing firefox` for another browser than Chromium.
  */
 import assert from "node:assert/strict";
-import { finish, KIM, open, press, servers, step, wait } from "./browsers";
+import { ALEX, finish, KIM, open, press, ROBIN, SAM, servers, step, wait } from "./browsers";
+import { apiOf, idOf } from "./people";
 
 // First, because WebKit shares the copies of all its windows, and each opening here starts without one.
 const online = await open(KIM, { keepsCopy: false });
@@ -68,5 +70,138 @@ await kim.comeBack();
 await kim.message("'Added during an upload' was deleted. Your text was not kept.").waitFor();
 await kim.close("was deleted");
 step("An upload holds up no other change, and a text for a deleted task is told");
+
+const focused = () => kim.page.evaluate(() => {
+  const active = document.activeElement as HTMLElement;
+  return active.getAttribute("aria-label") ?? active.querySelector(".text > bdi")?.textContent ?? active.textContent;
+});
+const keyOn = async (target: any, key = "Enter") => {
+  await target.focus();
+  await kim.page.keyboard.press(key);
+  await wait(400);
+};
+await keyOn(kim.row("Look for a boat tour").locator("button.title"));
+assert.equal(await focused(), "Task");
+// The task opens in view, however far down the list it stands.
+await kim.page.setViewportSize({ width: 1280, height: 300 });
+await kim.page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+await kim.openTask("Reserve a hotel");
+const top = await kim.side.getByLabel("Title", { exact: true }).evaluate((field: HTMLElement) => field.getBoundingClientRect().top);
+assert.ok(top >= 0 && top < 300, `the title stands at ${top}`);
+await kim.page.setViewportSize({ width: 1280, height: 800 });
+await keyOn(kim.row("Look for a boat tour").locator("button.title"));
+await keyOn(kim.side.getByRole("button", { name: "Close" }));
+assert.equal(await focused(), "Look for a boat tour");
+const titles: string[] = await kim.page.locator("main li .text > bdi").allInnerTexts();
+await keyOn(kim.row(titles[0]!).locator("button.title"));
+await keyOn(kim.side.getByRole("button", { name: "Delete", exact: true }));
+assert.equal(await focused(), titles[1]);
+await keyOn(kim.row("Pack the bags").getByRole("checkbox"), "Space");
+assert.equal(await focused(), "Pack the camera: done");
+await kim.page.getByLabel("New task", { exact: true }).fill("By keyboard");
+await keyOn(kim.page.getByLabel("New task", { exact: true }));
+assert.equal(await focused(), "New task");
+await keyOn(kim.row("By keyboard").locator("button.title"));
+await kim.side.getByLabel("New comment", { exact: true }).fill("First");
+await keyOn(kim.side.getByRole("button", { name: "Add new comment" }));
+await keyOn(kim.side.getByRole("button", { name: /^Delete comment of Kim, / }));
+assert.equal(await focused(), "New comment");
+await keyOn(kim.side.getByRole("button", { name: "Close" }));
+await keyOn(kim.page.getByRole("button", { name: /^People/ }));
+await keyOn(kim.page.getByRole("button", { name: "Delete team" }));
+assert.equal(await focused(), "Cancel");
+await keyOn(kim.page.getByRole("button", { name: "Cancel" }));
+assert.equal(await focused(), "Delete team");
+await keyOn(kim.page.getByRole("button", { name: "Remove Alex" }));
+assert.notEqual(await kim.page.evaluate(() => document.activeElement?.tagName), "BODY");
+await kim.page.getByLabel("Search").fill("keyboard");
+await kim.page.getByRole("status").getByText("1 task found").waitFor({ state: "attached" });
+await kim.page.getByLabel("Search").fill("");
+await kim.page.setViewportSize({ width: 390, height: 780 });
+await keyOn(kim.page.getByRole("button", { name: "Teams" }));
+assert.equal(await focused(), "Family");
+await keyOn(kim.page.locator('nav [aria-current="true"]'));
+assert.equal(await focused(), "Teams");
+await keyOn(kim.row("By keyboard").locator("button.title"));
+assert.equal(await focused(), "Task");
+await keyOn(kim.side.getByRole("button", { name: "Close" }));
+assert.equal(await focused(), "By keyboard");
+await kim.page.setViewportSize({ width: 1280, height: 800 });
+step("The focus keeps its place, and a search says how many tasks it found");
+
+await press(kim.page.getByRole("button", { name: /^Done/ }));
+await kim.openTask("Pack the bags");
+await kim.add("New comment", "With everything", kim.side);
+await kim.side.getByLabel("Assignee").selectOption({ label: "Sam" });
+await press(kim.side.getByRole("button", { name: "Close" }));
+for (const width of [390, 320]) {
+  await kim.page.setViewportSize({ width, height: 700 });
+  const title = await kim.row("Pack the bags").locator(".text").evaluate((text: HTMLElement) => text.getBoundingClientRect().width);
+  assert.ok(title > 120, `the title has ${title} points of ${width}`);
+  assert.equal(await kim.page.evaluate(() => document.documentElement.scrollWidth), width);
+}
+await kim.page.setViewportSize({ width: 1280, height: 800 });
+step("A task with a file, subtasks, comments and a person keeps a readable title on a phone");
+
+const long = "long ".repeat(4_096);
+await kim.openTask("Pack the bags");
+await kim.add("New comment", long, kim.side);
+await kim.message("Not saved. The text or the file is too large").waitFor();
+assert.equal(await kim.side.getByLabel("New comment", { exact: true }).inputValue(), long.trim());
+await kim.side.getByLabel("New comment", { exact: true }).fill("");
+await kim.close("too large");
+await kim.add("New task", long);
+await kim.message("Not saved. The text or the file is too large").waitFor();
+assert.equal(await kim.page.getByLabel("New task", { exact: true }).inputValue(), long.trim());
+await kim.page.getByLabel("New task", { exact: true }).fill("");
+await kim.close("too large");
+step("A text that is too long comes back into its field");
+
+const family = (await apiOf("Kim").all()).teams.find((team) => team.name === "Family")!;
+await apiOf("Kim").setMember(family.id, idOf("Alex"), false);
+const alex = await open(ALEX);
+await alex.show("Family");
+await alex.openTask("Reserve a hotel");
+await alex.page.getByText("Read only").waitFor();
+await alex.side.getByText("Three rooms").or(alex.side.getByLabel("Notes")).first().waitFor();
+const changing = "main button:not(.title, .fold, .plain, .to-list):enabled, main form, aside select:enabled, aside form, aside input[type=file], aside .delete, aside :is(input, textarea):not(:read-only)";
+assert.deepEqual(await alex.page.locator(changing).evaluateAll((all: Element[]) => all.map((each) => each.outerHTML)), []);
+step("The page of a person who can only read offers no change");
+
+servers.setConnection(KIM, false);
+await kim.add("New task", "Waits for Kim");
+await kim.row("Waits for Kim").waitFor();
+await wait(500);
+servers.endSession(KIM);
+servers.signInAs(KIM, ROBIN);
+await kim.connect();
+await kim.page.waitForURL("**/sign-in");
+await press(kim.page.getByRole("button", { name: "Sign in" }));
+await kim.page.getByRole("heading", { name: "My tasks" }).waitFor();
+await wait(3_000);
+assert.ok(!/Family|Waits for Kim/.test(await kim.page.content()));
+// Kim signs in again, in another tab beside the page of Robin.
+servers.signInAs(KIM, KIM);
+await kim.comeBack();
+await kim.page.waitForURL("**/sign-in");
+await kim.page.goto(servers.urlOf(KIM));
+await kim.show("Family");
+await kim.row("Waits for Kim").getByText(/^FAM-\d+$/).waitFor();
+assert.equal(await kim.row("Waits for Kim").count(), 1);
+step("Two people at one browser see and send nothing of each other");
+
+servers.signInAs(KIM, ROBIN);
+await online.comeBack();
+await online.message("Another person signed in. Reload the page.").waitFor();
+servers.signInAs(KIM, KIM);
+await online.page.reload();
+await online.show("Family");
+servers.setBusy(SAM, true);
+const late = await open(SAM);
+await late.page.getByText("Your teams did not load.").waitFor({ timeout: 60_000 });
+servers.setBusy(SAM, false);
+await press(late.page.getByRole("button", { name: "Sign in" }).or(late.page.getByRole("button", { name: "Try again" })));
+await late.page.locator("nav, form").first().waitFor();
+step("A page of another person says so, and teams that did not load get a second try");
 
 await finish();

@@ -49,7 +49,7 @@ const errorIn = async (res: Response) => ((await res.clone().json().catch(() => 
 /** One request for the person, and once more after the token ended. */
 async function asPerson(ask: (init: RequestInit) => Promise<Response>, init: RequestInit = {}): Promise<Response> {
   const headers = new Headers(init.headers);
-  if (me && init.method && init.method !== "GET") headers.set(PERSON_HEADER, me);
+  if (me) headers.set(PERSON_HEADER, me);
   const askNow = () => ask({ ...init, headers }).catch(noAnswer);
   const res = await askNow();
   // The gateway answers an ended token with 403 and no `error`, which each refusal of the server has.

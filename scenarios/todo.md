@@ -71,6 +71,7 @@ Scenario: [TODO-004] A member who signs out leaves nothing of the own teams to t
 @cloud
 Scenario: [TODO-005] A member whose teams cannot load is told so and can try again
   # Intent: confirmed
+  # Test: todo/try/typing.ts › "A page of another person says so, and teams that did not load get a second try"
   # Note: An empty Todo would look as if the teams were gone.
   Given a member opens Todo for the first time in a browser while the cloud answers that it is too busy
   When the page cannot load the teams
@@ -157,6 +158,18 @@ Scenario Outline: [TODO-020] A team owner gives another person a right in a team
     | right       | can or cannot |
     | "Can write" | can           |
     | "Can read"  | cannot        |
+```
+
+```gherkin
+@cloud
+Scenario: [TODO-033] A team owner shares a team only with the button
+  # Intent: confirmed
+  # Test: todo/try/walk.ts › "A new team and its people"
+  # Note: In some browsers, one key on a closed choice picks a name at once.
+  Given Sam has "People" of "Family" open and uses the keyboard
+  When Sam moves through the choice "Add a person" and picks nobody with "Add"
+  Then the list of people stays as it was
+  And Robin still does not see "Family"
 ```
 
 ```gherkin
@@ -376,7 +389,7 @@ Scenario: [TODO-043] A reader sees the whole team
 Scenario Outline: [TODO-044] A reader cannot change anything in the team
   # Intent: confirmed
   # Test: todo/try/check.ts › "Everybody does what their right allows, and nothing more"
-  # Coverage: partial. The check sends the page's own calls and opens no page.
+  # Test: todo/try/typing.ts › "The page of a person who can only read offers no change"
   Given Alex has "Family" open, and a task of the team is assigned to Alex
   And Alex's page offers no control to <action>
   When Alex sends a changed request to <action>
@@ -602,6 +615,24 @@ Scenario: [TODO-063] A writer's text is saved without a button
 
 ```gherkin
 @cloud
+Scenario Outline: [TODO-068] A writer keeps a text that nobody added or saved yet
+  # Intent: confirmed
+  # Test: todo/try/typing.ts › "A text that nobody added, and one from just before a reload or a sign-out, stay"
+  # Note: The text stays in the open page alone. A sign-out and the end of the session give it up.
+  Given Kim typed <text>
+  When Kim <leaves>
+  Then <result>
+
+  Examples:
+    | text                                          | leaves                                     | result                                         |
+    | a comment for "Book the train" and no "Add"   | opens another task and then the first one  | the comment is still in its field              |
+    | a comment for "Book the train" and no "Add"   | reloads the page                           | the browser asks before it closes the page     |
+    | a new title for "Book the train"              | reloads the page at once                   | the browser asks, and the task keeps the title |
+    | a new title for "Book the train"              | signs out at once                          | the task has the new title                     |
+```
+
+```gherkin
+@cloud
 Scenario Outline: [TODO-064] A writer cannot leave a name or a title blank
   # Intent: confirmed
   Given Kim has Todo open
@@ -813,6 +844,16 @@ Scenario Outline: [TODO-180] A writer attaches a file to a task
 
 ```gherkin
 @cloud
+Scenario: [TODO-184] A writer goes on working while a file uploads
+  # Intent: confirmed
+  # Test: todo/try/typing.ts › "An upload holds up no other change, and a text for a deleted task is told"
+  Given Kim adds a large file to a task over a slow connection
+  When Kim adds the task "Book hotel" before the file arrived
+  Then Sam sees "Book hotel" after loading Todo again, while the file still uploads
+```
+
+```gherkin
+@cloud
 Scenario Outline: [TODO-181] A writer cannot attach a file that Todo does not take
   # Intent: confirmed
   # Test: todo/try/check.ts › "Everybody does what their right allows, and nothing more"
@@ -897,6 +938,16 @@ Scenario: [TODO-073] A writer whose task somebody deleted is told that the chang
   Then the page says "'Book hotel' was deleted. Your change was not kept."
   And the task does not come back for anybody
   And the line goes when Kim closes it, and does not come back
+```
+
+```gherkin
+@cloud
+Scenario: [TODO-075] A writer whose task somebody deleted is told about a comment that nobody added
+  # Intent: confirmed
+  # Test: todo/try/typing.ts › "An upload holds up no other change, and a text for a deleted task is told"
+  Given Kim typed a comment for "Book hotel" and did not add it, and Sam deleted the task
+  When Kim returns to the window
+  Then the page says "'Book hotel' was deleted. Your text was not kept."
 ```
 
 ```gherkin
@@ -1079,6 +1130,7 @@ Scenario: [TODO-084] A writer whose session ended signs in again and finds the w
 @cloud
 Scenario: [TODO-085] A member never sends the changes of the person who used the browser before
   # Intent: confirmed
+  # Test: todo/try/typing.ts › "Two people at one browser see and send nothing of each other"
   Given Kim has changes in the browser that wait for a connection, and Kim's session ended
   When Sam signs in to Todo in the same browser
   Then Sam sees nothing of Kim's changes
@@ -1090,6 +1142,8 @@ Scenario: [TODO-085] A member never sends the changes of the person who used the
 @cloud
 Scenario Outline: [TODO-087] A writer who types more text than Todo can store is told so and keeps the text
   # Intent: confirmed
+  # Test: todo/try/typing.ts › "A text that is too long comes back into its field"
+  # Coverage: partial. The test covers the title of a new task alone.
   # Note: One entry of Starkeep holds at most 16 KiB, counted over all its fields (APP-DATA-745).
   Given Kim pastes a text of 20 KiB as <field>
   When Kim saves the text
@@ -1247,6 +1301,7 @@ Scenario: [TODO-109] A writer cannot comment in another person's name
 @cloud
 Scenario: [TODO-110] A writer keeps a comment that is too long
   # Intent: confirmed
+  # Test: todo/try/typing.ts › "A text that is too long comes back into its field"
   Given Kim typed a comment of 20 KiB
   When Kim adds the comment
   Then the page says "Not saved. The text or the file is too large", and the text stays on the page
@@ -1339,6 +1394,8 @@ Scenario: [TODO-125] A member opens a task from the results and changes it there
 @cloud
 Scenario Outline: [TODO-130] A member reaches every action with the keyboard alone
   # Intent: confirmed
+  # Test: todo/try/typing.ts › "The focus keeps its place, and a search says how many tasks it found"
+  # Coverage: partial. The test opens, closes, checks off, deletes and adds a task, and asks for the deletion of a team.
   Given a member uses Todo without a mouse and owns a team
   When the member wants to <action>
   Then the member reaches the control with the keyboard, sees which control has the focus, and completes the action
@@ -1356,6 +1413,7 @@ Scenario Outline: [TODO-130] A member reaches every action with the keyboard alo
 @cloud
 Scenario Outline: [TODO-131] A member with a keyboard never loses the place on the page
   # Intent: confirmed
+  # Test: todo/try/typing.ts › "The focus keeps its place, and a search says how many tasks it found"
   Given a member uses Todo without a mouse and has the list of tasks open
   When the member <action>
   Then the focus is on <place>
@@ -1383,6 +1441,8 @@ Scenario: [TODO-132] A member with a screen reader hears what each control does 
 @cloud
 Scenario Outline: [TODO-133] A member with a screen reader hears what happened without searching for it
   # Intent: confirmed
+  # Test: todo/try/typing.ts › "The focus keeps its place, and a search says how many tasks it found"
+  # Coverage: partial. The walk in todo/try/walk.ts hears the lost team. No test covers the other two events.
   Given a member with a screen reader works in Todo
   When <event>
   Then the member hears it, and the focus stays where the member works
@@ -1398,6 +1458,8 @@ Scenario Outline: [TODO-133] A member with a screen reader hears what happened w
 @cloud
 Scenario: [TODO-134] A member with a keyboard or a screen reader comments and searches
   # Intent: confirmed
+  # Test: todo/try/typing.ts › "The focus keeps its place, and a search says how many tasks it found"
+  # Coverage: partial. No test opens a result.
   Given a member uses Todo without a mouse and with a screen reader
   When the member adds a comment, deletes it, searches for a task and opens a result
   Then the member completes each step with the keyboard

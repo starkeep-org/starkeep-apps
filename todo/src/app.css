@@ -53,7 +53,7 @@ h2 { font-size: 13px; font-weight: 600; margin: 18px 0 4px; }
 .to-list { display: none; padding: 0 0 10px; color: var(--accent); }
 
 .add { display: flex; gap: 8px; align-items: stretch; }
-.add input, .add textarea { flex: 1; }
+.add input, .add textarea, .add select { flex: 1; }
 .add button { background: var(--accent); color: var(--bg); border-radius: 8px; padding: 0 14px; }
 .add button:disabled { opacity: 0.4; }
 nav .add button { padding: 0 10px; }
@@ -87,7 +87,7 @@ nav .add button { padding: 0 10px; }
 .task-id { font-size: 13px; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .code { width: 90px; text-transform: uppercase; }
 .title > .dim, .assignee { white-space: nowrap; }
-.assignee { font-size: 13px; border: 1px solid var(--line); border-radius: 10px; padding: 1px 8px; }
+.assignee { max-width: 100%; overflow: hidden; text-overflow: ellipsis; font-size: 13px; border: 1px solid var(--line); border-radius: 10px; padding: 1px 8px; }
 .circle { flex: none; width: 20px; height: 20px; margin: 0 8px 0 4px; padding: 0; border: 2px solid var(--dim); border-radius: 50%; }
 .circle.done { border-color: var(--accent); background: var(--accent); }
 .circle:disabled { opacity: 0.5; }
@@ -121,6 +121,7 @@ aside h2 { margin: 6px 0 0; }
 .waiting.wide + .me { margin-top: 0; }
 .me { flex-wrap: wrap; margin-top: auto; display: flex; align-items: baseline; justify-content: space-between; gap: 8px; padding: 0 10px; }
 .me bdi { min-width: 0; overflow-wrap: anywhere; }
+.unseen { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .loading { padding: 18px 20px; }
 .problem a { color: var(--accent); }
 /* The person, the sign-out and the waiting count stay in view beside a long task. */
@@ -136,6 +137,8 @@ aside h2 { margin: 6px 0 0; }
 
 @media (min-width: 900px) {
   .with-detail { grid-template-columns: 220px minmax(0, 1fr) 320px; }
+  /* A task from far down the list opens in view. */
+  aside { position: sticky; top: 0; height: 100vh; overflow-y: auto; }
 }
 @media (max-width: 899px) {
   .with-detail { grid-template-columns: 220px minmax(0, 1fr); }
@@ -148,4 +151,7 @@ aside h2 { margin: 6px 0 0; }
   .list-shown main, .list-shown aside { display: none; }
   .to-list, .waiting.narrow { display: block; }
   aside { border-left: 0; }
+  /* What stands beside the title moves below it before the title gets too narrow. */
+  .title { flex-wrap: wrap; row-gap: 2px; }
+  .title > .text { flex-basis: 55%; }
 }

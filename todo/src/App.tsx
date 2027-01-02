@@ -3,6 +3,7 @@ import { createContext, use, useCallback, useEffect, useRef, useState, useSyncEx
 import type { Api } from "./api";
 import { NoConnection, Refusal } from "./entries";
 import { Files } from "./Files";
+import { firstOf, keepFocus, tasksAround, watchFocus } from "./focus";
 import { copy, isLeaving, signInUrl, signOut } from "./page";
 import { noteTitles, refusedLines, type RefusedLine, type Titles } from "./refused";
 import { headOf, search, wordsOf } from "./search";
@@ -45,8 +46,9 @@ interface Problem {
   text: string;
   signedOut: boolean;
 }
+const NOT_LOADED = "Your teams did not load. ";
 const problemOf = (e: unknown, before = ""): Problem => ({
-  text: e instanceof NoConnection ? e.message : before + (e instanceof Refusal ? e.message : "Todo made a mistake. Reload the page."),
+  text: e instanceof NoConnection && before !== NOT_LOADED ? e.message : before + (e instanceof Refusal || e instanceof NoConnection ? e.message : "Todo made a mistake. Reload the page."),
   signedOut: e instanceof Refusal && e.status === 401,
 });
 
@@ -200,6 +202,7 @@ function useEverything() {
         setProblem((shownNow) => (first || shownNow?.signedOut ? null : shownNow));
       } catch (e) {
         if (first && e instanceof Refusal && e.status === 401) location.assign(signInUrl);
+        else if (first && !(e instanceof Refusal && e.status === 403)) setProblem(problemOf(e, NOT_LOADED));
         else if (first || e instanceof Refusal) setProblem(problemOf(e));
       } finally {
         running = false;
@@ -298,6 +301,16 @@ const addTask = (api: Api, write: Write, team: Team, title: string, place: Pick<
   );
 };
 
+/** In place of the whole page. */
+export const NotLoaded = ({ text }: { text: string }) => (
+  <p className="error" role="alert">
+    {text}{" "}
+    <button className="plain" onClick={() => location.reload()}>
+      Try again
+    </button>
+  </p>
+);
+
 export function App() {
   const api = useApi();
   const { all, problem, setProblem, write, upload, settle, lines } = useEverything();
@@ -306,19 +319,37 @@ export function App() {
   const [query, setQuery] = useState("");
   /** On a narrow window, the list of teams and the team take turns. */
   const [listShown, setListShown] = useState(false);
+  /** What a screen reader says about a change that the page only shows. */
+  const [news, setNews] = useState("");
+  /** The open task, with the tasks around it in the list. */
+  const openTask = useRef<string[] | null>(null);
+  const openTeam = useRef<Team | null>(null);
+  useEffect(watchFocus, []);
+  useEffect(() => {
+    if (!all) return;
+    const closed = task ? null : openTask.current;
+    const around = task ? tasksAround(task.id) : [];
+    // A task that the list does not show was opened from another one, and the focus then returns to the first.
+    openTask.current = task && (around.length > 0 ? around : (openTask.current ?? []));
+    keepFocus(closed ? firstOf(closed) : listShown ? document.querySelector<HTMLElement>('nav [aria-current="true"]') : null);
+    const before = openTeam.current;
+    openTeam.current = team;
+    if (before && before.id !== team?.id && !all.teams.some(({ id }) => id === before.id)) setNews(`'${before.name}' is gone.`);
+  });
+
+  const wanted = place ?? (all ? lastPlace(all.me) : {});
+  const team = all?.teams.find((p) => p.id === wanted.team) ?? all?.teams[0] ?? null;
+  const project = all?.projects.find((p) => p.id === wanted.project && p.team_id === team?.id) ?? null;
+  const task = all?.tasks.find((t) => t.id === taskId) ?? null;
+  const taskTeam = task && all?.teams.find((p) => p.id === task.team_id);
   if (!all) {
     return problem ? (
-      <p className="error" role="alert">{problem.text}</p>
+      <NotLoaded text={problem.text} />
     ) : (
       <p className="loading dim" role="status">Loading</p>
     );
   }
 
-  const wanted = place ?? lastPlace(all.me);
-  const team = all.teams.find((p) => p.id === wanted.team) ?? all.teams[0] ?? null;
-  const project = all.projects.find((p) => p.id === wanted.project && p.team_id === team?.id) ?? null;
-  const task = all.tasks.find((t) => t.id === taskId) ?? null;
-  const taskTeam = task && all.teams.find((p) => p.id === task.team_id);
   const show = (team: string, project: string | null = null) => {
     localStorage.setItem(lastPlaceKey(all.me), JSON.stringify({ team, project }));
     setPlace({ team, project });
@@ -368,12 +399,12 @@ export function App() {
         settle={settle}
       />
       <main>
-        <button className="to-list" onClick={() => setListShown(true)}>
+        <button className="to-list" aria-expanded={listShown} onClick={() => setListShown(true)}>
           Teams
         </button>
         <Waiting className="narrow" />
         {searching ? (
-          <Results all={all} query={query} openId={taskId} onOpen={setTaskId} />
+          <Results all={all} query={query} openId={taskId} onOpen={setTaskId} onNews={setNews} />
         ) : team ? (
           <TeamView
             key={`${team.id} ${project?.id}`}
@@ -400,6 +431,7 @@ export function App() {
           onClose={() => setTaskId(null)}
         />
       )}
+      <p className="unseen" role="status">{news}</p>
       <div className="messages">
         <Update />
         {lines.map((line) => (
@@ -487,25 +519,30 @@ function Waiting({ className }: { className: string }) {
 /** Asks before the sign-out gives up changes that the cloud did not take. */
 function SignOut({ onProblem, settle }: { onProblem: (text: string) => void; settle: () => Promise<unknown> }) {
   const [pending, setPending] = useState(0);
+  const [asked, setAsked] = useState(false);
   const leave = async (discard: boolean) => {
     setPending(0);
     await settle();
     const answer = await signOut(discard).catch(() => "The sign-out did not finish. Try again.");
-    if (typeof answer === "number") setPending(answer);
+    if (typeof answer === "number") {
+      setPending(answer);
+      setAsked(true);
+    }
     else onProblem(answer);
   };
+  const question = `${pending === 1 ? "1 change is" : `${pending} changes are`} not saved.`;
   return pending > 0 ? (
-    <p>
-      {pending === 1 ? "1 change is" : `${pending} changes are`} not saved.{" "}
+    <p role="group" aria-label={question}>
+      {question}{" "}
       <button className="delete" onClick={() => void leave(true)}>
         Sign out anyway
       </button>{" "}
-      <button className="plain" onClick={() => setPending(0)}>
+      <button className="plain" autoFocus onClick={() => setPending(0)}>
         Cancel
       </button>
     </p>
   ) : (
-    <button className="plain" onClick={() => void leave(false)}>
+    <button className="plain" autoFocus={asked} onClick={() => void leave(false)}>
       Sign out
     </button>
   );
@@ -604,7 +641,7 @@ function AddForm(props: { label: string; place: string; multiline?: boolean; onA
   return (
     <form className="add" onSubmit={add}>
       {props.multiline ? <textarea rows={2} {...field} /> : <input {...field} />}
-      <button type="submit" disabled={!text.trim()}>
+      <button type="submit" aria-label={`Add ${label.toLowerCase()}`} disabled={!text.trim()}>
         Add
       </button>
     </form>
@@ -754,7 +791,7 @@ function TaskRow(props: {
   const parent = all.tasks.find((other) => other.id === task.parent_id);
   const detail = props.detail ?? (parent && `Part of ${parent.title}`);
   return (
-    <li className={`${isDone(all, task) ? "done" : ""}${props.open ? " open" : ""}`}>
+    <li data-task={task.id} className={`${isDone(all, task) ? "done" : ""}${props.open ? " open" : ""}`}>
       <Circle all={all} task={task} onToggle={props.onToggle} />
       <button className="title" onClick={props.onOpen}>
         <TaskId all={all} task={task} />
@@ -779,8 +816,10 @@ function Results(props: {
   query: string;
   openId: string | null;
   onOpen: (task: string) => void;
+  onNews: (news: string) => void;
 }) {
   const api = useApi();
+  const { onNews } = props;
   const [found, setFound] = useState<Found>({});
   const words = wordsOf(props.query).join(" ");
   // Titles and file names answer at once. Notes and comments stay out of the load of all tasks.
@@ -793,6 +832,9 @@ function Results(props: {
     };
   }, [api, words]);
   const hits = search(props.all, props.query, found);
+  const count = hits.length === 0 ? "No tasks found" : hits.length === 1 ? "1 task found" : `${hits.length} tasks found`;
+  useEffect(() => onNews(count), [onNews, count]);
+  useEffect(() => () => onNews(""), [onNews]);
   return (
     <>
       <header>
@@ -818,6 +860,7 @@ function Results(props: {
 function People({ all, team, write }: { all: Everything; team: Team; write: Write }) {
   const api = useApi();
   const isOwner = team.access === "owner";
+  const [chosen, setChosen] = useState("");
   const others = all.people.filter(
     (person) => person !== team.owner && !team.members.some((m) => m.person === person),
   );
@@ -882,20 +925,29 @@ function People({ all, team, write }: { all: Everything; team: Team; write: Writ
         ))}
       </ul>
       {isOwner && others.length > 0 && (
-        <select
-          aria-label="Add a person"
-          value=""
-          onChange={(e) => setMember(e.target.value, true)}
+        // A key on the closed choice picks a person at once, so the button alone shares the team.
+        <form
+          className="add"
+          onSubmit={(event) => {
+            event.preventDefault();
+            setMember(chosen, true);
+            setChosen("");
+          }}
         >
-          <option value="" disabled>
-            Add a person
-          </option>
-          {others.map((person) => (
-            <option key={person} value={person}>
-              {nameOf(person)}
+          <select aria-label="Add a person" value={chosen} onChange={(e) => setChosen(e.target.value)}>
+            <option value="" disabled>
+              Add a person
             </option>
-          ))}
-        </select>
+            {others.map((person) => (
+              <option key={person} value={person}>
+                {nameOf(person)}
+              </option>
+            ))}
+          </select>
+          <button type="submit" aria-label="Add the person" disabled={!others.includes(chosen)}>
+            Add
+          </button>
+        </form>
       )}
       {isOwner && <OwnerActions team={team} write={write} />}
     </section>
@@ -969,7 +1021,7 @@ function StatusSettings({ tasks, team, write }: { tasks: Task[]; team: Team; wri
                 ↓
               </button>
               <Draft
-                label="Status name"
+                label={`Name of status ${i + 1}`}
                 value={status.name}
                 onSave={(name) =>
                   name.trim()
@@ -980,6 +1032,7 @@ function StatusSettings({ tasks, team, write }: { tasks: Task[]; team: Team; wri
               <label>
                 <input
                   type="checkbox"
+                  aria-label={`Finished: ${status.name}`}
                   checked={status.done}
                   disabled={needed}
                   onChange={() => void save({ list: list.map((s) => (s === status ? { ...s, done: !s.done } : s)) })}
@@ -1030,19 +1083,20 @@ function StatusSettings({ tasks, team, write }: { tasks: Task[]; team: Team; wri
 
 /** A button that asks before it deletes. */
 function Deletion({ label, question, onDelete }: { label: string; question: string; onDelete: () => void }) {
-  const [asking, setAsking] = useState(false);
+  /** Null before the first question, so the button takes the focus only after a "Cancel". */
+  const [asking, setAsking] = useState<boolean | null>(null);
   return asking ? (
-    <p>
+    <p role="group" aria-label={question}>
       {question}{" "}
       <button className="delete" onClick={onDelete}>
         {label}
       </button>{" "}
-      <button className="plain" onClick={() => setAsking(false)}>
+      <button className="plain" autoFocus onClick={() => setAsking(false)}>
         Cancel
       </button>
     </p>
   ) : (
-    <button className="delete" onClick={() => setAsking(true)}>
+    <button className="delete" autoFocus={asking === false} onClick={() => setAsking(true)}>
       {label}
     </button>
   );
@@ -1081,6 +1135,8 @@ function OwnerActions({ team, write }: { team: Team; write: Write }) {
   );
 }
 
+const timeOf = (at: string): string => new Date(at).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
+
 function Detail(props: {
   all: Everything;
   task: Task;
@@ -1108,8 +1164,10 @@ function Detail(props: {
   });
   const below = partsBelow(all.tasks, task.id);
   const comments = all.comments.filter((comment) => comment.task_id === task.id);
+  const place = useRef<HTMLElement>(null);
+  useEffect(() => place.current?.focus({ preventScroll: true }), []);
   return (
-    <aside aria-label="Task">
+    <aside ref={place} tabIndex={-1} aria-label="Task">
       <div className="bar">
         <button className="plain" onClick={props.onClose}>
           Close
@@ -1301,16 +1359,13 @@ function Detail(props: {
               <span>
                 <bdi className="author">{all.names[comment.created_by] ?? "No name"}</bdi>{" "}
                 <time className="dim" dateTime={comment.created_at}>
-                  {new Date(comment.created_at).toLocaleString(undefined, {
-                    dateStyle: "medium",
-                    timeStyle: "short",
-                  })}
+                  {timeOf(comment.created_at)}
                 </time>
               </span>
               {canWrite && (comment.created_by === all.me || team.access === "owner") && (
                 <button
                   className="plain"
-                  aria-label="Delete comment"
+                  aria-label={`Delete comment of ${all.names[comment.created_by] ?? "No name"}, ${timeOf(comment.created_at)}`}
                   onClick={() =>
                     void write(
                       () => api.deleteComment(team.id, comment.id),

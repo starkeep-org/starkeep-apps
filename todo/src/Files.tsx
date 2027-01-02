@@ -122,10 +122,12 @@ function Viewer({ file, link, onClose }: { file: Attachment; link: string | unde
           Close
         </button>
       </div>
-      {link === undefined ? null : file.type === MARKDOWN ? <MarkdownFile link={link} /> : <img src={link} alt={file.name} />}
+      {link === undefined ? <NotOpened /> : file.type === MARKDOWN ? <MarkdownFile link={link} /> : <img src={link} alt={file.name} />}
     </dialog>
   );
 }
+
+const NotOpened = () => <p className="error" role="alert">The file did not load.</p>;
 
 function MarkdownFile({ link }: { link: string }) {
   const [text, setText] = useState<string | null>(null);
@@ -140,7 +142,7 @@ function MarkdownFile({ link }: { link: string }) {
       shown = false;
     };
   }, [link]);
-  if (failed) return <p className="error">The file did not load.</p>;
+  if (failed) return <NotOpened />;
   if (text === null) return null;
   return (
     <div className="markdown" dir="auto">

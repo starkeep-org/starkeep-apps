@@ -30,7 +30,7 @@ export const press = (target: any) => target.evaluate((element: HTMLElement) => 
 
 export async function open(person: number, { keepsCopy = true } = {}) {
   const page = await newBrowser();
-  if (!keepsCopy) await page.addInitScript(() => Object.defineProperty(navigator, "locks", { value: undefined }));
+  if (!keepsCopy) await page.context().addInitScript(() => Object.defineProperty(navigator, "locks", { value: undefined }));
   page.on("pageerror", (err: Error) => {
     console.error("The page failed:", err);
     process.exitCode = 1;

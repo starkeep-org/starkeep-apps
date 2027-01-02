@@ -167,7 +167,7 @@ Scenario: [TODO-013] A team owner who does not confirm the deletion keeps the te
 @cloud
 Scenario: [TODO-014] A team owner whose connection breaks during the creation of a team loses no text
   # Intent: unclear
-  # Test: todo/try/typing.ts › "A team that the cloud did not create takes no text with it, and a second try creates it once"
+  # Test: todo/try/typing.ts › "A team whose creation broke off takes no text with it, and a second try creates it once"
   # Note: A new team opens once the cloud has it, because a task typed earlier would have no team.
   Given Kim has "Family" open, and the connection breaks while the cloud creates Kim's team "Choir"
   When Kim adds the task "Typed meanwhile"

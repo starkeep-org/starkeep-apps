@@ -65,6 +65,13 @@ export async function open(person: number, { keepsCopy = true } = {}) {
       servers.setConnection(person, true);
       await page.evaluate(() => window.dispatchEvent(new Event("online")));
     },
+    /** Makes a change and waits until the cloud has it, however slow this computer is. */
+    async sends(run: () => Promise<unknown>) {
+      servers.takeRequests(person);
+      await run();
+      while (!servers.takeRequests(person).includes("POST /sync/exchange")) await wait(100);
+      await wait(500);
+    },
     /** The requests of the page from now until it rests. */
     async requestsOf(run: () => Promise<unknown>): Promise<string[]> {
       await wait(3_000);

@@ -55,7 +55,7 @@ const NO_NAME = "New team";
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
 export async function find(store: Entries, query: string): Promise<Found> {
-  const words = wordsOf(query).slice(0, 10);
+  const words = wordsOf(query);
   const found: Found = {};
   if (words.length === 0) return found;
   const [texts, comments] = await Promise.all([store.listAll<TextRow>("texts"), store.listAll<CommentRow>("comments")]);

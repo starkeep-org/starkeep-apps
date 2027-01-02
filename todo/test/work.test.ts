@@ -209,6 +209,13 @@ test("A comment without a text stays out, and so does the text of an old one", a
   assert.equal((await textsOf(cloud.as("sam"), "trip", "a")).notes, "Notes");
 });
 
+test("A search counts every word, also in a long query", async () => {
+  cloud.task("trip", "a");
+  const words = "one two three four five six seven eight nine ten eleven twelve";
+  await changeTask(cloud.as("kim"), "trip", "a", { notes: words });
+  assert.deepEqual(search(await seen(), words, await find(cloud.as("sam"), words)).map(({ task }) => task.id), ["a"]);
+});
+
 // Numbers
 test("A task shows the end of its ID until Starkeep numbered it", async () => {
   await addTask(cloud.as("kim"), "trip", { id: idOf(7), title: "One", number: 5 });

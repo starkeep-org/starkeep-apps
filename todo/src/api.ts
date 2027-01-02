@@ -53,7 +53,12 @@ export function apiFor({ me, copy, send, waiting, sync }: PageOf) {
     /** Creates the first team of a person who never had one. */
     addFirstTeam: () => send<{ created: boolean }>("POST", "first-team"),
     addTeam: (team: { id: string; name: string }) => online("create a team", () => work.addTeam(store, me, team)),
-    deleteTeam: (team: string) => online("delete a team", () => store.deleteTeam(team)),
+    deleteTeam: (team: string) =>
+      online("delete a team", async () => {
+        await store.deleteTeam(team);
+        // The browser's copy keeps the team until a sync, and a page that opens meanwhile would show it.
+        await sync();
+      }),
     setMember: (team: string, person: string, canWrite: boolean) =>
       online("share a team", () => store.setPerson(team, person, canWrite ? "write" : "read")),
     removeMember: (team: string, person: string) => online("share a team", () => store.removePerson(team, person)),

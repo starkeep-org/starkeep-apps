@@ -304,11 +304,13 @@ await press(sam.page.getByRole("button", { name: /^People/ }));
 await press(sam.page.getByRole("button", { name: "Delete team" }));
 await press(sam.page.getByRole("button", { name: "Delete team" }));
 await sam.page.locator("nav button.team", { hasText: "Old band" }).waitFor({ state: "detached" });
-// The page hides the team at once, and a reload would end a request that is on its way.
-await wait(3_000);
+await wait(1_000);
+// After a reload, the page shows the browser's copy until the sync of the opening ends.
+servers.setDelay(SAM, 3_000);
 await sam.page.reload();
-await sam.row("Tune the piano").waitFor();
+await sam.page.locator("nav button.team", { hasText: "Band" }).first().waitFor();
 assert.equal(await sam.page.locator("nav button.team", { hasText: "Old band" }).count(), 0);
+servers.setDelay(SAM, 0);
 step("A deleted team is gone");
 
 await press(sam.page.getByRole("button", { name: "Sign out" }));

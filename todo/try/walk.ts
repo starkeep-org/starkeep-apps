@@ -208,7 +208,7 @@ await press(kim.page.getByRole("button", { name: "Move In Review up" }));
 await press(kim.page.getByRole("button", { name: "Move In Review up" }));
 await wait(1_500);
 await kim.sends(() => kim.connect());
-const names = ["Stuck", "Backlog", "Todo", "In Review", "In Progress", "Waiting", "On hold", "Done"];
+const names = ["Stuck", "Backlog", "Todo", "In Review", "In Progress", "Waiting", "On hold", "Done", "Duplicate"];
 assert.deepEqual((await familyOf()).statuses.list.map(({ name }) => name), names);
 await kim.comeBack();
 await wait(3_000);
@@ -218,6 +218,19 @@ await kim.page.locator("section", { has: kim.page.getByRole("button", { name: /^
 await press(kim.page.getByRole("button", { name: "Statuses", exact: true }));
 await kim.picture("4c-two-devices");
 step("Changes of the statuses from two devices of the owner");
+
+const statusNow = () => kim.side.locator("select option:checked").first().innerText();
+const circle = kim.row("Compare prices").getByRole("checkbox");
+await kim.side.getByLabel("Status").selectOption({ label: "Duplicate" });
+await press(kim.page.getByRole("button", { name: /^Duplicate/ }));
+assert.equal(await circle.getAttribute("aria-checked"), "true");
+await kim.toggle("Compare prices");
+await kim.page.locator("section", { has: kim.page.getByRole("button", { name: /^Todo/ }) }).locator("li", { hasText: "Compare prices" }).waitFor();
+assert.equal(await statusNow(), "Todo");
+await kim.toggle("Compare prices");
+await circle.waitFor({ state: "detached" });
+assert.equal(await statusNow(), "Done");
+step("A duplicate counts as finished, and a click on the circle still gives Done");
 
 await sam.add("New team", "Band");
 await sam.page.getByRole("heading", { name: "Band" }).waitFor();

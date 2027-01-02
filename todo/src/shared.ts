@@ -25,6 +25,7 @@ export const DEFAULT_STATUSES: Statuses = {
     { id: "doing", name: "In Progress", done: false },
     { id: "review", name: "In Review", done: false },
     { id: "done", name: "Done", done: true },
+    { id: "duplicate", name: "Duplicate", done: true },
   ],
   start: "todo",
   removed: [],

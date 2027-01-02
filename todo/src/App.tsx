@@ -261,7 +261,7 @@ function useTexts(all: Everything, { id, team_id }: Task) {
   return { texts, changeTexts: change, failed, load };
 }
 
-/** The status that a click on a task's circle gives: "Done", and not another finished status such as "Canceled". */
+/** The status that a click on a task's circle gives: "Done", and not another finished status such as "Duplicate". */
 function toggled(team: Team, task: Task): string | undefined {
   const { list, start } = team.statuses;
   if (statusOf(team.statuses, task.status).done) return start;

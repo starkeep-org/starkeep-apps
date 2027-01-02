@@ -771,7 +771,7 @@ Scenario Outline: [TODO-150] A team owner changes the statuses of the team
   # Test: todo/try/walk.ts › "Statuses, a code, subtasks, a parent, an assignee, a deleted comment and a deleted project"
   # Test: todo/test/work.test.ts › "A change of one status leaves the entries of the others alone"
   # Coverage: partial. The walk adds and moves a status. The unit test also renames one and marks one as finished.
-  Given "Family" has the statuses "Backlog", "Blocked", "Todo", "In Progress", "In Review" and "Done" of a new team
+  Given "Family" has the statuses "Backlog", "Blocked", "Todo", "In Progress", "In Review", "Done" and "Duplicate" of a new team
   When Sam <action>
   Then Sam, Kim and Alex see <result> after they load Todo again
 
@@ -825,15 +825,15 @@ Scenario Outline: [TODO-154] A team owner who moves statuses on two devices sees
   # Test: todo/try/walk.ts › "Changes of the statuses from two devices of the owner"
   # Coverage: partial. The walk covers both rows in one run.
   # Note: A move places one status between its two neighbors, and changes no other status.
-  Given "Family" has the statuses "Backlog", "Blocked", "Todo", "In Progress", "In Review" and "Done" in this order
+  Given "Family" has the statuses "Backlog", "Blocked", "Todo", "In Progress", "In Review", "Done" and "Duplicate" in this order
   And a phone of Sam has no connection
   When Sam <first> on a computer, then <second> on the phone, and the connection of the phone returns
   Then both devices show the order <order>
 
   Examples:
     | first                                | second                              | order                                                  |
-    | moves "Backlog" below "Blocked"      | moves "In Review" above "In Progress" | Blocked, Backlog, Todo, In Review, In Progress, Done |
-    | moves "In Review" to the top         | moves "In Review" above "In Progress" | Backlog, Blocked, Todo, In Review, In Progress, Done |
+    | moves "Backlog" below "Blocked"      | moves "In Review" above "In Progress" | Blocked, Backlog, Todo, In Review, In Progress, Done, Duplicate |
+    | moves "In Review" to the top         | moves "In Review" above "In Progress" | Backlog, Blocked, Todo, In Review, In Progress, Done, Duplicate |
 ```
 
 ```gherkin
@@ -863,11 +863,25 @@ Scenario: [TODO-156] A team owner who took away both finished statuses on two de
   # Test: todo/test/work.test.ts › "The owner can finish a status again after two devices took away both finished ones"
   # Coverage: partial. No test opens the page.
   # Note: One device alone keeps the last finished status.
-  Given "Done" and "In Review" count as finished in "Family"
-  And Sam unmarked "Done" on a phone without a connection, and "In Review" on a computer
+  Given "Done" and "Duplicate" count as finished in "Family"
+  And Sam unmarked "Done" on a phone without a connection, and "Duplicate" on a computer
   When the connection of the phone returns
   Then no task of "Family" can be checked off
   And "Statuses" still lets Sam mark a status as finished
+```
+
+```gherkin
+@cloud
+Scenario: [TODO-157] A writer marks a task as a duplicate of another one
+  # Intent: unclear
+  # Test: todo/try/walk.ts › "A duplicate counts as finished, and a click on the circle still gives Done"
+  # Coverage: partial. The walk relates no task here. TODO-163 covers the relation.
+  # Note: A team that exists already gets no new status. Its owner can add one.
+  Given a new team has the tasks "Book the train" and "Buy train tickets"
+  When the writer sets "Buy train tickets" to "Duplicate" and relates it to "Book the train"
+  Then "Buy train tickets" stands under "Duplicate" and counts as finished
+  And each of the two tasks names the other one under "Related tasks"
+  And a task that somebody checks off still gets the status "Done"
 ```
 
 ## Subtasks and related tasks

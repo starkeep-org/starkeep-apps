@@ -61,16 +61,17 @@ test("The owner cannot remove a status that a task has", async () => {
   cloud.task("trip", "a", { status: "review" });
   await refused(400, removeStatus(cloud.as("sam"), "trip", "review"));
   await removeStatus(cloud.as("sam"), "trip", "blocked");
-  assert.deepEqual(await listOf(), ["backlog", "todo", "doing", "review", "done"]);
+  assert.deepEqual(await listOf(), ["backlog", "todo", "doing", "review", "done", "duplicate"]);
 });
 
 test("A team keeps a status for new tasks and a finished one", async () => {
   const sam = cloud.as("sam");
+  await removeStatus(sam, "trip", "duplicate");
   for (const change of [
     removeStatus(sam, "trip", "todo"), finishStatus(sam, "trip", "todo", true), setStart(sam, "trip", "done"), setStart(sam, "trip", "gone"),
     removeStatus(sam, "trip", "done"), finishStatus(sam, "trip", "done", false),
   ]) await refused(400, change);
-  assert.deepEqual((await tripOf()).statuses, DEFAULT_STATUSES);
+  assert.deepEqual(await listOf(), ["backlog", "blocked", "todo", "doing", "review", "done"]);
 });
 
 test("The status of new tasks stays, and is not finished, when another device removed or finished it", async () => {
@@ -83,9 +84,8 @@ test("The status of new tasks stays, and is not finished, when another device re
 });
 
 test("The owner can finish a status again after two devices took away both finished ones", async () => {
-  await finishStatus(cloud.as("sam"), "trip", "review", true);
   await finishStatus(cloud.as("sam"), "trip", "done", false);
-  meanwhile("review", { done: false });
+  meanwhile("duplicate", { done: false });
   assert.ok((await tripOf()).statuses.list.every(({ done }) => !done));
   await addStatus(cloud.as("sam"), "trip", { id: waiting, name: "Waiting" });
   assert.equal((await listOf()).at(-1), waiting);
@@ -96,8 +96,8 @@ test("The owner can finish a status again after two devices took away both finis
 test("A new status stands before the finished ones, and a second try adds it once", async () => {
   for (let round = 0; round < 2; round++) await addStatus(cloud.as("sam"), "trip", { id: waiting, name: " Waiting " });
   const { list } = (await tripOf()).statuses;
-  assert.deepEqual(list.slice(-2).map(({ name }) => name), ["Waiting", "Done"]);
-  assert.equal(list.length, 7);
+  assert.deepEqual(list.slice(-3).map(({ name }) => name), ["Waiting", "Done", "Duplicate"]);
+  assert.equal(list.length, 8);
 });
 
 test("A change of one status leaves the entries of the others alone", async () => {
@@ -108,7 +108,7 @@ test("A change of one status leaves the entries of the others alone", async () =
   await finishStatus(sam, "trip", "blocked", true);
   const others = (rows: Row[]) => rows.filter((row) => row["id"] !== "blocked");
   assert.deepEqual(others(cloud.rows("trip", "statuses")), others(before));
-  assert.deepEqual(await listOf(), ["backlog", "todo", "doing", "review", "blocked", "done"]);
+  assert.deepEqual(await listOf(), ["backlog", "todo", "doing", "review", "blocked", "done", "duplicate"]);
 });
 
 test("The order holds after many moves, and between statuses that two devices put in one place", async () => {

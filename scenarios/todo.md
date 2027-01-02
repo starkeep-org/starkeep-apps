@@ -69,6 +69,27 @@ Scenario: [TODO-004] A member who signs out leaves nothing of the own teams to t
 
 ```gherkin
 @cloud
+Scenario: [TODO-008] A member who signs out in one tab leaves no teams in another tab
+  # Intent: confirmed
+  # Test: todo/try/typing.ts › "A sign-out in one tab takes the teams off the other tab"
+  Given Sam has Todo open in two tabs of a browser that Robin uses too
+  When Sam signs out in one tab
+  Then the other tab shows the sign-in page too, and nothing of Sam's teams
+```
+
+```gherkin
+@cloud
+Scenario: [TODO-009] A member finds nothing of the person before on a page that stayed open
+  # Intent: confirmed
+  # Test: todo/try/typing.ts › "A page of another person says so, and teams that did not load get a second try"
+  # Coverage: partial. The test covers a browser that keeps no data of Todo.
+  Given a page of Todo shows Kim's teams, and Robin signed in to Todo in another tab of the same browser
+  When Robin returns to the page of Kim
+  Then the page says "Another person signed in. Reload the page." and shows no team of Kim
+```
+
+```gherkin
+@cloud
 Scenario: [TODO-005] A member whose teams cannot load is told so and can try again
   # Intent: confirmed
   # Test: todo/try/typing.ts › "A page of another person says so, and teams that did not load get a second try"
@@ -170,6 +191,26 @@ Scenario: [TODO-033] A team owner shares a team only with the button
   When Sam moves through the choice "Add a person" and picks nobody with "Add"
   Then the list of people stays as it was
   And Robin still does not see "Family"
+```
+
+```gherkin
+@cloud
+Scenario: [TODO-034] A team owner gives a task to a person who joined a moment ago
+  # Intent: confirmed
+  # Test: todo/try/typing.ts › "A person who just joined gets a task, and two quick changes of a right hold up nothing"
+  Given Robin does not see "Family"
+  When Sam adds Robin to the team and assigns "Book the train" to Robin right after it
+  Then the task shows Robin as its assignee, and the page reports no problem
+```
+
+```gherkin
+@cloud
+Scenario: [TODO-035] A team owner who changes a right twice in a row works on without a wait
+  # Intent: confirmed
+  # Test: todo/try/typing.ts › "A person who just joined gets a task, and two quick changes of a right hold up nothing"
+  Given Alex can read "Family"
+  When Sam sets Alex to "Can write" and at once back to "Can read", and then adds a task
+  Then the task shows its ID with the number within a few seconds
 ```
 
 ```gherkin
@@ -505,13 +546,13 @@ Scenario Outline: [TODO-050] A writer cannot store what the page does not offer
   Then <result>
 
   Examples:
-    | action                                     | result                                             |
-    | assign a task of the team to Robin         | the task shows no assignee                         |
-    | move a task of the team to "Garden"        | the task stays in "Family" for Sam and Alex        |
-    | set a status that the team does not have   | the task stays in the list, under the first status |
-    | add a task under the ID of an existing one | the existing task stays as it was                  |
-    | choose the number of a new task            | the task gets the next free number                 |
-    | add a second entry with a name of the team | the team keeps its name, its code and its statuses |
+    | action                                     | result                                                    |
+    | assign a task of the team to Robin         | the task shows no assignee                                |
+    | move a task of the team to "Garden"        | the task stays in "Family" for Sam and Alex               |
+    | set a status that the team does not have   | the task stays in the list, under the status of new tasks |
+    | add a task under the ID of an existing one | the existing task stays as it was                         |
+    | choose the number of a new task            | the task gets the next free number                        |
+    | add a second entry with a name of the team | the team keeps its name, its code and its statuses        |
 ```
 
 ## Projects
@@ -617,6 +658,7 @@ Scenario: [TODO-063] A writer's text is saved without a button
 @cloud
 Scenario Outline: [TODO-068] A writer keeps a text that nobody added or saved yet
   # Intent: confirmed
+  # Test: todo/try/typing.ts › "A refused text waits for the return to its task, and a text for a deleted project is told"
   # Test: todo/try/typing.ts › "A text that nobody added, and one from just before a reload or a sign-out, stay"
   # Note: The text stays in the open page alone. A sign-out and the end of the session give it up.
   Given Kim typed <text>
@@ -624,11 +666,12 @@ Scenario Outline: [TODO-068] A writer keeps a text that nobody added or saved ye
   Then <result>
 
   Examples:
-    | text                                          | leaves                                     | result                                         |
-    | a comment for "Book the train" and no "Add"   | opens another task and then the first one  | the comment is still in its field              |
-    | a comment for "Book the train" and no "Add"   | reloads the page                           | the browser asks before it closes the page     |
-    | a new title for "Book the train"              | reloads the page at once                   | the browser asks, and the task keeps the title |
-    | a new title for "Book the train"              | signs out at once                          | the task has the new title                     |
+    | text                                        | leaves                                    | result                                         |
+    | a comment for "Book the train" and no "Add" | opens another task and then the first one | the comment is still in its field              |
+    | a comment for "Book the train" and no "Add" | reloads the page                          | the browser asks before it closes the page     |
+    | a new title for "Book the train"            | reloads the page at once                  | the browser asks, and the task keeps the title |
+    | a new title for "Book the train"            | signs out at once                         | the task has the new title                     |
+    | notes that are too long for Todo            | opens another task and then the first one | the whole text is still in its field           |
 ```
 
 ```gherkin
@@ -735,6 +778,17 @@ Scenario: [TODO-152] A writer keeps a task in the list whose status somebody rem
   When Kim loads Todo again
   Then the task stands under "Shipped" and still counts as finished
   And the choice of a status offers "Shipped" to no other task
+```
+
+```gherkin
+@cloud
+Scenario: [TODO-153] A team owner who changes the statuses on two devices keeps both changes
+  # Intent: unclear
+  Given Sam added the status "Waiting" on a phone without a connection, and set "Pack the camera" to it there
+  And Sam then renamed "Blocked" to "Stuck" on a computer
+  When the connection of the phone returns
+  Then both devices show "Waiting" and "Stuck"
+  And "Pack the camera" stands under "Waiting"
 ```
 
 ## Subtasks and related tasks
@@ -865,6 +919,27 @@ Scenario: [TODO-184] A writer goes on working while a file uploads
 
 ```gherkin
 @cloud
+Scenario: [TODO-186] A writer adds a file to a new task and goes on typing
+  # Intent: confirmed
+  # Test: todo/try/typing.ts › "A file arrives beside other changes, and a file that did not arrive stays told"
+  # Coverage: partial. No test opens the page of Sam or Alex.
+  Given Kim has just added the task "Collect the papers", and the cloud does not have it yet
+  When Kim adds a file to the task and writes several comments meanwhile
+  Then the file stands under "Files" for Sam, Kim and Alex after they load Todo again
+```
+
+```gherkin
+@cloud
+Scenario: [TODO-187] A writer whose file did not arrive reads so until closing the line
+  # Intent: confirmed
+  # Test: todo/try/typing.ts › "A file arrives beside other changes, and a file that did not arrive stays told"
+  Given the connection broke while Kim added a file, and the page says "You need a connection to add a file."
+  When Kim changes something else
+  Then the line stays until Kim closes it or adds a file again
+```
+
+```gherkin
+@cloud
 Scenario Outline: [TODO-181] A writer cannot attach a file that Todo does not take
   # Intent: confirmed
   # Test: todo/try/check.ts › "Everybody does what their right allows, and nothing more"
@@ -939,6 +1014,16 @@ Scenario: [TODO-072] A writer goes on typing while another person's change of th
 
 ```gherkin
 @cloud
+Scenario: [TODO-077] A writer who goes on typing while a slow cloud saves the text loses nothing
+  # Intent: confirmed
+  # Test: todo/try/typing.ts › "A slow answer changes no typed text, and a second try after a lost answer adds nothing twice"
+  Given Kim uses a browser that refuses to keep data of Todo, and the cloud needs a second for each change
+  When Kim types notes, leaves the field, comes back at once and types on
+  Then the field shows all that Kim typed at every moment, and so does the task after Kim loads Todo again
+```
+
+```gherkin
+@cloud
 Scenario: [TODO-073] A writer whose task somebody deleted is told that the change was not kept
   # Intent: confirmed
   # Test: todo/try/walk.ts › "The changes of both arrive, also in one task, and a change of a deleted task is told"
@@ -959,6 +1044,16 @@ Scenario: [TODO-075] A writer whose task somebody deleted is told about a commen
   Given Kim typed a comment for "Book hotel" and did not add it, and Sam deleted the task
   When Kim returns to the window
   Then the page says "'Book hotel' was deleted. Your text was not kept."
+```
+
+```gherkin
+@cloud
+Scenario: [TODO-076] A writer whose project somebody deleted is told about a task that nobody added
+  # Intent: confirmed
+  # Test: todo/try/typing.ts › "A refused text waits for the return to its task, and a text for a deleted project is told"
+  Given Kim typed a new task in the project "Museums" and did not add it, and Sam deleted the project
+  When Kim returns to the window
+  Then the page says "'Museums' was deleted. Your text was not kept."
 ```
 
 ```gherkin
@@ -1120,8 +1215,10 @@ Scenario: [TODO-199] A member stays signed in while the sign-in service does not
 @cloud
 Scenario: [TODO-081] A writer whose connection broke after the save gets one task, not two
   # Intent: confirmed
+  # Test: todo/try/typing.ts › "A slow answer changes no typed text, and a second try after a lost answer adds nothing twice"
+  # Coverage: partial. The test covers a browser that keeps no data of Todo, and reads the page of Kim alone.
   Given Kim added the task "Book the train", and the connection broke before the answer arrived
-  When the connection returns
+  When the connection returns, and Kim adds the text again where it came back into the field
   Then "Book the train" appears once for Kim, Sam and Alex
 ```
 
@@ -1324,7 +1421,7 @@ Scenario: [TODO-110] A writer keeps a comment that is too long
 Scenario: [TODO-111] A writer whose connection broke after the save gets one comment, not two
   # Intent: confirmed
   Given Kim added a comment, and the connection broke before the answer arrived
-  When the connection returns
+  When the connection returns, and Kim adds the text again where it came back into the field
   Then the comment appears once for Kim, Sam and Alex
 ```
 
@@ -1475,4 +1572,16 @@ Scenario: [TODO-134] A member with a keyboard or a screen reader comments and se
   When the member adds a comment, deletes it, searches for a task and opens a result
   Then the member completes each step with the keyboard
   And the member hears the author and the time of each comment, and the number of results
+```
+
+```gherkin
+@cloud
+Scenario: [TODO-135] A member who uses a mouse never finds the focus on a button that nobody chose
+  # Intent: confirmed
+  # Test: todo/try/typing.ts › "A click moves the focus to no other button"
+  # Coverage: partial. The test takes the focus off the field by a command, as Safari does at a click on a button.
+  # Note: The focus stood on "Sign out", and the next press of the space bar signed the member out.
+  Given a member types in "New task" in Safari
+  When the member clicks on another project
+  Then no button has the focus
 ```

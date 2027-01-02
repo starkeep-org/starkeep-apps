@@ -17,15 +17,7 @@
     "types": [
       "node",
       "vite/client"
-    ],
-    "paths": {
-      "@starkeep/app-client": [
-        "../../starkeep-core-todo-final/packages/app-client/dist/index"
-      ],
-      "@starkeep/app-client/*": [
-        "../../starkeep-core-todo-final/packages/app-client/dist/*"
-      ]
-    }
+    ]
   },
   "include": [
     "src",

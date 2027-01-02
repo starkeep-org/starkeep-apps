@@ -4,7 +4,7 @@
  * repository: a `link:` or `file:` spec in a dependency list or in
  * `pnpm.overrides` that resolves above the repository root.
  *
- * starkeep-apps depends on starkeep-core through npm. A path link makes the
+ * Photos depends on starkeep-core through npm. A path link makes the
  * build need a sibling checkout at a fixed place, and it hides that core has
  * not published what an app uses: photos-mobile ran on a "temporary" link to
  * unpublished core for eleven weeks while npm drifted 92 commits behind

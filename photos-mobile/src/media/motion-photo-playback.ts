@@ -18,7 +18,7 @@
  *
  * ## Why the desktop's model is declined rather than deferred
  *
- * `starkeep-apps/photos` pairs an iOS Live Photo's two files at import and makes
+ * `photos/` pairs an iOS Live Photo's two files at import and makes
  * the clip a child record labelled `photos/live-photo`. That is the right answer
  * to *its* problem: iOS genuinely writes two files, so the pair already exists
  * and the label is what records that they belong together.

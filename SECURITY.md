@@ -3,7 +3,7 @@
 ## Reporting a vulnerability
 
 Please report vulnerabilities privately via GitHub's
-[private vulnerability reporting](https://github.com/starkeep-org/starkeep-apps/security/advisories/new)
+[private vulnerability reporting](https://github.com/starkeep-org/starkeep-photos/security/advisories/new)
 rather than opening a public issue.
 
 We aim to acknowledge reports within a few days. Starkeep is pre-production and
@@ -16,7 +16,7 @@ Starkeep is pre-production software.
 
 ## Threat model
 
-This repository holds applications built on the Starkeep platform. The platform's
+This repository holds Photos, built on the Starkeep platform. The platform's
 security posture — app confinement, cross-app isolation, the data broker, the
 trust model, and the current known gaps — is documented in the threat model in
 [starkeep-core](https://github.com/starkeep-org/starkeep-core/blob/main/SECURITY.md).

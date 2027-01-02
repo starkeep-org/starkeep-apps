@@ -3,7 +3,7 @@
  *
  * ## Why a reader rather than a library
  *
- * `starkeep-apps/photos` uses `exifr` for this, and the obvious move was to
+ * `photos/` uses `exifr` for this, and the obvious move was to
  * reuse it. Two things argue against it here, and the second is decisive.
  *
  * The first is proportion: `exifr` reads every tag in every segment of every
@@ -299,7 +299,7 @@ function readIfd(
  * The UTC offset a capture time is read in when the file names none.
  *
  * Deliberately the same constant, and the same argument, as
- * `ASSUMED_UTC_OFFSET_MINUTES` in `starkeep-apps/photos`. `captured_at` is one
+ * `ASSUMED_UTC_OFFSET_MINUTES` in `photos/`. `captured_at` is one
  * column that both importers write, and the value has to be a *fact about the
  * file* — something anyone re-deriving from the same bytes reproduces — because
  * that is what lets a metadata row ride the sync wire as a clockless passenger
@@ -344,7 +344,7 @@ function offsetMinutes(sub: Map<number, number | string>, preferred: number): nu
  * EXIF's `YYYY:MM:DD HH:MM:SS` plus a UTC offset, as a canonical ISO-8601
  * instant.
  *
- * The same transformation `parseExifDate` performs in `starkeep-apps/photos`,
+ * The same transformation `parseExifDate` performs in `photos/`,
  * and deliberately the same output shape: `captured_at` is one column that both
  * importers write and two spellings of a timestamp in it cannot be ordered
  * against each other.

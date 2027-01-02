@@ -1,4 +1,4 @@
-# Starkeep apps
+# Starkeep Photos
 
 This repository holds the Photos product, which runs on [Starkeep](https://github.com/starkeep-org/starkeep-core): Photos for the browser, Photos Mobile, and the two packages they share. Photos installs through the same path as a third-party app, and gets the Starkeep platform from the published `@starkeep/*` packages.
 
@@ -37,8 +37,8 @@ Install Starkeep first, as described in [Get Started](https://github.com/starkee
 Clone this repository, and add the repository to the folders that Starkeep scans for apps:
 
 ```sh
-git clone https://github.com/starkeep-org/starkeep-apps.git ~/starkeep-apps
-starkeep source add ~/starkeep-apps
+git clone https://github.com/starkeep-org/starkeep-photos.git ~/starkeep-photos
+starkeep source add ~/starkeep-photos
 ```
 
 `starkeep source add` lists the apps that the folder holds. Photos appears as `photos`.

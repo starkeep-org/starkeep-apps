@@ -234,8 +234,13 @@ assert.equal(await sam.page.getByLabel(/^Access of/).count(), 0);
 await sam.page.getByLabel("Add a person").selectOption({ label: "Kim" });
 await press(sam.page.getByRole("button", { name: "Add the person" }));
 await sam.page.getByLabel("Access of Kim").waitFor();
-await wait(3_000);
-assert.equal(await sam.page.getByLabel("Access of Kim").inputValue(), "write");
+await wait(1_000);
+// After a reload, the page shows the browser's copy until the sync of the opening ends.
+servers.setDelay(SAM, 3_000);
+await sam.page.reload();
+await press(sam.page.getByRole("button", { name: /^People/ }));
+assert.equal(await sam.page.getByLabel("Access of Kim").inputValue({ timeout: 1_000 }), "write");
+servers.setDelay(SAM, 0);
 await kim.comeBack();
 await kim.show("Band");
 await kim.row("Tune the piano").waitFor();

@@ -44,6 +44,14 @@ export function apiFor({ me, copy, send, waiting, sync }: PageOf) {
       throw err instanceof NoConnection ? new NoConnection(`You need a connection to ${what}.`) : err;
     });
 
+  /** Changes a team or its people, and waits until the browser's copy knows. A page that opens before would show what was there. */
+  const inCloud = (what: string, run: () => Promise<unknown>): Promise<void> =>
+    online(what, async () => {
+      await run();
+      // The cloud has the change, whatever becomes of this sync. The copy makes another one by itself.
+      await sync().catch(() => null);
+    });
+
   return {
     all: (): Promise<Everything> => work.everything(store, me),
     textsOf: (task: TaskIn): Promise<Texts> => work.textsOf(store, task.team_id, task.id),
@@ -51,16 +59,11 @@ export function apiFor({ me, copy, send, waiting, sync }: PageOf) {
 
     /** Creates the first team of a person who never had one. */
     addFirstTeam: () => send<{ created: boolean }>("POST", "first-team"),
-    addTeam: (team: { id: string; name: string }) => online("create a team", () => work.addTeam(store, me, team)),
-    deleteTeam: (team: string) =>
-      online("delete a team", async () => {
-        await store.deleteTeam(team);
-        // The browser's copy keeps the team until a sync, and a page that opens meanwhile would show it.
-        await sync();
-      }),
+    addTeam: (team: { id: string; name: string }) => inCloud("create a team", () => work.addTeam(store, me, team)),
+    deleteTeam: (team: string) => inCloud("delete a team", () => store.deleteTeam(team)),
     setMember: (team: string, person: string, canWrite: boolean) =>
-      online("share a team", () => store.setPerson(team, person, canWrite ? "write" : "read")),
-    removeMember: (team: string, person: string) => online("share a team", () => store.removePerson(team, person)),
+      inCloud("share a team", () => store.setPerson(team, person, canWrite ? "write" : "read")),
+    removeMember: (team: string, person: string) => inCloud("share a team", () => store.removePerson(team, person)),
 
     renameTeam: (team: string, name: string) => work.renameTeam(store, team, name),
     setCode: (team: string, code: string) => work.setCode(store, team, me, code),

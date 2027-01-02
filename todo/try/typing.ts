@@ -227,6 +227,50 @@ await wait(3_000);
 assert.equal(await online.row("Added once").count(), 1);
 step("A slow answer changes no typed text, and a second try after a lost answer adds nothing twice");
 
+const breaksLate = async (route: any) => {
+  if (route.request().method() === "GET") return route.continue();
+  await wait(2_500);
+  await route.abort();
+};
+await online.page.route("**/api/local-data/**", breaksLate);
+await online.add("New task", "Came back first");
+await online.add("New task", "Came back second");
+await wait(7_000);
+await online.page.unroute("**/api/local-data/**");
+for (const title of ["Came back first", "Came back second"]) {
+  assert.equal(await online.page.getByLabel("New task", { exact: true }).inputValue(), title);
+  await again(online, "New task");
+  await online.row(title).waitFor();
+}
+assert.equal(await online.page.getByLabel("New task", { exact: true }).inputValue(), "");
+await wait(2_000);
+step("Two texts that Todo could not save both come back");
+
+// The connection breaks while the cloud creates the team, which nobody can use yet.
+await kim.page.route("**/groups", breaksLate);
+await kim.add("New team", "Choir");
+await kim.add("New task", "Typed meanwhile");
+await wait(500);
+await kim.page.getByRole("heading", { name: "Family" }).waitFor();
+assert.equal(await kim.page.getByLabel("New team", { exact: true }).inputValue(), "Choir");
+await kim.message("You need a connection to create a team.").waitFor();
+await kim.row("Typed meanwhile").waitFor();
+await kim.page.unroute("**/groups");
+// The cloud creates it, and its answer gets lost. The next try opens the same team.
+servers.setAnswers(KIM, false);
+await again(kim, "New team");
+await wait(3_000);
+servers.setAnswers(KIM, true);
+assert.equal(await kim.page.getByLabel("New team", { exact: true }).inputValue(), "Choir");
+await again(kim, "New team");
+await kim.page.getByRole("heading", { name: "Choir" }).waitFor();
+assert.equal(await kim.page.getByLabel("New team", { exact: true }).inputValue(), "");
+assert.equal(await kim.page.locator("nav button.team", { hasText: "Choir" }).count(), 1);
+await kim.add("New task", "Learn the song");
+await kim.row("Learn the song").getByText(/^CHO-1$/).waitFor();
+await kim.show("Family");
+step("A team that the cloud did not create takes no text with it, and a second try creates it once");
+
 await press(kim.page.getByRole("button", { name: /^People/ }));
 await kim.page.getByLabel("Add a person").selectOption({ label: "Robin" });
 await press(kim.page.getByRole("button", { name: "Add the person" }));
@@ -299,6 +343,14 @@ await kim.page.waitForURL("**/sign-in");
 await tab.close();
 await press(kim.page.getByRole("button", { name: "Sign in" }));
 await kim.show("Family");
+// A browser without a copy does the same.
+const beside = await online.page.context().newPage();
+await beside.goto(servers.urlOf(KIM));
+await press(beside.getByRole("button", { name: "Sign out" }));
+await online.page.waitForURL("**/sign-in");
+await beside.close();
+await press(online.page.getByRole("button", { name: "Sign in" }));
+await online.show("Family");
 step("A sign-out in one tab takes the teams off the other tab");
 
 servers.setConnection(KIM, false);

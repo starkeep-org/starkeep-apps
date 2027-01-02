@@ -8,8 +8,6 @@ import { copy, isLeaving, signInUrl, signOut } from "./page";
 import { noteTitles, refusedLines, type RefusedLine, type Titles } from "./refused";
 import { headOf, search, wordsOf } from "./search";
 import {
-  codeFrom,
-  DEFAULT_STATUSES,
   labelOf,
   MAX_STATUSES,
   relationOf,
@@ -24,18 +22,11 @@ import {
   type TaskChange,
   type Texts,
 } from "./shared";
-import { drafts, dropGone, dropUnsent, hasUnsent, idFor, keepUnsent, NO_PLACE, noteResult, saveDrafts, unsentIn } from "./unsaved";
+import { drafts, dropGone, dropUnsent, giveBack, hasUnsent, idFor, keepUnsent, NO_PLACE, noteResult, onUnsent, saveDrafts, unsentIn } from "./unsaved";
 import { partsBelow, withSameCode } from "./work";
 
-/**
- * Makes a change. `now` shows it on the page before the answer. A change of a team or its
- * people reaches the browser's copy with the next sync, and `isThere` says when it did.
- */
-type Write = (
-  work: () => Promise<unknown>,
-  now?: (all: Everything) => Everything,
-  isThere?: (all: Everything) => boolean,
-) => Promise<boolean>;
+/** Makes a change, and answers whether Todo has it. `now` shows it on the page before the answer. */
+type Write = (work: () => Promise<unknown>, now?: (all: Everything) => Everything) => Promise<boolean>;
 
 /** Sends a file. Other changes do not wait for it, because the browser keeps none of them before its turn. */
 export type Upload = (work: () => Promise<unknown>) => Promise<boolean>;
@@ -72,21 +63,18 @@ async function loadEverything(api: Api): Promise<Everything> {
   return api.all();
 }
 
-/** How long the page waits for a change of a team or its people to reach the browser's copy. */
-const ARRIVAL_MS = 15_000;
-
 function useEverything() {
   const api = useApi();
   const [all, setAll] = useState<Everything | null>(null);
   const [problem, setProblem] = useState<Problem | null>(null);
+  const shownProblem = useRef<Problem | null>(null);
+  shownProblem.current = problem;
   const latest = useRef(0);
   /** The last answer, without the changes that are on their way. */
   const stored = useRef<Everything | null>(null);
   const writing = useRef(0);
   const uploading = useRef(0);
   const lastWrite = useRef<Promise<unknown>>(Promise.resolve());
-  /** The latest change of a team or its people. Once it is there, the earlier ones are too. */
-  const arriving = useRef<{ isThere: (all: Everything) => boolean; until: number } | null>(null);
   const titles = useRef<Titles>(new Map());
 
   const load = useCallback(async () => {
@@ -104,9 +92,6 @@ function useEverything() {
     }
     if (mine !== latest.current) return;
     noteTitles(titles.current, next);
-    // The page shows more than the copy knows, until the next sync.
-    if (arriving.current && !arriving.current.isThere(next) && Date.now() < arriving.current.until) return;
-    arriving.current = null;
     const places = new Set([next.teams, next.projects, next.tasks].flat().map(({ id }) => id));
     for (const gone of dropGone((place) => places.has(place))) {
       const place = [...(stored.current?.tasks ?? []), ...(stored.current?.projects ?? [])].find(({ id }) => id === gone);
@@ -121,8 +106,9 @@ function useEverything() {
   }, [api]);
 
   const write = useCallback<Write>(
-    async (work, now, isThere) => {
+    async (work, now) => {
       let saved = true;
+      const before = shownProblem.current;
       writing.current++;
       // A load that is on its way does not know this change.
       latest.current++;
@@ -132,11 +118,8 @@ function useEverything() {
         const mine = lastWrite.current.then(work);
         lastWrite.current = mine.catch(() => {});
         await mine;
-        setProblem((shown) => (shown?.stays ? shown : null));
-        if (isThere) {
-          arriving.current = { isThere, until: Date.now() + ARRIVAL_MS };
-          setTimeout(() => arriving.current && void load().catch(() => {}), ARRIVAL_MS);
-        }
+        // A problem that came after this change started is news to the person.
+        setProblem((shown) => (shown === before && !shown?.stays ? null : shown));
       } catch (e) {
         saved = false;
         setProblem(problemOf(e, "Not saved. "));
@@ -336,6 +319,8 @@ export function App() {
   /** The open task, with the tasks around it in the list. */
   const openTask = useRef<string[] | null>(null);
   const openTeam = useRef<Team | null>(null);
+  /** What the person looks at: the team, the project, the task and the search. */
+  const shownNow = useRef("");
   useEffect(watchFocus, []);
   useEffect(() => {
     if (!all) return;
@@ -354,6 +339,7 @@ export function App() {
   const project = all?.projects.find((p) => p.id === wanted.project && p.team_id === team?.id) ?? null;
   const task = all?.tasks.find((t) => t.id === taskId) ?? null;
   const taskTeam = task && all?.teams.find((p) => p.id === task.team_id);
+  shownNow.current = [team?.id, project?.id, taskId, query].join("\n");
   if (!all) {
     return problem ? (
       <NotLoaded text={problem.text} />
@@ -369,6 +355,13 @@ export function App() {
     setQuery("");
     setListShown(false);
   };
+  /** Opens a new team or project once it exists, so nobody types into one that never will. A person who went on stays there. */
+  const openNew = async (add: () => Promise<unknown>, team: string, project: string | null = null) => {
+    const from = shownNow.current;
+    const saved = await write(add);
+    if (saved && shownNow.current === from) show(team, project);
+    return saved;
+  };
   const searching = query.trim() !== "";
 
   return (
@@ -382,30 +375,8 @@ export function App() {
           setListShown(false);
         }}
         onShow={show}
-        onAdd={async (name, id) => {
-          const saving = write(
-            () => api.addTeam({ id, name }),
-            (shown) => ({
-              ...shown,
-              teams: withEntry(shown.teams, { id, name, code: codeFrom(name), owner: shown.me, access: "owner", members: [], statuses: DEFAULT_STATUSES }),
-            }),
-            ({ teams }) => teams.some((team) => team.id === id),
-          );
-          show(id);
-          const saved = await saving;
-          // The person may have gone on to another team.
-          if (!saved && team && lastPlace(all.me).team === id) show(team.id, project?.id);
-          return saved;
-        }}
-        onAddProject={async (team_id, name, id) => {
-          const project = { id, team_id, name };
-          const saving = write(
-            () => api.addProject(project),
-            (shown) => ({ ...shown, projects: withEntry(shown.projects, project) }),
-          );
-          show(team_id, project.id);
-          return saving;
-        }}
+        onAdd={(name, id) => openNew(() => api.addTeam({ id, name }), id)}
+        onAddProject={(team_id, name, id) => openNew(() => api.addProject({ id, team_id, name }), team_id, id)}
         onProblem={(text) => setProblem({ text, signedOut: false })}
         settle={settle}
       />
@@ -607,14 +578,14 @@ function Sidebar(props: {
                 ))}
               {team.id === current?.team && team.access !== "read" && (
                 <li>
-                  <AddForm key={team.id} label="New project" place={team.id} onAdd={(name, id) => props.onAddProject(team.id, name, id)} />
+                  <AddForm key={team.id} label="New project" waits place={team.id} onAdd={(name, id) => props.onAddProject(team.id, name, id)} />
                 </li>
               )}
             </ul>
           </li>
         ))}
       </ul>
-      <AddForm label="New team" place={NO_PLACE} newId={newGroupId} onAdd={props.onAdd} />
+      <AddForm label="New team" waits place={NO_PLACE} newId={newGroupId} onAdd={props.onAdd} />
       <Waiting className="wide" />
       <div className="me">
         <bdi>{all.names[all.me] ?? "No name"}</bdi>
@@ -631,25 +602,28 @@ function Sidebar(props: {
 function AddForm(props: {
   label: string;
   place: string;
+  /** The text stays in the field until Todo has it, because the page shows nothing new before. */
+  waits?: boolean;
   multiline?: boolean;
   newId?: () => string;
   onAdd: (text: string, id: string) => Promise<boolean>;
 }) {
-  const { label, place } = props;
-  const [text, show] = useState(() => unsentIn(place, label));
-  const setText = (typed: string) => {
-    keepUnsent(place, label, typed);
-    show(typed);
-  };
+  const { label, place, waits = false } = props;
+  const text = useSyncExternalStore(onUnsent, () => unsentIn(place, label));
+  const [sending, setSending] = useState(false);
+  const setText = (typed: string) => keepUnsent(place, label, typed);
   const add = (event: FormEvent) => {
     event.preventDefault();
     const sent = text.trim();
-    if (!sent) return;
-    setText("");
+    if (!sent || sending) return;
+    if (waits) setSending(true);
+    else setText("");
     const id = idFor(place, label, sent, props.newId ?? (() => crypto.randomUUID()));
     void props.onAdd(sent, id).then((saved) => {
       noteResult(place, label, sent, id, saved);
-      if (!saved && !unsentIn(place, label)) setText(sent);
+      setSending(false);
+      if (waits && saved) setText("");
+      if (!waits && !saved) giveBack(place, label, sent);
     });
   };
   const field = {
@@ -657,12 +631,13 @@ function AddForm(props: {
     placeholder: props.label,
     value: text,
     dir: "auto" as const,
+    readOnly: sending,
     onChange: (e: { target: { value: string } }) => setText(e.target.value),
   };
   return (
     <form className="add" onSubmit={add}>
       {props.multiline ? <textarea rows={2} {...field} /> : <input {...field} />}
-      <button type="submit" aria-label={`Add ${label.toLowerCase()}`} disabled={!text.trim()}>
+      <button type="submit" aria-label={`Add ${label.toLowerCase()}`} disabled={sending || !text.trim()}>
         Add
       </button>
     </form>
@@ -896,7 +871,6 @@ function People({ all, team, write }: { all: Everything; team: Team; write: Writ
           return { ...p, members };
         }),
       }),
-      ({ teams }) => teams.some((p) => p.id === team.id && p.members.some((m) => m.person === person && m.canWrite === canWrite)),
     );
   const removeMember = (person: string) =>
     void write(
@@ -905,7 +879,6 @@ function People({ all, team, write }: { all: Everything; team: Team; write: Writ
         ...shown,
         teams: shown.teams.map((p) => (p.id === team.id ? { ...p, members: p.members.filter((m) => m.person !== person) } : p)),
       }),
-      ({ teams }) => !teams.some((p) => p.id === team.id && p.members.some((m) => m.person === person)),
     );
   return (
     <section className="people" aria-label="People">
@@ -1144,7 +1117,6 @@ function OwnerActions({ team, write }: { team: Team; write: Write }) {
           void write(
             () => api.deleteTeam(team.id),
             (shown) => ({ ...shown, teams: shown.teams.filter((p) => p.id !== team.id) }),
-            ({ teams }) => !teams.some((p) => p.id === team.id),
           )
         }
       />

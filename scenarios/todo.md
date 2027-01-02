@@ -163,6 +163,19 @@ Scenario: [TODO-013] A team owner who does not confirm the deletion keeps the te
   Then the team and all its tasks stay for Sam, Kim and Alex
 ```
 
+```gherkin
+@cloud
+Scenario: [TODO-014] A team owner whose connection breaks during the creation of a team loses no text
+  # Intent: unclear
+  # Test: todo/try/typing.ts › "A team that the cloud did not create takes no text with it, and a second try creates it once"
+  # Note: A new team opens once the cloud has it, because a task typed earlier would have no team.
+  Given Kim has "Family" open, and the connection breaks while the cloud creates Kim's team "Choir"
+  When Kim adds the task "Typed meanwhile"
+  Then the task stands in "Family"
+  And the page says "You need a connection to create a team.", and "Choir" is still in its field
+  And a second try with a connection creates "Choir" once and opens it
+```
+
 ## People of a team
 
 ```gherkin
@@ -213,6 +226,16 @@ Scenario: [TODO-035] A team owner who changes a right twice in a row works on wi
   Given Alex can read "Family"
   When Sam sets Alex to "Can write" and at once back to "Can read", and then adds a task
   Then the task shows its ID with the number within a few seconds
+```
+
+```gherkin
+@cloud
+Scenario: [TODO-036] A team owner who reloads right after sharing a team sees the new right
+  # Intent: confirmed
+  # Test: todo/try/walk.ts › "A new team and its people"
+  Given Sam gave Kim the right "Can write" in "Band" a second ago
+  When Sam loads Todo again with a slow connection
+  Then "People" shows Kim with "Can write" at once
 ```
 
 ```gherkin
@@ -1076,6 +1099,17 @@ Scenario: [TODO-077] A writer who goes on typing while a slow cloud saves the te
   Given Kim uses a browser that refuses to keep data of Todo, and the cloud needs a second for each change
   When Kim types notes, leaves the field, comes back at once and types on
   Then the field shows all that Kim typed at every moment, and so does the task after Kim loads Todo again
+```
+
+```gherkin
+@cloud
+Scenario: [TODO-078] A writer who adds two tasks over a broken connection gets both texts back
+  # Intent: confirmed
+  # Test: todo/try/typing.ts › "Two texts that Todo could not save both come back"
+  # Test: todo/test/unsaved.test.ts › "Every text that came back stands in the field, one after the other"
+  Given Kim uses a browser that refuses to keep data of Todo, and the connection is about to break
+  When Kim adds the tasks "Came back first" and "Came back second" in a row, and the cloud gets neither
+  Then the field shows "Came back first", and shows "Came back second" once Kim has added the first one again
 ```
 
 ```gherkin

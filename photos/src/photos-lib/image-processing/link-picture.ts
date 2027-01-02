@@ -24,8 +24,13 @@ const MAX_BYTES = 600_000;
 /** The long edge of a JPEG, and the first one that a PNG tries. Messages wants at least 900 pixels. */
 const LONG_EDGE = 1_200;
 
-/** The long edge of the largest stored copy that the cloud function opens. Its memory does not hold every original. */
-const CLOUD_SOURCE_MAX = STILL_LADDER.find((spec) => spec.sizeClass === "image-screen")!.maxLongEdge;
+/**
+ * The long edge of the largest stored copy that the cloud function opens: the
+ * ladder's largest size below the one that replaces an archived original.
+ */
+const CLOUD_SOURCE_MAX = Math.max(
+  ...STILL_LADDER.filter((spec) => spec.role === "smaller").map((spec) => spec.maxLongEdge),
+);
 
 /** A PNG shrinks until it fits. Most logos fit at once, and a cut-out photo needs less. */
 const PNG_LONG_EDGES = [LONG_EDGE, 900, 600, 300];

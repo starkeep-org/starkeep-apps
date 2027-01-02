@@ -6,6 +6,7 @@
 import { createHash } from "node:crypto";
 import sharp, { type Color, type Sharp } from "sharp";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { STILL_LADDER, VIDEO_LADDER } from "@/photos-lib/ladder";
 import { drawLinkPicture, makeLinkPicture } from "@/photos-lib/image-processing/link-picture";
 import { checkPreviewPicture } from "./core-preview-picture";
 
@@ -107,6 +108,7 @@ describe("the photo that the picture is made from", () => {
   let record: Record<string, unknown> | null;
   let original: () => Response;
   const asked: string[] = [];
+  const requested: string[] = [];
 
   const size = (fidelity: number, placement = "here") => ({
     fidelity, role: "smaller", record_id: `s${fidelity}`, type: "image/avif", size_bytes: 1, placement,
@@ -116,11 +118,16 @@ describe("the photo that the picture is made from", () => {
     id: ID, type, mime_type: type, content_hash: hash, metadata: { width: 4000, height: 3000 },
     stand_ins: { category: "image", fidelity: 4000, status: "archivable", top: 2560, sizes },
   });
+  const poster = (name: string, longEdge: number, file: string) => ({
+    id: name, type: "image/jpeg", width: longEdge, height: longEdge, long_edge: longEdge,
+    label_value: name, available_here: true, url: `https://files.test/${file}`,
+  });
   const make = (cloud = false) =>
     makeLinkPicture({
       photoId: ID,
       cloud,
       signedFetch: async (path) => {
+        requested.push(path);
         if (path.startsWith("/data/records?")) return Response.json({ records: record ? [record] : [] });
         if (path === `/data/records/${ID}/file-url`) return original();
         throw new Error(`unexpected request ${path}`);
@@ -128,10 +135,10 @@ describe("the photo that the picture is made from", () => {
     });
 
   beforeEach(async () => {
-    asked.length = 0;
+    asked.length = requested.length = 0;
     original = () => Response.json({ url: "https://files.test/original" });
     const jpeg = await plain(1300, 975, RED).jpeg().toBuffer();
-    for (const name of ["400", "1280", "2560", "original", "poster"]) files[name] = jpeg;
+    for (const name of ["320", "400", "640", "1280", "2560", "4272", "original", "poster"]) files[name] = jpeg;
     hash = createHash("sha256").update(jpeg).digest("hex");
     vi.stubGlobal("fetch", async (url: string) => {
       const name = url.split("/").at(-1)!;
@@ -161,7 +168,7 @@ describe("the photo that the picture is made from", () => {
   it("is nothing while a computer has neither a large preview nor the original", async () => {
     record = photo([size(400), size(1280, "missing")]);
     original = () => Response.json({ error: "AwaitingUpload" }, { status: 409 });
-    expect(await make(true)).toBeNull();
+    expect(await make()).toBeNull();
     expect(asked).toEqual([]);
   });
 
@@ -169,23 +176,57 @@ describe("the photo that the picture is made from", () => {
     files.original = Buffer.from("no picture");
     hash = createHash("sha256").update(files.original).digest("hex");
     record = photo([], "image/heic");
-    expect(await make(true)).toBeNull();
+    expect(await make()).toBeNull();
     expect(asked).toEqual(["original"]);
     record = null;
     expect(await make()).toBeNull();
   });
 
   it("is the largest poster frame of a video, and never the video (PHOTOS-SHARE-1081)", async () => {
-    const poster = (name: string, longEdge: number, file: string) => ({
-      id: name, type: "image/jpeg", width: longEdge, height: longEdge, long_edge: longEdge,
-      label_value: name, available_here: true, url: `https://files.test/${file}`,
-    });
     const video = { id: ID, type: "video/mp4", mime_type: null, content_hash: hash };
     record = { ...video, variant_candidates: [poster("video-poster-720p", 1280, "poster"), poster("video-poster-thumb", 400, "400"), poster("video-skim", 2000, "skim")] };
-    expect(await make()).not.toBeNull();
-    expect(asked).toEqual(["poster"]);
+    for (const cloud of [false, true]) {
+      asked.length = 0;
+      expect(await make(cloud)).not.toBeNull();
+      expect(asked).toEqual(["poster"]);
+    }
     record = video;
     expect(await make()).toBeNull();
+  });
+
+  describe("in the cloud", () => {
+    const canonical = { ...size(4272), role: "canonical" };
+    /** An original that stands for itself. The listing carries the address of its file. */
+    const original = { ...size(4000), role: "original", type: "image/jpeg", url: "https://files.test/original" };
+
+    it.each([
+      ["the smallest that fills the picture", [size(320), size(640), size(1280), size(2560), canonical], "1280"],
+      ["the one of 2,560 pixels at most", [size(640), size(2560), canonical], "2560"],
+      ["the largest smaller one, and not the one of 4,272 pixels", [size(320), size(640), size(1280, "missing"), canonical], "640"],
+      ["the largest smaller one, and not the original", [size(320), size(640), original], "640"],
+      ["one whose file arrived", [size(640), { ...size(1280), url: undefined, awaiting_upload: true }], "640"],
+    ])("is a stored copy: %s", async (_which, sizes, file) => {
+      record = photo(sizes.map((s) => ({ ...s, placement: s.placement === "here" ? "cloud" : s.placement })));
+      expect(await make(true)).toMatchObject({ recordId: ID });
+      expect(asked).toEqual([file]);
+      expect(requested.filter((path) => path.includes("file-url"))).toEqual([]);
+    });
+
+    it("is nothing without a stored copy, and the original stays unread (PHOTOS-SHARE-1125)", async () => {
+      for (const sizes of [[], [original], [canonical], [size(1280, "missing")]]) {
+        record = photo(sizes);
+        expect(await make(true)).toBeNull();
+      }
+      expect(asked).toEqual([]);
+      expect(requested.filter((path) => path.includes("file-url"))).toEqual([]);
+    });
+  });
+
+  it("is never too large for the cloud when it is a poster frame", () => {
+    const screen = STILL_LADDER.find((spec) => spec.sizeClass === "image-screen")!.maxLongEdge;
+    const posters = VIDEO_LADDER.filter((spec) => spec.kind === "poster");
+    expect(posters).not.toEqual([]);
+    for (const spec of posters) expect(spec.maxLongEdge, spec.sizeClass).toBeLessThanOrEqual(screen);
   });
 
   it("fails when a file does not arrive, so that the caller knows of it", async () => {

@@ -1241,7 +1241,7 @@ Scenario: [PHOTOS-SHARE-1122] A member who edits a shared photo's file in a watc
   # Test: photos/__tests__/integration/link-picture-edited-file.test.ts › "never shows the edited content as the photo that the album holds"
   # Test: photos/__tests__/integration/link-picture-edited-file.test.ts › "shows the album's photo from its stored preview after an edit"
   # Coverage: partial. No test checks the preview a chat app draws. The tests link the files as a watched folder does, without the platform's own watcher.
-  # Note: The edited file becomes a new photo in the library, and the album keeps the earlier one. A link that the member makes after the edit shows its title alone when Photos holds no stored preview of at least 1200 pixels, as for a small photo.
+  # Note: The edited file becomes a new photo in the library, and the album keeps the earlier one. A link that the member makes on the computer after the edit shows its title alone when Photos holds no stored preview of at least 1200 pixels, as for a small photo.
   Given a computer watches the folder that holds "beach.jpg", and the album "Beach" holds that photo
   And the album "Beach" has a public link whose preview shows "beach.jpg"
   When the member edits "beach.jpg" in the folder
@@ -1281,6 +1281,23 @@ Scenario Outline: [PHOTOS-SHARE-1123] A member who creates a public link gets th
     | the picture is not ready in five seconds  |
     | Photos cannot make the picture            |
     | the computer's sync is paused             |
+```
+
+```gherkin
+@cloud
+Scenario Outline: [PHOTOS-SHARE-1125] A member who shares <item> from cloud Photos gets the link, and a chat shows its title without a picture
+  # Intent: confirmed
+  # Test: photos/__tests__/link-picture.test.ts › "the photo that the picture is made from > in the cloud > is nothing without a stored copy, and the original stays unread (PHOTOS-SHARE-1125)"
+  # Coverage: partial. No test checks the preview a chat app draws.
+  # Note: Cloud Photos draws the picture from a stored preview of at most 2560 pixels and never from the original file. Without a preview of at least 1200 pixels, it takes the largest smaller one, and the link keeps that smaller picture. Photos on a computer also reads the original.
+  Given the member is signed in to cloud Photos, whose library holds <item>
+  When the member makes a public link to it and pastes the link into a chat app that shows link previews
+  Then the preview names the link's title and shows no picture
+
+  Examples:
+    | item                                              |
+    | a photo of at most 320 pixels                     |
+    | a photo of which no device made a preview so far  |
 ```
 
 ```gherkin

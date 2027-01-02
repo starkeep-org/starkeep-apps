@@ -11,7 +11,7 @@
  */
 
 import { createHash } from "node:crypto";
-import { VIDEO_LADDER } from "../ladder";
+import { STILL_LADDER, VIDEO_LADDER } from "../ladder";
 import { ORIGINAL_RUNG, withStandInCandidates, type StandInRecord } from "../stand-in-candidates";
 import { UndecodableError } from "./decode-errors";
 import { decodeSource } from "./decode-source";
@@ -23,6 +23,9 @@ const MAX_BYTES = 600_000;
 
 /** The long edge of a JPEG, and the first one that a PNG tries. Messages wants at least 900 pixels. */
 const LONG_EDGE = 1_200;
+
+/** The long edge of the largest stored copy that the cloud function opens. Its memory does not hold every original. */
+const CLOUD_SOURCE_MAX = STILL_LADDER.find((spec) => spec.sizeClass === "image-screen")!.maxLongEdge;
 
 /** A PNG shrinks until it fits. Most logos fit at once, and a cut-out photo needs less. */
 const PNG_LONG_EDGES = [LONG_EDGE, 900, 600, 300];
@@ -86,14 +89,20 @@ const POSTERS: ReadonlySet<string> = new Set(
   VIDEO_LADDER.filter((spec) => spec.kind === "poster").map((spec) => spec.sizeClass),
 );
 
-/** A stored size of the photo that this device can read, or null when only the original can serve. */
-function storedPreview(record: PhotoRecord, isVideo: boolean, cloud: boolean): string | null {
-  const readable = (withStandInCandidates(record).variant_candidates ?? [])
-    .filter((c) => c.url && (cloud || c.available_here))
-    .filter((c) => (isVideo ? POSTERS.has(c.label_value) : c.label_value !== ORIGINAL_RUNG && c.long_edge >= LONG_EDGE))
+/**
+ * The stored copy to draw from: the smallest that fills the picture. Null on a
+ * computer when only the original fills it. The cloud never reads an original,
+ * and takes the largest smaller copy instead.
+ */
+function storedCopy(record: PhotoRecord, isVideo: boolean, cloud: boolean): string | null {
+  const copies = (withStandInCandidates(record).variant_candidates ?? [])
+    .filter((c) => c.url && (cloud ? c.long_edge <= CLOUD_SOURCE_MAX : c.available_here))
+    .filter((c) => (isVideo ? POSTERS.has(c.label_value) : c.label_value !== ORIGINAL_RUNG))
     .sort((a, b) => a.long_edge - b.long_edge);
-  const best = isVideo ? readable.at(-1) : readable[0];
-  return best?.url ?? null;
+  const largest = copies.at(-1);
+  if (isVideo) return largest?.url ?? null;
+  const filling = copies.find((c) => c.long_edge >= LONG_EDGE);
+  return (filling ?? (cloud ? largest : undefined))?.url ?? null;
 }
 
 async function readFile(url: string): Promise<Uint8Array> {
@@ -103,12 +112,15 @@ async function readFile(url: string): Promise<Uint8Array> {
 }
 
 /**
- * The picture of one photo, or of a video's poster frame. Null when this device
- * reaches neither a stored preview nor an original that it can decode. A small
- * preview does not count, because the picture would stay small after the larger
- * one arrives. An original counts only with the content that the record names:
- * a computer links a watched file instead of copying it, so after an edit the
- * record's original reads the new content, which no album holds under this id.
+ * The picture of one photo, or of a video's poster frame. Null when there is
+ * nothing to draw it from.
+ *
+ * The cloud draws from a stored copy alone, even from a small one. A computer
+ * takes no small copy, because the picture would stay small after the larger
+ * copy arrives. It reads the original instead, and only with the content that
+ * the record names: a computer links a watched file instead of copying it, so
+ * after an edit the record's original reads the new content, which no album
+ * holds under this id.
  *
  * Throws when a request fails, so that the caller can tell the two apart.
  */
@@ -137,10 +149,10 @@ export async function makeLinkPicture({
   const isVideo = type.startsWith("video/");
 
   let source: Uint8Array;
-  const stored = storedPreview(record, isVideo, cloud);
+  const stored = storedCopy(record, isVideo, cloud);
   if (stored !== null) {
     source = await readFile(stored);
-  } else if (isVideo) {
+  } else if (isVideo || cloud) {
     return null;
   } else {
     const original = await signedFetch(`/data/records/${encodeURIComponent(photoId)}/file-url`);

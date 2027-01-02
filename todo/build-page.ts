@@ -1,3 +1,4 @@
+import { readdirSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { writeShellWorker } from "@starkeep/app-client/web";
 import react from "@vitejs/plugin-react";
@@ -16,6 +17,10 @@ export async function buildPage(outDir: string, base = "/", html = (built: strin
     resolve: { tsconfigPaths: true },
     build: { outDir, assetsDir: "_immutable", target: "es2022", emptyOutDir: true },
   });
+  // Vite builds a page without SQLite as well, and such a page has no offline copy and reports nothing.
+  if (!readdirSync(`${outDir}/_immutable`).some((file) => file.endsWith(".wasm"))) {
+    throw new Error("The page has no SQLite for its offline copy. Is @sqlite.org/sqlite-wasm installed?");
+  }
   // The worker opens the page without a connection.
   const { staticAssetPaths } = manifest.infraRequirements.compute.handlers[0]!;
   await writeShellWorker({ assetsDir: outDir, manifest, shellPaths: ["/"], staticPaths: staticAssetPaths });

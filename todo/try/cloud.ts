@@ -3,7 +3,9 @@
  * process, from the tests of a checkout. Each person holds
  * this one app. Nothing here reaches a network.
  */
+import { createServer } from "node:http";
 import { createRequire } from "node:module";
+import type { AddressInfo } from "node:net";
 import type { SharedDataCaller } from "@starkeep/app-client";
 import manifest from "../starkeep.manifest.json" with { type: "json" };
 import { fromCore, inCore } from "./core";
@@ -29,6 +31,17 @@ export interface Cloud {
   follow(link: URL, init?: RequestInit): Promise<Response>;
 }
 
+/** The address of a server on this computer that gives one answer to everything. */
+async function localAnswer(body: unknown): Promise<string> {
+  const server = createServer((req, res) => void req.resume().on("end", () => {
+    res.setHeader("content-type", "application/x-amz-json-1.1");
+    res.end(JSON.stringify(body));
+  }));
+  await new Promise<void>((ready) => server.listen(0, "127.0.0.1", ready));
+  server.unref();
+  return `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+}
+
 export async function openCloud(people: readonly { id: string; name: string }[]): Promise<Cloud> {
   const appId = manifest.id;
   const [{ openLocalCloud }, { currentPlatformState }, tokens, browsers, { __setPlatformStateReaderForTests }] = await Promise.all(
@@ -45,11 +58,13 @@ export async function openCloud(people: readonly { id: string; name: string }[])
     STARKEEP_USER_POOL_CLIENT_ID: tokens.TEST_CLIENT_ID,
   });
   // The tests hand their servers the secret. Todo's data proxy reads it from AWS, with the name of the app in it.
+  const secret = { Parameter: { Value: JSON.stringify({ appId, hmacSecret: cloud.caller(people[0]!.id, appId).creds.hmacSecret }) } };
+  // This answers for the library of AWS that the checkout shares with Todo.
   const require = createRequire(inCore(`${TESTS}local-cloud.ts`));
   const { GetParameterCommand, SSMClient } = require("@aws-sdk/client-ssm");
-  require("aws-sdk-client-mock").mockClient(SSMClient).on(GetParameterCommand).resolves({
-    Parameter: { Value: JSON.stringify({ appId, hmacSecret: cloud.caller(people[0]!.id, appId).creds.hmacSecret }) },
-  });
+  require("aws-sdk-client-mock").mockClient(SSMClient).on(GetParameterCommand).resolves(secret);
+  // A released client brings a library of its own, which must not ask the real AWS.
+  process.env["AWS_ENDPOINT_URL_SSM"] = await localAnswer(secret);
   __setPlatformStateReaderForTests(async () => currentPlatformState());
   await cloud.reset();
   await cloud.database.query(

@@ -306,9 +306,12 @@ importers:
 
   todo:
     dependencies:
+      '@sqlite.org/sqlite-wasm':
+        specifier: 3.54.1-build1
+        version: 3.54.1-build1
       '@starkeep/app-client':
         specifier: ^0.18.0
-        version: 0.18.0(@hono/node-server@1.19.18(hono@4.13.26))(hono@4.13.26)(typescript@5.9.3)
+        version: 0.18.0(@hono/node-server@1.19.18(hono@4.13.26))(@sqlite.org/sqlite-wasm@3.54.1-build1)(hono@4.13.26)(typescript@5.9.3)
       hono:
         specifier: ^4.13.26
         version: 4.13.26
@@ -325,6 +328,9 @@ importers:
         specifier: ^4.0.1
         version: 4.0.1
     devDependencies:
+      '@hono/node-server':
+        specifier: ^1.19.18
+        version: 1.19.18(hono@4.13.26)
       '@types/node':
         specifier: ^24.19.2
         version: 24.19.2
@@ -1777,6 +1783,10 @@ packages:
   '@smithy/types@4.17.2':
     resolution: {integrity: sha512-FOKpVZob9MPTn2znRzGrnsMHv7BOsKVw3XiP/cOyYLDVZ9qKp4nifIiSCuUU/fIj5Vu0UOAxCFr+qRAtG0NUkA==}
     engines: {node: '>=18.0.0'}
+
+  '@sqlite.org/sqlite-wasm@3.54.1-build1':
+    resolution: {integrity: sha512-foW427VBLJ3G87bsnvQTZCc9zYe0Fq1wH0pz1I6BlKLKXcArIAyTkHtq0iT2llmhcMQt9T/p6l5PpQQh+6O8uQ==}
+    engines: {node: '>=22'}
 
   '@starkeep/admin-manifest@0.10.0':
     resolution: {integrity: sha512-WpbRd5KL07Wap1c6VyUPZdfYZTlT5p1+ld9d8Zl3fTEgh5K6eb6o7lca7FevX1EhoTdF6rWry7mSjd8lWvTNBA==}
@@ -6722,6 +6732,8 @@ snapshots:
     dependencies:
       tslib: 2.8.1
 
+  '@sqlite.org/sqlite-wasm@3.54.1-build1': {}
+
   '@starkeep/admin-manifest@0.10.0(typescript@5.9.3)':
     dependencies:
       '@starkeep/protocol-primitives': 0.11.0(typescript@5.9.3)
@@ -6737,18 +6749,19 @@ snapshots:
       '@hono/node-server': 1.19.18(hono@4.13.26)
       hono: 4.13.26
 
-  '@starkeep/app-client@0.18.0(@hono/node-server@1.19.18(hono@4.13.26))(hono@4.13.26)(typescript@5.9.3)':
+  '@starkeep/app-client@0.18.0(@hono/node-server@1.19.18(hono@4.13.26))(@sqlite.org/sqlite-wasm@3.54.1-build1)(hono@4.13.26)(typescript@5.9.3)':
     dependencies:
       '@aws-sdk/client-ssm': 3.1116.0
       '@starkeep/common-data-api': 0.12.1(typescript@5.9.3)
       '@starkeep/protocol-primitives': 0.17.0(typescript@5.9.3)
       '@starkeep/storage-adapter': 0.13.1(typescript@5.9.3)
-      '@starkeep/storage-sqlite': 0.12.1(typescript@5.9.3)
+      '@starkeep/storage-sqlite': 0.12.1(@sqlite.org/sqlite-wasm@3.54.1-build1)(typescript@5.9.3)
       '@starkeep/sync-engine': 0.16.1(typescript@5.9.3)
       dotenv: 17.4.2
       kysely: 0.28.17
     optionalDependencies:
       '@hono/node-server': 1.19.18(hono@4.13.26)
+      '@sqlite.org/sqlite-wasm': 3.54.1-build1
       hono: 4.13.26
     transitivePeerDependencies:
       - typescript
@@ -6842,12 +6855,14 @@ snapshots:
     transitivePeerDependencies:
       - typescript
 
-  '@starkeep/storage-sqlite@0.12.1(typescript@5.9.3)':
+  '@starkeep/storage-sqlite@0.12.1(@sqlite.org/sqlite-wasm@3.54.1-build1)(typescript@5.9.3)':
     dependencies:
       '@starkeep/common-data-api': 0.12.1(typescript@5.9.3)
       '@starkeep/protocol-primitives': 0.17.0(typescript@5.9.3)
       '@starkeep/storage-adapter': 0.13.1(typescript@5.9.3)
       kysely: 0.28.17
+    optionalDependencies:
+      '@sqlite.org/sqlite-wasm': 3.54.1-build1
     transitivePeerDependencies:
       - typescript
 
